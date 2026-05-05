@@ -20,7 +20,7 @@ export function loadState(): StudyDesignerState {
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.projects)) return createInitialState();
 
-    if (!parsed.view) parsed.view = "dashboard";
+    parsed.view = "dashboard";
     if (parsed.editMode === undefined) parsed.editMode = false;
 
     // Run migrations on each project
