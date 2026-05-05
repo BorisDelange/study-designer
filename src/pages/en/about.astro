@@ -1,0 +1,87 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import SourceCodeButtons from "@/components/ui/SourceCodeButtons.astro";
+---
+
+<BaseLayout title="About · Study Designer" locale="en">
+  <main class="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6">
+    <h1 class="text-3xl font-semibold tracking-tight text-foreground">About</h1>
+
+    <section class="mt-10">
+      <h2 class="text-xl font-semibold text-foreground">Why this tool?</h2>
+      <p class="mt-3 text-muted-foreground leading-relaxed text-justify">
+        Designing research protocols on health data warehouses remains largely
+        <strong class="font-semibold text-foreground">non&#x2011;standardized</strong>: protocols
+        written in prose, variables tracked in spreadsheets, medical codes selected without shared
+        governance. This heterogeneity limits
+        <strong class="font-semibold text-foreground">reproducibility</strong>, hinders
+        <strong class="font-semibold text-foreground">multicentric studies</strong>, and makes
+        <strong class="font-semibold text-foreground">code sharing</strong> across teams harder.
+      </p>
+      <p class="mt-3 text-muted-foreground leading-relaxed text-justify">
+        Study Designer offers a graphical interface to author
+        <strong class="font-semibold text-foreground">formalized, machine&#x2011;readable protocols
+        aligned with OMOP&#x2011;CDM</strong> — to strengthen access to clinical data warehouses and
+        standardize secondary research.
+      </p>
+      <p class="mt-3 text-sm text-muted-foreground">
+        To dig deeper into clinical data warehouses and study design (in French):
+        <a
+          class="font-medium text-foreground underline-offset-4 hover:underline"
+          href="https://linkr.interhop.org/en/resources/#theme/basics"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Understanding health data warehouses</a>.
+      </p>
+    </section>
+
+    <section class="mt-10">
+      <h2 class="text-xl font-semibold text-foreground">Author</h2>
+      <p class="mt-3 text-muted-foreground leading-relaxed text-justify">
+        Study Designer was created by
+        <a
+          class="font-medium text-foreground underline-offset-4 hover:underline"
+          href="https://linkr.interhop.org/en/people/boris-delange/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Boris Delange</a>, Assistant Professor in medical informatics at Rennes University Hospital
+        and the University of Rennes.
+      </p>
+    </section>
+
+    <section class="mt-10">
+      <h2 class="text-xl font-semibold text-foreground">Interoperability with Linkr</h2>
+      <p class="mt-3 text-muted-foreground leading-relaxed text-justify">
+        Study Designer is interoperable with
+        <a
+          class="font-medium text-foreground underline-offset-4 hover:underline"
+          href="https://linkr.interhop.org"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Linkr</a>: a study designed here can be <strong class="font-semibold text-foreground">exported
+        and re&#x2011;imported into Linkr</strong> to move on to data analysis. For more details,
+        see the
+        <a
+          class="font-medium text-foreground underline-offset-4 hover:underline"
+          href="https://linkr.interhop.org/en/docs/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Linkr documentation</a>.
+      </p>
+    </section>
+
+    <section class="mt-10">
+      <h2 class="text-xl font-semibold text-foreground">Open source</h2>
+      <p class="mt-3 text-muted-foreground leading-relaxed text-justify">
+        The source code is published under the
+        <a
+          class="font-medium text-foreground underline-offset-4 hover:underline"
+          href="https://cecill.info/licences/Licence_CeCILL-B_V1-en.txt"
+          target="_blank"
+          rel="noopener noreferrer"
+        >CeCILL&#x2011;B</a> license. Contributions, feedback and bug reports are welcome.
+      </p>
+      <SourceCodeButtons />
+    </section>
+  </main>
+</BaseLayout>

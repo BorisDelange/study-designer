@@ -1,13 +1,20 @@
 # Study Designer
 
-A free, open-source web tool to design clinical research protocols.
-Built and maintained as part of the [Linkr](https://linkr.interhop.org) project by [InterHop](https://interhop.org).
+[![Try it online](https://img.shields.io/badge/Try%20it%20online-Study%20Designer-2ea44f?style=for-the-badge)](https://study-designer-832415.frama.io/)
 
-## What it does
+A free, open-source web tool to design clinical research protocols on health data warehouses.
 
-Study Designer guides clinical researchers through the structured design of an observational study protocol:
+## Why?
 
-- General information, context, and objectives
+Designing research protocols on health data warehouses (HDWs) is still largely a manual, free-form exercise: protocols written in prose, variables tracked in spreadsheets, medical codes picked without shared governance. This heterogeneity limits reproducibility, hinders multicentric studies, and makes it harder to share code between teams.
+
+Study Designer offers a graphical interface to author **formalized, machine-readable protocols aligned with OMOP-CDM** — to strengthen access to clinical data warehouses and standardize secondary research.
+
+To dig deeper into HDWs and study design, see the [Understanding health data warehouses](https://linkr.interhop.org/resources/#theme/basics) resource series.
+
+## Features
+
+- General information, context, and objectives (Markdown editor)
 - Population definition with composable inclusion / exclusion criteria (AND / OR / NOT)
 - Concept sets management (OHDSI-compatible)
 - Variable definitions with temporal anchors and time windows
@@ -15,17 +22,18 @@ Study Designer guides clinical researchers through the structured design of an o
 - Sample size, missing data, regulatory information
 - Schema mapping (OMOP CDM v5.3 / v5.4, MIMIC-III / IV presets)
 - Auto-generated SQL preview from criteria + schema mapping
-- Multi-format export (JSON, ZIP, Word, Excel, Markdown)
+- Multi-format export: JSON, ZIP, Word, Excel, Markdown
+- Bilingual: French (default) and English
 
-The application runs entirely in the browser — projects are stored in `localStorage`, no server, no tracking.
+The application runs entirely in the browser — projects are stored in `localStorage`, with no server, no account, no tracking.
 
 ## Tech stack
 
 - [Astro 5](https://astro.build/) (static site generation)
 - [React 19](https://react.dev/) for the interactive app (`client:load`)
 - [Tailwind CSS v4](https://tailwindcss.com/) via `@tailwindcss/vite`
-- TypeScript, Radix UI, Recharts, Monaco editor
-- Bilingual: French (default) and English
+- TypeScript, Radix UI, Monaco editor, dnd-kit
+- Deployed on GitLab Pages
 
 ## Local development
 
@@ -40,15 +48,20 @@ Node 20+ is required.
 
 ## Deployment
 
-The site is deployed as a static bundle on GitLab Pages via `.gitlab-ci.yml`. The build artifact is the `dist/` directory served from `public/`.
+The site is deployed as a static bundle on GitLab Pages via `.gitlab-ci.yml`. Update `astro.config.mjs` (`site` field) with the final deployment URL when known.
 
-Update `astro.config.mjs` (`site` field) with the final deployment URL when known.
+## Repositories
+
+- Main repository: <https://framagit.org/interhop/linkr/study-designer>
+- GitHub mirror: <https://github.com/BorisDelange/study-designer>
+
+## Author
+
+Created by [Boris Delange](https://linkr.interhop.org/people/boris-delange/), Assistant Professor in medical informatics at Rennes University Hospital and the University of Rennes.
 
 ## License
 
-This software is distributed under the [CeCILL-B](https://cecill.info/licences/Licence_CeCILL-B_V1-en.txt) free software license — a permissive French license compatible with international standards (similar in spirit to BSD).
+This software is distributed under the [CeCILL-B](https://cecill.info/licences/Licence_CeCILL-B_V1-en.txt) free software license — a permissive French license, similar in spirit to BSD, compatible with international standards.
 The full license text is available in the [`LICENSE`](./LICENSE) file.
 
-## Maintainer
-
-Maintained by [InterHop.org](https://interhop.org), a French non-profit association promoting open and ethical health data tools.
+Contributions, feedback and bug reports are welcome.

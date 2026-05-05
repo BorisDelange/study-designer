@@ -1,5 +1,6 @@
 ---
 import "@/styles/global.css";
+import Navbar from "@/components/layout/Navbar.astro";
 
 interface Props {
   title: string;
@@ -30,7 +31,8 @@ const defaultDescription =
       }
     </script>
   </head>
-  <body class="min-h-dvh">
+  <body class="min-h-dvh flex flex-col">
+    <Navbar />
     <slot />
   </body>
 </html>

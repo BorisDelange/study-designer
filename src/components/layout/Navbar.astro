@@ -1,0 +1,57 @@
+---
+import { LinkrLogo } from "@/components/ui/linkr-logo";
+import ThemeToggle from "./ThemeToggle";
+import LanguageSwitcher from "./LanguageSwitcher";
+import NavbarMobile from "./NavbarMobile";
+import { getLocaleFromUrl } from "@/lib/i18n";
+
+const locale = getLocaleFromUrl(Astro.url);
+
+const homeHref = locale === "en" ? "/en/" : "/";
+const aboutHref = locale === "en" ? "/en/about" : "/about";
+
+const navItems = [
+  { label: locale === "en" ? "Protocols" : "Protocoles", href: homeHref },
+  { label: locale === "en" ? "About" : "À propos", href: aboutHref },
+];
+---
+
+<header
+  class="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60"
+>
+  <nav class="flex h-16 items-center justify-between px-4 sm:px-6">
+    <!-- Logo -->
+    <a
+      href={homeHref}
+      class="group/logo flex items-center gap-2.5 no-underline"
+    >
+      <LinkrLogo size={28} animated />
+      <span class="text-lg font-semibold text-foreground">Study Designer</span>
+    </a>
+
+    <!-- Desktop nav -->
+    <div class="hidden md:flex items-center gap-1">
+      {
+        navItems.map((item) => (
+          <a
+            href={item.href}
+            class="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground no-underline"
+          >
+            {item.label}
+          </a>
+        ))
+      }
+    </div>
+
+    <!-- Right side -->
+    <div class="flex items-center gap-1">
+      <ThemeToggle client:load />
+      <LanguageSwitcher
+        client:load
+        currentLocale={locale}
+        currentPath={Astro.url.pathname}
+      />
+      <NavbarMobile client:load navItems={navItems} />
+    </div>
+  </nav>
+</header>

@@ -11,9 +11,7 @@ const labels = getStudyDesignerLabels("fr");
   description="Définissez vos variables, critères d'inclusion et plan d'analyse."
   locale="fr"
 >
-  <div class="flex h-dvh flex-col overflow-hidden">
-    <div class="flex-1 overflow-hidden">
-      <StudyDesignerApp client:load labels={labels} locale="fr" />
-    </div>
+  <div class="flex-1 overflow-hidden">
+    <StudyDesignerApp client:load labels={labels} locale="fr" />
   </div>
 </BaseLayout>
