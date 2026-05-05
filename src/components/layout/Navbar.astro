@@ -12,6 +12,11 @@ const aboutHref = locale === "en" ? "/en/about" : "/about";
 
 const navItems = [
   { label: locale === "en" ? "Protocols" : "Protocoles", href: homeHref },
+  {
+    label: locale === "en" ? "Documentation" : "Documentation",
+    href: "https://linkr.interhop.org/resources/#theme/sdTutorials",
+    external: true,
+  },
   { label: locale === "en" ? "About" : "À propos", href: aboutHref },
 ];
 ---
@@ -35,6 +40,8 @@ const navItems = [
         navItems.map((item) => (
           <a
             href={item.href}
+            target={item.external ? "_blank" : undefined}
+            rel={item.external ? "noopener noreferrer" : undefined}
             class="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground no-underline"
           >
             {item.label}
