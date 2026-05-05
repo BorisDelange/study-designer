@@ -1,0 +1,19 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import StudyDesignerApp from "@/components/study-designer/StudyDesignerApp";
+import { getStudyDesignerLabels } from "@/lib/i18n";
+
+const labels = getStudyDesignerLabels("en");
+---
+
+<BaseLayout
+  title="Study Designer"
+  description="Define your variables, inclusion criteria and analysis plan."
+  locale="en"
+>
+  <div class="flex h-dvh flex-col overflow-hidden">
+    <div class="flex-1 overflow-hidden">
+      <StudyDesignerApp client:load labels={labels} locale="en" />
+    </div>
+  </div>
+</BaseLayout>

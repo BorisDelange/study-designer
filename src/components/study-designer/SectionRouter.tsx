@@ -1,0 +1,61 @@
+import { useStudyDesigner } from "./context/StudyDesignerContext";
+import GeneralInfoSection from "./sections/GeneralInfoSection";
+import ContextSection from "./sections/ContextSection";
+import ObjectivesSection from "./sections/ObjectivesSection";
+import CriteriaSection from "./sections/CriteriaSection";
+import VariablesSection from "./sections/VariablesSection";
+import AnalysisSection from "./sections/AnalysisSection";
+import TimelineSection from "./sections/TimelineSection";
+import DataSourcesSection from "./sections/DataSourcesSection";
+import SchemaSection from "./sections/SchemaSection";
+import ConceptSetsSection from "./sections/ConceptSetsSection";
+import ScriptsSection from "./sections/ScriptsSection";
+import RegulatorySection from "./sections/RegulatorySection";
+import SampleSizeSection from "./sections/SampleSizeSection";
+import MissingDataSection from "./sections/MissingDataSection";
+import ReferencesSection from "./sections/ReferencesSection";
+import CustomSectionsSection from "./sections/CustomSectionsSection";
+import ExportSection from "./sections/ExportSection";
+
+export default function SectionRouter({ locale }: { locale: string }) {
+  const { state } = useStudyDesigner();
+
+  switch (state.activeSectionId) {
+    case "general-info":
+      return <GeneralInfoSection />;
+    case "context":
+      return <ContextSection />;
+    case "objectives":
+      return <ObjectivesSection />;
+    case "criteria":
+      return <CriteriaSection />;
+    case "variables":
+      return <VariablesSection locale={locale} />;
+    case "analysis":
+      return <AnalysisSection />;
+    case "timeline":
+      return <TimelineSection />;
+    case "data-sources":
+      return <DataSourcesSection />;
+    case "schema":
+      return <SchemaSection />;
+    case "concept-sets":
+      return <ConceptSetsSection locale={locale} />;
+    case "scripts":
+      return <ScriptsSection locale={locale} />;
+    case "regulatory":
+      return <RegulatorySection />;
+    case "sample-size":
+      return <SampleSizeSection />;
+    case "missing-data":
+      return <MissingDataSection />;
+    case "references":
+      return <ReferencesSection />;
+    case "custom-sections":
+      return <CustomSectionsSection />;
+    case "export":
+      return <ExportSection />;
+    default:
+      return <GeneralInfoSection />;
+  }
+}

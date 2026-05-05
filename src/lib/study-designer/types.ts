@@ -1,0 +1,584 @@
+// ── Section identifiers ──
+
+export type SectionId =
+  | "general-info"
+  | "context"
+  | "objectives"
+  | "schema"
+  | "concept-sets"
+  | "criteria"
+  | "variables"
+  | "analysis"
+  | "timeline"
+  | "data-sources"
+  | "scripts"
+  | "regulatory"
+  | "sample-size"
+  | "missing-data"
+  | "references"
+  | "custom-sections"
+  | "export";
+
+// ── Section navigation config ──
+
+export interface SectionNavItem {
+  id: SectionId;
+  labelKey: string;
+  icon: string;
+  /** If "advanced", this section is hidden in simple mode */
+  mode?: "advanced";
+}
+
+// ── Protocol data types ──
+
+export type StudyType =
+  | "retrospective_cohort"
+  | "prospective_cohort"
+  | "case_control"
+  | "nested_case_control"
+  | "cross_sectional"
+  | "randomized_controlled_trial"
+  | "other";
+
+export type StudyObjective =
+  | "descriptive"
+  | "etiological"
+  | "prognostic"
+  | "diagnostic"
+  | "therapeutic"
+  | "predictive"
+  | "other";
+
+export type StudyStatus = "draft" | "submitted" | "approved" | "archived";
+
+export interface Author {
+  id: string;
+  firstName: string;
+  lastName: string;
+  role: string;
+  profession: string;
+  institution: string;
+  email: string;
+  orcid: string;
+}
+
+export interface GeneralInfo {
+  acronym: string;
+  title: string;
+  authors: Author[];
+  studyType: StudyType | "";
+  studyTypeOther: string;
+  studyObjective: StudyObjective | "";
+  studyObjectiveOther: string;
+  startDate: string;
+  endDate: string;
+  version: string;
+  status: StudyStatus | "";
+}
+
+export interface ContextSection {
+  content: string;
+}
+
+export interface ObjectivesSection {
+  primaryObjective: string;
+  secondaryObjectives: string[];
+  primaryEndpoint: string;
+  secondaryEndpoints: string[];
+}
+
+// ── Criteria (aligned with linkr-v2) ──
+
+export type CriteriaOperator = "AND" | "OR";
+
+export type CriterionType =
+  | "age"
+  | "sex"
+  | "death"
+  | "period"
+  | "duration"
+  | "care_site"
+  | "concept"
+  | "text";
+
+export interface AgeCriteriaConfig {
+  ageReference: "admission" | "current";
+  min?: number;
+  max?: number;
+}
+
+export interface SexCriteriaConfig {
+  values: string[];
+}
+
+export interface DeathCriteriaConfig {
+  isDead: boolean;
+  deathReference: "visit" | "visit_detail";
+}
+
+export interface PeriodCriteriaConfig {
+  startDate?: string;
+  endDate?: string;
+}
+
+export type DurationUnit = "hours" | "days";
+
+export interface DurationCriteriaConfig {
+  durationLevel: "visit" | "visit_detail";
+  durationUnit?: DurationUnit;
+  minDays?: number;
+  maxDays?: number;
+}
+
+export interface CareSiteItem {
+  id: string;
+  label: string;
+}
+
+export interface CareSiteCriteriaConfig {
+  careSiteLevel: "visit" | "visit_detail";
+  items: CareSiteItem[];
+}
+
+export type ValueOperator = "" | "gt" | "lt" | "eq" | "gte" | "lte" | "between";
+
+export interface ConceptCriteriaConfig {
+  eventTableLabel: string;
+  conceptSetId?: string;
+  conceptSetName?: string;
+  conceptIds: string[];
+  conceptNames: Record<string, string>;
+  valueOperator?: ValueOperator;
+  valueMin?: number;
+  valueMax?: number;
+  valueString?: string;
+  minOccurrences?: number;
+}
+
+export interface TextCriteriaConfig {
+  description: string;
+}
+
+export type CriteriaConfig =
+  | AgeCriteriaConfig
+  | SexCriteriaConfig
+  | DeathCriteriaConfig
+  | PeriodCriteriaConfig
+  | DurationCriteriaConfig
+  | CareSiteCriteriaConfig
+  | ConceptCriteriaConfig
+  | TextCriteriaConfig;
+
+export interface CriterionNode {
+  kind: "criterion";
+  id: string;
+  type: CriterionType;
+  config: CriteriaConfig;
+  operator: CriteriaOperator;
+  exclude: boolean;
+  enabled: boolean;
+}
+
+export interface CriteriaGroupNode {
+  kind: "group";
+  id: string;
+  label?: string;
+  operator: CriteriaOperator;
+  children: CriteriaTreeNode[];
+  exclude: boolean;
+  enabled: boolean;
+}
+
+export type CriteriaTreeNode = CriterionNode | CriteriaGroupNode;
+
+export type CriteriaData = CriteriaGroupNode;
+
+// ── Variables ──
+
+export type VariableRole =
+  | "primary_outcome"
+  | "secondary_outcome"
+  | "exposure"
+  | "covariate"
+  | "confounder"
+  | "descriptor";
+
+export type VariableDataType =
+  | "continuous"
+  | "categorical"
+  | "binary"
+  | "ordinal"
+  | "date"
+  | "text";
+
+export type AggregateFunction =
+  | "first"
+  | "last"
+  | "max"
+  | "min"
+  | "mean"
+  | "median"
+  | "presence"
+  | "duration"
+  | "count"
+  | "sum";
+
+export type ComputedVariableKind = "age" | "sex" | "visit_duration" | "unit_duration";
+
+export interface VariableDefinition {
+  id: string;
+  name: string;
+  sqlId?: string;
+  description: string;
+  role: VariableRole;
+  dataType: VariableDataType | "";
+  variableType: "concept_set" | "computed";
+  conceptSetId?: string;
+  conceptSetName?: string;
+  excludedConceptIds: string[];
+  customConceptName?: string;
+  computedKind?: ComputedVariableKind;
+  temporalAnchor: string;
+  timeWindowStart?: number;
+  timeWindowEnd?: number;
+  timeWindowUnit: "hours" | "days" | "weeks" | "months" | "years";
+  aggregateFunction: AggregateFunction | "";
+  unit: string;
+  order: number;
+}
+
+// ── Analysis ──
+
+export type AnalysisType =
+  | "table_1"
+  | "logistic_regression"
+  | "linear_regression"
+  | "cox_regression"
+  | "kaplan_meier"
+  | "psm"
+  | "random_forest"
+  | "chi2_fisher"
+  | "ttest_wilcoxon"
+  | "anova"
+  | "neural_network"
+  | "xgboost"
+  | "other";
+
+export interface AnalysisItem {
+  id: string;
+  type: AnalysisType;
+  name: string;
+  description: string;
+  outcomeVariableId: string;
+  exposureVariableIds: string[];
+  covariateVariableIds: string[];
+  groupVariableId?: string;
+  timeVariableId?: string;
+  variableIds?: string[];
+  variable1Id?: string;
+  variable2Id?: string;
+  endpointType: "primary" | "secondary" | "other" | "";
+  order: number;
+}
+
+export interface AnalysisSection {
+  software: string;
+  analyses: AnalysisItem[];
+}
+
+// ── Timeline ──
+
+export interface TimelinePhase {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  description: string;
+  color: string;
+  order: number;
+}
+
+export interface TimelineData {
+  projectStartDate: string;
+  projectEndDate: string;
+  phases: TimelinePhase[];
+}
+
+// ── Data Sources ──
+
+export interface DataSourcesSection {
+  studyDesign: "monocentric" | "multicentric" | "";
+  description: string;
+}
+
+// ── Schema Mapping (simplified from linkr-v2) ──
+
+export interface PatientTableMapping {
+  table: string;
+  idColumn: string;
+  birthDateColumn: string;
+  birthYearColumn: string;
+  genderColumn: string;
+  deathDateColumn: string;
+}
+
+export interface VisitTableMapping {
+  table: string;
+  idColumn: string;
+  patientIdColumn: string;
+  startDateColumn: string;
+  endDateColumn: string;
+  careSiteColumn: string;
+}
+
+export interface EventTableMapping {
+  table: string;
+  conceptIdColumn: string;
+  valueColumn: string;
+  valueStringColumn: string;
+  dateColumn: string;
+  patientIdColumn: string;
+  visitIdColumn: string;
+}
+
+export interface ConceptDictionaryMapping {
+  key: string;
+  table: string;
+  idColumn: string;
+  nameColumn: string;
+  codeColumn: string;
+  vocabularyColumn: string;
+}
+
+export interface GenderValues {
+  male: string;
+  female: string;
+  unknown: string;
+}
+
+export type SchemaPresetId =
+  | "omop-5.4"
+  | "omop-5.3"
+  | "mimic-iv"
+  | "mimic-iii"
+  | "custom";
+
+export interface SchemaMapping {
+  presetId: SchemaPresetId;
+  presetLabel: string;
+  patientTable: PatientTableMapping;
+  visitTable: VisitTableMapping;
+  eventTables: Record<string, EventTableMapping>;
+  conceptTables: ConceptDictionaryMapping[];
+  genderValues: GenderValues;
+}
+
+// ── Schema Presets (user-saved) ──
+
+export interface SchemaPresetSaved {
+  id: string;
+  label: string;
+  mapping: SchemaMapping;
+}
+
+// ── Regulatory ──
+
+export interface RegulatorySection {
+  regulatoryProcedures: string;
+}
+
+// ── Sample Size ──
+
+export interface SampleSizeSection {
+  content: string;
+}
+
+// ── Missing Data ──
+
+export interface MissingDataSection {
+  content: string;
+}
+
+// ── References ──
+
+export type ReferenceType = "article" | "book" | "chapter" | "conference" | "thesis" | "report" | "web" | "other";
+
+export interface ReferenceItem {
+  id: string;
+  type: ReferenceType;
+  authors: string;
+  title: string;
+  journal: string;
+  year: string;
+  volume: string;
+  issue: string;
+  pages: string;
+  doi: string;
+  url: string;
+  text: string;
+  order: number;
+}
+
+// ── Custom Sections ──
+
+export interface CustomSection {
+  id: string;
+  title: string;
+  content: string;
+  order: number;
+}
+
+// ── Concept Set (OHDSI format) ──
+
+export interface ConceptSetItem {
+  concept: {
+    conceptId: string;
+    conceptName: string;
+    domainId: string;
+    vocabularyId: string;
+    conceptClassId?: string;
+    standardConcept?: string;
+    conceptCode?: string;
+  };
+  isExcluded?: boolean;
+  includeDescendants?: boolean;
+  includeMapped?: boolean;
+}
+
+export interface ConceptSetCreatorDetails {
+  firstName?: string;
+  lastName?: string;
+  affiliation?: string;
+  profession?: string;
+  orcid?: string;
+}
+
+export interface ConceptSetMetadata {
+  description?: string;
+  version?: string;
+  createdBy?: string;
+  createdDate?: string;
+  modifiedBy?: string;
+  modifiedDate?: string;
+  reviewStatus?: string;
+  tags?: string[];
+  organization?: string;
+  translations?: {
+    en?: { name: string; category: string; subcategory?: string };
+    fr?: { name: string; category: string; subcategory?: string };
+  };
+  createdByDetails?: ConceptSetCreatorDetails;
+}
+
+export interface ConceptSet {
+  id: string;
+  name: string;
+  expression: { items: ConceptSetItem[] };
+  metadata?: ConceptSetMetadata;
+  retainedUnit?: string;
+  retainedUnitLabel?: string;
+  retainedValueMin?: number;
+  retainedValueMax?: number;
+}
+
+// ── Temporal Anchors ──
+
+export type TemporalAnchorType =
+  | "admission"
+  | "discharge"
+  | "unit_admission"
+  | "unit_discharge"
+  | "variable_event"
+  | "text";
+
+export type AnchorOccurrence = "first" | "last" | "each";
+
+export interface AnchorVisitConfig {
+  occurrence: AnchorOccurrence;
+  visitConceptId?: string;
+  careSiteNames?: string[];
+}
+
+export interface AnchorVariableEventConfig {
+  conceptSetId?: string;
+  conceptSetName?: string;
+  occurrence: AnchorOccurrence;
+}
+
+export interface TemporalAnchor {
+  id: string;
+  name: string;
+  description: string;
+  type: TemporalAnchorType;
+  visitConfig?: AnchorVisitConfig;
+  variableEventConfig?: AnchorVariableEventConfig;
+  order: number;
+}
+
+// ── Statistical Unit ──
+
+export type StatisticalUnit = "patient" | "visit" | "visit_detail" | "event";
+
+// ── Citation Style ──
+
+export type CitationStyle = "vancouver" | "apa" | "harvard";
+
+// ── Main Protocol ──
+
+export interface StudyProtocol {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  generalInfo: GeneralInfo;
+  context: ContextSection;
+  objectives: ObjectivesSection;
+  criteria: CriteriaData;
+  variables: VariableDefinition[];
+  analysis: AnalysisSection;
+  timeline: TimelineData;
+  dataSources: DataSourcesSection;
+  schema: SchemaMapping;
+  conceptSets: ConceptSet[];
+  statisticalUnit: StatisticalUnit;
+  eventDescription: string;
+  regulatory: RegulatorySection;
+  sampleSize: SampleSizeSection;
+  missingData: MissingDataSection;
+  anchors: TemporalAnchor[];
+  references: ReferenceItem[];
+  citationStyle: CitationStyle;
+  customSections: CustomSection[];
+}
+
+// ── App State ──
+
+export interface StudyDesignerState {
+  projects: StudyProtocol[];
+  activeProjectId: string | null;
+  activeSectionId: SectionId;
+  sidebarCollapsed: boolean;
+  view: "dashboard" | "editor";
+  editMode: boolean;
+  customSchemaPresets: SchemaPresetSaved[];
+}
+
+// ── Actions ──
+
+export type StudyDesignerAction =
+  | { type: "SET_ACTIVE_PROJECT"; projectId: string }
+  | { type: "SET_ACTIVE_SECTION"; sectionId: SectionId }
+  | { type: "TOGGLE_SIDEBAR" }
+  | { type: "CREATE_PROJECT"; project: StudyProtocol }
+  | { type: "DELETE_PROJECT"; projectId: string }
+  | { type: "RENAME_PROJECT"; projectId: string; name: string }
+  | { type: "DUPLICATE_PROJECT"; projectId: string }
+  | { type: "UPDATE_SECTION"; projectId: string; section: keyof StudyProtocol; data: unknown }
+  | { type: "IMPORT_PROJECTS"; projects: StudyProtocol[]; replace: boolean }
+  | { type: "SET_VIEW"; view: "dashboard" | "editor" }
+  | { type: "TOGGLE_EDIT_MODE" }
+  | { type: "RESET_ALL" }
+  | { type: "LOAD_STATE"; state: StudyDesignerState }
+  | { type: "ADD_SCHEMA_PRESET"; preset: SchemaPresetSaved }
+  | { type: "UPDATE_SCHEMA_PRESET"; id: string; label: string }
+  | { type: "DELETE_SCHEMA_PRESET"; id: string };

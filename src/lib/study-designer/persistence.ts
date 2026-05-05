@@ -1,0 +1,90 @@
+import type { StudyDesignerState, StudyProtocol } from "./types";
+import { createInitialState } from "./defaults";
+
+const STORAGE_KEY = "linkr-study-designer";
+const CURRENT_VERSION = 2;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function migrateProject(p: any): void {
+  // v1 → v2: rename "ethics" key to "regulatory"
+  if (p.ethics !== undefined && p.regulatory === undefined) {
+    p.regulatory = p.ethics;
+    delete p.ethics;
+  }
+}
+
+export function loadState(): StudyDesignerState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createInitialState();
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.projects)) return createInitialState();
+
+    if (!parsed.view) parsed.view = "dashboard";
+    if (parsed.editMode === undefined) parsed.editMode = false;
+
+    // Run migrations on each project
+    parsed.projects.forEach(migrateProject);
+
+    return parsed as StudyDesignerState;
+  } catch {
+    return createInitialState();
+  }
+}
+
+export function saveState(state: StudyDesignerState): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, version: CURRENT_VERSION }));
+  } catch (e) {
+    console.warn("Failed to save study designer state:", e);
+  }
+}
+
+export function clearState(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function exportProjectsJson(projects: StudyProtocol[]): string {
+  return JSON.stringify({ version: CURRENT_VERSION, projects }, null, 2);
+}
+
+export function importProjectsJson(json: string): StudyProtocol[] {
+  const parsed = JSON.parse(json);
+  let projects: StudyProtocol[];
+  if (parsed && Array.isArray(parsed.projects)) {
+    projects = parsed.projects as StudyProtocol[];
+  } else if (Array.isArray(parsed)) {
+    projects = parsed as StudyProtocol[];
+  } else {
+    throw new Error("Invalid import format");
+  }
+  projects.forEach(migrateProject);
+  return projects;
+}
+
+export function exportSingleProjectJson(project: StudyProtocol): string {
+  return JSON.stringify({ version: CURRENT_VERSION, projects: [project] }, null, 2);
+}
+
+export function downloadFile(content: string, filename: string, mimeType: string): void {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}

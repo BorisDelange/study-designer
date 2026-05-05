@@ -1,0 +1,18 @@
+import { StudyDesignerProvider } from "./context/StudyDesignerContext";
+import AppContent from "./AppContent";
+
+interface StudyDesignerAppProps {
+  labels: Record<string, string>;
+  locale: string;
+}
+
+export default function StudyDesignerApp({
+  labels,
+  locale,
+}: StudyDesignerAppProps) {
+  return (
+    <StudyDesignerProvider labels={labels}>
+      <AppContent locale={locale} />
+    </StudyDesignerProvider>
+  );
+}

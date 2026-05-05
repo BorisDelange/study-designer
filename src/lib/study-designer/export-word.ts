@@ -1,0 +1,572 @@
+import type { StudyProtocol, CriteriaGroupNode, CriterionNode, CriteriaTreeNode, ReferenceItem } from "./types";
+import {
+  Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType,
+  Table, TableRow, TableCell, WidthType, BorderStyle, TableOfContents,
+  ShadingType, PageBreak,
+} from "docx";
+
+// ── Styling constants ──
+
+const FONT = "Calibri";
+const FONT_SIZE = 22; // half-points → 11pt
+const HEADING_COLOR = "2563EB"; // blue-600
+const TABLE_HEADER_BG = "EDE9FE"; // violet-100
+const TABLE_BORDER = { style: BorderStyle.SINGLE, size: 1, color: "D4D4D8" };
+const TABLE_BORDERS = { top: TABLE_BORDER, bottom: TABLE_BORDER, left: TABLE_BORDER, right: TABLE_BORDER };
+
+function toSqlId(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "");
+}
+
+function formatReferenceCitation(ref: ReferenceItem): string {
+  if (ref.authors || ref.title) {
+    const parts: string[] = [];
+    if (ref.authors) parts.push(ref.authors);
+    if (ref.title) parts.push(ref.title);
+    if (ref.journal) parts.push(ref.journal);
+    const volIssue = [ref.volume, ref.issue ? `(${ref.issue})` : ""].filter(Boolean).join("");
+    if (volIssue) parts.push(volIssue);
+    if (ref.pages) parts.push(ref.pages);
+    if (ref.year) parts.push(`(${ref.year})`);
+    if (ref.doi) parts.push(`doi:${ref.doi}`);
+    if (ref.url) parts.push(ref.url);
+    return parts.join(". ").replace(/\.\./g, ".");
+  }
+  return ref.text || "";
+}
+
+// ── Helpers ──
+
+function heading1(text: string): Paragraph {
+  return new Paragraph({
+    children: [new TextRun({ text, font: FONT, size: 32, bold: true, color: HEADING_COLOR })],
+    heading: HeadingLevel.HEADING_1,
+    spacing: { before: 360, after: 120 },
+  });
+}
+
+function heading2(text: string): Paragraph {
+  return new Paragraph({
+    children: [new TextRun({ text, font: FONT, size: 26, bold: true, color: "1E1B4B" })],
+    heading: HeadingLevel.HEADING_2,
+    spacing: { before: 240, after: 80 },
+  });
+}
+
+function heading3(text: string): Paragraph {
+  return new Paragraph({
+    children: [new TextRun({ text, font: FONT, size: 24, bold: true, color: "374151" })],
+    heading: HeadingLevel.HEADING_3,
+    spacing: { before: 200, after: 60 },
+  });
+}
+
+function textParagraph(text: string, opts?: { bold?: boolean; italic?: boolean; indent?: number }): Paragraph {
+  return new Paragraph({
+    children: [new TextRun({ text, font: FONT, size: FONT_SIZE, bold: opts?.bold, italics: opts?.italic })],
+    indent: opts?.indent ? { left: opts.indent } : undefined,
+    spacing: { after: 80 },
+  });
+}
+
+function bulletItem(text: string, level = 0): Paragraph {
+  return new Paragraph({
+    children: parseMarkdownRuns(text),
+    bullet: { level },
+    spacing: { after: 40 },
+  });
+}
+
+function fieldValueParagraph(label: string, value: string): Paragraph {
+  return new Paragraph({
+    children: [
+      new TextRun({ text: `${label}: `, font: FONT, size: FONT_SIZE, bold: true }),
+      new TextRun({ text: value, font: FONT, size: FONT_SIZE }),
+    ],
+    spacing: { after: 60 },
+  });
+}
+
+function emptyParagraph(): Paragraph {
+  return new Paragraph({ text: "", spacing: { after: 80 } });
+}
+
+/** Parse inline markdown (bold, italic, bold-italic, inline code) into TextRun[] */
+function parseMarkdownRuns(text: string): TextRun[] {
+  const runs: TextRun[] = [];
+  // Match: ***bold-italic***, **bold**, *italic*, `code`
+  const regex = /(\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|\*(.+?)\*|`([^`]+)`)/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = regex.exec(text)) !== null) {
+    // Text before this match
+    if (match.index > lastIndex) {
+      runs.push(new TextRun({ text: text.slice(lastIndex, match.index), font: FONT, size: FONT_SIZE }));
+    }
+
+    if (match[2]) {
+      // ***bold-italic***
+      runs.push(new TextRun({ text: match[2], font: FONT, size: FONT_SIZE, bold: true, italics: true }));
+    } else if (match[3]) {
+      // **bold**
+      runs.push(new TextRun({ text: match[3], font: FONT, size: FONT_SIZE, bold: true }));
+    } else if (match[4]) {
+      // *italic*
+      runs.push(new TextRun({ text: match[4], font: FONT, size: FONT_SIZE, italics: true }));
+    } else if (match[5]) {
+      // `code`
+      runs.push(new TextRun({ text: match[5], font: "Consolas", size: FONT_SIZE }));
+    }
+
+    lastIndex = match.index + match[0].length;
+  }
+
+  // Remaining text after last match
+  if (lastIndex < text.length) {
+    runs.push(new TextRun({ text: text.slice(lastIndex), font: FONT, size: FONT_SIZE }));
+  }
+
+  // If no matches at all, return the whole text as a single run
+  if (runs.length === 0) {
+    runs.push(new TextRun({ text, font: FONT, size: FONT_SIZE }));
+  }
+
+  return runs;
+}
+
+function addTextContent(content: string, children: (Paragraph | Table | TableOfContents)[]) {
+  content.split("\n").forEach((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      children.push(emptyParagraph());
+    } else if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+      // Markdown bullet list items
+      children.push(new Paragraph({
+        children: parseMarkdownRuns(trimmed.slice(2)),
+        bullet: { level: 0 },
+        spacing: { after: 40 },
+      }));
+    } else if (/^#{1,3}\s/.test(trimmed)) {
+      // Markdown headings (### → heading3, ## → heading2)
+      const hashes = trimmed.match(/^(#{1,3})\s/)![1];
+      const hText = trimmed.slice(hashes.length + 1);
+      if (hashes.length === 1) children.push(heading2(hText));
+      else children.push(heading3(hText));
+    } else {
+      children.push(new Paragraph({
+        children: parseMarkdownRuns(trimmed),
+        spacing: { after: 80 },
+      }));
+    }
+  });
+}
+
+// ── Table helpers ──
+
+function headerCell(text: string, width?: number): TableCell {
+  return new TableCell({
+    children: [new Paragraph({
+      children: [new TextRun({ text, font: FONT, size: 20, bold: true, color: "1E1B4B" })],
+      spacing: { before: 40, after: 40 },
+    })],
+    shading: { type: ShadingType.SOLID, color: TABLE_HEADER_BG },
+    width: width ? { size: width, type: WidthType.DXA } : undefined,
+    borders: TABLE_BORDERS,
+  });
+}
+
+function dataCell(text: string, width?: number): TableCell {
+  return new TableCell({
+    children: [new Paragraph({
+      children: [new TextRun({ text, font: FONT, size: 20 })],
+      spacing: { before: 30, after: 30 },
+    })],
+    width: width ? { size: width, type: WidthType.DXA } : undefined,
+    borders: TABLE_BORDERS,
+  });
+}
+
+export async function exportToWord(
+  protocol: StudyProtocol,
+  t: (key: string) => string,
+): Promise<Blob> {
+  const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, customSections, anchors, conceptSets } = protocol;
+
+  const children: (Paragraph | Table | TableOfContents)[] = [];
+  const anchorName = (id: string) => anchors.find((a) => a.id === id)?.name || id;
+
+  // ── Title page ──
+  const heading = gi.acronym ? `${gi.acronym} — ${gi.title}` : gi.title;
+  children.push(
+    new Paragraph({
+      children: [new TextRun({ text: heading || t("sd.export.untitled"), font: FONT, size: 52, bold: true, color: HEADING_COLOR })],
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 2400, after: 200 },
+    }),
+  );
+
+  // Metadata on title page
+  const metaItems: [string, string][] = [];
+  if (gi.studyType) {
+    const typeLabel = gi.studyType === "other" && gi.studyTypeOther ? gi.studyTypeOther : t(`sd.studyType.${gi.studyType}`);
+    metaItems.push([t("sd.general.studyType"), typeLabel]);
+  }
+  if (gi.version) metaItems.push([t("sd.general.version"), gi.version]);
+  if (gi.status) metaItems.push([t("sd.general.status"), t(`sd.status.${gi.status}`)]);
+
+  metaItems.forEach(([label, value]) => {
+    children.push(new Paragraph({
+      children: [
+        new TextRun({ text: `${label}: `, font: FONT, size: FONT_SIZE, bold: true, color: "6B7280" }),
+        new TextRun({ text: value, font: FONT, size: FONT_SIZE, color: "374151" }),
+      ],
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 40 },
+    }));
+  });
+
+  children.push(emptyParagraph());
+
+  // Authors on title page
+  if (gi.authors.length > 0) {
+    const authorNames = gi.authors.map((a) => `${a.firstName} ${a.lastName}`.trim()).join(", ");
+    children.push(new Paragraph({
+      children: [new TextRun({ text: authorNames, font: FONT, size: FONT_SIZE, italics: true, color: "6B7280" })],
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 200 },
+    }));
+  }
+
+  // ── Page break + TOC ──
+  children.push(new Paragraph({ children: [new PageBreak()] }));
+  children.push(new TableOfContents(t("sd.export.toc"), {
+    hyperlink: true,
+    headingStyleRange: "1-2",
+  }));
+  children.push(new Paragraph({ children: [new PageBreak()] }));
+
+  // ── General Information ──
+  children.push(heading1(t("sd.nav.generalInfo")));
+
+  // Authors table
+  if (gi.authors.length > 0) {
+    children.push(heading2(t("sd.general.authors")));
+    const authorRows = gi.authors.map((a) => {
+      const profLabel = a.profession ? t(`sd.profession.${a.profession}`) : "";
+      return new TableRow({
+        children: [
+          dataCell(`${a.firstName} ${a.lastName}`.trim()),
+          dataCell(a.role),
+          dataCell(profLabel),
+          dataCell(a.institution),
+          dataCell(a.email),
+          dataCell(a.orcid),
+        ],
+      });
+    });
+    children.push(new Table({
+      rows: [
+        new TableRow({
+          children: [
+            headerCell(t("sd.generalInfo.authorName")),
+            headerCell(t("sd.generalInfo.authorRole")),
+            headerCell(t("sd.generalInfo.authorProfession")),
+            headerCell(t("sd.generalInfo.authorInstitution")),
+            headerCell(t("sd.generalInfo.authorEmail")),
+            headerCell("ORCID"),
+          ],
+        }),
+        ...authorRows,
+      ],
+      width: { size: 100, type: WidthType.PERCENTAGE },
+    }));
+    children.push(emptyParagraph());
+  }
+
+  // Additional general info fields not on title page
+  if (gi.studyObjective) {
+    const objLabel = gi.studyObjective === "other" && gi.studyObjectiveOther ? gi.studyObjectiveOther : t(`sd.studyObjective.${gi.studyObjective}`);
+    children.push(fieldValueParagraph(t("sd.generalInfo.studyObjective"), objLabel));
+  }
+  if (gi.startDate || gi.endDate) {
+    children.push(fieldValueParagraph(t("sd.general.period"), `${gi.startDate || "?"} — ${gi.endDate || "?"}`));
+  }
+  children.push(emptyParagraph());
+
+  // ── Context ──
+  if (context.content) {
+    children.push(heading1(t("sd.nav.context")));
+    addTextContent(context.content, children);
+  }
+
+  // ── Objectives ──
+  if (objectives.primaryObjective || objectives.secondaryObjectives.length > 0) {
+    children.push(heading1(t("sd.nav.objectives")));
+    if (objectives.primaryObjective) {
+      children.push(heading2(t("sd.objectives.primaryObjective")));
+      addTextContent(objectives.primaryObjective, children);
+    }
+    if (objectives.primaryEndpoint) {
+      children.push(heading2(t("sd.objectives.primaryEndpoint")));
+      addTextContent(objectives.primaryEndpoint, children);
+    }
+    if (objectives.secondaryObjectives.length > 0) {
+      children.push(heading2(t("sd.objectives.secondaryObjectives")));
+      objectives.secondaryObjectives.forEach((o) => children.push(bulletItem(o)));
+      children.push(emptyParagraph());
+    }
+    if (objectives.secondaryEndpoints.length > 0) {
+      children.push(heading2(t("sd.objectives.secondaryEndpoints")));
+      objectives.secondaryEndpoints.forEach((e) => children.push(bulletItem(e)));
+      children.push(emptyParagraph());
+    }
+  }
+
+  // ── Data Sources ──
+  if (dataSources.description || dataSources.studyDesign) {
+    children.push(heading1(t("sd.nav.dataSources")));
+    if (dataSources.studyDesign) {
+      children.push(fieldValueParagraph(t("sd.dataSources.studyDesign"), t(`sd.dataSources.${dataSources.studyDesign}`)));
+    }
+    if (dataSources.description) {
+      children.push(emptyParagraph());
+      addTextContent(dataSources.description, children);
+    }
+  }
+
+  // ── Concept Sets ──
+  if (conceptSets.length > 0) {
+    children.push(heading1(t("sd.nav.conceptSets")));
+    conceptSets.forEach((cs) => {
+      children.push(heading3(cs.name));
+      if (cs.metadata?.description) {
+        addTextContent(cs.metadata.description, children);
+      }
+      const concepts = cs.expression.items.map((item) =>
+        `${item.concept.conceptName} (${item.concept.vocabularyId}: ${item.concept.conceptCode})`
+      );
+      concepts.forEach((c) => children.push(bulletItem(c)));
+      children.push(emptyParagraph());
+    });
+  }
+
+  // ── Criteria ──
+  if (criteria.children.length > 0) {
+    children.push(heading1(t("sd.nav.criteria")));
+    renderCriteriaNode(criteria, children, t, 0);
+    children.push(emptyParagraph());
+  }
+
+  // ── Sample Size ──
+  if (sampleSize.content) {
+    children.push(heading1(t("sd.nav.sampleSize")));
+    addTextContent(sampleSize.content, children);
+  }
+
+  // ── Variables (table) ──
+  if (variables.length > 0) {
+    children.push(heading1(t("sd.nav.variables")));
+    const sorted = [...variables].sort((a, b) => a.order - b.order);
+    const varRows = sorted.map((v) => {
+      const twText = (v.timeWindowStart != null || v.timeWindowEnd != null)
+        ? `${v.timeWindowStart ?? "∞"} → ${v.timeWindowEnd ?? "∞"} ${t(`sd.timeUnit.${v.timeWindowUnit}`)}`
+        : "";
+      return new TableRow({
+        children: [
+          dataCell(v.sqlId || toSqlId(v.name)),
+          dataCell(v.name),
+          dataCell(v.dataType ? t(`sd.dataType.${v.dataType}`) : ""),
+          dataCell(v.unit),
+          dataCell(v.temporalAnchor ? anchorName(v.temporalAnchor) : ""),
+          dataCell(twText),
+          dataCell(v.aggregateFunction ? t(`sd.agg.${v.aggregateFunction}`) : ""),
+        ],
+      });
+    });
+    children.push(new Table({
+      rows: [
+        new TableRow({
+          children: [
+            headerCell(t("sd.variables.identifier")),
+            headerCell(t("sd.variables.name")),
+            headerCell(t("sd.variables.dataType")),
+            headerCell(t("sd.variables.unit")),
+            headerCell(t("sd.variables.temporalAnchor")),
+            headerCell(t("sd.variables.timeWindow")),
+            headerCell(t("sd.variables.aggregateFunction")),
+          ],
+        }),
+        ...varRows,
+      ],
+      width: { size: 100, type: WidthType.PERCENTAGE },
+    }));
+    children.push(emptyParagraph());
+  }
+
+  // ── Missing Data ──
+  if (missingData.content) {
+    children.push(heading1(t("sd.nav.missingData")));
+    addTextContent(missingData.content, children);
+  }
+
+  // ── Analysis ──
+  if (analysis.analyses.length > 0 || analysis.software) {
+    children.push(heading1(t("sd.nav.analysis")));
+    if (analysis.analyses.length > 0) {
+      const sorted = [...analysis.analyses].sort((a, b) => a.order - b.order);
+      sorted.forEach((item) => {
+        children.push(heading2(item.name));
+        children.push(fieldValueParagraph(t("sd.analysis.analysisType"), t(`sd.analysis.type.${item.type}`)));
+        if (item.endpointType) {
+          children.push(fieldValueParagraph(t("sd.analysis.endpointType"), t(`sd.analysis.endpointType.${item.endpointType}`)));
+        }
+        if (item.description) {
+          addTextContent(item.description, children);
+        }
+        // Variable references
+        if (item.outcomeVariableId) {
+          const v = variables.find((vr) => vr.id === item.outcomeVariableId);
+          if (v) children.push(fieldValueParagraph(t("sd.analysis.outcome"), v.name));
+        }
+        if (item.covariateVariableIds.length > 0) {
+          const names = item.covariateVariableIds.map((id) => variables.find((vr) => vr.id === id)?.name).filter(Boolean);
+          if (names.length > 0) children.push(fieldValueParagraph(t("sd.analysis.covariates"), names.join(", ")));
+        }
+        children.push(emptyParagraph());
+      });
+    }
+    if (analysis.software) {
+      children.push(heading2(t("sd.analysis.software")));
+      addTextContent(analysis.software, children);
+    }
+  }
+
+  // ── Timeline ──
+  if (timeline.phases.length > 0) {
+    children.push(heading1(t("sd.nav.timeline")));
+    const sorted = [...timeline.phases].sort((a, b) => a.order - b.order);
+    const phaseRows = sorted.map((p) =>
+      new TableRow({
+        children: [
+          dataCell(p.name),
+          dataCell(p.startDate),
+          dataCell(p.endDate),
+          dataCell(p.description),
+        ],
+      }),
+    );
+    children.push(new Table({
+      rows: [
+        new TableRow({
+          children: [
+            headerCell(t("sd.timeline.phaseName")),
+            headerCell(t("sd.general.startDate")),
+            headerCell(t("sd.general.endDate")),
+            headerCell(t("sd.variables.description")),
+          ],
+        }),
+        ...phaseRows,
+      ],
+      width: { size: 100, type: WidthType.PERCENTAGE },
+    }));
+    children.push(emptyParagraph());
+  }
+
+  // ── Regulatory ──
+  if (regulatory.regulatoryProcedures) {
+    children.push(heading1(t("sd.nav.regulatory")));
+    addTextContent(regulatory.regulatoryProcedures, children);
+  }
+
+  // ── References ──
+  if (references.length > 0) {
+    children.push(heading1(t("sd.nav.references")));
+    references.forEach((r, i) => {
+      const citation = formatReferenceCitation(r);
+      children.push(textParagraph(`${i + 1}. ${citation}`));
+    });
+    children.push(emptyParagraph());
+  }
+
+  // ── Custom Sections ──
+  customSections.forEach((s) => {
+    if (s.title || s.content) {
+      children.push(heading1(s.title || t("sd.customSections.sectionTitle")));
+      if (s.content) addTextContent(s.content, children);
+    }
+  });
+
+  const doc = new Document({
+    creator: "Linkr Study Designer",
+    description: heading || "",
+    styles: {
+      default: {
+        document: {
+          run: { font: FONT, size: FONT_SIZE },
+        },
+      },
+    },
+    features: {
+      updateFields: true,
+    },
+    sections: [{
+      properties: {},
+      children: children as any[],
+    }],
+  });
+
+  return Packer.toBlob(doc);
+}
+
+// ── Criteria tree rendering ──
+
+function renderCriteriaNode(
+  node: CriteriaTreeNode,
+  children: (Paragraph | Table | TableOfContents)[],
+  t: (key: string) => string,
+  depth: number,
+) {
+  const indent = depth * 720;
+
+  if (node.kind === "group") {
+    const group = node as CriteriaGroupNode;
+    if (group.children.length === 0) return;
+
+    const label = group.label ? ` (${group.label})` : "";
+    const prefix = group.exclude ? "NOT " : "";
+    children.push(
+      new Paragraph({
+        children: [
+          new TextRun({ text: `${prefix}${group.operator}${label}`, bold: true, font: FONT, size: FONT_SIZE }),
+        ],
+        indent: { left: indent },
+        bullet: depth > 0 ? { level: Math.min(depth - 1, 3) } : undefined,
+        spacing: { after: 40 },
+      }),
+    );
+    group.children.forEach((child) =>
+      renderCriteriaNode(child, children, t, depth + 1),
+    );
+  } else {
+    const c = node as CriterionNode;
+    const prefix = c.exclude ? "NOT: " : "";
+    const disabled = !c.enabled ? " (disabled)" : "";
+    const typeLabel = t(`sd.criteria.type.${c.type}`);
+    children.push(
+      new Paragraph({
+        children: [
+          new TextRun({ text: `${prefix}${typeLabel}${disabled}`, font: FONT, size: FONT_SIZE }),
+        ],
+        indent: { left: indent },
+        bullet: { level: Math.min(depth - 1, 3) },
+        spacing: { after: 40 },
+      }),
+    );
+  }
+}
