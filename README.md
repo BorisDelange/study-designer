@@ -50,14 +50,9 @@ Node 20+ is required.
 
 The site is deployed as a static bundle on GitLab Pages via `.gitlab-ci.yml`. Update `astro.config.mjs` (`site` field) with the final deployment URL when known.
 
-## Repositories
-
-- Main repository: <https://framagit.org/interhop/linkr/study-designer>
-- GitHub mirror: <https://github.com/BorisDelange/study-designer>
-
 ## Author
 
-Created by [Boris Delange](https://linkr.interhop.org/people/boris-delange/), Assistant Professor in medical informatics at Rennes University Hospital and the University of Rennes.
+Created by [Boris Delange](https://linkr.interhop.org/people/boris-delange/), Hospital-University Assistant Physician in medical informatics at Rennes University Hospital and the University of Rennes.
 
 ## License
 
