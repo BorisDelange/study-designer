@@ -3,7 +3,7 @@
   "type": "module",
   "version": "1.0.0",
   "description": "Linkr Study Designer — a free, open-source tool to design clinical research protocols.",
-  "license": "CECILL-B",
+  "license": "CECILL-2.1",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",

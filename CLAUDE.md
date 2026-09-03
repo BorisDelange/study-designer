@@ -9,7 +9,7 @@ Study Designer is a free, open-source web tool to design clinical research proto
 It was extracted from the [Linkr website](https://linkr.interhop.org) (its source repo `linkr-website` lives in the same parent directory) to live as an independent project deployed on its own GitLab Pages instance.
 
 **Maintainer**: InterHop.org (French non-profit association)
-**License**: CeCILL-B (permissive French license, BSD-equivalent)
+**License**: CeCILL v2.1 (French copyleft license, GPL-compatible)
 **Languages**: French (default) and English
 
 ## Tech Stack
@@ -188,15 +188,14 @@ Node 20+ is required.
 
 ## License
 
-Distributed under the [CeCILL-B](https://cecill.info/licences/Licence_CeCILL-B_V1-en.txt) free software license — a permissive French license that:
+Distributed under the [CeCILL v2.1](https://cecill.info/licences/Licence_CeCILL_V2.1-en.txt) free software license — a French copyleft license that:
 
 - allows commercial and non-commercial use, modification, and redistribution
 - requires preservation of authorship attribution
-- has no copyleft propagation: derivative works embedding this code can be released under any license
+- propagates copyleft: derivative works must be redistributed under CeCILL v2.1 (or a later version), with their source code made available
+- is explicitly compatible with the GNU GPL: CeCILL-licensed code can be combined into a GPL project, and the result distributed under the GPL
 
-When adding new dependencies, prefer **MIT / Apache-2.0 / BSD / ISC**. Avoid GPL/AGPL — they would force the project (or downstream consumers) into copyleft, which conflicts with CeCILL-B's permissive intent.
-
-`jszip` and `pizzip` are dual-licensed (MIT OR GPL) — we use them under their MIT terms.
+When adding new dependencies, permissive licenses (**MIT / Apache-2.0 / BSD / ISC**) remain the safest default since they can be combined with anything. GPL/LGPL dependencies are compatible with the project's copyleft, but AGPL is not — its network clause imposes obligations CeCILL does not carry.
 
 ## Special Considerations
 

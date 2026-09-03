@@ -56,7 +56,7 @@ Created by [Boris Delange](https://linkr.interhop.org/people/boris-delange/), Ho
 
 ## License
 
-This software is distributed under the [CeCILL-B](https://cecill.info/licences/Licence_CeCILL-B_V1-en.txt) free software license — a permissive French license, similar in spirit to BSD, compatible with international standards.
+This software is distributed under the [CeCILL](https://cecill.info/licences/Licence_CeCILL_V2.1-en.txt) v2.1 free software license — a French copyleft license, compatible with the GNU GPL.
 The full license text is available in the [`LICENSE`](./LICENSE) file.
 
 Contributions, feedback and bug reports are welcome.
