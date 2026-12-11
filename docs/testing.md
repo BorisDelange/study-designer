@@ -42,11 +42,13 @@ The first run on a machine needs `npx playwright install chromium`.
 Covered today (`e2e/app.spec.ts`): the dashboard and its example study, the footer's version and
 source link, the editor filling the window with the sidebar down to the footer (Linkr's 32 px rows under *Menu*, or the protocol's acronym inside one, with the Simple / Advanced switch halfway), the open protocol's header chip menu (edit, backup, duplicate, delete back to the dashboard), a new protocol
 kept across a reload, the English site, a file of the previous Study Designer imported from the
-dashboard (the synthetic fixture above). `e2e/data-models.spec.ts`: the Data models page (a built-in
-model shown read-only, a new model, renamed, exported for Linkr and imported back as a copy,
-installed from a mocked catalog, deleted after asking, kept after a reload), a protocol picking
-it (the summary, the downloaded SQL reading its tables) and taking a later change of it
-(*Update*), the English page. `e2e/templates.spec.ts`: Word templates created,
+dashboard (the synthetic fixture above). `e2e/data-models.spec.ts`: the Data models page (empty at first, pointing
+to the catalog; a new model from the default OMOP mapping, renamed, exported for Linkr and
+imported back as a copy, installed from a mocked catalog, deleted after asking, kept after a
+reload), a new protocol on the default OMOP CDM v5.4, then picking a model (the summary, the
+downloaded SQL reading its tables) and taking a later change of it (*Update*), a protocol saved
+on a removed built-in model (OMOP CDM v5.3) keeping its mapping and saving it to the user's
+models, the English page. `e2e/templates.spec.ts`: Word templates created,
 imported several at once, edited, exported as one file and restored (conflicts included), and the
 export page (cards of one height, the Linkr format badge at the right) filling a stored template (the dialog sends to the templates page when there is none) and
 the placeholder list copied from the templates page. `e2e/vocabularies.spec.ts`: the Vocabularies page's
@@ -65,7 +67,9 @@ cut into figures, the window notation, the data collection columns.
 Unit tests of the data models (`data-model-library.test.ts`): storage and the move out of an
 older app state (also in `persistence.test.ts`, including a browser that refuses to store),
 create, duplicate, rename, an edited mapping replacing a Linkr one on export, search, comparing
-mappings, and which model a protocol uses (built-in, saved, changed since, its own, missing).
+mappings, and which model a protocol uses (the untouched default, saved, changed since, its own,
+missing, including the built-in models Study Designer no longer ships). Those older mappings
+come from `testing/legacy-mappings.ts` (MIMIC-IV, as protocols saved it).
 
 Unit tests of the archive (`archive.test.ts`, `archive-import.test.ts`): the round trip of every
 kind, each element readable by its own page's parser, the manifest checks (other format, malformed

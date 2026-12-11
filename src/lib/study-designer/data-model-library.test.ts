@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { builtInDataModel, getPresetMapping } from "@/components/study-designer/schema/SchemaPresets";
 import { createDefaultSchema } from "./defaults";
 import {
   DATA_MODEL_LIBRARY_CHANGED_EVENT,
@@ -7,6 +6,7 @@ import {
   adoptLegacyDataModels,
   adoptStoredLegacyDataModels,
   duplicateDataModel,
+  isDefaultMapping,
   loadDataModelLibrary,
   mappingSummary,
   matchesDataModelSearch,
@@ -22,6 +22,7 @@ import {
 } from "./data-model-library";
 import { linkrPresetFiles, parseLinkrPresetFiles } from "./linkr-preset-io";
 import { mappingOfPreset } from "./schema-presets";
+import { legacyMimicIv } from "./testing/legacy-mappings";
 
 const APP_STATE_KEY = "linkr-study-designer";
 
@@ -37,7 +38,7 @@ function memoryStorage(): Storage {
   };
 }
 
-const omop = () => getPresetMapping("omop-5.4");
+const omop = () => createDefaultSchema();
 
 describe("storage", () => {
   let events: number;
@@ -102,13 +103,12 @@ describe("editing", () => {
     expect(m.entityId).toBe("entrepot");
   });
 
-  it("duplicates a built-in model as a model of its own", () => {
-    const base = builtInDataModel("omop-5.4")!;
-    const copy = duplicateDataModel(base, [], "copie");
-    expect(copy.label).toBe("OMOP CDM v5.4 (copie)");
-    expect(copy.mapping.presetId).toBe(copy.id);
-    expect(copy.parentLineageId).toBeNull();
-    expect(sameMapping(copy.mapping, base.mapping)).toBe(true);
+  it("starts a model from the default mapping, as a model of its own", () => {
+    const m = newDataModel("Mon OMOP", createDefaultSchema(), []);
+    expect(m.mapping.presetId).toBe(m.id);
+    expect(m.parentLineageId).toBeNull();
+    expect(sameMapping(m.mapping, createDefaultSchema())).toBe(true);
+    expect(isDefaultMapping(m.mapping)).toBe(false);
   });
 
   it("duplicates a saved model, recording its lineage", () => {
@@ -154,7 +154,7 @@ describe("editing", () => {
   });
 
   it("searches names, descriptions and tables, accents aside", () => {
-    const m = newDataModel("Entrepôt du CHU", getPresetMapping("mimic-iv"), [], "Réanimation");
+    const m = newDataModel("Entrepôt du CHU", legacyMimicIv(), [], "Réanimation");
     expect(matchesDataModelSearch(m, "entrepot chu")).toBe(true);
     expect(matchesDataModelSearch(m, "reanimation")).toBe(true);
     expect(matchesDataModelSearch(m, "labevents")).toBe(true);
@@ -173,34 +173,44 @@ describe("sameMapping", () => {
     expect(sameMapping(a, { ...a, patientTable: { ...a.patientTable, table: "patients" } })).toBe(false);
   });
 
-  it("finds a new protocol on the built-in OMOP 5.4 model, unchanged", () => {
-    expect(sameMapping(createDefaultSchema(), omop())).toBe(true);
+  it("tells the untouched default mapping apart", () => {
+    expect(isDefaultMapping(createDefaultSchema())).toBe(true);
+    expect(isDefaultMapping({ ...createDefaultSchema(), presetLabel: "Renamed" })).toBe(true);
+    expect(isDefaultMapping({ ...createDefaultSchema(), presetId: "omop-5.3" })).toBe(false);
+    expect(isDefaultMapping({ ...createDefaultSchema(), patientTable: { ...createDefaultSchema().patientTable, table: "patients" } })).toBe(false);
   });
 });
 
 describe("protocolDataModel", () => {
   const saved = newDataModel("Entrepôt", omop(), []);
 
-  it("recognizes a built-in model, and tells when the protocol's copy differs", () => {
-    expect(protocolDataModel(createDefaultSchema(), [], builtInDataModel)).toMatchObject({ kind: "built-in", outdated: false, model: { id: "omop-5.4" } });
-    const edited = { ...createDefaultSchema(), visitTable: { ...createDefaultSchema().visitTable, table: "visits" } };
-    expect(protocolDataModel(edited, [], builtInDataModel)).toMatchObject({ kind: "built-in", outdated: true });
+  it("reads a new protocol's untouched mapping as the default", () => {
+    expect(protocolDataModel(createDefaultSchema(), [])).toEqual({ kind: "default" });
+    expect(protocolDataModel(createDefaultSchema(), [saved])).toEqual({ kind: "default" });
   });
 
   it("recognizes a model of the library, renamed or changed since", () => {
     const copy = mappingOfPreset(saved);
-    expect(protocolDataModel(copy, [saved], builtInDataModel)).toMatchObject({ kind: "library", outdated: false });
+    expect(protocolDataModel(copy, [saved])).toMatchObject({ kind: "library", outdated: false });
     const renamed = renameDataModel(saved, "Renamed", "");
-    expect(protocolDataModel(copy, [renamed], builtInDataModel)).toMatchObject({ kind: "library", outdated: false, model: { label: "Renamed" } });
+    expect(protocolDataModel(copy, [renamed])).toMatchObject({ kind: "library", outdated: false, model: { label: "Renamed" } });
     const changed = withMapping(saved, { ...saved.mapping, eventTables: {} });
-    const status = protocolDataModel(copy, [changed], builtInDataModel);
+    const status = protocolDataModel(copy, [changed]);
     expect(status).toMatchObject({ kind: "library", outdated: true });
     expect(status.kind === "library" && status.model.mapping.eventTables).toEqual({});
   });
 
   it("tells a mapping of the protocol's own from a model this browser does not hold", () => {
-    expect(protocolDataModel({ ...omop(), presetId: "custom" }, [saved], builtInDataModel)).toEqual({ kind: "custom" });
-    expect(protocolDataModel(mappingOfPreset(saved), [], builtInDataModel)).toEqual({ kind: "missing" });
+    expect(protocolDataModel({ ...omop(), presetId: "custom" }, [saved])).toEqual({ kind: "custom" });
+    expect(protocolDataModel(mappingOfPreset(saved), [])).toEqual({ kind: "missing" });
+  });
+
+  it("reads a model Study Designer once shipped as one this browser does not hold", () => {
+    const edited = { ...createDefaultSchema(), visitTable: { ...createDefaultSchema().visitTable, table: "visits" } };
+    expect(protocolDataModel(edited, [saved])).toEqual({ kind: "missing" });
+    expect(protocolDataModel({ ...createDefaultSchema(), presetId: "omop-5.3", presetLabel: "OMOP CDM v5.3" }, [])).toEqual({ kind: "missing" });
+    expect(protocolDataModel(legacyMimicIv(), [saved])).toEqual({ kind: "missing" });
+    expect(protocolDataModel({ ...legacyMimicIv(), presetId: "mimic-iii", presetLabel: "MIMIC-III" }, [])).toEqual({ kind: "missing" });
   });
 });
 

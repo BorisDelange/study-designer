@@ -1,6 +1,7 @@
 import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
-import { getPresetMapping } from "@/components/study-designer/schema/SchemaPresets";
+import { createDefaultSchema } from "./defaults";
+import { legacyMimicIv } from "./testing/legacy-mappings";
 import { canonicalSchemaMapping } from "./linkr-format";
 import {
   PresetImportError,
@@ -49,7 +50,7 @@ const errors = (files: Record<string, string>) => validateSchemaPresetTree(files
 
 describe("linkrPresetFiles", () => {
   it("writes a schema made here in Linkr 2.4.7's preset layout", () => {
-    const preset = createSchemaPreset("Mon OMOP", getPresetMapping("omop-5.4"), [], "Entrepôt local");
+    const preset = createSchemaPreset("Mon OMOP", createDefaultSchema(), [], "Entrepôt local");
     const files = linkrPresetFiles(preset);
     expect(Object.keys(files).sort()).toEqual(["entity.json", "mapping.json"]);
 
@@ -127,7 +128,7 @@ describe("parseLinkrPresetFiles", () => {
   });
 
   it("round-trips a schema made here", () => {
-    const original = createSchemaPreset("Local", getPresetMapping("omop-5.3"), []);
+    const original = createSchemaPreset("Local", createDefaultSchema(), []);
     const { preset } = parseLinkrPresetFiles(linkrPresetFiles(original), "en");
     expect(preset).toMatchObject({ label: "Local", entityId: original.entityId, lineageId: original.lineageId });
     expect(preset.mapping.patientTable).toEqual(original.mapping.patientTable);
@@ -139,7 +140,7 @@ describe("parseLinkrPresetFiles", () => {
       createdBy: "Ada Lovelace",
       createdByDetails: { firstName: "Ada", lastName: "Lovelace", affiliation: "CHU de Rennes", orcid: "0000-0002-1825-0097" },
     };
-    const original = createSchemaPreset("Local", getPresetMapping("omop-5.3"), [], "", authored);
+    const original = createSchemaPreset("Local", createDefaultSchema(), [], "", authored);
     const files = linkrPresetFiles(original);
     expect(JSON.parse(files["entity.json"])).toMatchObject({
       createdBy: "Ada Lovelace",
@@ -173,7 +174,7 @@ describe("parseLinkrPresetFiles", () => {
 
 describe("parsePresetJson", () => {
   it("reads what Study Designer exported before (label and mapping)", () => {
-    const mapping = getPresetMapping("mimic-iv");
+    const mapping = legacyMimicIv();
     const { preset } = parsePresetJson(JSON.stringify({ label: "My MIMIC", mapping }), "schema-preset-My_MIMIC.json", "en");
     expect(preset.label).toBe("My MIMIC");
     expect(preset.entityId).toBe("my-mimic");
@@ -191,7 +192,7 @@ describe("parsePresetJson", () => {
 
 describe("ZIP", () => {
   it("exports `<entityId>.zip` and reads it back", async () => {
-    const original = createSchemaPreset("Zip test", getPresetMapping("mimic-iv"), []);
+    const original = createSchemaPreset("Zip test", legacyMimicIv(), []);
     const { blob, filename } = await buildLinkrPresetZip(original);
     expect(filename).toBe("zip-test.zip");
     const files = await readZipTextFiles(await blob.arrayBuffer());

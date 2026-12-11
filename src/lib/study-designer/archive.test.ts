@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import { Document, Packer, Paragraph, TextRun } from "docx";
 import { describe, expect, it } from "vitest";
-import { getPresetMapping } from "@/components/study-designer/schema/SchemaPresets";
+import { createDefaultSchema } from "./defaults";
 import {
   ARCHIVE_FORMAT,
   ARCHIVE_MANIFEST,
@@ -47,7 +47,7 @@ async function sample(): Promise<ArchiveContents> {
       newLibraryAuthor({ firstName: "Marie", lastName: "Curie" }, { now: NOW }),
     ],
     templates: [newTemplate(await docx("Protocole [[acronym]]"), "CDC Rennes.docx", { description: "Pour le CDC", now: NOW })],
-    schemas: [createSchemaPreset("Local OMOP", getPresetMapping("omop-5.4"), [], "Our warehouse")],
+    schemas: [createSchemaPreset("Local OMOP", createDefaultSchema(), [], "Our warehouse")],
   };
 }
 
@@ -270,13 +270,13 @@ describe("archive: the files other pages write", () => {
   });
 
   it("reads a Linkr schema preset ZIP and the schema JSON Study Designer wrote before", async () => {
-    const preset = createSchemaPreset("Local OMOP", getPresetMapping("omop-5.4"), []);
+    const preset = createSchemaPreset("Local OMOP", createDefaultSchema(), []);
     const { blob } = await buildLinkrPresetZip(preset);
     const fromZip = await read(await blob.arrayBuffer(), "local-omop.zip");
     expect(fromZip.source).toBe("schema");
     expect(fromZip.contents.schemas.map((s) => s.lineageId)).toEqual([preset.lineageId]);
 
-    const legacy = await read(text(JSON.stringify({ label: "Old one", mapping: getPresetMapping("omop-5.4") })), "old.json");
+    const legacy = await read(text(JSON.stringify({ label: "Old one", mapping: createDefaultSchema() })), "old.json");
     expect(legacy.contents.schemas.map((s) => s.label)).toEqual(["Old one"]);
   });
 

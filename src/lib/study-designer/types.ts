@@ -380,6 +380,12 @@ export interface GenderValues {
   unknown: string;
 }
 
+/**
+ * Which model a protocol's mapping came from: `omop-5.4` (the default a new protocol
+ * starts on), `custom`, or the id of a data model of the library (cast). `omop-5.3`,
+ * `mimic-iv` and `mimic-iii` were built-in models until Study Designer left them to
+ * Linkr's catalog; protocols saved with them keep their mapping and read them still.
+ */
 export type SchemaPresetId =
   | "omop-5.4"
   | "omop-5.3"

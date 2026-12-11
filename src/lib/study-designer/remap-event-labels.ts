@@ -3,7 +3,7 @@ import type { ConceptCriteriaConfig, CriteriaGroupNode, CriteriaTreeNode, Schema
 
 /**
  * A concept criterion names its event table by label ("Measurements"). Two
- * schemas can label the same table differently: Study Designer's built-in OMOP
+ * schemas can label the same table differently: Study Designer's default OMOP
  * says "Measurements", Linkr's published one "Measurement". When a protocol
  * switches schema, a label the new schema lacks would otherwise make the SQL fall
  * back to its first event table, silently. This finds the label the new schema

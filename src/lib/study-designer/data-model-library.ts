@@ -1,12 +1,15 @@
 import type { Authored } from "@/lib/user-profile";
+import { createDefaultSchema } from "./defaults";
 import { createSchemaPreset, mappingOfPreset, migrateSchemaPresets } from "./schema-presets";
 import type { SchemaMapping, SchemaPresetSaved } from "./types";
 
 /**
  * The user's data models (Linkr's schema presets): where a warehouse keeps patients,
- * visits, events and concepts. Managed on their own page, chosen by each protocol,
- * which keeps a copy of the mapping (`StudyProtocol.schema`) for the SQL builder and
- * for its backups to stay complete on another computer.
+ * visits, events and concepts. Managed on their own page (created, imported, or
+ * installed from Linkr's catalog), chosen by each protocol, which keeps a copy of the
+ * mapping (`StudyProtocol.schema`) for the SQL builder and for its backups to stay
+ * complete on another computer. A new protocol starts on the default OMOP CDM v5.4
+ * mapping (`createDefaultSchema`); the app ships no other model.
  *
  * Kept in `localStorage` `linkr-sd-data-models` as `{ version: 1, models }`, read by
  * the data models page and the protocol app alike (`useDataModelLibrary`): one source
@@ -166,8 +169,8 @@ export function renameDataModel(model: SchemaPresetSaved, label: string, descrip
 }
 
 /**
- * A copy of a model (a built-in one, or one of the library): a model of its own,
- * with a new lineage that records where it came from, and no Linkr files.
+ * A copy of a model: a model of its own, with a new lineage that records where it
+ * came from, and no Linkr files.
  */
 export function duplicateDataModel(
   source: { label: string; mapping: SchemaMapping; description?: string; lineageId?: string },
@@ -223,29 +226,37 @@ export interface DataModelRef {
   mapping: SchemaMapping;
 }
 
+/** The id of the mapping a new protocol starts on (`createDefaultSchema`). */
+export const DEFAULT_DATA_MODEL_ID = "omop-5.4";
+
+/** The default OMOP CDM v5.4 mapping, untouched. */
+export function isDefaultMapping(schema: SchemaMapping): boolean {
+  return schema.presetId === DEFAULT_DATA_MODEL_ID && sameMapping(schema, createDefaultSchema());
+}
+
 export type ProtocolDataModel =
-  /** A built-in model or one of the library: `outdated` when the model changed since the protocol took it. */
-  | { kind: "built-in" | "library"; model: DataModelRef; outdated: boolean }
+  /** The default OMOP CDM v5.4 mapping a new protocol starts on, untouched. */
+  | { kind: "default" }
+  /** A model of the library: `outdated` when the model changed since the protocol took it. */
+  | { kind: "library"; model: DataModelRef; outdated: boolean }
   /** A mapping edited in the protocol itself (before data models had their page). */
   | { kind: "custom" }
-  /** A model the library no longer holds (deleted, or the protocol came from another browser). */
+  /**
+   * A model the library does not hold: deleted, from another browser, or one of the
+   * models Study Designer once shipped (`omop-5.3`, `mimic-iv`, `mimic-iii`, an edited
+   * `omop-5.4`), whose copy the protocol keeps unchanged.
+   */
   | { kind: "missing" };
 
 /**
  * Which data model a protocol uses, from the copy it keeps (`schema.presetId`):
- * a built-in one (`builtIn` gives its mapping, null for another id), one of the
- * library, a mapping of its own, or a model this browser does not hold.
+ * one of the library, the untouched default, a mapping of its own, or a model this
+ * browser does not hold.
  */
-export function protocolDataModel(
-  schema: SchemaMapping,
-  models: SchemaPresetSaved[],
-  builtIn: (id: string) => DataModelRef | null,
-): ProtocolDataModel {
+export function protocolDataModel(schema: SchemaMapping, models: SchemaPresetSaved[]): ProtocolDataModel {
   if (schema.presetId === "custom") return { kind: "custom" };
-  const base = builtIn(schema.presetId);
-  if (base) return { kind: "built-in", model: base, outdated: !sameMapping(base.mapping, schema) };
   const saved = models.find((m) => m.id === schema.presetId);
-  if (!saved) return { kind: "missing" };
+  if (!saved) return isDefaultMapping(schema) ? { kind: "default" } : { kind: "missing" };
   return {
     kind: "library",
     model: { id: saved.id, label: saved.label, mapping: mappingOfPreset(saved) },

@@ -39,18 +39,18 @@ test("data models: create, rename, export for Linkr, import back, install from t
   await openDataModels(page);
   await expect(page.getByRole("heading", { name: "Modèles de données", level: 1 })).toBeVisible();
   await expect(page.getByTestId("app-sidebar").getByRole("link", { name: "Modèles de données" })).toHaveAttribute("aria-current", "page");
+  // No model ships with the app: the empty page points to Linkr's catalog and to import.
   await expect(page.getByText("Aucun modèle de données enregistré")).toBeVisible();
+  await expect(page.getByTestId("data-model-card")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Importer" })).toHaveCount(2);
+  await page.getByRole("button", { name: "Parcourir le catalogue Linkr" }).click();
+  await expect(page.getByRole("tab", { name: /Catalogue Linkr/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: /Modèles de données/ }).click();
 
-  // The built-in models are there, read-only.
-  await card(page, "OMOP CDM v5.4").click();
-  const view = page.getByRole("dialog", { name: "OMOP CDM v5.4" });
-  await expect(view.getByText("Modèle intégré, en lecture seule")).toBeVisible();
-  await expect(view.getByRole("textbox")).toHaveCount(0);
-  await view.getByRole("button", { name: "Fermer" }).first().click();
-
-  // A new model, from OMOP 5.4, its patient table in another schema.
+  // A new model, from the default OMOP 5.4, its patient table in another schema.
   await page.getByRole("button", { name: "Nouveau modèle de données" }).click();
   const create = page.getByRole("dialog", { name: "Nouveau modèle de données" });
+  await expect(create.getByRole("combobox", { name: "Partir de" })).toHaveText("OMOP CDM v5.4 (défaut)");
   await create.getByLabel("Nom du modèle de données").fill("Entrepôt CHU");
   await create.getByLabel("Nom de la table").first().fill("cdm.person");
   await create.getByRole("button", { name: "Créer" }).click();
@@ -90,11 +90,11 @@ test("data models: create, rename, export for Linkr, import back, install from t
 
   // Deleted after asking.
   await page.getByRole("tab", { name: /Modèles de données/ }).click();
-  await expect(page.getByTestId("data-model-card")).toHaveCount(3 + 4);
+  await expect(page.getByTestId("data-model-card")).toHaveCount(3);
   await cardMenu(page, "Entrepôt du CHU (copie)", "Supprimer");
   await page.getByRole("alertdialog", { name: "Supprimer le modèle de données" }).getByRole("button", { name: "Supprimer" }).click();
   await expect(card(page, "Entrepôt du CHU (copie)")).toHaveCount(0);
-  await expect(page.getByTestId("data-model-card")).toHaveCount(2 + 4);
+  await expect(page.getByTestId("data-model-card")).toHaveCount(2);
 
   // Kept across a reload.
   await openDataModels(page);
@@ -102,25 +102,33 @@ test("data models: create, rename, export for Linkr, import back, install from t
   await expect(card(page, "Modèle démo")).toBeVisible();
 });
 
-test("data models: a protocol picks one, shows its tables, its SQL follows, and takes a later change", async ({ page }) => {
-  await openDataModels(page);
-  await cardMenu(page, "OMOP CDM v5.4", "Dupliquer");
-  await card(page, "OMOP CDM v5.4 (copie)").click();
-  const edit = page.getByRole("dialog", { name: "Modifier le modèle de données" });
-  await edit.getByLabel("Nom du modèle de données").fill("Entrepôt du CHU");
-  await edit.getByLabel("Nom de la table").first().fill("cdm.person");
-  await edit.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(card(page, "Entrepôt du CHU")).toBeVisible();
-
+async function openDataModelSection(page: Page) {
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
   await page.getByRole("button", { name: "Avancé" }).click();
   await page.locator("aside").getByRole("button", { name: "Modèle de données" }).click();
   await expect(page.getByRole("heading", { name: "Modèle de données", level: 2 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Gérer les modèles de données" })).toHaveAttribute("href", "/data-models");
+}
 
+test("data models: a protocol picks one, shows its tables, its SQL follows, and takes a later change", async ({ page }) => {
+  // A new protocol reads the default OMOP CDM v5.4, and says where other models come from.
+  await openDataModelSection(page);
   const select = page.getByRole("combobox", { name: "Modèle de données utilisé" });
-  await expect(select).toHaveText("OMOP CDM v5.4");
+  await expect(select).toHaveText("OMOP CDM v5.4 (défaut)");
+  await expect(page.getByRole("status")).toContainText("modèle de données par défaut");
+  await expect(page.getByRole("link", { name: "Parcourir le catalogue Linkr" })).toHaveAttribute("href", "/data-models?tab=catalog");
+  await expect(page.getByRole("link", { name: "Gérer les modèles de données" })).toHaveAttribute("href", "/data-models");
+  await expect(page.getByTestId("data-model-summary")).toContainText("person");
+
+  await openDataModels(page);
+  await page.getByRole("button", { name: "Nouveau modèle de données" }).click();
+  const create = page.getByRole("dialog", { name: "Nouveau modèle de données" });
+  await create.getByLabel("Nom du modèle de données").fill("Entrepôt du CHU");
+  await create.getByLabel("Nom de la table").first().fill("cdm.person");
+  await create.getByRole("button", { name: "Créer" }).click();
+  await expect(card(page, "Entrepôt du CHU")).toBeVisible();
+
+  await openDataModelSection(page);
   await select.click();
   await page.getByRole("option", { name: "Entrepôt du CHU" }).click();
   await expect(select).toHaveText("Entrepôt du CHU");
@@ -137,12 +145,11 @@ test("data models: a protocol picks one, shows its tables, its SQL follows, and 
   // The model changes on its page: the protocol says so and takes the change on request.
   await openDataModels(page);
   await card(page, "Entrepôt du CHU").click();
+  const edit = page.getByRole("dialog", { name: "Modifier le modèle de données" });
   await edit.getByLabel("Nom de la table").first().fill("warehouse.person");
   await edit.getByRole("button", { name: "Enregistrer" }).click();
 
-  await openApp(page);
-  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
-  await page.locator("aside").getByRole("button", { name: "Modèle de données" }).click();
+  await openDataModelSection(page);
   await expect(page.getByRole("status")).toContainText("« Entrepôt du CHU » a changé");
   await expect(page.getByTestId("data-model-summary")).toContainText("cdm.person");
   await page.getByRole("button", { name: "Mettre à jour" }).click();
@@ -150,9 +157,39 @@ test("data models: a protocol picks one, shows its tables, its SQL follows, and 
   await expect(page.getByRole("status")).toHaveCount(0);
 });
 
+test("data models: a protocol on a model Study Designer no longer ships keeps its mapping and can save it", async ({ page }) => {
+  await openApp(page);
+  await page.waitForFunction(() => localStorage.getItem("linkr-study-designer") !== null);
+  // As saved when OMOP CDM v5.3 was a built-in model; written from another page, which
+  // does not hold the protocols' state.
+  await openDataModels(page);
+  await page.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("linkr-study-designer")!);
+    for (const p of state.projects) p.schema = { ...p.schema, presetId: "omop-5.3", presetLabel: "OMOP CDM v5.3" };
+    localStorage.setItem("linkr-study-designer", JSON.stringify(state));
+  });
+
+  await openDataModelSection(page);
+  const select = page.getByRole("combobox", { name: "Modèle de données utilisé" });
+  await expect(select).toHaveText("OMOP CDM v5.3");
+  await expect(page.getByRole("status")).toContainText("n'est pas dans ce navigateur");
+  await expect(page.getByTestId("data-model-summary")).toContainText("visit_occurrence");
+
+  await page.getByRole("button", { name: "Enregistrer dans mes modèles de données" }).click();
+  const dialog = page.getByRole("dialog", { name: "Enregistrer dans mes modèles de données" });
+  await expect(dialog.getByLabel("Nom du modèle de données")).toHaveValue("OMOP CDM v5.3");
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(select).toHaveText("OMOP CDM v5.3");
+  await expect(page.getByRole("status")).toHaveCount(0);
+
+  await openDataModels(page);
+  await expect(card(page, "OMOP CDM v5.3")).toBeVisible();
+});
+
 test("data models: the English page", async ({ page }) => {
   await openDataModels(page, "/en/data-models");
   await expect(page.getByRole("heading", { name: "Data models", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Built-in models" })).toBeVisible();
-  await expect(card(page, "MIMIC-IV")).toBeVisible();
+  await expect(page.getByText("Your warehouse's tables, to generate the protocols' SQL.")).toBeVisible();
+  await expect(page.getByText("No saved data models")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Browse the Linkr catalog" })).toBeVisible();
 });
