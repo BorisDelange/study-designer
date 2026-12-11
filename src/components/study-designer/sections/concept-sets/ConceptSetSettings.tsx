@@ -44,7 +44,7 @@ export default function ConceptSetSettings({ set, sets, locale, readOnly, focusN
 
   return (
     <div className="space-y-4">
-      <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+      <div className="space-y-6 rounded-lg border border-border bg-card p-4">
         <div className="flex items-center gap-1">
           <h4 className="text-sm font-medium text-foreground">{t("sd.conceptSets.labels")}</h4>
           <InfoTip label={t("sd.conceptSets.labelsHelp")}>{t("sd.conceptSets.labelsHint")}</InfoTip>
@@ -76,7 +76,7 @@ export default function ConceptSetSettings({ set, sets, locale, readOnly, focusN
             </p>
           )}
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="concept-set-category">{t("sd.conceptSets.category")}</Label>
             <Input
@@ -115,7 +115,7 @@ export default function ConceptSetSettings({ set, sets, locale, readOnly, focusN
         </div>
       </div>
 
-      <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+      <div className="space-y-6 rounded-lg border border-border bg-card p-4">
         <UcumUnitPicker
           value={set.retainedUnit || ""}
           label={t("sd.conceptSets.retainedUnit")}
@@ -123,7 +123,7 @@ export default function ConceptSetSettings({ set, sets, locale, readOnly, focusN
           readOnly={readOnly}
           t={t}
         />
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-6">
           <div className="space-y-2">
             <Label htmlFor="concept-set-min">{t("sd.conceptSets.retainedValueMin")}</Label>
             <Input

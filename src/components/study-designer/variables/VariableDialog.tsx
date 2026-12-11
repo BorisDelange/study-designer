@@ -266,14 +266,14 @@ export default function VariableDialog({
           <TabsTrigger value="definition" className="px-3">{t("sd.variables.tab.definition")}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="info" className="space-y-4">
+        <TabsContent value="info" className="space-y-5">
           {/* The language of the name and description; the identifier has none. */}
           <div className="flex items-center justify-end gap-1">
             <LanguageSwitch value={lang} onChange={setLang} missing={(l) => !labelInLanguage(labels, "name", l).trim()} t={t} />
             <InfoTip label={t("sd.variables.labelsHelp")}>{t("sd.variables.labelsHint")}</InfoTip>
           </div>
           {/* Name and identifier side by side, their labels on one line (FormField both). */}
-          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-x-3 gap-y-5 sm:grid-cols-2">
             <FormField
               label={t("sd.variables.name")}
               info={t("sd.variables.nameInfo")}
@@ -303,7 +303,7 @@ export default function VariableDialog({
           />
         </TabsContent>
 
-        <TabsContent value="definition" className="space-y-4">
+        <TabsContent value="definition" className="space-y-5">
           <FormSelect label={t("sd.variables.dataType")} info={t("sd.variables.dataTypeInfo")} value={dataType} onChange={(v) => setDataType(v as VariableDataType)} options={dataTypeOptions} placeholder="—" />
 
           <div className="space-y-2">

@@ -65,7 +65,7 @@ function SortablePhase({ phase, readOnly, locale, t, refs, onUpdate, onRemove }:
   };
 
   return (
-    <div ref={setNodeRef} style={style} className="rounded-lg border border-border bg-background p-4 space-y-3">
+    <div ref={setNodeRef} style={style} className="rounded-lg border border-border bg-background p-4 space-y-5">
       <div className="flex items-start gap-2">
         {!readOnly && (
           <button {...attributes} {...listeners} className="mt-[38px] cursor-grab text-muted-foreground hover:text-foreground active:cursor-grabbing">

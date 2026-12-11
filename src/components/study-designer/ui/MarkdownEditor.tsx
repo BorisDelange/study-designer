@@ -3,7 +3,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
 import { cn } from "@/lib/utils";
-import { autoResize, FieldLabel } from "./FormField";
+import { autoResize, FieldLabel, type FieldIcon } from "./FormField";
 import type { ReferenceItem } from "@/lib/study-designer/types";
 import {
   Heading1,
@@ -254,6 +254,8 @@ interface MarkdownEditorProps {
   placeholder?: string;
   /** What the field expects, in a tooltip beside its label. */
   info?: string;
+  /** An icon before the title, for a block among several long fields. */
+  icon?: FieldIcon;
   /** @deprecated use `info` */
   tooltip?: string;
   /**
@@ -279,6 +281,7 @@ export function MarkdownEditor({
   placeholder,
   info,
   tooltip,
+  icon,
   hideLabel = false,
   className,
   readOnly,
@@ -295,23 +298,41 @@ export function MarkdownEditor({
     if (textareaRef.current && !preview && !fill) autoResize(textareaRef.current);
   }, [value, preview, fill]);
 
-  const handleFormat = useCallback(
-    (format: MarkdownFormat) => {
+  /**
+   * Writes a toolbar edit into the text area as if typed, so Cmd/Ctrl+Z undoes it: setting
+   * the value from code would empty the browser's undo history. Only the part that changed
+   * is replaced (`insertText`, which fires the usual input event); where the browser
+   * refuses, the value is set directly.
+   */
+  const writeEdit = useCallback(
+    (next: string, cursorStart: number, cursorEnd: number) => {
       const ta = textareaRef.current;
       if (!ta) return;
-      const { text, cursorStart, cursorEnd } = applyMarkdownFormat(
-        value,
-        ta.selectionStart,
-        ta.selectionEnd,
-        format,
-      );
-      onChange(text);
+      const before = ta.value;
+      let from = 0;
+      while (from < before.length && from < next.length && before[from] === next[from]) from++;
+      let tail = 0;
+      while (tail < before.length - from && tail < next.length - from && before[before.length - 1 - tail] === next[next.length - 1 - tail]) tail++;
+      ta.focus();
+      ta.setSelectionRange(from, before.length - tail);
+      const typed = document.execCommand("insertText", false, next.slice(from, next.length - tail));
+      if (!typed || ta.value !== next) onChange(next);
       requestAnimationFrame(() => {
         ta.focus();
         ta.setSelectionRange(cursorStart, cursorEnd);
       });
     },
-    [value, onChange],
+    [onChange],
+  );
+
+  const handleFormat = useCallback(
+    (format: MarkdownFormat) => {
+      const ta = textareaRef.current;
+      if (!ta) return;
+      const { text, cursorStart, cursorEnd } = applyMarkdownFormat(ta.value, ta.selectionStart, ta.selectionEnd, format);
+      writeEdit(text, cursorStart, cursorEnd);
+    },
+    [writeEdit],
   );
 
   const handleInsertRef = useCallback(
@@ -320,19 +341,13 @@ export function MarkdownEditor({
       if (!ta) return;
       const pos = ta.selectionStart;
       const insert = `[${index}]`;
-      const newText = value.substring(0, pos) + insert + value.substring(pos);
-      onChange(newText);
       setRefMenuOpen(false);
-      requestAnimationFrame(() => {
-        ta.focus();
-        const newPos = pos + insert.length;
-        ta.setSelectionRange(newPos, newPos);
-      });
+      writeEdit(ta.value.slice(0, pos) + insert + ta.value.slice(pos), pos + insert.length, pos + insert.length);
     },
-    [value, onChange],
+    [writeEdit],
   );
 
-  const fieldLabel = hideLabel ? null : <FieldLabel label={label} info={info ?? tooltip} />;
+  const fieldLabel = hideLabel ? null : <FieldLabel label={label} info={info ?? tooltip} icon={icon} />;
 
   // Read-only: render markdown directly
   if (readOnly) {

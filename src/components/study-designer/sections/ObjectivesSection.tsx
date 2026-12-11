@@ -4,7 +4,7 @@ import { SectionHeader } from "../ui/SectionHeader";
 import { FormDynamicListSortable } from "../ui/FormField";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import type { ObjectivesSection as ObjectivesData } from "@/lib/study-designer/types";
-import { Target, ListChecks } from "lucide-react";
+import { Target, ListChecks, Flag, ListTodo } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -54,15 +54,15 @@ export default function ObjectivesSection() {
 
         <TabsContent value="primary" className={cn(fill && "flex flex-1 flex-col")}>
           <div className={cn("rounded-lg border border-border bg-card p-6 space-y-6", fill && "flex flex-1 flex-col")}>
-            <MarkdownEditor label={t("sd.objectives.primaryObjective")} info={t("sd.objectives.primaryObjectiveInfo")} value={data.primaryObjective} onChange={(v) => update({ primaryObjective: v })} readOnly={readOnly} references={refs} fill={fill} minRows={5} />
-            <MarkdownEditor label={t("sd.objectives.primaryEndpoint")} info={t("sd.objectives.primaryEndpointInfo")} value={data.primaryEndpoint} onChange={(v) => update({ primaryEndpoint: v })} readOnly={readOnly} references={refs} fill={fill} minRows={5} />
+            <MarkdownEditor label={t("sd.objectives.primaryObjective")} icon={{ icon: Target, color: "text-violet-500" }} info={t("sd.objectives.primaryObjectiveInfo")} value={data.primaryObjective} onChange={(v) => update({ primaryObjective: v })} readOnly={readOnly} references={refs} fill={fill} minRows={5} />
+            <MarkdownEditor label={t("sd.objectives.primaryEndpoint")} icon={{ icon: Flag, color: "text-amber-500" }} info={t("sd.objectives.primaryEndpointInfo")} value={data.primaryEndpoint} onChange={(v) => update({ primaryEndpoint: v })} readOnly={readOnly} references={refs} fill={fill} minRows={5} />
           </div>
         </TabsContent>
 
         <TabsContent value="secondary">
           <div className="rounded-lg border border-border bg-card p-6 space-y-6">
-            <FormDynamicListSortable label={t("sd.objectives.secondaryObjectives")} info={t("sd.objectives.secondaryObjectivesInfo")} items={data.secondaryObjectives} onChange={(v) => update({ secondaryObjectives: v })} addLabel={t("sd.objectives.addObjective")} readOnly={readOnly} />
-            <FormDynamicListSortable label={t("sd.objectives.secondaryEndpoints")} info={t("sd.objectives.secondaryEndpointsInfo")} items={data.secondaryEndpoints} onChange={(v) => update({ secondaryEndpoints: v })} addLabel={t("sd.objectives.addEndpoint")} readOnly={readOnly} />
+            <FormDynamicListSortable label={t("sd.objectives.secondaryObjectives")} icon={{ icon: ListChecks, color: "text-violet-500" }} info={t("sd.objectives.secondaryObjectivesInfo")} items={data.secondaryObjectives} onChange={(v) => update({ secondaryObjectives: v })} addLabel={t("sd.objectives.addObjective")} readOnly={readOnly} />
+            <FormDynamicListSortable label={t("sd.objectives.secondaryEndpoints")} icon={{ icon: ListTodo, color: "text-amber-500" }} info={t("sd.objectives.secondaryEndpointsInfo")} items={data.secondaryEndpoints} onChange={(v) => update({ secondaryEndpoints: v })} addLabel={t("sd.objectives.addEndpoint")} readOnly={readOnly} />
           </div>
         </TabsContent>
       </Tabs>

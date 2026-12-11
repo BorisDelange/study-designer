@@ -215,8 +215,8 @@ function SortableAnchorRow({
 
       {/* The fields, on the card's whole width: each column lines up with the others. */}
       {open && (
-        <div id={bodyId} className="space-y-3 border-t border-border/60 px-3 pt-3 pb-3">
-          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+        <div id={bodyId} className="space-y-5 border-t border-border/60 px-3 pt-3 pb-4">
+          <div className="grid grid-cols-1 items-start gap-x-3 gap-y-5 sm:grid-cols-2">
             <div className="space-y-2">
               <FieldLabel label={t("sd.variables.anchorName")} info={t("sd.variables.anchorNameInfo")} htmlFor={`${ids}-name`} />
               <input

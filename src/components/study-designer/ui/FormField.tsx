@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useId } from "react";
 import { cn } from "@/lib/utils";
 import { INPUT_CLASS } from "@/components/ui/input";
 import { TEXTAREA_CLASS } from "@/components/ui/textarea";
-import { Plus, X, GripVertical } from "lucide-react";
+import { Plus, X, GripVertical, type LucideIcon } from "lucide-react";
 import {
   DndContext,
   closestCenter,
@@ -46,9 +46,18 @@ export function fieldInputClass(error?: unknown): string {
   return cn(INPUT_CLASS, !!error && "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20");
 }
 
-export function FieldLabel({ label, info, htmlFor, required }: { label: string; info?: string; htmlFor?: string; required?: boolean }) {
+/** A field title's icon, in its colour: it sets the title apart from headings typed in the field. */
+export interface FieldIcon {
+  icon: LucideIcon;
+  /** A text colour class, e.g. `text-teal-500`. */
+  color: string;
+}
+
+export function FieldLabel({ label, info, htmlFor, required, icon }: { label: string; info?: string; htmlFor?: string; required?: boolean; icon?: FieldIcon }) {
+  // With an icon, the title of a block (one of several long fields): semibold, in the foreground.
   return (
-    <div className="flex items-center gap-1 text-sm font-medium text-foreground/80">
+    <div className={cn("flex items-center gap-1 text-sm font-medium text-foreground/80", icon && "gap-1.5 font-semibold text-foreground")}>
+      {icon && <icon.icon aria-hidden className={cn("size-4 shrink-0", icon.color)} />}
       <label htmlFor={htmlFor}>
         {label}
         {required && <RequiredMark />}
@@ -70,6 +79,8 @@ export function FieldInfo({ text }: { text: string }) {
  */
 interface FieldHelpProps {
   info?: string;
+  /** An icon before the title, for a block among several long fields (`FieldIcon`). */
+  icon?: FieldIcon;
   /** @deprecated use `info` */
   tooltip?: string;
 }
@@ -102,6 +113,7 @@ export function FormField({
   type = "text",
   info,
   tooltip,
+  icon,
   className,
   readOnly,
   error,
@@ -111,7 +123,7 @@ export function FormField({
   if (readOnly) {
     return (
       <div className={cn("space-y-1.5", className)}>
-        <FieldLabel label={label} info={info ?? tooltip} />
+        <FieldLabel label={label} info={info ?? tooltip} icon={icon} />
         <ReadOnlyValue value={value} />
       </div>
     );
@@ -153,6 +165,7 @@ export function FormTextarea({
   rows = 4,
   info,
   tooltip,
+  icon,
   className,
   readOnly,
 }: FormTextareaProps) {
@@ -166,7 +179,7 @@ export function FormTextarea({
   if (readOnly) {
     return (
       <div className={cn("space-y-1.5", className)}>
-        <FieldLabel label={label} info={info ?? tooltip} />
+        <FieldLabel label={label} info={info ?? tooltip} icon={icon} />
         <ReadOnlyValue value={value} />
       </div>
     );
@@ -174,7 +187,7 @@ export function FormTextarea({
 
   return (
     <div className={cn("space-y-2", className)}>
-      <FieldLabel label={label} info={info ?? tooltip} htmlFor={id} />
+      <FieldLabel label={label} info={info ?? tooltip} htmlFor={id} icon={icon} />
       <textarea
         id={id}
         ref={textareaRef}
@@ -208,6 +221,7 @@ export function FormSelect({
   placeholder,
   info,
   tooltip,
+  icon,
   className,
   readOnly,
   inline,
@@ -218,7 +232,7 @@ export function FormSelect({
     const selected = options.find((o) => o.value === value);
     return (
       <div className={cn(inline ? layout : "space-y-1.5", className)}>
-        <FieldLabel label={label} info={info ?? tooltip} />
+        <FieldLabel label={label} info={info ?? tooltip} icon={icon} />
         <ReadOnlyValue value={selected?.label || ""} />
       </div>
     );
@@ -226,7 +240,7 @@ export function FormSelect({
 
   return (
     <div className={cn(layout, className)}>
-      <FieldLabel label={label} info={info ?? tooltip} htmlFor={id} />
+      <FieldLabel label={label} info={info ?? tooltip} htmlFor={id} icon={icon} />
       <select
         id={id}
         value={value}
@@ -288,6 +302,7 @@ export function FormDynamicList({
   placeholder,
   info,
   tooltip,
+  icon,
   className,
   readOnly,
 }: FormDynamicListProps) {
@@ -296,7 +311,7 @@ export function FormDynamicList({
   if (readOnly) {
     return (
       <div className={cn("space-y-1.5", className)}>
-        <FieldLabel label={label} info={info ?? tooltip} />
+        <FieldLabel label={label} info={info ?? tooltip} icon={icon} />
         {items.length === 0 ? (
           <ReadOnlyValue value="" />
         ) : (
@@ -315,7 +330,7 @@ export function FormDynamicList({
 
   return (
     <div className={cn("space-y-2", className)}>
-      <FieldLabel label={label} info={info ?? tooltip} />
+      <FieldLabel label={label} info={info ?? tooltip} icon={icon} />
       <div className="space-y-2">
         {items.map((item, i) => (
           <div key={i} className="flex items-start gap-2">
@@ -429,6 +444,7 @@ export function FormDynamicListSortable({
   placeholder,
   info,
   tooltip,
+  icon,
   className,
   readOnly,
 }: FormDynamicListProps) {
@@ -460,7 +476,7 @@ export function FormDynamicListSortable({
   if (readOnly) {
     return (
       <div className={cn("space-y-1.5", className)}>
-        <FieldLabel label={label} info={info ?? tooltip} />
+        <FieldLabel label={label} info={info ?? tooltip} icon={icon} />
         {items.length === 0 ? (
           <span className="text-sm text-muted-foreground/50 italic">—</span>
         ) : (
@@ -479,7 +495,7 @@ export function FormDynamicListSortable({
 
   return (
     <div className={cn("space-y-2", className)}>
-      <FieldLabel label={label} info={info ?? tooltip} />
+      <FieldLabel label={label} info={info ?? tooltip} icon={icon} />
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -549,6 +565,7 @@ export function FormNumber({
   step = 1,
   info,
   tooltip,
+  icon,
   className,
   readOnly,
 }: FormNumberProps) {
@@ -562,7 +579,7 @@ export function FormNumber({
   if (readOnly) {
     return (
       <div className={cn("space-y-1.5", className)}>
-        <FieldLabel label={label} info={info ?? tooltip} />
+        <FieldLabel label={label} info={info ?? tooltip} icon={icon} />
         <ReadOnlyValue value={String(value)} />
       </div>
     );
@@ -570,7 +587,7 @@ export function FormNumber({
 
   return (
     <div className={cn("space-y-2", className)}>
-      <FieldLabel label={label} info={info ?? tooltip} />
+      <FieldLabel label={label} info={info ?? tooltip} icon={icon} />
       <input
         type="number"
         value={raw}

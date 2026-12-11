@@ -335,7 +335,7 @@ test("anchors: folding cards, expand or collapse all, added from the top", async
   await expect(cards.last().locator("button[aria-expanded]")).toHaveAttribute("aria-expanded", "true");
 });
 
-test("the Markdown editor: Linkr's toolbar, its syntax help, formulas, checklists and footnotes", async ({ page }) => {
+test("the Markdown editor: Linkr's toolbar, undoable, its syntax help, formulas, checklists and footnotes", async ({ page }) => {
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
   await page.locator("aside").first().getByRole("button", { name: "Contexte et justification" }).click();
@@ -350,6 +350,13 @@ test("the Markdown editor: Linkr's toolbar, its syntax help, formulas, checklist
   await editor.fill("Risk $p = 0.05$\n\n- [x] done\n\nClaim");
   await editor.press("End");
   await page.getByRole("button", { name: "Note de bas de page", exact: true }).click();
+  await expect(editor).toHaveValue("Risk $p = 0.05$\n\n- [x] done\n\nClaim[^1]\n\n[^1]: note");
+
+  // A toolbar edit is undone like typing.
+  await editor.press("ArrowRight");
+  await page.getByRole("button", { name: "Image (adresse web)", exact: true }).click();
+  await expect(editor).toHaveValue(/!\[description\]\(https:\/\/\)/);
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(editor).toHaveValue("Risk $p = 0.05$\n\n- [x] done\n\nClaim[^1]\n\n[^1]: note");
 
   await page.getByRole("button", { name: "Aperçu", exact: true }).click();
