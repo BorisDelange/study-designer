@@ -57,10 +57,24 @@ test("the editor fills the window, sidebar from top to bottom beside the header 
   expect(header!.height).toBe(48);
   expect(header!.x).toBeCloseTo(aside!.x + aside!.width, 0);
   expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThanOrEqual(900);
-  // Linkr's sidebar rows: 32 px, under a "Menu" label; the protocol's name is in the header only.
-  await expect(sidebar.getByText("Menu", { exact: true })).toBeVisible();
+  // Linkr's sidebar rows: 32 px, under the protocol's acronym instead of "Menu".
+  await expect(sidebar.getByText("IMPACT", { exact: true })).toBeVisible();
+  await expect(sidebar.getByText("Menu", { exact: true })).toHaveCount(0);
   expect((await sidebar.getByRole("button", { name: "Informations générales" }).boundingBox())!.height).toBe(32);
-  await expect(sidebar.getByText("IMPACT")).toHaveCount(0);
+  // The Simple / Advanced switch sits halfway between the back link's text and the label's.
+  const gaps = await page.evaluate(() => {
+    const aside = document.querySelector("aside")!;
+    const textBox = (el: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect();
+    };
+    const back = [...aside.querySelectorAll("button")].find((b) => b.textContent === "Retour aux protocoles")!;
+    const toggle = aside.querySelector('button[aria-pressed]')!.parentElement!.getBoundingClientRect();
+    const label = [...aside.querySelectorAll("nav span")].find((s) => s.textContent === "IMPACT")!;
+    return { above: toggle.top - textBox(back).bottom, below: textBox(label).top - toggle.bottom };
+  });
+  expect(Math.abs(gaps.above - gaps.below)).toBeLessThanOrEqual(1);
   // Back to the protocols: the sidebar lists the site's pages again.
   await sidebar.getByRole("button", { name: "Retour aux protocoles" }).click();
   await expect(sidebar.getByText("Menu", { exact: true })).toBeVisible();

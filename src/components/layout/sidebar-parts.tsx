@@ -29,9 +29,11 @@ export function SidebarMenuList({ rail = false, children }: { rail?: boolean; ch
 }
 
 /** The label over a group of entries, Linkr's `SidebarGroupLabel` ("Menu"). */
-export function SidebarGroupLabel({ children }: { children: ReactNode }) {
+export function SidebarGroupLabel({ children, title }: { children: ReactNode; title?: string }) {
   return (
-    <div className="flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium text-sidebar-foreground/70">{children}</div>
+    <div title={title} className="flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium text-sidebar-foreground/70">
+      <span className="truncate">{children}</span>
+    </div>
   );
 }
 

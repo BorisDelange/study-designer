@@ -6,14 +6,17 @@ import { LUCIDE_ICONS } from "./icons";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { SidebarGroupLabel, SidebarMenuList, sidebarItemClass } from "@/components/layout/sidebar-parts";
+import { projectDisplayName } from "@/lib/study-designer/project-names";
 
 const ADVANCED_MODE_KEY = "linkr-sd-advanced-mode";
 
 /**
  * The open protocol's navigation, laid out as Linkr's project sidebar: back to the
- * protocols, the Simple / Advanced switch, then the sections under a "Menu" label,
- * in the same rows as the site's pages. The protocol's name and actions are in the
- * header's chip (`StudyDesignerHeader`).
+ * protocols, the Simple / Advanced switch, then the sections under the protocol's
+ * name (its acronym, else its title), in the same rows as the site's pages, as Linkr
+ * labels a project's menu with the project. Its actions are in the header's chip
+ * (`StudyDesignerHeader`). The switch sits halfway between the back link and that
+ * label.
  *
  * `collapsed` is the icon-only rail the desktop sidebar becomes when dragged narrow:
  * each entry keeps its icon, and its label moves to a tooltip. The back link, the
@@ -27,7 +30,8 @@ export default function StudyDesignerSidebar({
   onNavigate?: () => void;
   collapsed?: boolean;
 }) {
-  const { state, dispatch, t } = useStudyDesigner();
+  const { state, dispatch, t, activeProject } = useStudyDesigner();
+  const projectName = activeProject ? projectDisplayName(activeProject, t("sd.project.untitled")) : "";
   const [advancedMode, setAdvancedMode] = useState(() => {
     if (typeof window !== "undefined") {
       return localStorage.getItem(ADVANCED_MODE_KEY) === "true";
@@ -78,7 +82,8 @@ export default function StudyDesignerSidebar({
                 {t("sd.dashboard.backToDashboard")}
               </button>
             </div>
-            <div className="mb-1 flex justify-center px-2">
+            {/* As far below the back link's text as above the label's text. */}
+            <div className="mt-1.5 flex justify-center px-2">
               <div className="inline-flex rounded-md bg-muted/60 p-0.5">
                 {modeButton(false, t("sd.sidebar.simpleMode"))}
                 {modeButton(true, t("sd.sidebar.advancedMode"))}
@@ -88,7 +93,7 @@ export default function StudyDesignerSidebar({
         )}
 
         <nav aria-label={t("sd.nav.menu")} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2 scrollbar-none">
-          {!collapsed && <SidebarGroupLabel>{t("sd.nav.menu")}</SidebarGroupLabel>}
+          {!collapsed && <SidebarGroupLabel title={projectName}>{projectName || t("sd.nav.menu")}</SidebarGroupLabel>}
           <SidebarMenuList rail={collapsed}>
             {visibleSections.map((section) => {
               const isActive = state.activeSectionId === section.id;

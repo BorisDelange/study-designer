@@ -34,7 +34,7 @@ migrations, exports. React components are not unit-tested; their behaviour is co
 The first run on a machine needs `npx playwright install chromium`.
 
 Covered today (`e2e/app.spec.ts`): the dashboard and its example study, the footer's version and
-source link, the editor filling the window with the sidebar down to the footer (Linkr's 32 px rows under *Menu*), the open protocol's header chip menu (edit, backup, duplicate, delete back to the dashboard), a new protocol
+source link, the editor filling the window with the sidebar down to the footer (Linkr's 32 px rows under *Menu*, or the protocol's acronym inside one, with the Simple / Advanced switch halfway), the open protocol's header chip menu (edit, backup, duplicate, delete back to the dashboard), a new protocol
 kept across a reload, the English site, saved schemas (save, export for Linkr, import back,
 install from a mocked catalog). `e2e/templates.spec.ts`: Word templates created,
 imported several at once, edited, exported as one file and restored (conflicts included), and the

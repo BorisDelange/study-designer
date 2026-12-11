@@ -64,8 +64,8 @@ the rail; the width is kept in `localStorage` `linkr-sd-sidebar-width` and is th
 page. Its state lives in `lib/app-sidebar-store.ts`, a module shared by the page's islands (Astro
 bundles it once per page). Inside a protocol the app sets `mode: "project"`: the page list gives
 way to a slot (`#sd-sidebar-slot`) the app renders into with a portal (`StudyDesignerSidebar`:
-back to the protocols, Simple / Advanced, then the sections under *Menu*), as a project takes over
-Linkr's sidebar. The protocol's name is not repeated there: it is the header's chip. The app
+back to the protocols, Simple / Advanced, then the sections under the protocol's acronym), as a project takes over
+Linkr's sidebar. Its actions are in the header's chip. The app
 portals only once the sidebar has hydrated (`ready`), so React never hydrates over it. Below
 `lg` the sidebar is hidden: the header's menu button lists the pages; inside a protocol the
 protocol's own menu button takes its place (`global.css` hides the site's) and opens the sections

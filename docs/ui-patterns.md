@@ -166,8 +166,9 @@ General information is the model for a section page:
     same icon to collapse and to expand, right of the logo (`LinkrLogo size={28}`, the name in
     `text-[15px] font-semibold`); centred alone in the rail.
   - Label: `SidebarGroupLabel`, *Menu* above the list: `h-8 px-2 text-xs font-medium
-    text-sidebar-foreground/70`. Hidden in the rail. Inside a protocol the sections are under
-    *Menu* too (Linkr puts its workspace's name there; a protocol has no parent to name).
+    text-sidebar-foreground/70`, truncated. Hidden in the rail. Inside a protocol it names the
+    protocol instead (acronym, else title, full name in `title`), as Linkr names the project. The
+    Simple / Advanced switch sits halfway between the back link's text and this label's (`mt-1.5`).
   - Rows: `sidebarItemClass(active, rail)` in a `SidebarMenuList` (`gap-1`, group padding `p-2`):
     `h-8 p-2 gap-2 rounded-md text-sm`, 16 px icon; hover `bg-sidebar-accent
     text-sidebar-accent-foreground` with no colour transition; active the same background plus
