@@ -396,11 +396,20 @@ sidebar's Advanced mode.
   hidden by default (column menu, kept in `linkr-sd-concept-set-columns`). Text filters under
   category, subcategory, name and unit. A click on a row (or on the name, for the keyboard) opens
   the set; the bin deletes it after `useConfirmDelete`.
-- **Category and subcategory** are the data dictionary format's: `metadata.translations.<fr|en>`
-  (`category`, `subcategory`, beside the translated `name`). They are edited in the set's view, in
-  the page's language (`setConceptSetLabel`, `concept-sets.ts`): a set with no translation in
-  that language keeps its name in `name`, and gets a translation the first time it is given a
-  category. No new field, so no migration; the Linkr export carries no concept set metadata.
+- **Creating a set by hand** (`createConceptSet`) opens its page at once, the cursor in its name;
+  there is no name field before it. A set left with no name in any language and no concept is
+  dropped on the way back to the list (`isBlankConceptSet`).
+- **Labels are written per language**: name, category, subcategory and description live in the data
+  dictionary format's `metadata.translations.<fr|en>` (`name`, `category`, `subcategory`,
+  `shortDescription`). The set's page edits them under an FR / EN switch, starting on the page's
+  language (`getConceptSetLabel` / `setConceptSetLabel`, `concept-sets.ts`, languages in
+  `CONCEPT_SET_LANGUAGES`); a dot marks a language with no name yet. The protocol shows the labels
+  of its language; `name` is the fallback where a language has none: the English name, else the
+  French one. A set made before labels had languages shows its `name` in both until one is written.
+- **Names are unique per language**: a name another set of the protocol already has in that
+  language (case and spaces ignored, `isConceptSetNameTaken`) is flagged under the field. It is a
+  warning, not a block. No new field, so no migration; the Linkr export carries no concept set
+  metadata.
 - **A set's concepts** are a `DataTable` (`ConceptItemsTable.tsx`); each is edited in a dialog
   (`ConceptItemDialog.tsx`). Adding one offers three tabs:
   - *Imported vocabularies*: searches the OHDSI concepts imported on the Vocabularies page

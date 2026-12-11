@@ -593,22 +593,53 @@ test("concept sets: a table with category and subcategory, sorted, filtered, cat
   await nameHeader.getByRole("button").click();
   await expect(nameHeader).toHaveAttribute("aria-sort", "ascending");
 
-  // A set created by hand gets its category in its detail view.
+  // A set created then left untouched is not kept.
+  const rows = await page.getByRole("row").count();
   await page.getByRole("button", { name: "Créer manuellement" }).click();
-  await page.getByRole("textbox", { name: "Créer manuellement" }).fill("Score local de sédation");
-  await page.getByRole("button", { name: "Créer", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Nouveau jeu de concepts" })).toBeVisible();
+  await page.getByRole("button", { name: "Retour à la liste" }).click();
+  await expect(page.getByRole("row")).toHaveCount(rows);
+
+  // A set created by hand opens on its page, the cursor in its name, its labels written per language.
+  await page.getByRole("button", { name: "Créer manuellement" }).click();
+  const name = page.getByLabel("Nom", { exact: true });
+  await expect(name).toBeFocused();
+  await name.fill("fréquence cardiaque");
+  await expect(page.getByText("Un autre jeu de concepts du protocole porte déjà ce nom.")).toBeVisible();
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await name.fill("Score local de sédation");
+  await expect(page.getByText("Un autre jeu de concepts du protocole porte déjà ce nom.")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Score local de sédation" })).toBeVisible();
   await page.getByLabel("Catégorie", { exact: true }).fill("Neurologie");
   await page.getByLabel("Sous-catégorie").fill("Sédation");
+  // English is empty and shows the French name as a hint until written.
+  const languages = page.getByRole("group", { name: "Langue des libellés" });
+  await expect(languages.getByRole("button", { name: "Anglais" })).toHaveAttribute("title", "Pas encore de nom dans cette langue");
+  await languages.getByRole("button", { name: "Anglais" }).click();
+  await expect(name).toHaveValue("");
+  await expect(name).toHaveAttribute("placeholder", "Score local de sédation");
+  await name.fill("Local sedation score");
+  await page.getByLabel("Catégorie", { exact: true }).fill("Neurology");
+  await languages.getByRole("button", { name: "Français" }).click();
+  await expect(name).toHaveValue("Score local de sédation");
   await page.getByRole("button", { name: "Retour à la liste" }).click();
   const created = page.getByRole("row", { name: /Score local de sédation/ });
   await expect(created).toContainText("Neurologie");
   await expect(created).toContainText("Sédation");
 
-  // Deleting asks first, naming the set.
-  await created.getByRole("button", { name: "Supprimer le jeu de concepts" }).click();
-  await expect(page.getByRole("alertdialog")).toContainText("Score local de sédation");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  // Opened again, its name can still be changed.
+  await created.click();
+  await page.getByLabel("Nom", { exact: true }).fill("Score de sédation local");
+  await page.getByRole("button", { name: "Retour à la liste" }).click();
   await expect(created).toHaveCount(0);
+  const renamed = page.getByRole("row", { name: /Score de sédation local/ });
+  await expect(renamed).toBeVisible();
+
+  // Deleting asks first, naming the set.
+  await renamed.getByRole("button", { name: "Supprimer le jeu de concepts" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("Score de sédation local");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(renamed).toHaveCount(0);
 });
 
 test("concept sets: a local concept takes an id in the OMOP local band", async ({ page }) => {

@@ -9,12 +9,13 @@ import ConceptItemDialog from "./concept-sets/ConceptItemDialog";
 import ConceptSetSettings from "./concept-sets/ConceptSetSettings";
 import ConceptSetsTable from "./concept-sets/ConceptSetsTable";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
-  conceptSetCategories,
+  createConceptSet,
   getConceptSetName,
+  isBlankConceptSet,
   setConceptSetLabel,
   type ConceptSetLabelField,
+  type ConceptSetLanguage,
 } from "@/lib/study-designer/concept-sets";
 import { createEmptyConceptItem, removeConceptItem, saveConceptItem } from "@/lib/study-designer/concept-set-items";
 import { nextCustomConceptId } from "@/lib/study-designer/custom-concepts";
@@ -24,14 +25,13 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [manualName, setManualName] = useState("");
-  const [showManualForm, setShowManualForm] = useState(false);
   const [detailSetId, setDetailSetId] = useState<string | null>(null);
+  // The set just created, whose page opens with the cursor in its name.
+  const [newSetId, setNewSetId] = useState<string | null>(null);
   // The concept in the dialog: `index` null while it is a new one.
   const [editingConcept, setEditingConcept] = useState<{ setId: string; index: number | null; item: ConceptSetItem } | null>(null);
 
   const conceptSets = useMemo(() => activeProject?.conceptSets ?? [], [activeProject]);
-  const categories = useMemo(() => conceptSetCategories(conceptSets, locale), [conceptSets, locale]);
   const readOnly = !state.editMode;
   const projectId = activeProject?.id;
 
@@ -60,25 +60,28 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
     updateConceptSets([...conceptSets, set]);
   }
 
+  // A new set opens on its page, where its name and labels are written.
   function handleManualCreate() {
-    if (!manualName.trim()) return;
-    const newSet: ConceptSet = {
-      id: String(Date.now()),
-      name: manualName.trim(),
-      expression: { items: [] },
-    };
+    const newSet = createConceptSet(String(Date.now()));
     addConceptSet(newSet);
-    setManualName("");
-    setShowManualForm(false);
+    setNewSetId(newSet.id);
     setDetailSetId(newSet.id);
+  }
+
+  // Back to the list. A set created then left with no name and no concept is dropped.
+  function backToList() {
+    const set = conceptSets.find((s) => s.id === detailSetId);
+    if (set && set.id === newSetId && isBlankConceptSet(set)) updateConceptSets(conceptSets.filter((s) => s.id !== set.id));
+    setNewSetId(null);
+    setDetailSetId(null);
   }
 
   function updateSet(setId: string, change: (set: ConceptSet) => ConceptSet) {
     updateConceptSets(conceptSets.map((s) => (s.id === setId ? change(s) : s)));
   }
 
-  const setLabel = (setId: string, field: ConceptSetLabelField, value: string) =>
-    updateSet(setId, (s) => setConceptSetLabel(s, locale, field, value));
+  const setLabel = (setId: string, lang: ConceptSetLanguage, field: ConceptSetLabelField, value: string) =>
+    updateSet(setId, (s) => setConceptSetLabel(s, lang, field, value));
 
   const detailSet = detailSetId ? conceptSets.find((s) => s.id === detailSetId) : null;
   const editingSet = editingConcept ? conceptSets.find((s) => s.id === editingConcept.setId) : null;
@@ -91,38 +94,15 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
       {/* Adding sets, at the top right. Sets from a URL are not added here: data
           dictionaries are installed on the Vocabularies page. */}
       {!readOnly && !detailSet && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              variant="outline"
-              aria-pressed={showManualForm}
-              onClick={() => setShowManualForm(!showManualForm)}
-            >
-              <Plus size={14} />
-              {t("sd.conceptSets.addManual")}
-            </Button>
-            <Button onClick={() => setPickerOpen(true)}>
-              <Download size={14} />
-              {t("sd.conceptSets.addFromCatalog")}
-            </Button>
-          </div>
-
-          {showManualForm && (
-            <div className="flex items-center gap-2 rounded-md border border-border p-3">
-              <Input
-                value={manualName}
-                onChange={(e) => setManualName(e.target.value)}
-                placeholder={t("sd.conceptSets.namePlaceholder")}
-                aria-label={t("sd.conceptSets.addManual")}
-                className="flex-1"
-                onKeyDown={(e) => e.key === "Enter" && handleManualCreate()}
-              />
-              <Button onClick={handleManualCreate} disabled={!manualName.trim()}>
-                <Plus size={14} />
-                {t("sd.conceptSets.create")}
-              </Button>
-            </div>
-          )}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="outline" onClick={handleManualCreate}>
+            <Plus size={14} />
+            {t("sd.conceptSets.addManual")}
+          </Button>
+          <Button onClick={() => setPickerOpen(true)}>
+            <Download size={14} />
+            {t("sd.conceptSets.addFromCatalog")}
+          </Button>
         </div>
       )}
 
@@ -132,38 +112,30 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
             <Button
               variant="ghost"
               size="icon-sm-tight"
-              onClick={() => setDetailSetId(null)}
+              onClick={backToList}
               aria-label={t("sd.conceptSets.detail.backToList")}
               className="text-muted-foreground hover:text-foreground"
             >
               <ArrowLeft />
             </Button>
-            <div className="min-w-0 flex-1">
-              {!readOnly ? (
-                <input
-                  value={getConceptSetName(detailSet, locale)}
-                  onChange={(e) => setLabel(detailSet.id, "name", e.target.value)}
-                  aria-label={t("sd.conceptSets.name")}
-                  className="w-full border-none bg-transparent text-lg font-semibold text-foreground focus:outline-none"
-                  placeholder={t("sd.conceptSets.namePlaceholder")}
-                />
-              ) : (
-                <h3 className="truncate text-lg font-semibold text-foreground">
-                  {getConceptSetName(detailSet, locale)}
-                </h3>
+            <h3 className="min-w-0 flex-1 truncate text-lg font-semibold text-foreground">
+              {getConceptSetName(detailSet, locale) || (
+                <span className="text-muted-foreground">{t("sd.conceptSets.untitled")}</span>
               )}
-            </div>
+            </h3>
             <span className="shrink-0 text-xs text-muted-foreground">
               {detailSet.expression.items.length} {t("sd.conceptSets.concepts").toLowerCase()}
             </span>
           </div>
 
           <ConceptSetSettings
+            key={detailSet.id}
             set={detailSet}
+            sets={conceptSets}
             locale={locale}
             readOnly={readOnly}
-            categories={categories}
-            onLabel={(field, value) => setLabel(detailSet.id, field, value)}
+            focusName={detailSet.id === newSetId}
+            onLabel={(lang, field, value) => setLabel(detailSet.id, lang, field, value)}
             onChange={(changes) => updateSet(detailSet.id, (s) => ({ ...s, ...changes }))}
             t={t}
           />

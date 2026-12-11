@@ -10,6 +10,10 @@ import {
   getConceptSetSubcategory,
   normalizeConceptSet,
   setConceptSetLabel,
+  createConceptSet,
+  getConceptSetLabel,
+  isBlankConceptSet,
+  isConceptSetNameTaken,
 } from "./concept-sets";
 import type { ConceptSet } from "./types";
 
@@ -58,10 +62,26 @@ describe("setConceptSetLabel", () => {
     },
   };
 
-  it("renames a set without translation in its name", () => {
+  it("renames a set without translation in the language written, keeping its own name for the other", () => {
     const renamed = setConceptSetLabel(base, "fr", "name", "FC");
-    expect(renamed.name).toBe("FC");
-    expect(renamed.metadata).toBeUndefined();
+    expect(getConceptSetName(renamed, "fr")).toBe("FC");
+    expect(getConceptSetName(renamed, "en")).toBe("Heart rate");
+    expect(renamed.name).toBe("Heart rate");
+    expect(getConceptSetLabel(renamed, "en", "name")).toBe("");
+  });
+
+  it("shows a set without translation under its own name in every language", () => {
+    expect(getConceptSetLabel(base, "fr", "name")).toBe("Heart rate");
+    expect(getConceptSetLabel(base, "en", "name")).toBe("Heart rate");
+    expect(getConceptSetLabel(base, "en", "category")).toBe("");
+  });
+
+  it("writes a description per language, and clears it", () => {
+    const set = setConceptSetLabel(translated, "en", "shortDescription", "Beats per minute");
+    expect(getConceptSetLabel(set, "en", "shortDescription")).toBe("Beats per minute");
+    expect(getConceptSetLabel(set, "fr", "shortDescription")).toBe("");
+    const cleared = setConceptSetLabel(set, "en", "shortDescription", "");
+    expect(cleared.metadata?.translations?.en).toEqual({ name: "Heart rate", category: "Vitals", subcategory: "Haemodynamics" });
   });
 
   it("renames the translation of the page's language, the other one untouched", () => {
@@ -86,6 +106,47 @@ describe("setConceptSetLabel", () => {
     const cleared = setConceptSetLabel(withSub, "en", "subcategory", "");
     expect(cleared.metadata?.translations?.en).toEqual({ name: "Heart rate", category: "Vitals" });
     expect(getConceptSetSubcategory(cleared, "fr")).toBe("Hémodynamique");
+  });
+});
+
+describe("a set created in the protocol", () => {
+  it("starts empty in every language and is blank until named or filled", () => {
+    const set = createConceptSet("new");
+    expect(set.name).toBe("");
+    expect(getConceptSetLabel(set, "fr", "name")).toBe("");
+    expect(isBlankConceptSet(set)).toBe(true);
+    expect(isBlankConceptSet(setConceptSetLabel(set, "en", "name", "Sedation"))).toBe(false);
+  });
+
+  it("takes its fallback name from French while English is empty, then from English", () => {
+    let set = createConceptSet("new");
+    for (const name of ["S", "Sé", "Sédation"]) set = setConceptSetLabel(set, "fr", "name", name);
+    expect(set.name).toBe("Sédation");
+    expect(getConceptSetName(set, "en")).toBe("Sédation");
+    set = setConceptSetLabel(set, "en", "name", "Sedation");
+    expect(set.name).toBe("Sedation");
+    expect(getConceptSetName(set, "fr")).toBe("Sédation");
+    set = setConceptSetLabel(set, "en", "name", "");
+    expect(set.name).toBe("Sédation");
+  });
+});
+
+describe("isConceptSetNameTaken", () => {
+  const sets: ConceptSet[] = [
+    setConceptSetLabel({ id: "1", name: "Heart rate", expression: { items: [] } }, "fr", "name", "Fréquence cardiaque"),
+    { id: "2", name: "Lactate", expression: { items: [] } },
+  ];
+
+  it("finds another set's name in the same language, case and spaces ignored", () => {
+    expect(isConceptSetNameTaken(sets, "3", "fr", "  fréquence CARDIAQUE ")).toBe(true);
+    expect(isConceptSetNameTaken(sets, "3", "en", "heart rate")).toBe(true);
+    expect(isConceptSetNameTaken(sets, "3", "fr", "lactate")).toBe(true);
+    expect(isConceptSetNameTaken(sets, "3", "en", "Fréquence cardiaque")).toBe(false);
+  });
+
+  it("ignores the set itself and an empty name", () => {
+    expect(isConceptSetNameTaken(sets, "1", "fr", "Fréquence cardiaque")).toBe(false);
+    expect(isConceptSetNameTaken(sets, "3", "fr", "  ")).toBe(false);
   });
 });
 
