@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BookMarked, ExternalLink } from "lucide-react";
+import { ArrowRight, BookMarked } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CardGrid } from "@/components/ui/card-grid";
@@ -33,9 +33,10 @@ export default function DictionarySelector({ onSelectDictionary, t, locale }: Di
 
   const manageLink = (
     <Button asChild variant="outline">
-      <a href={manageHref(locale)} target="_blank" rel="noopener" className="no-underline">
+      {/* Same tab: a second one would hold its own copy of the protocols, out of step. */}
+      <a href={manageHref(locale)} className="no-underline">
         {t("sd.dictionary.manage")}
-        <ExternalLink size={14} />
+        <ArrowRight size={14} />
       </a>
     </Button>
   );

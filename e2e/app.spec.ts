@@ -611,6 +611,8 @@ test("concept sets: a local concept takes an id in the OMOP local band", async (
   // No vocabulary imported in this browser: the search says so and links to the Vocabularies page.
   await expect(dialog.getByText("Aucun vocabulaire OHDSI importé")).toBeVisible();
   await expect(dialog.getByRole("link", { name: /Ouvrir la page Vocabulaires/ })).toHaveAttribute("href", "/vocabularies?section=ohdsi&tab=manage");
+  // In the same tab: a second one would hold its own copy of the protocols.
+  await expect(dialog.getByRole("link", { name: /Ouvrir la page Vocabulaires/ })).not.toHaveAttribute("target", /.+/);
 
   await dialog.getByRole("tab", { name: "Concept local" }).click();
   const id = dialog.getByLabel("ID concept");

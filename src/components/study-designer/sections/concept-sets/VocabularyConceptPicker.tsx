@@ -1,4 +1,4 @@
-import { ExternalLink, Library } from "lucide-react";
+import { ArrowRight, Library } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { useConceptSearch } from "@/hooks/use-concept-search";
@@ -21,7 +21,8 @@ interface VocabularyConceptPickerProps {
 
 /**
  * Pick a concept among the OHDSI vocabularies imported on the Vocabularies page.
- * With none imported, says so and links there (in a new tab: the dialog stays).
+ * With none imported, says so and links there, in the same tab: a second tab would hold
+ * its own copy of the protocols, out of step with this one. The Back button returns here.
  */
 export default function VocabularyConceptPicker({ picked, onPick, inSet, locale, t }: VocabularyConceptPickerProps) {
   const search = useConceptSearch();
@@ -37,9 +38,9 @@ export default function VocabularyConceptPicker({ picked, onPick, inSet, locale,
         className="py-8"
         action={
           <Button asChild variant="outline">
-            <a href={vocabulariesHref(locale)} target="_blank" rel="noopener" className="no-underline">
+            <a href={vocabulariesHref(locale)} className="no-underline">
               {t("sd.conceptSets.search.openVocabularies")}
-              <ExternalLink size={14} />
+              <ArrowRight size={14} />
             </a>
           </Button>
         }
