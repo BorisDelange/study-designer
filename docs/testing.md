@@ -1,0 +1,65 @@
+# Testing
+
+| Tier | Proves | Run | When |
+|---|---|---|---|
+| Typecheck | the code is type-correct (`.ts`, `.tsx`; not `.astro` yet) | `npm run typecheck` | every push (hook), CI |
+| Unit | pure logic of `src/lib/`: SQL builder, persistence and migrations, exports, parsers, label parity | `npm test` | every push (hook), CI |
+| End-to-end | a user's journeys in Chromium, on the production build | `npm run test:e2e` | on demand, before merging into `main`, layout changes |
+
+## Unit (Vitest)
+
+`vitest.config.ts`: Node environment, files `src/**/*.test.ts` next to the code they test, the `@/`
+alias and the build-time constants (`__APP_VERSION__`, `__APP_COMMIT__ = "test"`).
+
+What deserves a unit test: anything in `src/lib/` a user's data goes through. Builders, parsers,
+migrations, exports. React components are not unit-tested; their behaviour is covered by journeys.
+
+- **Snapshots** pin long generated outputs: the example study's three SQL scripts
+  (`sql-builder.test.ts`) and its Markdown export (`export-markdown.test.ts`), under
+  `src/lib/study-designer/__snapshots__/`. A change that moves them shows as a failure; when it is
+  intended, run `npx vitest run -u` and read the snapshot diff before committing it. A snapshot
+  must not hold anything that changes between runs: freeze the clock (`vi.setSystemTime`) for the
+  SQL header date, and keep random ids out.
+- **Browser globals**: tests run in Node. Stub what the code reads (`vi.stubGlobal("localStorage",
+  …)`, see `persistence.test.ts`) rather than switching the whole suite to a DOM environment.
+- **Labels**: `src/lib/i18n.test.ts` fails when a key exists in one locale only or a label is empty.
+
+`npm run test:watch` reruns on save.
+
+## End-to-end (Playwright)
+
+`playwright.config.ts`, journeys in `e2e/`. The run builds the site and serves it with
+`astro preview` on port 4327 (`E2E_PORT` to change it; `E2E_SKIP_BUILD=1` serves the existing
+`dist/`; `E2E_BASE_URL` targets a site already running, such as the deployed one). Chromium only.
+The first run on a machine needs `npx playwright install chromium`.
+
+Covered today (`e2e/app.spec.ts`): the dashboard and its example study, the footer's version and
+source link, the editor filling the window with the sidebar down to the footer, a new protocol
+kept across a reload, the English site.
+
+Writing a journey:
+
+- import `test`, `expect` and `openApp` from `e2e/fixtures.ts`. The fixture fails any journey on an
+  uncaught page exception;
+- open a page with `openApp(page, path)`: it waits until React has hydrated the island. The
+  dashboard is server-rendered, so it is visible before its buttons work, and a click before
+  hydration is silently lost;
+- select by role, label and visible text, never by CSS class; assert what a user would check;
+- each journey starts from an empty `localStorage` (a fresh browser context), so it sees the
+  example study.
+
+A failure keeps a trace in `test-results/` (`npx playwright show-trace <file>`) and an HTML report
+in `playwright-report/`.
+
+## Pre-push hook and CI
+
+`npm install` points git at `scripts/git-hooks/` (`scripts/install-git-hooks.mjs`, from
+`prepare`). `pre-push` runs typecheck and unit tests, blocking; `SD_PREPUSH_E2E=1 git push` adds
+the journeys. `git push --no-verify` bypasses it, which is what the CI `test` stage
+(`.gitlab-ci.yml`) is there to catch.
+
+## Flaky tests
+
+No retries (`retries: 0`): a flake shows as a failure. After touching hydration, persistence or
+layout, run the journeys several times: `npx playwright test --repeat-each 5`. A failure seen once
+is investigated, not rerun until it passes.

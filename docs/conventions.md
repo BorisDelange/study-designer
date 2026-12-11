@@ -1,0 +1,81 @@
+# Code conventions
+
+How code is written in this repo. When in doubt, match the surrounding code: consistency matters
+more than any single rule.
+
+## Universal rules
+
+- **TypeScript strict** (`astro/tsconfigs/strict`). `npm run typecheck` must pass. No new `any`;
+  the few existing ones in parsers of outside data are legacy, not a precedent.
+- **Path alias**: import from `src/` with `@/` (`@/lib/utils`, `@/lib/study-designer/types`).
+  Relative imports stay inside one feature folder.
+- **Labels**: every user-facing string of the app goes through `t("sd.…")`, with the key in both
+  `fr` and `en` of `src/lib/i18n.ts`. Keys are dotted by area (`sd.criteria.…`, `sd.export.…`).
+  The navbar and About pages use inline FR/EN ternaries instead; the footer reads `sd.footer.*`.
+- **No `console.log`** in committed code. `console.warn` / `console.error` for real failures.
+- **UI follows Linkr**: shared components, type scale, colours and wording are in
+  [ui-patterns.md](ui-patterns.md). Colors go through theme tokens (`bg-card`,
+  `text-muted-foreground`), not raw palette classes, except the tinted icon squares that page
+  describes. Violet is the Study Designer accent.
+
+## Where code goes
+
+| Kind | Place | Naming |
+|---|---|---|
+| Pure logic (no React, no DOM) | `src/lib/study-designer/` | kebab-case file, camelCase exports |
+| App components | `src/components/study-designer/<area>/` | PascalCase file and default export |
+| Shared primitives | `src/components/ui/` | as shadcn names them |
+| Site chrome | `src/components/layout/` | PascalCase |
+| Unit tests | next to the code, `*.test.ts` | |
+| End-to-end journeys | `e2e/*.spec.ts` | |
+
+Keep logic out of components when it can be tested alone: a builder, a parser, a migration, a
+format conversion belongs in `lib/`, where a unit test can reach it.
+
+**File size**: aim under ~600 lines. `ConceptSetPicker.tsx` (~1,000) is above; when changing a
+large file substantially, extract the part you touch rather than growing it.
+
+## Components
+
+- shadcn/ui pattern: Radix primitive + `cva` variants + `cn()` for class merging. The primitives
+  in `src/components/ui/` are copies of Linkr's; keep them diffable against Linkr.
+- Props as a named `interface` ending in `Props`, destructured in the signature.
+- Hooks first, then effects, then handlers, then the JSX.
+- A destructive action (delete, reset) goes through `ui/ConfirmDialog`, never straight from the click.
+  Other dialogs use `DialogShell`; no hand-made overlay.
+- Accessibility: a form label is tied to its control, a clickable card is a button or a link, an
+  icon-only button has an `aria-label`. Several existing components do not yet (see the planning);
+  new code does.
+
+## State and persistence
+
+- Every change to a protocol goes through the reducer (`UPDATE_SECTION` for section data).
+- A change to the shape of `StudyProtocol` that an older saved project or JSON file would misread
+  needs a migration in `persistence.ts` (`migrateProject`), a bump of `CURRENT_VERSION`, and a test.
+- Defaults for new fields go in `defaults.ts`, and the example study (`example-study.ts`) is kept
+  representative.
+
+## Comments
+
+Default to none: name things well. Write one only for what the code cannot say: a non-obvious
+why, an invariant an edit would break, a domain fact (OMOP rule, citation style), opaque code
+(regex, generated SQL), a contract on an exported function. Deferred work is
+`// TODO(scope): what and why`, never prose. No commented-out code.
+
+## Generated SQL
+
+The SQL builder interpolates schema names and user values into text the user will run on a
+clinical database. Escape string literals, keep identifiers to what the schema mapping declares,
+and never let user text close a comment (`*/`) or a literal. Any change to the builder updates its
+unit tests and, if the output moves, its snapshots.
+
+## Dependencies
+
+Prefer MIT / Apache-2.0 / BSD / ISC. GPL / LGPL are compatible with CeCILL v2.1; AGPL is not. Check
+the bundle impact of anything heavy and load it on demand (`import()`) when only one section needs
+it, as Monaco and the Word template export already are.
+
+## Commits
+
+English, plain and descriptive subject, no emojis, no AI attribution. Never change the version
+number unless asked.

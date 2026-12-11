@@ -1,0 +1,116 @@
+# UI patterns
+
+Which shared component to use, and the exact styling each pattern takes. **Read this before
+writing any screen.**
+
+Study Designer follows Linkr's UI. Linkr's [`docs/ui-patterns.md`](../../linkr/docs/ui-patterns.md)
+is the reference for the rules (type scale, dialogs, tables, cards). This file covers what applies
+here and what is already in this repo. When the two disagree, align with Linkr, or note here why
+Study Designer differs.
+
+**Before building any UI, in order:**
+1. Does a component listed here already do it? Use it.
+2. Does Linkr have one (`../linkr/apps/web/src/components/ui/`)? Copy it into `src/components/ui/`
+   unchanged, adapt only what cannot work here (see *Copying from Linkr*), and add a row below.
+3. Only then build. If what you build is reusable, put it in `src/components/ui/` and list it here.
+
+## Copying from Linkr
+
+The primitives in `src/components/ui/` are Linkr's files, copied as they are, so a later fix can
+be carried over by diffing the two. Keep them that way:
+
+- **Imports**: Linkr imports Radix through the `radix-ui` package; so does this repo.
+- **Labels**: Linkr's primitives call react-i18next's `t()`. Here, a primitive either takes the
+  label as a prop (`SearchInput`'s `clearLabel`) or reads it with `uiLabel("sd.…")`
+  (`src/lib/ui-labels.ts`), which picks the page language from `<html lang>`. `uiLabel` is for
+  primitives that render only in the browser (an open dialog). App code keeps using `t()` from the
+  context.
+- **Portals**: `src/lib/portal-container.ts` is Linkr's, kept so the files stay identical.
+- Note any other change in a comment at the top of the file.
+
+Theme tokens (`src/styles/global.css`) are Linkr's too, including `--warning`, and the
+`dialog-form-scale` utility that dialogs use.
+
+## Type scale
+
+Linkr's five sizes, and nothing else in new code:
+
+| Class | Use for |
+|---|---|
+| `text-2xl font-bold` | Page title (one per screen), through `PageHeader` |
+| `text-base font-semibold` | Dialog titles: set by the primitive, never typed |
+| `text-sm` | Body copy, card titles, list rows |
+| `text-xs` | Dense contexts: table cells, form labels, buttons, badges, hints |
+| `text-[10px]` | Micro-chrome: status pills, counters |
+
+The footer is the one exception: it copies Linkr's `StatusBar` exactly (`h-6`, `text-[11px]`).
+The section pages still use `text-xl` titles from before this rule. Move them to the scale when
+you touch them.
+
+Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitive carries the size.
+
+## Colour
+
+- Theme tokens first (`text-muted-foreground`, `bg-accent`, `text-destructive`, `text-warning`).
+- **Tinted icon squares** give a surface its colour: `size-10 rounded-lg bg-<hue>-500/10` with the
+  icon in `text-<hue>-600 dark:text-<hue>-400`, as on Linkr's cards. One hue per kind of thing:
+  violet for protocols, and on the export page one hue per format.
+- Status pills are Linkr's project-status palette (amber draft, blue submitted, emerald approved,
+  slate archived), with a dot.
+- Never `focus:ring-violet-*` on a control: focus rings come from the primitive (`ring-ring`).
+
+## Components in this repo
+
+| Component | Use for |
+|---|---|
+| `Button` | Every button. Defaults to `size="sm"`; `icon-sm`, `icon-xs` for icon-only buttons (give them an `aria-label`). Icons inside at `size={14}`. |
+| `Card` | Every card surface. A list card is `Card` + `flex min-h-44 cursor-pointer flex-col gap-0 py-0 hover:bg-accent` (see `ProjectDashboard`). |
+| `CardGrid` | A grid of cards: as many ≥20rem columns as fit. Never `grid sm:grid-cols-2` for a card list. |
+| `CardMetaFooter` | The bottom strip of a card: author · date, each with a tooltip. Reduced from Linkr's (no user directory, no licence). |
+| `PageHeader` + `PageContainer` | Title, description and actions of a full page; `width="wide"` for card grids. |
+| `SearchInput` | A search box (`size="page"` above a list, `dense` in a panel). |
+| `EmptyState` | "Nothing here": `empty` for an empty collection, `filtered` for a search that matched nothing. |
+| `TruncatedText` | Text that may be cut: a tooltip appears only when it is. |
+| `Badge` | Chips (`variant="outline"` for a version, `secondary` for a mode). |
+| `DropdownMenu` | Menus. A card's "…" trigger is `Button variant="ghost" size="icon-sm"` with `cardMenuTriggerClass` (`@/lib/utils`). `density="compact"` for a menu opened from small chrome (the footer). |
+| `Tooltip` | Every tooltip. Never the native `title=` attribute on a control. |
+| `DialogShell` | Every dialog. `kind="form"` (one column of fields), `settings`, `workbench` (pickers, viewers). Omit `onConfirm` for a single Close button. |
+| `ConfirmDialog` (`study-designer/ui/`) | A yes/no question, destructive or not. Built on `AlertDialog`. |
+| `Input`, `Textarea`, `Select`, `Label`, `Separator` | Form controls, as in Linkr. `Select` for a long list of choices. |
+| `Tabs` | Linkr's. Tabs fill the width: `TabsList className="w-full"`, `TabsTrigger className="flex-1"`, an icon at `size={14}`, a count as `Badge variant="secondary"`. |
+| `StatusPill` (`study-designer/ui/`) | A protocol's status, everywhere it shows (cards, General information). |
+
+## Section pages
+
+General information is the model for a section page:
+
+- **One tile per field** (`FactTile`, `sections/general-info/parts.tsx`): a tinted icon square in
+  the field's hue, the field's name, then its value (read mode) or its control (edit mode). The
+  hue and icon stay the same in both modes, so a field is found by its colour.
+- **A category is a chip, not plain text**: in read mode a `ValueChip` in the field's hue; in edit
+  mode, a few short options are a row of chips (`ChipChoice`, a radio group), a long list is a
+  `Select`.
+- **Dates that bound something are a timeline** (`StudyPeriodCard`): both ends on a bar, the
+  duration, and where today falls.
+- **People are cards** with an avatar of their initials, chips for their role, and icons for how
+  to reach them.
+- Every control has a name: a `<label htmlFor>` (`FormField` and its siblings do it), or an
+  `aria-label` where no visible label fits.
+
+## Pages
+
+- **List page** (the dashboard): `PageContainer width="wide"` → `PageHeader` with *Import*
+  (outline) then *New …* (primary) → `SearchInput` → `CardGrid` of cards, or an `EmptyState`.
+  As in Linkr, the create button says **New protocol**, and a dialog it opens says *Create*.
+- **App-level actions** (back up every protocol, reset) live in the footer's settings menu, not on
+  a page.
+- **Footer**: `StatusBar`, Linkr's layout: product and version, commit, deployment mode badge
+  (Client / Server, with a tooltip), *Source code* (opens the Framagit / GitHub dialog), and on
+  the right the settings menu (app pages only).
+
+## Words
+
+Users are clinicians. The UI never says *JSON*, *localStorage* or another file-format or storage
+term where a plain one exists. The re-importable file is a **backup** (*sauvegarde*). The files
+made for people and other software are **exports**. Name a format only where the user picks one
+(Word, Excel, PDF).

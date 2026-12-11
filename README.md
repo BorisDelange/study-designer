@@ -33,22 +33,26 @@ The application runs entirely in the browser — projects are stored in `localSt
 - [React 19](https://react.dev/) for the interactive app (`client:load`)
 - [Tailwind CSS v4](https://tailwindcss.com/) via `@tailwindcss/vite`
 - TypeScript, Radix UI, Monaco editor, dnd-kit
+- Vitest and Playwright for tests
 - Deployed on GitLab Pages
 
 ## Local development
 
 ```bash
-npm install
+npm install      # also installs the pre-push hook (typecheck + unit tests)
 npm run dev      # http://localhost:4321
 npm run build    # build static site to dist/
 npm run preview  # preview the production build
+npm test         # unit tests (Vitest)
+npm run test:e2e # end-to-end journeys (Playwright; first run: npx playwright install chromium)
 ```
 
-Node 20+ is required.
+Node 20+ is required. Developer documentation (architecture, conventions, tests, roadmap) is in
+[`docs/`](docs/README.md); `AGENTS.md` is the entry point for coding agents.
 
 ## Deployment
 
-The site is deployed as a static bundle on GitLab Pages via `.gitlab-ci.yml`. Update `astro.config.mjs` (`site` field) with the final deployment URL when known.
+The site is deployed as a static bundle on GitLab Pages via `.gitlab-ci.yml`, which first runs the typecheck and unit tests.
 
 ## Author
 
