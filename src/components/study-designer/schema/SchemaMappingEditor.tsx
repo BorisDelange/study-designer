@@ -166,7 +166,7 @@ export default function SchemaMappingEditor() {
       {/* Preset selector */}
       <div className="flex items-end gap-3">
         <div className="flex-1 min-w-[200px]">
-          <label className="block text-xs font-medium text-muted-foreground mb-1">
+          <label className="block text-sm font-medium text-foreground/80 mb-1">
             {t("sd.schema.preset")}
           </label>
           <div className="flex items-center gap-1.5">

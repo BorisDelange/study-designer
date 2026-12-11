@@ -243,7 +243,7 @@ export default function VariableDialog({
             <FormField label={t("sd.variables.name")} value={name} onChange={setName} />
             <div className="space-y-1">
               <div className="flex items-center gap-1">
-                <label className="block text-xs font-medium text-muted-foreground">{t("sd.variables.identifier")}</label>
+                <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.identifier")}</label>
                 <div className="group relative">
                   <HelpCircle className="h-3 w-3 text-muted-foreground cursor-help" />
                   <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block w-56 rounded-md bg-popover border border-border p-2 text-xs text-popover-foreground shadow-md z-50">
@@ -266,7 +266,7 @@ export default function VariableDialog({
 
           {/* Variable type: concept_set or computed */}
           <div className="space-y-2">
-            <label className="block text-xs font-medium text-muted-foreground">
+            <label className="block text-sm font-medium text-foreground/80">
               {t("sd.variables.variableType")}
             </label>
             <div className="flex gap-2">
@@ -297,7 +297,7 @@ export default function VariableDialog({
             <>
               {/* Searchable dropdown for project concept sets */}
               <div className="space-y-1">
-                <label className="block text-xs font-medium text-muted-foreground">
+                <label className="block text-sm font-medium text-foreground/80">
                   {t("sd.variables.conceptSet")}
                 </label>
                 <ConceptSetDropdown
@@ -324,7 +324,7 @@ export default function VariableDialog({
 
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-xs font-medium text-muted-foreground">{t("sd.variables.timeWindowStart")}</label>
+                  <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.timeWindowStart")}</label>
                   <input
                     type="number"
                     value={twStart ?? ""}
@@ -334,7 +334,7 @@ export default function VariableDialog({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-xs font-medium text-muted-foreground">{t("sd.variables.timeWindowEnd")}</label>
+                  <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.timeWindowEnd")}</label>
                   <input
                     type="number"
                     value={twEnd ?? ""}

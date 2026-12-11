@@ -181,7 +181,7 @@ function SortableAnchorRow({
         <div className="flex-1 space-y-2">
           {/* Row 1: Name */}
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-muted-foreground">{t("sd.variables.anchorName")}</label>
+            <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorName")}</label>
             <input
               value={anchor.name}
               onChange={(e) => onUpdate(anchor.id, { name: e.target.value })}
@@ -193,7 +193,7 @@ function SortableAnchorRow({
           {/* Row 2: Type + Occurrence */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-muted-foreground">{t("sd.variables.anchorType")}</label>
+              <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorType")}</label>
               <select
                 value={anchor.type}
                 onChange={(e) => onUpdate(anchor.id, { type: e.target.value as TemporalAnchorType })}
@@ -207,7 +207,7 @@ function SortableAnchorRow({
             </div>
             {isVisitBased && (
               <div className="space-y-1">
-                <label className="block text-xs font-medium text-muted-foreground">{t("sd.variables.anchorOccurrence")}</label>
+                <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorOccurrence")}</label>
                 <select
                   value={anchor.visitConfig?.occurrence || "first"}
                   onChange={(e) => {
@@ -235,7 +235,7 @@ function SortableAnchorRow({
       {isVisitBased && (
         <div className="pl-7">
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-muted-foreground">{t("sd.variables.anchorCareSiteNames")}</label>
+            <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorCareSiteNames")}</label>
             <CareSiteNamesList
               names={anchor.visitConfig?.careSiteNames || []}
               onChange={(careSiteNames) => {
@@ -257,7 +257,7 @@ function SortableAnchorRow({
       {anchor.type === "variable_event" && (
         <div className="pl-7 grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-muted-foreground">{t("sd.variables.anchorConceptSet")}</label>
+            <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorConceptSet")}</label>
             <select
               value={anchor.variableEventConfig?.conceptSetId || ""}
               onChange={(e) => {
@@ -281,7 +281,7 @@ function SortableAnchorRow({
             </select>
           </div>
           <div className="space-y-1">
-            <label className="block text-xs font-medium text-muted-foreground">{t("sd.variables.anchorOccurrence")}</label>
+            <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorOccurrence")}</label>
             <select
               value={anchor.variableEventConfig?.occurrence || "first"}
               onChange={(e) => {
@@ -307,7 +307,7 @@ function SortableAnchorRow({
       {/* Précisions — for all anchor types */}
       <div className="pl-7">
         <div className="space-y-1">
-          <label className="block text-xs font-medium text-muted-foreground">{t("sd.variables.anchorDetails")}</label>
+          <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorDetails")}</label>
           <input
             value={anchor.description}
             onChange={(e) => onUpdate(anchor.id, { description: e.target.value })}

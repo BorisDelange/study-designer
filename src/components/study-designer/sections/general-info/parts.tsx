@@ -55,7 +55,7 @@ export function FactTile({
     <div className={cn("flex items-start gap-3 rounded-xl border bg-card p-4 shadow-sm", className)}>
       <IconSquare icon={icon} hue={hue} />
       <div className="min-w-0 flex-1 space-y-1.5">
-        <Name {...(htmlFor ? { htmlFor } : {})} className="block text-xs font-medium text-muted-foreground">
+        <Name {...(htmlFor ? { htmlFor } : {})} className="block text-sm font-medium text-foreground/80">
           {label}
         </Name>
         <div className="min-w-0 text-sm text-foreground">{children}</div>

@@ -65,7 +65,7 @@ function SortablePhase({ phase, readOnly, t, refs, onUpdate, onRemove }: Sortabl
           <FormDate label={t("sd.timeline.phaseEnd")} value={phase.endDate} onChange={(v) => onUpdate(phase.id, { endDate: v })} readOnly={readOnly} />
           {!readOnly && (
             <div className="space-y-1">
-              <label className="block text-xs font-medium text-muted-foreground">{t("sd.timeline.color")}</label>
+              <label className="block text-sm font-medium text-foreground/80">{t("sd.timeline.color")}</label>
               <div className="flex items-center gap-1.5 mt-1.5">
                 {PHASE_COLORS.map((c) => (
                   <button

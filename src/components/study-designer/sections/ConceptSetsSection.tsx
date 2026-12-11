@@ -285,7 +285,7 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
             />
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
-                <label className="block text-xs font-medium text-muted-foreground">{t("sd.conceptSets.retainedValueMin")}</label>
+                <label className="block text-sm font-medium text-foreground/80">{t("sd.conceptSets.retainedValueMin")}</label>
                 <input
                   type="number"
                   value={detailSet.retainedValueMin ?? ""}
@@ -299,7 +299,7 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
                 />
               </div>
               <div className="space-y-1">
-                <label className="block text-xs font-medium text-muted-foreground">{t("sd.conceptSets.retainedValueMax")}</label>
+                <label className="block text-sm font-medium text-foreground/80">{t("sd.conceptSets.retainedValueMax")}</label>
                 <input
                   type="number"
                   value={detailSet.retainedValueMax ?? ""}

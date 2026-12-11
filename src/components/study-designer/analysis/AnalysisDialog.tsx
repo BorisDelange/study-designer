@@ -125,7 +125,7 @@ export default function AnalysisDialog({
   function renderSingleSelect(label: string, value: string, onChange: (v: string) => void) {
     return (
       <div className="space-y-1.5">
-        <label className="text-xs font-medium text-muted-foreground">{label}</label>
+        <label className="text-sm font-medium text-foreground/80">{label}</label>
         {variables.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">{t("sd.analysis.noVariables")}</p>
         ) : (
@@ -150,7 +150,7 @@ export default function AnalysisDialog({
     return (
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <label className="text-xs font-medium text-muted-foreground">{label}</label>
+          <label className="text-sm font-medium text-foreground/80">{label}</label>
           {variables.length > 0 && (
             <button
               onClick={() => {
@@ -204,7 +204,7 @@ export default function AnalysisDialog({
         <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
           {/* Type */}
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">{t("sd.analysis.analysisType")}</label>
+            <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.analysisType")}</label>
             <select
               value={type}
               onChange={(e) => setType(e.target.value as AnalysisType)}
@@ -218,7 +218,7 @@ export default function AnalysisDialog({
 
           {/* Name */}
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">{t("sd.analysis.analysisName")}</label>
+            <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.analysisName")}</label>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -229,7 +229,7 @@ export default function AnalysisDialog({
 
           {/* Endpoint type */}
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">{t("sd.analysis.endpointType")}</label>
+            <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.endpointType")}</label>
             <select
               value={endpointType}
               onChange={(e) => setEndpointType(e.target.value as typeof endpointType)}
@@ -244,7 +244,7 @@ export default function AnalysisDialog({
 
           {/* Description */}
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">{t("sd.analysis.analysisDescription")}</label>
+            <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.analysisDescription")}</label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}

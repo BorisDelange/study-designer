@@ -39,11 +39,19 @@ Linkr's five sizes, and nothing else in new code:
 |---|---|
 | `text-2xl font-bold` | Page title (one per screen), through `PageHeader` |
 | `text-base font-semibold` | Dialog titles: set by the primitive, never typed |
-| `text-sm` | Body copy, card titles, list rows |
-| `text-xs` | Dense contexts: table cells, form labels, buttons, badges, hints |
+| `text-sm` | Body copy, card titles, list rows, **form labels** (`font-medium text-foreground/80`) |
+| `text-xs` | Dense contexts: table cells, buttons, badges, hints |
 | `text-[10px]` | Micro-chrome: status pills, counters |
 
-The footer is the one exception: it copies Linkr's `StatusBar` exactly (`h-6`, `text-[11px]`).
+**Form labels differ from Linkr on purpose**: Study Designer's fields carry long clinical labels
+("Justification et calcul de la taille d'échantillon"), which read poorly at `text-xs`. `Label`
+(`src/components/ui/label.tsx`, the one edit to that copy), `FieldLabel` and hand-written
+`<label>`s are `text-sm`, with `space-y-2` between a label and its field.
+
+Long text (Markdown fields) reads justified, at `leading-7`, with a paragraph gap; a single line
+break typed in the editor stays one when read (`remark-breaks`, in the app and in the report).
+
+The footer is the other exception: it copies Linkr's `StatusBar` exactly (`h-6`, `text-[11px]`).
 The section pages still use `text-xl` titles from before this rule. Move them to the scale when
 you touch them.
 

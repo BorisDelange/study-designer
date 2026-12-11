@@ -331,7 +331,7 @@ export default function ReferencesSection() {
           <p className="text-sm text-muted-foreground mt-1">{t("sd.references.desc")}</p>
         </div>
         <div className="shrink-0 space-y-1">
-          <label className="block text-xs font-medium text-muted-foreground">{t("sd.references.citationStyle")}</label>
+          <label className="block text-sm font-medium text-foreground/80">{t("sd.references.citationStyle")}</label>
           <select
             value={citationStyle}
             onChange={(e) => setCitationStyle(e.target.value as CitationStyle)}

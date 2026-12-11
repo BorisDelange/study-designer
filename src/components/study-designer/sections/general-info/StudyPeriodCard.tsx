@@ -57,7 +57,7 @@ export function StudyPeriodCard({
     const id = `sd-period-${which}`;
     return (
       <div className={cn("min-w-0 space-y-1", which === "end" && "text-right")}>
-        <label htmlFor={readOnly ? undefined : id} className="block text-xs font-medium text-muted-foreground">
+        <label htmlFor={readOnly ? undefined : id} className="block text-sm font-medium text-foreground/80">
           {label}
         </label>
         {readOnly ? (
@@ -80,7 +80,7 @@ export function StudyPeriodCard({
       <div className="flex items-center gap-3">
         <IconSquare icon={CalendarRange} hue="emerald" />
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-muted-foreground">{t("sd.report.period")}</p>
+          <p className="text-sm font-medium text-foreground/80">{t("sd.report.period")}</p>
           <p className="text-sm font-medium text-foreground">{duration || <span className="font-normal text-muted-foreground/50 italic">{t("sd.period.notSet")}</span>}</p>
         </div>
         {period.state !== "empty" && (

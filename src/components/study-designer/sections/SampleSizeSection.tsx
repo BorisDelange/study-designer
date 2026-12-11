@@ -3,6 +3,23 @@ import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import type { SampleSizeSection as SampleSizeData } from "@/lib/study-designer/types";
 import { Calculator, ChevronDown, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+
+function NumberField({ id, label, value, onChange, step, min, max, className }: {
+  id: string; label: string; value: number; onChange: (v: number) => void;
+  step: number; min?: number; max?: number; className?: string;
+}) {
+  return (
+    <div className={cn("space-y-2", className)}>
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} type="number" step={step} min={min} max={max} value={value} onChange={(e) => onChange(parseFloat(e.target.value) || 0)} />
+    </div>
+  );
+}
 
 // Standard normal quantile (inverse CDF) — Abramowitz & Stegun approximation
 function qnorm(p: number): number {
@@ -114,70 +131,48 @@ export default function SampleSizeSection() {
           </button>
 
           {calcOpen && (
-            <div className="border-t border-border px-4 py-4 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <label className="block text-xs font-medium text-muted-foreground">{t("sd.sampleSize.testType")}</label>
-                  <select
-                    value={testType}
-                    onChange={(e) => { setTestType(e.target.value as TestType); setResult(null); }}
-                    className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
-                  >
-                    {testOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
+            <div className="space-y-4 border-t border-border px-4 py-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="space-y-2">
+                  <Label htmlFor="sd-ss-test">{t("sd.sampleSize.testType")}</Label>
+                  <Select value={testType} onValueChange={(v) => { setTestType(v as TestType); setResult(null); }}>
+                    <SelectTrigger id="sd-ss-test" className="w-full"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {testOptions.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
                 </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-medium text-muted-foreground">{t("sd.sampleSize.alpha")}</label>
-                  <input type="number" step="0.01" min="0.001" max="0.5" value={alpha} onChange={(e) => setAlpha(parseFloat(e.target.value) || 0.05)} className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500" />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-medium text-muted-foreground">{t("sd.sampleSize.power")}</label>
-                  <input type="number" step="0.01" min="0.5" max="0.999" value={power} onChange={(e) => setPower(parseFloat(e.target.value) || 0.80)} className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500" />
-                </div>
+                <NumberField id="sd-ss-alpha" label={t("sd.sampleSize.alpha")} value={alpha} step={0.01} min={0.001} max={0.5} onChange={(v) => setAlpha(v || 0.05)} />
+                <NumberField id="sd-ss-power" label={t("sd.sampleSize.power")} value={power} step={0.01} min={0.5} max={0.999} onChange={(v) => setPower(v || 0.8)} />
               </div>
 
               {testType === "two_proportions" && (
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="block text-xs font-medium text-muted-foreground">{t("sd.sampleSize.p1")}</label>
-                    <input type="number" step="0.01" min="0" max="1" value={p1} onChange={(e) => setP1(parseFloat(e.target.value) || 0)} className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500" />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="block text-xs font-medium text-muted-foreground">{t("sd.sampleSize.p2")}</label>
-                    <input type="number" step="0.01" min="0" max="1" value={p2} onChange={(e) => setP2(parseFloat(e.target.value) || 0)} className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500" />
-                  </div>
+                  <NumberField id="sd-ss-p1" label={t("sd.sampleSize.p1")} value={p1} step={0.01} min={0} max={1} onChange={setP1} />
+                  <NumberField id="sd-ss-p2" label={t("sd.sampleSize.p2")} value={p2} step={0.01} min={0} max={1} onChange={setP2} />
                 </div>
               )}
 
               {(testType === "two_means" || testType === "chi_squared") && (
-                <div className="space-y-1">
-                  <label className="block text-xs font-medium text-muted-foreground">{t("sd.sampleSize.effectSize")}</label>
-                  <input type="number" step="0.01" min="0.01" value={effectSize} onChange={(e) => setEffectSize(parseFloat(e.target.value) || 0)} className="h-8 w-full max-w-xs rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500" />
-                </div>
+                <NumberField id="sd-ss-effect" label={t("sd.sampleSize.effectSize")} value={effectSize} step={0.01} min={0.01} onChange={setEffectSize} className="max-w-xs" />
               )}
 
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={handleCalculate}
-                  className="inline-flex items-center gap-1 rounded-md bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 px-3 py-1.5 text-xs font-medium hover:opacity-90 transition-opacity"
-                >
-                  <Calculator className="h-3 w-3" />
-                  {t("sd.sampleSize.calculate")}
-                </button>
-
+              {/* The result on the left where it is read, the action on the right where a form ends. */}
+              <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-4">
                 {result && (
-                  <div className="flex items-center gap-3">
+                  <div className="mr-auto flex flex-wrap items-center gap-3">
                     <span className="text-sm font-medium text-foreground">
                       N = <span className="text-violet-600 dark:text-violet-400">{result.perGroup}</span> {t("sd.sampleSize.nPerGroup")} — <span className="text-violet-600 dark:text-violet-400">{result.total}</span> {t("sd.sampleSize.nTotal")}
                     </span>
-                    <button
-                      onClick={handleInsert}
-                      className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-                    >
+                    <Button variant="outline" size="sm" onClick={handleInsert}>
                       {t("sd.sampleSize.insertResult")}
-                    </button>
+                    </Button>
                   </div>
                 )}
+                <Button size="sm" className="gap-1" onClick={handleCalculate}>
+                  <Calculator size={14} />
+                  {t("sd.sampleSize.calculate")}
+                </Button>
               </div>
             </div>
           )}

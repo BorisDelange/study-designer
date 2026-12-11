@@ -51,7 +51,7 @@ export function FieldLabel({ label, tooltip, htmlFor }: { label: string; tooltip
   }, [show]);
 
   return (
-    <div className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+    <div className="flex items-center gap-1 text-sm font-medium text-foreground/80">
       <label htmlFor={htmlFor}>{label}</label>
       {tooltip && (
         <span ref={ref} className="relative inline-flex">
@@ -113,7 +113,7 @@ export function FormField({
   const id = useId();
   if (readOnly) {
     return (
-      <div className={cn("space-y-1", className)}>
+      <div className={cn("space-y-1.5", className)}>
         <FieldLabel label={label} tooltip={tooltip} />
         <ReadOnlyValue value={value} />
       </div>
@@ -121,7 +121,7 @@ export function FormField({
   }
 
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("space-y-2", className)}>
       <FieldLabel label={label} tooltip={tooltip} htmlFor={id} />
       <input
         id={id}
@@ -171,7 +171,7 @@ export function FormTextarea({
 
   if (readOnly) {
     return (
-      <div className={cn("space-y-1", className)}>
+      <div className={cn("space-y-1.5", className)}>
         <FieldLabel label={label} tooltip={tooltip} />
         <ReadOnlyValue value={value} />
       </div>
@@ -179,7 +179,7 @@ export function FormTextarea({
   }
 
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("space-y-2", className)}>
       <FieldLabel label={label} tooltip={tooltip} htmlFor={id} />
       <textarea
         id={id}
@@ -219,7 +219,7 @@ export function FormSelect({
   if (readOnly) {
     const selected = options.find((o) => o.value === value);
     return (
-      <div className={cn("space-y-1", className)}>
+      <div className={cn("space-y-1.5", className)}>
         <FieldLabel label={label} tooltip={tooltip} />
         <ReadOnlyValue value={selected?.label || ""} />
       </div>
@@ -227,7 +227,7 @@ export function FormSelect({
   }
 
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("space-y-2", className)}>
       <FieldLabel label={label} tooltip={tooltip} htmlFor={id} />
       <select
         id={id}
@@ -296,7 +296,7 @@ export function FormDynamicList({
 }: FormDynamicListProps) {
   if (readOnly) {
     return (
-      <div className={cn("space-y-1", className)}>
+      <div className={cn("space-y-1.5", className)}>
         <FieldLabel label={label} tooltip={tooltip} />
         {items.length === 0 ? (
           <ReadOnlyValue value="" />
@@ -315,7 +315,7 @@ export function FormDynamicList({
   }
 
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("space-y-2", className)}>
       <FieldLabel label={label} tooltip={tooltip} />
       <div className="space-y-2">
         {items.map((item, i) => (
@@ -450,7 +450,7 @@ export function FormDynamicListSortable({
 
   if (readOnly) {
     return (
-      <div className={cn("space-y-1", className)}>
+      <div className={cn("space-y-1.5", className)}>
         <FieldLabel label={label} tooltip={tooltip} />
         {items.length === 0 ? (
           <span className="text-sm text-muted-foreground/50 italic">—</span>
@@ -469,7 +469,7 @@ export function FormDynamicListSortable({
   }
 
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("space-y-2", className)}>
       <FieldLabel label={label} tooltip={tooltip} />
       <DndContext
         sensors={sensors}
@@ -547,7 +547,7 @@ export function FormNumber({
 
   if (readOnly) {
     return (
-      <div className={cn("space-y-1", className)}>
+      <div className={cn("space-y-1.5", className)}>
         <FieldLabel label={label} tooltip={tooltip} />
         <ReadOnlyValue value={String(value)} />
       </div>
@@ -555,7 +555,7 @@ export function FormNumber({
   }
 
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("space-y-2", className)}>
       <FieldLabel label={label} tooltip={tooltip} />
       <input
         type="number"

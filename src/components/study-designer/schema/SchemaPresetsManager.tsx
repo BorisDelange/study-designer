@@ -95,7 +95,7 @@ export default function SchemaPresetsManager({ open, onClose, currentSchema }: S
         <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
           {/* Save current */}
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">{t("sd.schema.saveCurrentAsPreset")}</label>
+            <label className="block text-sm font-medium text-foreground/80 mb-1">{t("sd.schema.saveCurrentAsPreset")}</label>
             <div className="flex items-center gap-2">
               <input
                 value={newName}

@@ -129,7 +129,7 @@ export default function UcumUnitPicker({
   return (
     <div ref={containerRef} className="relative">
       {label && (
-        <label className="block text-xs font-medium text-muted-foreground mb-1">{label}</label>
+        <label className="block text-sm font-medium text-foreground/80 mb-1">{label}</label>
       )}
       <input
         ref={inputRef}

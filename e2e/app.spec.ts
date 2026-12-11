@@ -9,11 +9,12 @@ test("opens on the dashboard with the example study", async ({ page }) => {
   await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toBeVisible();
 });
 
-test("footer: version, deployment mode and the source code dialog", async ({ page }) => {
+test("footer: version linked to its commit, deployment mode and the source code dialog", async ({ page }) => {
   await openApp(page);
   await waitForIsland(page, "StatusBar");
   const footer = page.getByRole("contentinfo");
   await expect(footer.getByTestId("app-version")).toHaveText(`v${version}`);
+  await expect(footer.getByTestId("app-version-link")).toHaveAttribute("href", /\/-\/commit\/[0-9a-f]{7,}$/);
   await expect(footer.getByTestId("deployment-mode")).toHaveText("Client");
   await footer.getByRole("button", { name: "Code source" }).click();
   const dialog = page.getByRole("dialog", { name: "Code source" });
@@ -23,14 +24,14 @@ test("footer: version, deployment mode and the source code dialog", async ({ pag
   );
 });
 
-test("the footer settings menu resets every protocol", async ({ page }) => {
+test("the header settings menu resets every protocol", async ({ page }) => {
   await openApp(page);
-  await waitForIsland(page, "StatusBar");
+  await waitForIsland(page, "SettingsMenu");
   await page.getByRole("button", { name: "Nouveau protocole" }).click();
   await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
   await expect(page.getByRole("button", { name: "Sans titre", exact: true })).toBeVisible();
 
-  await page.getByRole("contentinfo").getByRole("button", { name: "Paramètres" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Paramètres" }).click();
   await page.getByRole("menuitem", { name: "Réinitialiser" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
 
@@ -142,4 +143,87 @@ test("general information: chips set the status, labels reach their fields", asy
   const card = page.getByRole("button", { name: "IMPACT", exact: true });
   await expect(card.getByText("Soumis")).toBeVisible();
   await expect(card.getByText("Camille Martin")).toBeVisible();
+});
+
+test("edit a protocol's name and description from its card", async ({ page }) => {
+  await openApp(page);
+  const card = page.getByRole("button", { name: "IMPACT", exact: true });
+  await card.getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("menuitem", { name: "Modifier" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Modifier le protocole" });
+  await dialog.getByLabel("Sigle / acronyme").fill("IMPACT-2");
+  await dialog.getByLabel("Description").fill("Mortalité en réanimation.");
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+
+  const edited = page.getByRole("button", { name: "IMPACT-2", exact: true });
+  await expect(edited).toBeVisible();
+  await expect(edited.getByText("Mortalité en réanimation.")).toBeVisible();
+});
+
+test("the project menu edits, duplicates and deletes the open protocol", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+
+  // Only actions on this protocol: switching protocol goes through the dashboard.
+  await page.getByTestId("project-menu").click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Modifier", "Dupliquer", "Supprimer"]);
+  await page.getByRole("menuitem", { name: "Dupliquer" }).click();
+  // The copy opens, under a name of its own.
+  await expect(page.getByTestId("project-menu")).toContainText("IMPACT (copie)");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  await page.getByTestId("project-menu").click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.getByRole("menuitem", { name: "Supprimer" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.getByRole("heading", { name: "Mes protocoles" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "IMPACT (copie)", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toBeVisible();
+});
+
+test("the sidebar resizes down to an icon rail and back", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  const sidebar = page.locator("aside").first();
+  const handle = page.getByTestId("sidebar-resize-handle");
+
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 120, box.y + 200, { steps: 5 });
+  await page.mouse.up();
+  expect(Math.round((await sidebar.boundingBox())!.width)).toBeGreaterThan(330);
+
+  await page.mouse.move(box.x + 120, box.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(80, box.y + 200, { steps: 5 });
+  await page.mouse.up();
+  // Released narrow, it snaps to the icon rail: icons stay, labels move to tooltips.
+  expect(Math.round((await sidebar.boundingBox())!.width)).toBe(52);
+  await expect(sidebar.getByRole("button", { name: "Contexte et justification" })).toBeVisible();
+  await expect(sidebar.getByText("Contexte et justification")).toHaveCount(0);
+
+  await sidebar.getByRole("button", { name: "Déplier la barre latérale" }).click();
+  expect(Math.round((await sidebar.boundingBox())!.width)).toBeGreaterThan(300);
+  await expect(sidebar.getByText("Contexte et justification")).toBeVisible();
+});
+
+test("long texts: the context editor fills the page, objectives split in two tabs", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  const sidebar = page.locator("aside").first();
+
+  await sidebar.getByRole("button", { name: "Contexte et justification" }).click();
+  const editor = page.getByRole("textbox", { name: "Contexte et justification" });
+  await expect(editor).toBeVisible();
+  expect((await editor.boundingBox())!.height).toBeGreaterThan(450);
+
+  await sidebar.getByRole("button", { name: "Objectifs" }).click();
+  await expect(page.getByText("Objectif principal")).toBeVisible();
+  await expect(page.getByText("Objectifs secondaires")).toHaveCount(0);
+  await page.getByRole("tab", { name: /Secondaires/ }).click();
+  await expect(page.getByText("Objectifs secondaires")).toBeVisible();
 });
