@@ -102,7 +102,8 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `SectionHeader`, `SubsectionHeader` (`study-designer/ui/`) | A section page's title (`h2`), or a card's or group's title inside it (`h3`), with its description in an `InfoTip`. |
 | `FieldInfo` (`study-designer/ui/FormField`) | A field's `InfoTip`, beside a label written by hand. `FormField` and its siblings, `MarkdownEditor`, `DateStepField` and `FactTile` take it as an `info` prop. |
 | `ArchiveSelectionList` (`study-designer/versioning/`) | Pick what goes in or out, by kind then by element, as Linkr's workspace export: a row per kind (icon in its hue, name, count, a checkbox that takes or leaves all, indeterminate when some), a muted line on what the kind holds, a checkbox per element; an empty kind is greyed. An optional pill after a name (*already here*). Used by both tabs of Versioning & export. |
-| `DataTable` + `ColumnVisibilityMenu` | A table of records (a concept set's concepts). Written after Linkr's (not copies, see below). |
+| `DataTable` + `ColumnVisibilityMenu` | A table of records (the protocol's concept sets, a concept set's concepts). Written after Linkr's (not copies, see below). |
+| `ConceptSearchPanel` (`study-designer/vocabularies/`) + `useConceptSearch` | Search the imported OHDSI concepts (box, vocabulary / domain / standard filters, results). Read-only on the Vocabularies page; with `onPick`, rows become choices (the concept dialog of a set). |
 
 ## Tables
 
@@ -123,6 +124,8 @@ Linkr's look, rebuilt without TanStack (Linkr's file is AGPL; this one is writte
   per column, *Toutes / Aucune*. The caller holds visibility; `useColumnVisibility(key, defaults)`
   keeps it in `localStorage` under a `linkr-sd-` key (list in architecture.md).
 - Flags are centred: an icon when set (`Check`, `Ban` for an exclusion), a faint dash when not.
+- **A row that opens a record** (the concept sets list): `onRowClick` for the mouse, and the
+  record's name as a button in its cell for the keyboard; a button in the row stops the click.
 - **Row actions** sit in a last column with an empty header (never hidden, never sorted): Pencil
   (`icon-xs`, opens the record's edit dialog), Trash (through `useConfirmDelete`). Read mode drops
   the column and the add button.

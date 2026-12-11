@@ -11,6 +11,7 @@ import {
   DEFAULT_CONCEPT_COLUMNS,
   type ConceptColumnId,
 } from "@/lib/study-designer/concept-set-items";
+import { isCustomConceptId } from "@/lib/study-designer/custom-concepts";
 import type { ConceptSetItem } from "@/lib/study-designer/types";
 import { cn } from "@/lib/utils";
 
@@ -84,7 +85,22 @@ export default function ConceptItemsTable({ items, readOnly, onEdit, onDelete, o
     });
 
     const cols: DataTableColumn<ConceptRow>[] = [
-      text("conceptId", t("sd.conceptSets.conceptId"), (c) => c.conceptId, 100, true),
+      {
+        ...text("conceptId", t("sd.conceptSets.conceptId"), (c) => c.conceptId, 140, true),
+        cell: (r) => (
+          <span className="flex min-w-0 items-center gap-1">
+            <TruncatedText text={r.item.concept.conceptId} className="font-mono text-xs" />
+            {isCustomConceptId(r.item.concept.conceptId) && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Badge variant="outline" className="shrink-0 px-1 py-0.5 text-[9px] leading-none">{t("sd.conceptSets.custom.badge")}</Badge>
+                </TooltipTrigger>
+                <TooltipContent side="top">{t("sd.conceptSets.custom.badgeHint")}</TooltipContent>
+              </Tooltip>
+            )}
+          </span>
+        ),
+      },
       text("conceptName", t("sd.conceptSets.conceptName"), (c) => c.conceptName),
       text("domainId", t("sd.conceptSets.domainId"), (c) => c.domainId, 120),
       text("vocabularyId", t("sd.conceptSets.vocabularyId"), (c) => c.vocabularyId, 110),
