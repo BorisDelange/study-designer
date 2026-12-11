@@ -1,3 +1,4 @@
+import { markdownToHtml } from "./markdown-html";
 import { describe, expect, it } from "vitest";
 import { getStudyDesignerLabels } from "@/lib/i18n";
 import { createDefaultProtocol } from "../defaults";
@@ -13,6 +14,13 @@ const opts = { locale: "fr", generatedAt: new Date("2026-01-15T10:00:00Z"), appV
 function criterion(type: CriterionNode["type"], config: object): CriterionNode {
   return { kind: "criterion", id: "c", type, config: config as CriterionNode["config"], operator: "AND", exclude: false, enabled: true };
 }
+
+describe("markdownToHtml", () => {
+  it("keeps paragraphs and single line breaks", () => {
+    const html = markdownToHtml("First line\nsecond line\n\nNew paragraph");
+    expect(html).toBe("<p>First line<br/>\nsecond line</p>\n<p>New paragraph</p>");
+  });
+});
 
 describe("describeCriterion", () => {
   it("states an age range and its reference", () => {

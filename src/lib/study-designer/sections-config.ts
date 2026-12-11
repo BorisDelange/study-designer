@@ -19,3 +19,9 @@ export const SECTIONS: SectionNavItem[] = [
   { id: "scripts", labelKey: "sd.nav.scripts", icon: "Code", mode: "advanced" },
   { id: "export", labelKey: "sd.nav.export", icon: "Download" },
 ];
+
+/**
+ * Sections made of one long text: while editing, their editor takes the full height
+ * of the page instead of growing with its content.
+ */
+export const FILL_SECTIONS: ReadonlySet<string> = new Set(["context", "missing-data", "regulatory"]);

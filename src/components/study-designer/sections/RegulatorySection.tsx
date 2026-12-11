@@ -1,5 +1,6 @@
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
+import { cn } from "@/lib/utils";
 import type { RegulatorySection as RegulatoryData } from "@/lib/study-designer/types";
 
 export default function RegulatorySection() {
@@ -19,14 +20,17 @@ export default function RegulatorySection() {
     });
   }
 
+  // Editing, the text takes the full height of the page (see FILL_SECTIONS).
+  const fill = !readOnly;
+
   return (
-    <div className="space-y-6">
+    <div className={cn("space-y-6", fill && "flex flex-1 flex-col")}>
       <div>
         <h2 className="text-xl font-bold text-foreground">{t("sd.regulatory.title")}</h2>
         <p className="text-sm text-muted-foreground mt-1">{t("sd.regulatory.desc")}</p>
       </div>
-      <div className="rounded-lg border border-border bg-card p-6">
-        <MarkdownEditor label={t("sd.regulatory.regulatoryProcedures")} value={data.regulatoryProcedures} onChange={(v) => update({ regulatoryProcedures: v })} readOnly={readOnly} references={refs} />
+      <div className={cn("rounded-lg border border-border bg-card p-6", fill && "flex flex-1 flex-col")}>
+        <MarkdownEditor label={t("sd.regulatory.regulatoryProcedures")} value={data.regulatoryProcedures} onChange={(v) => update({ regulatoryProcedures: v })} readOnly={readOnly} references={refs} fill={fill} />
       </div>
     </div>
   );

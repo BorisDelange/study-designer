@@ -3,9 +3,25 @@ import { LinkrLogo } from "@/components/ui/linkr-logo";
 import ThemeToggle from "./ThemeToggle";
 import LanguageSwitcher from "./LanguageSwitcher";
 import NavbarMobile from "./NavbarMobile";
-import { getLocaleFromUrl } from "@/lib/i18n";
+import SettingsMenu from "./SettingsMenu";
+import { getLocaleFromUrl, getStudyDesignerLabels } from "@/lib/i18n";
 
+interface Props {
+  /** Show the settings menu (back up all, reset): only on pages that run the app. */
+  appActions?: boolean;
+}
+
+const { appActions = false } = Astro.props;
 const locale = getLocaleFromUrl(Astro.url);
+const l = getStudyDesignerLabels(locale);
+const settingsLabels = {
+  settings: l["sd.settings.title"],
+  backupAll: l["sd.settings.backupAll"],
+  reset: l["sd.resetAll"],
+  resetConfirm: l["sd.resetConfirm"],
+  resetAction: l["sd.resetAll"],
+  cancel: l["sd.dialog.cancel"],
+};
 
 const homeHref = locale === "en" ? "/en/" : "/";
 const aboutHref = locale === "en" ? "/en/about" : "/about";
@@ -52,6 +68,7 @@ const navItems = [
 
     <!-- Right side -->
     <div class="flex items-center gap-1">
+      {appActions && <SettingsMenu client:load labels={settingsLabels} />}
       <ThemeToggle client:load />
       <LanguageSwitcher
         client:load

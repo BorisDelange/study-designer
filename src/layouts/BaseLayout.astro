@@ -35,10 +35,10 @@ const defaultDescription =
     </script>
   </head>
   <body class:list={["flex flex-col", fullHeight ? "h-dvh overflow-hidden" : "min-h-dvh"]}>
-    <Navbar />
+    <Navbar appActions={fullHeight} />
     <div class:list={["flex flex-1 flex-col", fullHeight && "min-h-0 overflow-hidden"]}>
       <slot />
     </div>
-    <Footer appActions={fullHeight} />
+    <Footer />
   </body>
 </html>
