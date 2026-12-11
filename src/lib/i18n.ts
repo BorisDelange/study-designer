@@ -1519,6 +1519,11 @@ export const ui = {
     "sd.dataCollection.manageVariables": "Gérer les variables",
     "sd.dataCollection.noVariables": "Aucune variable pour l'instant : ajoutez-en sur la page Variables et ancrages.",
     "sd.dataCollection.ownColumnsTitle": "Colonnes ajoutées ici",
+    "sd.variables.anchorUntitled": "Ancrage sans nom",
+    "sd.variables.dragAnchor": "Déplacer l'ancrage",
+    "sd.variables.deleteAnchor": "Supprimer l'ancrage",
+    "sd.variables.expandAll": "Tout déplier",
+    "sd.variables.collapseAll": "Tout replier",
 },
   en: {
     "sd.nav.generalInfo": "General Information",
@@ -3032,6 +3037,11 @@ export const ui = {
     "sd.dataCollection.manageVariables": "Manage the variables",
     "sd.dataCollection.noVariables": "No variable yet: add some on the Variables & anchors page.",
     "sd.dataCollection.ownColumnsTitle": "Columns added here",
+    "sd.variables.anchorUntitled": "Unnamed anchor",
+    "sd.variables.dragAnchor": "Move the anchor",
+    "sd.variables.deleteAnchor": "Delete the anchor",
+    "sd.variables.expandAll": "Expand all",
+    "sd.variables.collapseAll": "Collapse all",
 },
 } as const;
 

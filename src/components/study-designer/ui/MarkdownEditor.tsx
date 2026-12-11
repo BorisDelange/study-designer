@@ -182,16 +182,17 @@ const markdownComponents = {
   h2: ({ children }: { children?: React.ReactNode }) => <h2 className="text-base font-bold mt-6 mb-2 first:mt-0 text-foreground">{children}</h2>,
   h3: ({ children }: { children?: React.ReactNode }) => <h3 className="text-sm font-semibold mt-5 mb-1.5 first:mt-0 text-foreground">{children}</h3>,
   h4: ({ children }: { children?: React.ReactNode }) => <h4 className="text-sm font-medium mt-4 mb-1 first:mt-0 text-foreground">{children}</h4>,
-  p: ({ children }: { children?: React.ReactNode }) => <p className="text-sm leading-7 my-3 first:mt-0 last:mb-0 text-justify hyphens-auto text-foreground">{children}</p>,
-  ul: ({ children }: { children?: React.ReactNode }) => <ul className="text-sm leading-7 list-disc pl-5 my-3 first:mt-0 last:mb-0 space-y-1">{children}</ul>,
-  ol: ({ children }: { children?: React.ReactNode }) => <ol className="text-sm leading-7 list-decimal pl-5 my-3 first:mt-0 last:mb-0 space-y-1">{children}</ol>,
-  li: ({ children }: { children?: React.ReactNode }) => <li className="text-sm leading-7 text-foreground">{children}</li>,
-  a: ({ children, href }: { children?: React.ReactNode; href?: string }) => <a href={href} className="text-sm text-violet-600 dark:text-violet-400 underline">{children}</a>,
+  // Body text at Linkr's README size (its `.prose`: 13px, line height 1.625), the same while editing.
+  p: ({ children }: { children?: React.ReactNode }) => <p className="text-[13px] leading-relaxed my-3 first:mt-0 last:mb-0 text-justify hyphens-auto text-foreground">{children}</p>,
+  ul: ({ children }: { children?: React.ReactNode }) => <ul className="text-[13px] leading-relaxed list-disc pl-5 my-3 first:mt-0 last:mb-0 space-y-1">{children}</ul>,
+  ol: ({ children }: { children?: React.ReactNode }) => <ol className="text-[13px] leading-relaxed list-decimal pl-5 my-3 first:mt-0 last:mb-0 space-y-1">{children}</ol>,
+  li: ({ children }: { children?: React.ReactNode }) => <li className="text-[13px] leading-relaxed text-foreground">{children}</li>,
+  a: ({ children, href }: { children?: React.ReactNode; href?: string }) => <a href={href} className="text-[13px] text-violet-600 dark:text-violet-400 underline">{children}</a>,
   code: ({ children }: { children?: React.ReactNode }) => <code className="text-xs bg-muted px-1 py-0.5 rounded font-mono">{children}</code>,
   pre: ({ children }: { children?: React.ReactNode }) => <pre className="text-xs bg-muted p-2 rounded-md overflow-x-auto my-1">{children}</pre>,
-  blockquote: ({ children }: { children?: React.ReactNode }) => <blockquote className="border-l-2 border-violet-300 dark:border-violet-700 pl-3 my-3 text-sm text-muted-foreground italic">{children}</blockquote>,
+  blockquote: ({ children }: { children?: React.ReactNode }) => <blockquote className="border-l-2 border-violet-300 dark:border-violet-700 pl-3 my-3 text-[13px] text-muted-foreground italic">{children}</blockquote>,
   strong: ({ children }: { children?: React.ReactNode }) => <strong className="font-semibold">{children}</strong>,
-  table: ({ children }: { children?: React.ReactNode }) => <div className="overflow-x-auto my-1"><table className="text-sm border-collapse w-full">{children}</table></div>,
+  table: ({ children }: { children?: React.ReactNode }) => <div className="overflow-x-auto my-1"><table className="text-[13px] border-collapse w-full">{children}</table></div>,
   th: ({ children }: { children?: React.ReactNode }) => <th className="border border-border px-2 py-1 bg-muted/50 text-left text-xs font-medium">{children}</th>,
   td: ({ children }: { children?: React.ReactNode }) => <td className="border border-border px-2 py-1 text-xs">{children}</td>,
 };
@@ -380,7 +381,7 @@ export function MarkdownEditor({
             rows={minRows}
             aria-label={label}
             className={cn(
-              "w-full bg-transparent px-4 py-3 text-sm leading-7 text-foreground placeholder:text-muted-foreground/50 focus:outline-none",
+              "w-full bg-transparent px-4 py-3 text-[13px] leading-relaxed text-foreground placeholder:text-muted-foreground/50 focus:outline-none",
               fill ? "flex-1 resize-none overflow-y-auto" : "overflow-hidden",
             )}
           />

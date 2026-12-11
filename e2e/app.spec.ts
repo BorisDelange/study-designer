@@ -309,6 +309,32 @@ test("variables: added in a dialog with two tabs, a required identifier, the nam
   await expect(page.getByRole("cell", { name: /^Fréquence cardiaque à H6/ })).toBeVisible();
 });
 
+test("anchors: folding cards, expand or collapse all, added from the top", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Variables et ancrages" }).click();
+  await page.getByRole("tab", { name: "Ancrages" }).click();
+
+  const cards = page.getByTestId("anchor-card");
+  await expect(cards).toHaveCount(3);
+  // Folded at first: the header alone.
+  await expect(page.getByLabel("Nom de l'ancrage")).toHaveCount(0);
+  await page.getByRole("button", { name: "Tout déplier" }).click();
+  await expect(page.getByLabel("Nom de l'ancrage")).toHaveCount(3);
+  await cards.first().locator("button[aria-expanded]").click();
+  await expect(page.getByLabel("Nom de l'ancrage")).toHaveCount(2);
+  await page.getByRole("button", { name: "Tout replier" }).click();
+  await expect(page.getByLabel("Nom de l'ancrage")).toHaveCount(0);
+
+  // Added from the top of the list, open to be filled in.
+  await page.getByRole("button", { name: "Ajouter un ancrage" }).click();
+  await expect(cards).toHaveCount(4);
+  await expect(cards.last()).toContainText("Ancrage sans nom");
+  await cards.last().getByLabel("Nom de l'ancrage").fill("Intubation");
+  await expect(cards.last().locator("button[aria-expanded]")).toContainText("Intubation");
+  await expect(cards.last().locator("button[aria-expanded]")).toHaveAttribute("aria-expanded", "true");
+});
+
 test("importing a backup of a renamed protocol recognizes it and can replace it", async ({ page }) => {
   await openApp(page);
   const card = page.getByRole("button", { name: "IMPACT", exact: true });

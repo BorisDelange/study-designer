@@ -1,9 +1,10 @@
 import { useUrlTab } from "@/hooks/use-url-tab";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { SectionHeader } from "../ui/SectionHeader";
-import { FieldInfo } from "../ui/FormField";
+import { FieldLabel } from "../ui/FormField";
+import { Button } from "@/components/ui/button";
 import VariableTable from "../variables/VariableTable";
 import VariableDialog from "../variables/VariableDialog";
 import VariableTimeline from "../variables/VariableTimeline";
@@ -12,7 +13,7 @@ import ConfirmDialog from "../ui/ConfirmDialog";
 import { listDictionaryConceptSets } from "@/lib/study-designer/vocabularies/vocab-db";
 import { generateId } from "@/lib/study-designer/defaults";
 import type { VariableDefinition, ConceptSet, TemporalAnchor, TemporalAnchorType, AnchorOccurrence } from "@/lib/study-designer/types";
-import { Plus, Trash2, GripVertical, X, LogIn, LogOut, DoorOpen, DoorClosed, Beaker, FileText, type LucideIcon } from "lucide-react";
+import { Plus, Trash2, GripVertical, X, LogIn, LogOut, DoorOpen, DoorClosed, Beaker, FileText, ChevronRight, ChevronsDownUp, ChevronsUpDown, type LucideIcon } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   DndContext,
@@ -133,6 +134,8 @@ function CareSiteNamesList({
 function SortableAnchorRow({
   anchor,
   readOnly,
+  open,
+  onToggle,
   onUpdate,
   onRemove,
   t,
@@ -141,6 +144,9 @@ function SortableAnchorRow({
 }: {
   anchor: TemporalAnchor;
   readOnly: boolean;
+  /** Whether its fields show; the header alone otherwise. */
+  open: boolean;
+  onToggle: () => void;
   onUpdate: (id: string, changes: Partial<TemporalAnchor>) => void;
   onRemove: (id: string) => void;
   t: (key: string) => string;
@@ -148,7 +154,8 @@ function SortableAnchorRow({
   locale: string;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: anchor.id });
-  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
+  const style = { transform: CSS.Transform.toString(transform), transition };
+  const ids = useId();
 
   const meta = anchorTypeMeta[anchor.type] || anchorTypeMeta.text;
   const AnchorIcon = meta.icon;
@@ -157,82 +164,130 @@ function SortableAnchorRow({
   const careSitePlaceholder = isUnitType
     ? t("sd.variables.anchorCareSitePlaceholderUnit")
     : t("sd.variables.anchorCareSitePlaceholderVisit");
+  const title = anchor.name || t("sd.variables.anchorUntitled");
+  const bodyId = `${ids}-body`;
 
   return (
-    <div ref={setNodeRef} style={style} className={cn("relative rounded-lg border border-l-[3px] p-3 space-y-2", meta.bgColor, meta.borderColor, isDragging && "opacity-50")}>
-      {/* Trash icon — absolute top-right */}
-      {!readOnly && (
-        <button
-          onClick={() => onRemove(anchor.id)}
-          className="absolute top-2 right-2 rounded p-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
-      )}
-
-      <div className="flex items-start gap-2 pr-7">
+    <div
+      ref={setNodeRef}
+      style={style}
+      data-testid="anchor-card"
+      className={cn("rounded-lg border border-l-[3px]", meta.bgColor, meta.borderColor, isDragging && "relative z-10 opacity-70 shadow-md")}
+    >
+      {/* The header: always shown, a click folds or unfolds the fields. */}
+      <div className="flex items-center gap-1.5 px-2 py-2">
         {!readOnly && (
           <button
             type="button"
-            className="shrink-0 mt-5 cursor-grab rounded p-0.5 text-muted-foreground/40 hover:text-muted-foreground active:cursor-grabbing"
+            aria-label={`${t("sd.variables.dragAnchor")} ${title}`}
+            className="shrink-0 cursor-grab touch-none rounded p-0.5 text-muted-foreground/50 hover:text-muted-foreground active:cursor-grabbing"
             {...attributes}
             {...listeners}
           >
             <GripVertical className="h-3.5 w-3.5" />
           </button>
         )}
-        <AnchorIcon className={cn("h-4 w-4 shrink-0 mt-5", meta.color)} />
-        <div className="flex-1 space-y-2">
-          {/* Row 1: Name */}
-          <div className="space-y-1">
-            <div className="flex items-center gap-1">
-              <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorName")}</label>
-              <FieldInfo text={t("sd.variables.anchorNameInfo")} />
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls={bodyId}
+          className="flex min-w-0 flex-1 items-center gap-2 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
+          <AnchorIcon className={cn("h-4 w-4 shrink-0", meta.color)} />
+          <span className={cn("min-w-0 truncate text-sm font-medium", anchor.name ? "text-foreground" : "italic text-muted-foreground")}>{title}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">· {t(`sd.variables.anchorType.${anchor.type}`)}</span>
+          {!open && anchor.description && <span className="min-w-0 truncate text-xs text-muted-foreground">— {anchor.description}</span>}
+        </button>
+        {!readOnly && (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => onRemove(anchor.id)}
+            aria-label={`${t("sd.variables.deleteAnchor")} ${title}`}
+            className="shrink-0 text-muted-foreground hover:text-destructive"
+          >
+            <Trash2 />
+          </Button>
+        )}
+      </div>
+
+      {/* The fields, on the card's whole width: each column lines up with the others. */}
+      {open && (
+        <div id={bodyId} className="space-y-3 border-t border-border/60 px-3 pt-3 pb-3">
+          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+            <div className="space-y-2">
+              <FieldLabel label={t("sd.variables.anchorName")} info={t("sd.variables.anchorNameInfo")} htmlFor={`${ids}-name`} />
+              <input
+                id={`${ids}-name`}
+                value={anchor.name}
+                onChange={(e) => onUpdate(anchor.id, { name: e.target.value })}
+                readOnly={readOnly}
+                placeholder={t("sd.variables.anchorName")}
+                className={INPUT_CLASS}
+              />
             </div>
-            <input
-              value={anchor.name}
-              onChange={(e) => onUpdate(anchor.id, { name: e.target.value })}
-              readOnly={readOnly}
-              placeholder={t("sd.variables.anchorName")}
-              className={cn(INPUT_CLASS, "px-2 text-xs")}
-            />
-          </div>
-          {/* Row 2: Type + Occurrence */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <div className="flex items-center gap-1">
-                <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorType")}</label>
-                <FieldInfo text={t("sd.variables.anchorTypeInfo")} />
-              </div>
+            <div className="space-y-2">
+              <FieldLabel label={t("sd.variables.anchorType")} info={t("sd.variables.anchorTypeInfo")} htmlFor={`${ids}-type`} />
               <select
+                id={`${ids}-type`}
                 value={anchor.type}
                 onChange={(e) => onUpdate(anchor.id, { type: e.target.value as TemporalAnchorType })}
                 disabled={readOnly}
-                className={cn(INPUT_CLASS, "px-2 text-xs")}
+                className={INPUT_CLASS}
               >
                 {ANCHOR_TYPES.map((at) => (
                   <option key={at} value={at}>{t(`sd.variables.anchorType.${at}`)}</option>
                 ))}
               </select>
             </div>
-            {isVisitBased && (
-              <div className="space-y-1">
-                <div className="flex items-center gap-1">
-                  <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorOccurrence")}</label>
-                  <FieldInfo text={t("sd.variables.anchorOccurrenceInfo")} />
-                </div>
+
+            {anchor.type === "variable_event" && (
+              <div className="space-y-2">
+                <FieldLabel label={t("sd.variables.anchorConceptSet")} info={t("sd.variables.anchorConceptSetInfo")} htmlFor={`${ids}-set`} />
                 <select
-                  value={anchor.visitConfig?.occurrence || "first"}
+                  id={`${ids}-set`}
+                  value={anchor.variableEventConfig?.conceptSetId || ""}
                   onChange={(e) => {
+                    const cs = conceptSets.find((c) => c.id === e.target.value);
                     onUpdate(anchor.id, {
-                      visitConfig: {
-                        ...anchor.visitConfig,
-                        occurrence: e.target.value as AnchorOccurrence,
+                      variableEventConfig: {
+                        ...anchor.variableEventConfig,
+                        conceptSetId: e.target.value,
+                        conceptSetName: cs?.name || "",
+                        occurrence: anchor.variableEventConfig?.occurrence || "first",
                       },
                     });
                   }}
                   disabled={readOnly}
-                  className={cn(INPUT_CLASS, "px-2 text-xs")}
+                  className={INPUT_CLASS}
+                >
+                  <option value="">—</option>
+                  {conceptSets.map((cs) => (
+                    <option key={cs.id} value={cs.id}>{getConceptSetDisplayName(cs, locale)}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {(isVisitBased || anchor.type === "variable_event") && (
+              <div className="space-y-2">
+                <FieldLabel label={t("sd.variables.anchorOccurrence")} info={t("sd.variables.anchorOccurrenceInfo")} htmlFor={`${ids}-occurrence`} />
+                <select
+                  id={`${ids}-occurrence`}
+                  value={(isVisitBased ? anchor.visitConfig?.occurrence : anchor.variableEventConfig?.occurrence) || "first"}
+                  onChange={(e) => {
+                    const occurrence = e.target.value as AnchorOccurrence;
+                    onUpdate(
+                      anchor.id,
+                      isVisitBased
+                        ? { visitConfig: { ...anchor.visitConfig, occurrence } }
+                        : { variableEventConfig: { ...anchor.variableEventConfig, conceptSetId: anchor.variableEventConfig?.conceptSetId || "", occurrence } },
+                    );
+                  }}
+                  disabled={readOnly}
+                  className={INPUT_CLASS}
                 >
                   {ANCHOR_OCCURRENCES.map((occ) => (
                     <option key={occ} value={occ}>{t(`sd.variables.anchorOccurrence.${occ}`)}</option>
@@ -241,107 +296,40 @@ function SortableAnchorRow({
               </div>
             )}
           </div>
-        </div>
-      </div>
 
-      {/* Care site names — for all visit-based types */}
-      {isVisitBased && (
-        <div className="pl-7">
-          <div className="space-y-1">
-            <div className="flex items-center gap-1">
-              <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorCareSiteNames")}</label>
-              <FieldInfo text={t("sd.variables.anchorCareSiteNamesInfo")} />
+          {isVisitBased && (
+            <div className="space-y-2">
+              <FieldLabel label={t("sd.variables.anchorCareSiteNames")} info={t("sd.variables.anchorCareSiteNamesInfo")} />
+              <CareSiteNamesList
+                names={anchor.visitConfig?.careSiteNames || []}
+                onChange={(careSiteNames) => {
+                  onUpdate(anchor.id, {
+                    visitConfig: {
+                      ...anchor.visitConfig,
+                      occurrence: anchor.visitConfig?.occurrence || "first",
+                      careSiteNames,
+                    },
+                  });
+                }}
+                readOnly={readOnly}
+                placeholder={careSitePlaceholder}
+              />
             </div>
-            <CareSiteNamesList
-              names={anchor.visitConfig?.careSiteNames || []}
-              onChange={(careSiteNames) => {
-                onUpdate(anchor.id, {
-                  visitConfig: {
-                    ...anchor.visitConfig,
-                    occurrence: anchor.visitConfig?.occurrence || "first",
-                    careSiteNames,
-                  },
-                });
-              }}
+          )}
+
+          <div className="space-y-2">
+            <FieldLabel label={t("sd.variables.anchorDetails")} info={t("sd.variables.anchorDetailsInfo")} htmlFor={`${ids}-details`} />
+            <input
+              id={`${ids}-details`}
+              value={anchor.description}
+              onChange={(e) => onUpdate(anchor.id, { description: e.target.value })}
               readOnly={readOnly}
-              placeholder={careSitePlaceholder}
+              placeholder={t("sd.variables.anchorDetailsPlaceholder")}
+              className={INPUT_CLASS}
             />
           </div>
         </div>
       )}
-
-      {anchor.type === "variable_event" && (
-        <div className="pl-7 grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <div className="space-y-1">
-            <div className="flex items-center gap-1">
-              <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorConceptSet")}</label>
-              <FieldInfo text={t("sd.variables.anchorConceptSetInfo")} />
-            </div>
-            <select
-              value={anchor.variableEventConfig?.conceptSetId || ""}
-              onChange={(e) => {
-                const cs = conceptSets.find((s) => s.id === e.target.value);
-                onUpdate(anchor.id, {
-                  variableEventConfig: {
-                    ...anchor.variableEventConfig,
-                    conceptSetId: e.target.value,
-                    conceptSetName: cs?.name || "",
-                    occurrence: anchor.variableEventConfig?.occurrence || "first",
-                  },
-                });
-              }}
-              disabled={readOnly}
-              className={cn(INPUT_CLASS, "px-2 text-xs")}
-            >
-              <option value="">—</option>
-              {conceptSets.map((cs) => (
-                <option key={cs.id} value={cs.id}>{getConceptSetDisplayName(cs, locale)}</option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-1">
-              <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorOccurrence")}</label>
-              <FieldInfo text={t("sd.variables.anchorOccurrenceInfo")} />
-            </div>
-            <select
-              value={anchor.variableEventConfig?.occurrence || "first"}
-              onChange={(e) => {
-                onUpdate(anchor.id, {
-                  variableEventConfig: {
-                    ...anchor.variableEventConfig,
-                    conceptSetId: anchor.variableEventConfig?.conceptSetId || "",
-                    occurrence: e.target.value as AnchorOccurrence,
-                  },
-                });
-              }}
-              disabled={readOnly}
-              className={cn(INPUT_CLASS, "px-2 text-xs")}
-            >
-              {ANCHOR_OCCURRENCES.map((occ) => (
-                <option key={occ} value={occ}>{t(`sd.variables.anchorOccurrence.${occ}`)}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-      )}
-
-      {/* Précisions — for all anchor types */}
-      <div className="pl-7">
-        <div className="space-y-1">
-          <div className="flex items-center gap-1">
-            <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorDetails")}</label>
-            <FieldInfo text={t("sd.variables.anchorDetailsInfo")} />
-          </div>
-          <input
-            value={anchor.description}
-            onChange={(e) => onUpdate(anchor.id, { description: e.target.value })}
-            readOnly={readOnly}
-            placeholder={t("sd.variables.anchorDetailsPlaceholder")}
-            className={cn(INPUT_CLASS, "px-2 text-xs")}
-          />
-        </div>
-      </div>
     </div>
   );
 }
@@ -357,6 +345,8 @@ export default function VariablesSection({ locale = "fr" }: { locale?: string })
   const [detailConceptSet, setDetailConceptSet] = useState<ConceptSet | null>(null);
   const [deleteAnchorId, setDeleteAnchorId] = useState<string | null>(null);
   const [deleteVarId, setDeleteVarId] = useState<string | null>(null);
+  // The anchors whose fields show; all folded at first, the list then reads as an overview.
+  const [openAnchors, setOpenAnchors] = useState<Set<string>>(() => new Set());
 
   const [tab, setTab] = useUrlTab({ key: `variables:${activeProject?.id}`, tabs: VARIABLE_TABS, defaultTab: "overview" });
   const sensors = useSensors(
@@ -422,6 +412,17 @@ export default function VariablesSection({ locale = "fr" }: { locale?: string })
   function addAnchor() {
     const newAnchor: TemporalAnchor = { id: generateId(), name: "", description: "", type: "text", order: anchors.length };
     dispatch({ type: "UPDATE_SECTION", projectId: activeProject!.id, section: "anchors", data: [...(activeProject!.anchors || []), newAnchor] });
+    // A new anchor opens, to be filled in.
+    setOpenAnchors((prev) => new Set(prev).add(newAnchor.id));
+  }
+
+  function toggleAnchor(id: string) {
+    setOpenAnchors((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   }
 
   function updateAnchor(id: string, changes: Partial<TemporalAnchor>) {
@@ -468,26 +469,49 @@ export default function VariablesSection({ locale = "fr" }: { locale?: string })
           <VariableTimeline variables={variables} />
         </TabsContent>
 
-        {/* Anchors tab */}
+        {/* Anchors tab: the actions at the top right, as on every list; each anchor folds. */}
         <TabsContent value="anchors">
-          <div className="space-y-4">
-            <div className="rounded-lg border border-border bg-card p-6 space-y-3">
-              {anchors.length === 0 && (
-                <p className="text-sm text-muted-foreground italic">{t("sd.variables.noAnchors")}</p>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {anchors.length > 0 && (
+                <>
+                  <Button variant="ghost" size="sm" onClick={() => setOpenAnchors(new Set(anchors.map((a) => a.id)))}>
+                    <ChevronsUpDown size={14} />
+                    {t("sd.variables.expandAll")}
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => setOpenAnchors(new Set())}>
+                    <ChevronsDownUp size={14} />
+                    {t("sd.variables.collapseAll")}
+                  </Button>
+                </>
               )}
+              {!readOnly && (
+                <Button size="sm" onClick={addAnchor}>
+                  <Plus size={14} />
+                  {t("sd.variables.addAnchor")}
+                </Button>
+              )}
+            </div>
 
-              <DndContext
-                sensors={sensors}
-                collisionDetection={closestCenter}
-                modifiers={[restrictToVerticalAxis]}
-                onDragEnd={handleAnchorDragEnd}
-              >
-                <SortableContext items={anchors.map((a) => a.id)} strategy={verticalListSortingStrategy}>
+            {anchors.length === 0 && (
+              <p className="text-sm text-muted-foreground italic">{t("sd.variables.noAnchors")}</p>
+            )}
+
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              modifiers={[restrictToVerticalAxis]}
+              onDragEnd={handleAnchorDragEnd}
+            >
+              <SortableContext items={anchors.map((a) => a.id)} strategy={verticalListSortingStrategy}>
+                <div className="space-y-2">
                   {anchors.map((anchor) => (
                     <SortableAnchorRow
                       key={anchor.id}
                       anchor={anchor}
                       readOnly={readOnly}
+                      open={openAnchors.has(anchor.id)}
+                      onToggle={() => toggleAnchor(anchor.id)}
                       onUpdate={updateAnchor}
                       onRemove={setDeleteAnchorId}
                       t={t}
@@ -495,19 +519,9 @@ export default function VariablesSection({ locale = "fr" }: { locale?: string })
                       locale={locale}
                     />
                   ))}
-                </SortableContext>
-              </DndContext>
-
-              {!readOnly && (
-                <button
-                  onClick={addAnchor}
-                  className="inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-                >
-                  <Plus className="h-3 w-3" />
-                  {t("sd.variables.addAnchor")}
-                </button>
-              )}
-            </div>
+                </div>
+              </SortableContext>
+            </DndContext>
           </div>
         </TabsContent>
 
@@ -516,13 +530,10 @@ export default function VariablesSection({ locale = "fr" }: { locale?: string })
           <div className="space-y-6">
             <div className="flex justify-end">
               {!readOnly && (
-                <button
-                  onClick={() => { setEditingVar(null); setDialogKey((k) => k + 1); setDialogOpen(true); }}
-                  className="inline-flex items-center gap-1.5 rounded-md bg-gray-900 dark:bg-gray-100 px-3 py-1.5 text-sm text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-200 transition-colors"
-                >
-                  <Plus className="h-3.5 w-3.5" />
+                <Button size="sm" onClick={() => { setEditingVar(null); setDialogKey((k) => k + 1); setDialogOpen(true); }}>
+                  <Plus size={14} />
                   {t("sd.variables.addVariable")}
-                </button>
+                </Button>
               )}
             </div>
 
