@@ -111,6 +111,7 @@ function MultiSelectDropdown({
   open,
   setOpen,
   placeholder,
+  countLabel = (n) => `${n} selected`,
 }: {
   options: string[];
   selected: string[];
@@ -118,6 +119,8 @@ function MultiSelectDropdown({
   open: boolean;
   setOpen: (v: boolean) => void;
   placeholder: string;
+  /** "3 sélectionnés", when more than one option is picked. */
+  countLabel?: (count: number) => string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState("");
@@ -164,7 +167,7 @@ function MultiSelectDropdown({
           {selected.length === 0 ? (
             <span className="text-muted-foreground">{placeholder}</span>
           ) : (
-            <span className="text-foreground">{selected.length === 1 ? selected[0] : `${selected.length} selected`}</span>
+            <span className="text-foreground">{selected.length === 1 ? selected[0] : countLabel(selected.length)}</span>
           )}
         </button>
         {selected.length > 0 && (
@@ -238,8 +241,11 @@ export default function ConceptSetPicker({
   const [filterCategories, setFilterCategories] = useState<string[]>([]);
   const [filterSubcategories, setFilterSubcategories] = useState<string[]>([]);
   const [filterName, setFilterName] = useState("");
+  // null: the default, every status but Deprecated; else the statuses picked (none picked: all).
+  const [filterStatuses, setFilterStatuses] = useState<string[] | null>(null);
   const [catDropdownOpen, setCatDropdownOpen] = useState(false);
   const [subcatDropdownOpen, setSubcatDropdownOpen] = useState(false);
+  const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
 
   // Sort
   const [sortField, setSortField] = useState<SortField>("name");
@@ -264,7 +270,7 @@ export default function ConceptSetPicker({
       setActiveDictionary(null);
       setCatalog([]);
       setError("");
-      setFilterCategories([]);
+      setFilterCategories([]);      setFilterStatuses(null);
       setFilterSubcategories([]);
       setFilterName("");
       setSelectMode(false);
@@ -308,7 +314,7 @@ export default function ConceptSetPicker({
     setView("dictionaries");
     setActiveDictionary(null);
     setCatalog([]);
-    setFilterCategories([]);
+    setFilterCategories([]);    setFilterStatuses(null);
     setFilterSubcategories([]);
     setFilterName("");
     setSelectMode(false);
@@ -327,6 +333,17 @@ export default function ConceptSetPicker({
     });
     return [...cats].sort((a, b) => a.localeCompare(b, locale));
   }, [catalog, locale]);
+
+  // A set's review status, "none" when it has none, and its label in the filter and the column.
+  const statusOf = (set: ConceptSet) => set.metadata?.reviewStatus || "none";
+  const statusLabelOf = (status: string) =>
+    status === "none" ? t("sd.dictionaries.noStatus") : t(`sd.conceptSets.reviewStatus.${status}` as any);
+  const uniqueStatusLabels = useMemo(
+    () => [...new Set(catalog.map(statusOf))].map(statusLabelOf).sort((a, b) => a.localeCompare(b, locale)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [catalog, locale, t],
+  );
+  const shownStatusLabels = filterStatuses ?? uniqueStatusLabels.filter((l) => l !== statusLabelOf("deprecated"));
 
   const uniqueSubcategories = useMemo(() => {
     const subcats = new Set<string>();
@@ -364,8 +381,12 @@ export default function ConceptSetPicker({
     const cat = getConceptSetCategory(s, locale);
     const subcat = getConceptSetSubcategory(s, locale);
     const nameMatch = !filterName.trim() || fuzzyScores.has(s.id);
+    const statusMatch = filterStatuses === null
+      ? statusOf(s) !== "deprecated"
+      : filterStatuses.length === 0 || filterStatuses.includes(statusLabelOf(statusOf(s)));
     return (
       nameMatch &&
+      statusMatch &&
       (filterCategories.length === 0 || filterCategories.includes(cat)) &&
       (filterSubcategories.length === 0 || filterSubcategories.includes(subcat))
     );
@@ -667,7 +688,10 @@ export default function ConceptSetPicker({
                             <SortIcon field="name" />
                           </button>
                         </th>
-                        <th className="w-16 px-3 py-1.5 text-right">
+                        <th className="w-32 px-3 py-1.5 text-left font-medium text-muted-foreground">
+                          {t("sd.dictionaries.colStatus")}
+                        </th>
+                        <th className="w-24 px-3 py-1.5 text-right whitespace-nowrap">
                           <button
                             onClick={() => handleSort("count")}
                             className="font-medium text-muted-foreground hover:text-foreground"
@@ -689,8 +713,9 @@ export default function ConceptSetPicker({
                             selected={filterCategories}
                             onChange={setFilterCategories}
                             open={catDropdownOpen}
-                            setOpen={(v) => { setCatDropdownOpen(v); if (v) setSubcatDropdownOpen(false); }}
+                            setOpen={(v) => { setCatDropdownOpen(v); if (v) { setSubcatDropdownOpen(false); setStatusDropdownOpen(false); } }}
                             placeholder={t("sd.conceptSets.filterPlaceholder")}
+                            countLabel={(n) => t("sd.conceptSets.filterSelected").replace("{count}", String(n))}
                           />
                         </td>
                         <td className="px-3 py-1">
@@ -699,8 +724,9 @@ export default function ConceptSetPicker({
                             selected={filterSubcategories}
                             onChange={setFilterSubcategories}
                             open={subcatDropdownOpen}
-                            setOpen={(v) => { setSubcatDropdownOpen(v); if (v) setCatDropdownOpen(false); }}
+                            setOpen={(v) => { setSubcatDropdownOpen(v); if (v) { setCatDropdownOpen(false); setStatusDropdownOpen(false); } }}
                             placeholder={t("sd.conceptSets.filterPlaceholder")}
+                            countLabel={(n) => t("sd.conceptSets.filterSelected").replace("{count}", String(n))}
                           />
                         </td>
                         <td className="px-3 py-1">
@@ -711,6 +737,17 @@ export default function ConceptSetPicker({
                             className="w-full rounded border border-border bg-background px-1.5 py-0.5 text-xs focus:outline-none focus:border-violet-500"
                           />
                         </td>
+                        <td className="px-3 py-1" data-testid="status-filter">
+                          <MultiSelectDropdown
+                            options={uniqueStatusLabels}
+                            selected={shownStatusLabels}
+                            onChange={setFilterStatuses}
+                            open={statusDropdownOpen}
+                            setOpen={(v) => { setStatusDropdownOpen(v); if (v) { setCatDropdownOpen(false); setSubcatDropdownOpen(false); } }}
+                            placeholder={t("sd.conceptSets.filterPlaceholder")}
+                            countLabel={(n) => t("sd.conceptSets.filterSelected").replace("{count}", String(n))}
+                          />
+                        </td>
                         <td className="px-3 py-1" />
                         <td className="px-3 py-1" />
                       </tr>
@@ -719,7 +756,7 @@ export default function ConceptSetPicker({
                       {sorted.length === 0 && (
                         <tr>
                           <td
-                            colSpan={selectMode ? 6 : 5}
+                            colSpan={selectMode ? 7 : 6}
                             className="px-4 py-6 text-center text-sm text-muted-foreground italic"
                           >
                             {t("sd.noResults")}
@@ -763,6 +800,9 @@ export default function ConceptSetPicker({
                             </td>
                             <td className="px-3 py-1.5 font-medium text-foreground truncate">
                               {getConceptSetName(set, locale)}
+                            </td>
+                            <td className="px-3 py-1.5">
+                              {set.metadata?.reviewStatus && <ReviewStatusBadge status={set.metadata.reviewStatus} t={t} />}
                             </td>
                             <td className="px-3 py-1.5 text-right text-muted-foreground">
                               {set.expression.items.length}

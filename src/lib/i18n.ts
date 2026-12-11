@@ -1419,6 +1419,7 @@ export const ui = {
     "sd.table.previousPage": "Page précédente",
     "sd.table.nextPage": "Page suivante",
     "sd.table.page": "Page",
+    "sd.conceptSets.filterSelected": "{count} sélectionnés",
 },
   en: {
     "sd.nav.generalInfo": "General Information",
@@ -2832,6 +2833,7 @@ export const ui = {
     "sd.table.previousPage": "Previous page",
     "sd.table.nextPage": "Next page",
     "sd.table.page": "Page",
+    "sd.conceptSets.filterSelected": "{count} selected",
 },
 } as const;
 

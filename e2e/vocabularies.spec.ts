@@ -9,7 +9,7 @@ async function openVocabularies(page: Page, path = "/vocabularies") {
   await waitForIsland(page, "VocabulariesApp");
 }
 
-function conceptSetFile(id: number, name: string, nameFr: string, version = "1.0.0", category = ["Vital signs", "Signes vitaux"]) {
+function conceptSetFile(id: number, name: string, nameFr: string, version = "1.0.0", category = ["Vital signs", "Signes vitaux"], reviewStatus = "approved") {
   return JSON.stringify({
     id,
     name,
@@ -19,7 +19,7 @@ function conceptSetFile(id: number, name: string, nameFr: string, version = "1.0
     },
     metadata: {
       uniqueId: `uid-${id}`,
-      reviewStatus: "approved",
+      reviewStatus,
       translations: {
         en: { name, category: category[0], subcategory: "Cardiovascular" },
         fr: { name: nameFr, category: category[1], subcategory: "Cardiovasculaire" },
@@ -35,7 +35,8 @@ async function dictionaryZip(): Promise<Buffer> {
   zip.file("my-dictionary-main/concept_sets/2.json", conceptSetFile(2, "Respiratory rate", "Fréquence respiratoire"));
   // Enough sets for the table to have two pages.
   for (let i = 3; i <= 30; i++) {
-    zip.file(`my-dictionary-main/concept_sets/${i}.json`, conceptSetFile(i, `Lab test ${i}`, `Analyse ${i}`, "1.0.0", ["Laboratory", "Biologie"]));
+    // The last one is deprecated: the protocol's picker hides it until asked.
+    zip.file(`my-dictionary-main/concept_sets/${i}.json`, conceptSetFile(i, `Lab test ${i}`, `Analyse ${i}`, "1.0.0", ["Laboratory", "Biologie"], i === 30 ? "deprecated" : "approved"));
   }
   zip.file("my-dictionary-main/README.md", "not read");
   return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
@@ -149,6 +150,12 @@ test("a data dictionary from a ZIP: preview, add, browse, pick in a protocol, de
   await page.getByRole("button", { name: "Importer depuis un dictionnaire" }).click();
   await page.getByRole("button", { name: /Test dictionary/ }).click();
   await expect(page.getByText("Fréquence cardiaque")).toBeVisible();
+  // A status column and filter; deprecated sets are hidden until their status is ticked.
+  await expect(page.getByText("Analyse 29", { exact: true })).toBeVisible();
+  await expect(page.getByText("Analyse 30", { exact: true })).toHaveCount(0);
+  await page.getByTestId("status-filter").getByRole("button").first().click();
+  await page.getByRole("checkbox", { name: "Déprécié" }).check();
+  await expect(page.getByText("Analyse 30", { exact: true })).toBeVisible();
 
   await openVocabularies(page, "/vocabularies?section=dictionaries&tab=manage");
   await page.getByRole("button", { name: "Supprimer le dictionnaire" }).click();
