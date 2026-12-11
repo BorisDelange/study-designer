@@ -117,9 +117,11 @@ test("export page: a backup that imports back, and a self-contained HTML report"
   ]);
   expect(backup.suggestedFilename()).toBe("study-designer-impact.json");
 
+  // The report's options are asked first (see report-export.spec.ts).
+  await page.getByRole("button", { name: /Rapport HTML/ }).click();
   const [report] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: /Rapport HTML/ }).click(),
+    page.getByRole("dialog", { name: "Exporter le rapport HTML" }).getByRole("button", { name: "Exporter" }).click(),
   ]);
   expect(report.suggestedFilename()).toBe("impact.html");
   const reportPage = await page.context().newPage();
@@ -211,8 +213,8 @@ test("PDF export prints the report once it is paginated", async ({ page }) => {
   // The print dialog cannot be driven headless: record what would be printed instead.
   await page.addInitScript(() => {
     window.print = () => {
-      const w = window.top as Window & { __printed?: { ready?: string; sheets: number } };
-      w.__printed = { ready: document.body.dataset.ready, sheets: document.querySelectorAll(".sheet").length };
+      const w = window.top as Window & { __printed?: { ready?: string; sheets: number; title: string; pageTitle: string } };
+      w.__printed = { ready: document.body.dataset.ready, sheets: document.querySelectorAll(".sheet").length, title: document.title, pageTitle: w.document.title };
       window.dispatchEvent(new Event("afterprint"));
     };
   });
@@ -220,9 +222,13 @@ test("PDF export prints the report once it is paginated", async ({ page }) => {
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
   await page.getByRole("button", { name: /Sauvegarde et export/ }).first().click();
   await page.getByRole("button", { name: /^PDF/ }).click();
+  const pageTitle = await page.title();
+  await page.getByRole("dialog", { name: "Exporter en PDF" }).getByRole("button", { name: "Exporter" }).click();
 
   const printed = await page.waitForFunction(() => (window as Window & { __printed?: unknown }).__printed);
-  expect(await printed.jsonValue()).toMatchObject({ ready: "1" });
+  // The print dialog suggests the file name from the titles, set for its time only.
+  expect(await printed.jsonValue()).toMatchObject({ ready: "1", title: "impact", pageTitle: "impact" });
+  await expect(page).toHaveTitle(pageTitle);
   expect(((await printed.jsonValue()) as { sheets: number }).sheets).toBeGreaterThan(3);
   await expect(page.locator("iframe[aria-hidden]")).toHaveCount(0);
 });
