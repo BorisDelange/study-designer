@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { CheckCircle2, FileArchive, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import { FileDropZone } from "@/components/ui/file-drop-zone";
-import { ImportConflictDialog } from "@/components/ui/import-conflict-dialog";
 import { stampAuthored } from "@/lib/user-profile";
 import {
   ARCHIVE_KINDS,
@@ -22,29 +21,26 @@ import {
   type ImportedFile,
 } from "@/lib/study-designer/archive";
 import {
-  conflictNames,
+  conflictKey,
   importedCounts,
-  newTally,
   planArchiveImport,
-  resolveArchiveConflict,
-  tallyConflict,
-  upsertContents,
-  type ArchiveConflict,
-  type ConflictChoice,
+  resolveImport,
+  type ImportChoice,
   type ImportTally,
 } from "@/lib/study-designer/archive-import";
 import { loadLocalContents, writeLocalChanges } from "@/lib/study-designer/archive-store";
 import ArchiveSelectionList from "./ArchiveSelectionList";
+import ImportConflictsPanel from "./ImportConflictsPanel";
 
 const ACCEPT = ".zip,.json,.docx,application/zip,application/json";
 
-/** Each kind's conflict dialog, worded as on its own page. */
-const CONFLICT_KEYS: Record<ArchiveKind, { title: string; desc: string; renamed?: string; copyLabel: string }> = {
-  protocols: { title: "sd.import.conflictTitle", desc: "sd.import.conflictDesc", renamed: "sd.import.conflictRenamed", copyLabel: "sd.project.copyLabel" },
-  authors: { title: "sd.authors.conflictTitle", desc: "sd.authors.conflictDesc", renamed: "sd.authors.conflictRenamed", copyLabel: "sd.project.copyLabel" },
-  templates: { title: "sd.templates.conflictTitle", desc: "sd.templates.conflictDesc", renamed: "sd.templates.conflictRenamed", copyLabel: "sd.templates.copyLabel" },
-  schemas: { title: "sd.schema.conflictTitle", desc: "sd.schema.conflictDesc", copyLabel: "sd.project.copyLabel" },
-  badgeCategories: { title: "sd.badgeCategories.conflictTitle", desc: "sd.badgeCategories.conflictDesc", copyLabel: "sd.project.copyLabel" },
+/** The word a kept copy's name takes, as on each kind's own page: "IMPACT (copie)". */
+const COPY_LABEL: Record<ArchiveKind, string> = {
+  protocols: "sd.project.copyLabel",
+  authors: "sd.project.copyLabel",
+  templates: "sd.templates.copyLabel",
+  schemas: "sd.project.copyLabel",
+  badgeCategories: "sd.project.copyLabel",
 };
 
 interface ArchiveImportTabProps {
@@ -59,8 +55,9 @@ interface ArchiveImportTabProps {
 
 /**
  * Pick or drop a file (the archive, or a file another page writes), see what it holds
- * by kind with everything ticked, import the selection. Elements already here go
- * through one queue of conflicts across kinds; the end shows what was imported.
+ * by kind with everything ticked. The elements already here are listed under the file's
+ * name, each waiting for a choice (replace, keep both, leave out): the import runs once
+ * every ticked one has one, all at once, and ends with what was imported.
  */
 export default function ArchiveImportTab({ local, t, locale, onImported, onError }: ArchiveImportTabProps) {
   const [file, setFile] = useState<{ name: string; imported: ImportedFile } | null>(null);
@@ -68,31 +65,16 @@ export default function ArchiveImportTab({ local, t, locale, onImported, onError
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState<{ message: string; detail?: string } | null>(null);
   const [problems, setProblems] = useState<ArchiveProblem[]>([]);
-  const [queue, setQueue] = useState<ArchiveConflict[]>([]);
-  const [tally, setTally] = useState<ImportTally | null>(null);
+  const [choices, setChoices] = useState<Record<string, ImportChoice>>({});
+  const [importing, setImporting] = useState(false);
   const [summary, setSummary] = useState<ImportTally | null>(null);
-  // What is stored as the import goes: "Keep both" names its copy against it.
-  const working = useRef<ArchiveContents | null>(null);
-  // Writes run one after the other; the summary waits for the last one.
-  const writes = useRef<Promise<void>>(Promise.resolve());
-  const conflict = queue[0];
 
-  // Elements of the file already here, marked before the import.
-  const alreadyHere = useMemo(() => {
-    const keys = new Set<string>();
-    if (local && file) for (const c of planArchiveImport(local, file.imported.contents).conflicts) keys.add(`${c.kind}:${archiveItemKey(c.incoming)}`);
-    return keys;
-  }, [local, file]);
-
-  useEffect(() => {
-    if (!tally || queue.length > 0) return;
-    const done = tally;
-    setTally(null);
-    void writes.current.then(() => {
-      setSummary(done);
-      onImported();
-    });
-  }, [tally, queue, onImported]);
+  // Elements of the file already here, against what this browser holds.
+  const allConflicts = useMemo(() => (local && file ? planArchiveImport(local, file.imported.contents).conflicts : []), [local, file]);
+  const alreadyHere = useMemo(() => new Set(allConflicts.map(conflictKey)), [allConflicts]);
+  // Only the ticked ones need a choice.
+  const conflicts = selection ? allConflicts.filter((c) => selection[c.kind].includes(archiveItemKey(c.incoming))) : [];
+  const pending = conflicts.filter((c) => !choices[conflictKey(c)]).length;
 
   function readErrorMessage(err: unknown): { message: string; detail?: string } {
     if (err instanceof ArchiveError) {
@@ -112,6 +94,7 @@ export default function ArchiveImportTab({ local, t, locale, onImported, onError
       const readable = totalCount(imported.contents) > 0;
       setFile(readable ? { name: picked.name, imported } : null);
       setSelection(readable ? selectAll(imported.contents) : null);
+      setChoices({});
       setProblems(imported.problems);
     } catch (err) {
       setFile(null);
@@ -129,45 +112,28 @@ export default function ArchiveImportTab({ local, t, locale, onImported, onError
     input.click();
   }
 
-  function enqueueWrite(changes: ArchiveContents) {
-    writes.current = writes.current.then(() => writeLocalChanges(changes)).catch(onError);
+  function choose(keys: string[], choice: ImportChoice) {
+    setChoices((prev) => ({ ...prev, ...Object.fromEntries(keys.map((k) => [k, choice])) }));
   }
 
   async function handleImport() {
-    if (!file || !selection) return;
-    const incoming = selectContents(file.imported.contents, selection);
-    let current: ArchiveContents;
+    if (!file || !selection || pending > 0) return;
+    setImporting(true);
     try {
-      current = await loadLocalContents();
+      // Against what is stored now: another tab may have changed it since the file was read.
+      const current = await loadLocalContents();
+      const { changes, tally } = resolveImport(current, selectContents(file.imported.contents, selection), choices, (kind) => t(COPY_LABEL[kind]));
+      await writeLocalChanges(changes);
+      setFile(null);
+      setSelection(null);
+      setChoices({});
+      setSummary(tally);
+      onImported();
     } catch (err) {
       onError(err);
-      return;
+    } finally {
+      setImporting(false);
     }
-    const plan = planArchiveImport(current, incoming);
-    working.current = upsertContents(current, plan.fresh);
-    if (totalCount(plan.fresh) > 0) enqueueWrite(plan.fresh);
-    setFile(null);
-    setSelection(null);
-    setQueue(plan.conflicts);
-    setTally(newTally(plan.fresh, plan.conflicts));
-  }
-
-  function settle(c: ArchiveConflict, choice: ConflictChoice) {
-    const base = working.current;
-    if (!base) return;
-    const changes = resolveArchiveConflict(c, choice, base, t(CONFLICT_KEYS[c.kind].copyLabel));
-    working.current = upsertContents(base, changes);
-    enqueueWrite(changes);
-    setTally((prev) => (prev ? tallyConflict(prev, c.kind, choice) : prev));
-  }
-
-  function conflictDescription(c: ArchiveConflict | undefined): string {
-    if (!c) return "";
-    const keys = CONFLICT_KEYS[c.kind];
-    const names = conflictNames(c, t("sd.project.untitled"));
-    // The schemas page names the saved schema in its question.
-    const text = t(keys.desc).replace("{name}", c.kind === "schemas" ? names.existing : names.incoming);
-    return keys.renamed && names.existing !== names.incoming ? `${text} ${t(keys.renamed).replace("{name}", names.existing)}` : text;
   }
 
   function countText(kind: ArchiveKind, n: number): string {
@@ -199,6 +165,7 @@ export default function ArchiveImportTab({ local, t, locale, onImported, onError
                 </>
               )}
             </CardDescription>
+            <ImportConflictsPanel conflicts={conflicts} choices={choices} onChoose={choose} t={t} />
             <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
               <button type="button" className="underline hover:text-foreground" onClick={() => setSelection(selectAll(imported.contents))}>
                 {t("sd.versioning.selectAll")}
@@ -223,14 +190,18 @@ export default function ArchiveImportTab({ local, t, locale, onImported, onError
               hideEmpty
               itemNote={(kind, key) => (alreadyHere.has(`${kind}:${key}`) ? t("sd.versioning.alreadyHere") : undefined)}
             />
-            {alreadyHere.size > 0 && <p className="text-xs text-muted-foreground">{t("sd.versioning.conflictHint")}</p>}
           </CardContent>
-          <div className="flex justify-end gap-2 border-t px-6 pt-4">
-            <Button variant="ghost" onClick={() => { setFile(null); setSelection(null); }}>
+          <div className="flex items-center justify-end gap-2 border-t px-6 pt-4">
+            {pending > 0 && (
+              <p role="status" className="mr-auto text-xs text-warning">
+                {t(`sd.versioning.choicesMissing.${pending === 1 ? "one" : "other"}`).replace("{n}", String(pending))}
+              </p>
+            )}
+            <Button variant="ghost" onClick={() => { setFile(null); setSelection(null); setChoices({}); }}>
               {t("sd.versioning.otherFile")}
             </Button>
-            <Button onClick={handleImport} disabled={pickedCount === 0 || local === null} className="gap-1.5">
-              <Upload size={14} />
+            <Button onClick={handleImport} disabled={pickedCount === 0 || local === null || pending > 0 || importing} className="gap-1.5">
+              {importing ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
               {t("sd.versioning.importSelection").replace("{n}", String(pickedCount))}
             </Button>
           </div>
@@ -248,23 +219,11 @@ export default function ArchiveImportTab({ local, t, locale, onImported, onError
               hint={t("sd.versioning.dropHint")}
               onClick={pick}
               onDropFiles={(files) => void handleFiles(files)}
-              disabled={reading || tally !== null}
+              disabled={reading || importing}
             />
           </CardContent>
         </Card>
       )}
-
-      <ImportConflictDialog
-        open={conflict !== undefined && problems.length === 0}
-        onOpenChange={(open) => { if (!open) setQueue((q) => q.slice(1)); }}
-        title={conflict ? t(CONFLICT_KEYS[conflict.kind].title) : ""}
-        description={conflictDescription(conflict)}
-        cancelLabel={t("sd.dialog.cancel")}
-        duplicateLabel={t("sd.import.keepBoth")}
-        overwriteLabel={t("sd.import.overwrite")}
-        onDuplicate={() => { if (conflict) settle(conflict, "keep-both"); }}
-        onOverwrite={() => { if (conflict) settle(conflict, "replace"); }}
-      />
 
       <ErrorDialog
         open={problems.length > 0}

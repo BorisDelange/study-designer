@@ -115,7 +115,7 @@ test("versioning: export an archive with a section left out, restore it in anoth
   await context.close();
 });
 
-test("versioning: elements already here go through one queue of conflicts", async ({ page }) => {
+test("versioning: elements already here are listed with the file, each needing a choice before the import", async ({ page }) => {
   await openApp(page);
   await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toBeVisible();
   await page.waitForFunction(() => localStorage.getItem("linkr-study-designer") !== null);
@@ -132,15 +132,29 @@ test("versioning: elements already here go through one queue of conflicts", asyn
   await importFile(page, { name: archive.name, mimeType: "application/zip", buffer: archive.bytes });
   await expect(page.getByRole("checkbox", { name: /^IMPACT déjà présent$/ })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: /^Ada Lovelace déjà présent$/ })).toBeChecked();
-  await page.getByRole("button", { name: "Importer la sélection (2)" }).click();
 
-  const protocolConflict = page.getByRole("alertdialog", { name: "Ce protocole est déjà présent" });
-  await expect(protocolConflict).toContainText("IMPACT");
-  await protocolConflict.getByRole("button", { name: "Garder les deux" }).click();
-  const authorConflict = page.getByRole("alertdialog", { name: "Cet auteur est déjà présent" });
-  await expect(authorConflict).toContainText("Ada Lovelace");
-  await authorConflict.getByRole("button", { name: "Annuler" }).click();
-  await expect(authorConflict).toHaveCount(0);
+  // Under the file's name: each element already here, waiting for a choice.
+  const conflicts = page.getByTestId("import-conflicts");
+  await expect(conflicts).toContainText("2 éléments déjà présents");
+  const importButton = page.getByRole("button", { name: "Importer la sélection (2)" });
+  await expect(importButton).toBeDisabled();
+  await expect(page.getByText("2 choix à faire avant d'importer")).toBeVisible();
+  await conflicts.getByRole("radiogroup", { name: "IMPACT" }).getByRole("radio", { name: "Garder les deux" }).click();
+  await expect(page.getByText("1 choix à faire avant d'importer")).toBeVisible();
+  await expect(importButton).toBeDisabled();
+  // Unticked, an element needs no choice; ticked again, it does.
+  await page.getByRole("checkbox", { name: /^Ada Lovelace déjà présent$/ }).click();
+  await expect(conflicts).toContainText("1 élément déjà présent");
+  await expect(page.getByRole("button", { name: "Importer la sélection (1)" })).toBeEnabled();
+  await page.getByRole("checkbox", { name: /^Ada Lovelace déjà présent$/ }).click();
+  await expect(importButton).toBeDisabled();
+  // "For all" sets every one; one is then changed on its own.
+  await conflicts.getByRole("button", { name: "Pour tous : Garder les deux" }).click();
+  await expect(importButton).toBeEnabled();
+  const ada = conflicts.getByRole("radiogroup", { name: "Ada Lovelace" });
+  await ada.getByRole("radio", { name: "Ne pas importer" }).click();
+  await expect(ada.getByRole("radio", { name: "Ne pas importer" })).toHaveAttribute("aria-checked", "true");
+  await importButton.click();
 
   const summary = page.getByTestId("import-summary");
   await expect(summary).toContainText("Importé : 1 protocole.");
@@ -177,9 +191,8 @@ test("versioning: after a reset, the example protocol of an archive is recognize
   await openVersioning(page);
   await importFile(page, { name: archive.name, mimeType: "application/zip", buffer: archive.bytes });
   await expect(page.getByRole("checkbox", { name: /^IMPACT déjà présent$/ })).toBeChecked();
+  await page.getByTestId("import-conflicts").getByRole("radio", { name: "Remplacer" }).click();
   await page.getByRole("button", { name: "Importer la sélection (1)" }).click();
-  const conflict = page.getByRole("alertdialog", { name: "Ce protocole est déjà présent" });
-  await conflict.getByRole("button", { name: "Remplacer" }).click();
   await expect(page.getByTestId("import-summary")).toContainText("Importé : 1 protocole.");
 
   await openApp(page);
@@ -215,9 +228,9 @@ test("versioning: badge categories travel in the archive, and come back after a 
   await openVersioning(page);
   await importFile(page, { name: archive.name, mimeType: "application/zip", buffer: archive.bytes });
   await expect(page.getByRole("checkbox", { name: "Spécialité · Specialty" })).toBeChecked();
-  await page.getByRole("button", { name: /^Importer la sélection/ }).click();
   // The example protocol is already here: left as it is.
-  await page.getByRole("alertdialog", { name: "Ce protocole est déjà présent" }).getByRole("button", { name: "Annuler" }).click();
+  await page.getByTestId("import-conflicts").getByRole("radio", { name: "Ne pas importer" }).click();
+  await page.getByRole("button", { name: /^Importer la sélection/ }).click();
   await expect(page.getByTestId("import-summary")).toContainText("1 catégorie de badges");
 
   await page.goto("/settings");

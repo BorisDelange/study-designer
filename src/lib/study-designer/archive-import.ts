@@ -9,8 +9,9 @@ import type { SchemaPresetSaved, StudyProtocol } from "./types";
 
 /**
  * Importing a file on the versioning page: every kind at once, with each kind's own
- * rule for "already here" (the lineage, as on its page), and one queue of conflicts
- * across kinds, settled one at a time in `ImportConflictDialog`.
+ * rule for "already here" (the lineage, as on its page). The conflicts are listed with
+ * the file and each is decided before the import (`resolveImport`), which then writes
+ * everything at once.
  */
 
 export type ArchiveConflict =
@@ -91,6 +92,41 @@ export function upsertContents(local: ArchiveContents, changes: ArchiveContents)
     schemas: merge(local.schemas, changes.schemas),
     badgeCategories: merge(local.badgeCategories, changes.badgeCategories),
   };
+}
+
+/** A conflict's key in the choices made on the list: its kind and the element of the file. */
+export function conflictKey(conflict: { kind: ArchiveKind; incoming: { id: string } }): string {
+  return `${conflict.kind}:${conflict.incoming.id}`;
+}
+
+/** What to do with an element already here, chosen before the import. */
+export type ImportChoice = ConflictChoice | "skip";
+
+/**
+ * The whole import, decided up front: the new elements, and each element already here
+ * as chosen (`choices`, by `conflictKey`). A conflict with no choice is left as it is.
+ * Returns what to write, in one set (copies named against what is written before them),
+ * and the tally for the summary.
+ */
+export function resolveImport(
+  current: ArchiveContents,
+  incoming: ArchiveContents,
+  choices: Record<string, ImportChoice>,
+  copyLabel: (kind: ArchiveKind) => string,
+): { changes: ArchiveContents; tally: ImportTally } {
+  const plan = planArchiveImport(current, incoming);
+  let changes = plan.fresh;
+  let working = upsertContents(current, plan.fresh);
+  let tally = newTally(plan.fresh, plan.conflicts);
+  for (const c of plan.conflicts) {
+    const choice = choices[conflictKey(c)];
+    if (!choice || choice === "skip") continue;
+    const resolved = resolveArchiveConflict(c, choice, working, copyLabel(c.kind));
+    working = upsertContents(working, resolved);
+    changes = upsertContents(changes, resolved);
+    tally = tallyConflict(tally, c.kind, choice);
+  }
+  return { changes, tally };
 }
 
 /** The conflict's names: the element in the file, and the local one when it goes by another name. */

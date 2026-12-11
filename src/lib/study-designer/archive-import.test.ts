@@ -10,6 +10,8 @@ import {
   resolveArchiveConflict,
   tallyConflict,
   upsertContents,
+  conflictKey,
+  resolveImport,
 } from "./archive-import";
 import { newLibraryAuthor } from "./author-library";
 import { createExampleProtocol } from "./example-study";
@@ -115,6 +117,29 @@ describe("partition of badge categories", () => {
     const { fresh: added, conflicts } = planArchiveImport(here, { ...emptyContents(), badgeCategories: [sameName, fresh] });
     expect(conflicts).toEqual([{ kind: "badgeCategories", incoming: sameName, existing: here.badgeCategories[0] }]);
     expect(added.badgeCategories).toEqual([fresh]);
+  });
+});
+
+describe("resolveImport", () => {
+  it("writes the new elements and each conflict as chosen; one with no choice is left as it is", () => {
+    const here = local();
+    const incoming = fromFile(here);
+    incoming.authors.push(newLibraryAuthor({ firstName: "Marie", lastName: "Curie" }));
+    const { conflicts } = planArchiveImport(here, incoming);
+    const key = (kind: string) => conflictKey(conflicts.find((c) => c.kind === kind)!);
+    const { changes, tally } = resolveImport(
+      here,
+      incoming,
+      { [key("protocols")]: "replace", [key("templates")]: "keep-both", [key("schemas")]: "skip" },
+      () => "copy",
+    );
+    expect(changes.protocols).toEqual([expect.objectContaining({ id: here.protocols[0].id })]);
+    expect(changes.templates).toEqual([expect.objectContaining({ name: "CDC (copy)" })]);
+    expect(changes.authors.map((a) => a.lastName)).toEqual(["Curie"]);
+    expect(changes.schemas).toEqual([]);
+    expect(changes.badgeCategories).toEqual([]);
+    expect(importedCounts(tally)).toEqual({ protocols: 1, authors: 1, templates: 1, schemas: 0, badgeCategories: 0 });
+    expect(tally.skipped).toEqual({ protocols: 0, authors: 1, templates: 0, schemas: 1, badgeCategories: 1 });
   });
 });
 

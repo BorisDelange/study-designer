@@ -358,11 +358,13 @@ for. A muted band says everything stays in this browser; two tabs, in `?tab=` (`
 - **Import**: pick or drop a file. The archive, and the files the other pages write: a protocol
   backup (one or several, or a bare list), the author directory file, the templates library ZIP,
   a plain ZIP of `.docx`, a single `.docx`, a Linkr schema preset ZIP, a data model JSON. What it holds
-  is listed by kind with everything ticked, elements already here marked *already here*. *Import
-  the selection* adds the new elements, then asks about each element already here, across kinds,
-  in one queue of `ImportConflictDialog` (**Replace** / **Keep both** / Cancel, each kind with its
-  own wording and rule, as on its page); elements that cannot be read are listed in an
-  `ErrorDialog`; a summary ends it (what was imported, by kind; what was left as it was).
+  is listed by kind with everything ticked, elements already here marked *already here*. Under the
+  file's name, those that are ticked are listed again (`ImportConflictsPanel.tsx`), each with
+  **Replace** / **Keep both** / **Don't import** (and *For all* when there are several); *Import
+  the selection* stays disabled, with the number of choices left, until each has one. The import
+  then runs at once (`resolveImport`: the new elements, and each conflict as chosen, against what
+  is stored at that moment); elements that cannot be read are listed in an `ErrorDialog`; a summary
+  ends it (what was imported, by kind; what was left as it was).
 
 The page reads and writes every store itself (`lib/study-designer/archive-store.ts`): protocols
 in the app's state (`loadState` / `storeState`), the directory in `linkr-sd-authors`, the data
