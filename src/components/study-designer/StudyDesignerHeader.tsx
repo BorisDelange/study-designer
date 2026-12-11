@@ -1,96 +1,83 @@
+import { ArrowLeft, Check, ClipboardList, Eye, Menu, Pencil } from "lucide-react";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 import { SECTIONS } from "@/lib/study-designer/sections-config";
-import {
-  Menu,
-  Check,
-  ArrowLeft,
-  Pencil,
-  Eye,
-} from "lucide-react";
+import { projectDisplayName as displayName } from "@/lib/study-designer/project-names";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
 import { LUCIDE_ICONS } from "./icons";
 
-export default function StudyDesignerHeader({
-  onToggleMobile,
-}: {
-  onToggleMobile?: () => void;
-}) {
-  const { state, dispatch, t } = useStudyDesigner();
+/**
+ * The open protocol's part of the page header (rendered into the header's slot,
+ * Linkr's layout): back to the protocols, the protocol's name as a chip, the
+ * section, then the read / edit switch and the save state.
+ */
+export default function StudyDesignerHeader({ onToggleMobile }: { onToggleMobile?: () => void }) {
+  const { state, dispatch, t, activeProject } = useStudyDesigner();
 
-  const currentSection = SECTIONS.find(
-    (s) => s.id === state.activeSectionId,
-  );
-  const SectionIcon = currentSection
-    ? LUCIDE_ICONS[currentSection.icon]
-    : null;
+  const currentSection = SECTIONS.find((s) => s.id === state.activeSectionId);
+  const SectionIcon = currentSection ? LUCIDE_ICONS[currentSection.icon] : null;
+  const name = activeProject ? displayName(activeProject, t("sd.project.untitled")) : "";
 
   return (
-    <div className="flex items-center gap-3 border-b border-border bg-background px-4 py-2.5 lg:px-6 shrink-0">
-      {/* Back to dashboard */}
+    <>
       <button
+        type="button"
         onClick={() => dispatch({ type: "SET_VIEW", view: "dashboard" })}
-        className="rounded-md p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+        className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         title={t("sd.dashboard.backToDashboard")}
+        aria-label={t("sd.dashboard.backToDashboard")}
       >
-        <ArrowLeft className="h-4 w-4" />
+        <ArrowLeft size={15} />
       </button>
 
-      {/* Mobile menu toggle */}
       <button
+        type="button"
         onClick={onToggleMobile}
-        className="lg:hidden rounded-md p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+        aria-label={t("sd.nav.menu")}
+        className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:hidden"
       >
-        <Menu className="h-5 w-5" />
+        <Menu size={16} />
       </button>
 
-      {/* Section breadcrumb */}
-      <div className="flex items-center gap-2 flex-1 min-w-0">
-        {SectionIcon && (
-          <SectionIcon className="h-4 w-4 text-violet-600 dark:text-violet-400 shrink-0" />
-        )}
-        <h1 className="text-sm font-medium text-foreground truncate">
-          {currentSection ? t(currentSection.labelKey) : ""}
-        </h1>
+      {name && (
+        <>
+          <Badge
+            variant="outline"
+            className="hidden max-w-48 translate-y-px gap-1 truncate border-border bg-muted py-0 text-xs text-foreground/80 sm:inline-flex"
+            title={name}
+          >
+            <ClipboardList size={10} className="shrink-0 text-muted-foreground" />
+            <span className="truncate">{name}</span>
+          </Badge>
+          <Separator orientation="vertical" className="hidden !h-4 sm:block" />
+        </>
+      )}
+
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        {SectionIcon && <SectionIcon className="size-3.5 shrink-0 text-violet-600 dark:text-violet-400" />}
+        <h1 className="truncate text-[13px] font-medium text-foreground">{currentSection ? t(currentSection.labelKey) : ""}</h1>
       </div>
 
-      {/* Actions */}
-      <div className="flex items-center gap-1">
-        {/* Edit mode toggle */}
+      <div className="flex shrink-0 items-center gap-1">
         <button
+          type="button"
           onClick={() => dispatch({ type: "TOGGLE_EDIT_MODE" })}
-          className={`hidden sm:inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
             state.editMode
-              ? "text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/30"
-              : "text-muted-foreground hover:text-foreground hover:bg-accent"
+              ? "bg-violet-50 text-violet-600 dark:bg-violet-950/30 dark:text-violet-400"
+              : "text-muted-foreground hover:bg-accent hover:text-foreground"
           }`}
           title={state.editMode ? t("sd.viewMode") : t("sd.editMode")}
         >
-          {state.editMode ? (
-            <>
-              <Eye className="h-3 w-3" />
-              {t("sd.view")}
-            </>
-          ) : (
-            <>
-              <Pencil className="h-3 w-3" />
-              {t("sd.edit")}
-            </>
-          )}
+          {state.editMode ? <Eye className="size-3" /> : <Pencil className="size-3" />}
+          <span className="hidden sm:inline">{state.editMode ? t("sd.view") : t("sd.edit")}</span>
         </button>
 
-        {/* Mobile edit toggle (icon only) */}
-        <button
-          onClick={() => dispatch({ type: "TOGGLE_EDIT_MODE" })}
-          className="sm:hidden rounded-md p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-        >
-          {state.editMode ? <Eye className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
-        </button>
-
-        {/* Save indicator */}
-        <span className="hidden sm:inline-flex items-center gap-1 text-xs text-muted-foreground">
-          <Check className="h-3 w-3" />
+        <span className="hidden items-center gap-1 text-xs text-muted-foreground md:inline-flex">
+          <Check className="size-3" />
           {t("sd.saved")}
         </span>
       </div>
-    </div>
+    </>
   );
 }

@@ -47,22 +47,37 @@ src/
 
 ## Page shell
 
-`BaseLayout.astro` renders navbar, page, footer. An app page passes `fullHeight`: the body is
-exactly the viewport (`h-dvh`) and the app scrolls inside its own panes, so the sidebar always
-reaches the footer. The About pages scroll as documents. An inline script applies the theme
-(`localStorage.theme`, else `prefers-color-scheme`) before paint.
+Linkr's layout (`App.tsx`): `BaseLayout.astro` makes the body exactly the viewport (`h-dvh`). On
+the left, `AppSidebar` runs its full height; beside it, a column holds the header, the page
+(`<main>`) and the footer. A page scrolls inside `<main>`; an app page passes `fullHeight` and
+scrolls inside its own panes. Inline scripts apply the theme (`localStorage.theme`, else
+`prefers-color-scheme`) and the sidebar's width (`--sd-sidebar-w`) before paint.
 
-The navbar is an Astro component with inline FR/EN ternaries. The footer (`Footer.astro`) renders
-`StatusBar`, a React island fed with `sd.footer.*` labels; the app itself uses the `sd.*` label
-table through its context. UI components follow Linkr's: see [ui-patterns.md](ui-patterns.md).
+**Sidebar** (`layout/AppSidebar.tsx`, an island on every page): the logo and the collapse button
+at the top, the site's pages (Protocols, Vocabularies, Templates), About at the bottom. It can be
+dragged from 52 px (an icon rail, labels in tooltips) to 440 px; released under 180 px it snaps to
+the rail; the width is kept in `localStorage` `linkr-sd-sidebar-width` and is the same on every
+page. Its state lives in `lib/app-sidebar-store.ts`, a module shared by the page's islands (Astro
+bundles it once per page). Inside a protocol the app sets `mode: "project"`: the page list gives
+way to a slot (`#sd-sidebar-slot`) the app renders into with a portal (back to the protocols, the
+protocol menu, Simple / Advanced, the sections), as a project takes over Linkr's sidebar. The app
+portals only once the sidebar has hydrated (`ready`), so React never hydrates over it. Below
+`lg` the sidebar is hidden: the header's menu button lists the pages, and inside a protocol a
+second button opens the sections.
 
-The header follows Linkr's (`Header.tsx`): the site's pages in the middle (Protocols,
-Vocabularies, Templates, About), and on the right, in Linkr's order and styles
-(`HeaderActions.tsx`), *Docs* as an amber button to the tutorials, the language, the theme, then
-the user's avatar. As in Linkr there is no settings button: the avatar's menu holds the Profile
-and, on app pages (`Navbar appActions`), the actions on every protocol (back up all, reset).
-Those sit outside the app's React island, so they send window events
-(`lib/study-designer/app-events.ts`) that `StudyDesignerContext` answers.
+**Header** (`layout/Navbar.astro`), Linkr's `Header.tsx`: 48 px, the page's name at the left in
+`text-[13px] font-medium`; inside a protocol the app renders into the header's slot
+(`#sd-header-slot`) its breadcrumb (back arrow, the protocol's name as a chip, the section) and
+the read / edit switch with the save state, which hides the page's name (`global.css`). On the
+right, in Linkr's order and styles (`HeaderActions.tsx`): *Docs* as an amber button to the
+tutorials, the language, the theme, then the user's avatar. As in Linkr there is no settings
+button: the avatar's menu holds the Profile and, on app pages (`Navbar appActions`), the actions
+on every protocol (back up all, reset). Those sit outside the app's React island, so they send
+window events (`lib/study-designer/app-events.ts`) that `StudyDesignerContext` answers.
+
+The footer (`Footer.astro`) renders `StatusBar`, a React island fed with `sd.footer.*` labels; the
+app itself uses the `sd.*` label table through its context. UI components follow Linkr's: see
+[ui-patterns.md](ui-patterns.md).
 
 ## Profile and authoring
 
@@ -75,10 +90,6 @@ person who made a protocol stays credited on any computer. As in Linkr there is 
 Cards show the author as Linkr's author chip (initials, name, details in the tooltip); a protocol
 made before authoring shows its first listed author. In General information, *Add me* adds the
 profile to the authors.
-
-The protocol sidebar can be dragged from 52 px (an icon rail, labels in tooltips) to 440 px;
-released under 180 px it snaps to the rail (`hooks/use-resizable-sidebar.ts`, adapted from
-Linkr's; width in `localStorage` `linkr-sd-sidebar-width`).
 
 ## Version and footer
 
@@ -147,7 +158,7 @@ Vocabularies and data dictionaries live in IndexedDB, not in this state (see *Vo
 
 Other keys: `theme`, `linkr-sd-advanced-mode` (sidebar Simple / Advanced),
 `linkr-sd-sidebar-width`, `linkr-sd-profile` (the user's profile), `linkr-sd-last-template` (the template last used for an
-export).
+export), `linkr-sd-concept-columns` (the columns shown in a concept set's table, `useColumnVisibility`).
 
 Loading and importing also give a protocol saved by an older version the sections and fields
 added since (`fillMissingFields`): the screens tolerated a missing field, the exports did not.
@@ -186,7 +197,7 @@ sidebar's Advanced mode.
 | `context` | Background and rationale (Markdown) |
 | `objectives` | Primary and secondary objectives (Markdown) |
 | `data-sources` | Data sources description |
-| `concept-sets` | Concept sets, OHDSI format, from an installed data dictionary (Vocabularies page), a URL, or hand-made |
+| `concept-sets` | Concept sets, OHDSI format, from an installed data dictionary (Vocabularies page), a URL, or hand-made. A set's concepts are a `DataTable`; each is edited in a dialog (name, OMOP domain, vocabulary, code, class, standard, exclude / descendants / mapped). Pure logic in `concept-set-items.ts` |
 | `criteria` | Inclusion / exclusion tree |
 | `sample-size` | Sample size justification, with a calculator (see *Sample size calculator*) |
 | `variables` | Variables, temporal anchors, time windows, aggregates |

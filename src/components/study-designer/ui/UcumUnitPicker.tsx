@@ -48,7 +48,9 @@ export default function UcumUnitPicker({
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    loadUcumUnits().then(setUnits);
+    loadUcumUnits()
+      .then(setUnits)
+      .catch((e) => console.warn("UCUM unit list unavailable", e));
   }, []);
 
   useEffect(() => {

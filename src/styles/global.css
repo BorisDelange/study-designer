@@ -172,3 +172,9 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+/* Inside a protocol the app fills the header's slot (Navbar.astro) with its
+   breadcrumb, which stands in for the page's name. */
+header:has(#sd-header-slot:not(:empty)) [data-header-title] {
+  display: none;
+}

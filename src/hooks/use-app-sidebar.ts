@@ -1,0 +1,7 @@
+import { useSyncExternalStore } from "react";
+import { getServerSidebarState, getSidebarState, subscribeSidebar, type AppSidebarState } from "@/lib/app-sidebar-store";
+
+/** The app sidebar's shared state (`app-sidebar-store.ts`), for any island of the page. */
+export function useAppSidebar(): AppSidebarState {
+  return useSyncExternalStore(subscribeSidebar, getSidebarState, getServerSidebarState);
+}

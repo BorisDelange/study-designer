@@ -2,20 +2,48 @@
 import "@/styles/global.css";
 import Navbar from "@/components/layout/Navbar.astro";
 import Footer from "@/components/layout/Footer.astro";
+import AppSidebar, { type AppNavItem, type AppNavKey } from "@/components/layout/AppSidebar";
+import { getStudyDesignerLabels } from "@/lib/i18n";
+import {
+  SIDEBAR_COLLAPSE_BELOW,
+  SIDEBAR_DEFAULT_WIDTH,
+  SIDEBAR_ICON_WIDTH,
+  SIDEBAR_MAX_WIDTH,
+  SIDEBAR_WIDTH_KEY,
+} from "@/lib/app-sidebar-store";
 
 interface Props {
   title: string;
   description?: string;
   locale?: "fr" | "en";
-  /** The page fills the viewport and scrolls inside its own panes (the app); otherwise the page scrolls. */
+  /** The page fills the viewport and scrolls inside its own panes (the app); otherwise the page column scrolls. */
   fullHeight?: boolean;
+  /** The title shown in the header; by default the name of the sidebar entry the page belongs to. */
+  heading?: string;
 }
 
-const { title, description, locale = "fr", fullHeight = false } = Astro.props;
+const { title, description, locale = "fr", fullHeight = false, heading } = Astro.props;
 const defaultDescription =
   locale === "en"
     ? "Linkr Study Designer — design your clinical research protocol."
     : "Linkr Study Designer — concevez votre protocole de recherche clinique.";
+
+const l = getStudyDesignerLabels(locale);
+const prefix = locale === "en" ? "/en" : "";
+const navItems: AppNavItem[] = [
+  { key: "protocols", label: l["sd.nav.protocols"], href: `${prefix}/` },
+  { key: "vocabularies", label: l["sd.nav.vocabularies"], href: `${prefix}/vocabularies` },
+  { key: "templates", label: l["sd.nav.templates"], href: `${prefix}/templates` },
+];
+const bottomItems: AppNavItem[] = [{ key: "about", label: l["sd.nav.about"], href: `${prefix}/about` }];
+
+// The sidebar entry this page belongs to, from its path (the app's protocol URLs are Protocols).
+const path = Astro.url.pathname.replace(/^\/en(?=\/|$)/, "").replace(/\/$/, "") || "/";
+const active: AppNavKey | null =
+  path === "/" || path.startsWith("/protocols")
+    ? "protocols"
+    : ([...navItems, ...bottomItems].find((i) => i.key !== "protocols" && path.startsWith(`/${i.key}`))?.key ?? null);
+const headerTitle = heading ?? [...navItems, ...bottomItems].find((i) => i.key === active)?.label ?? "";
 ---
 
 <!doctype html>
@@ -33,12 +61,51 @@ const defaultDescription =
         document.documentElement.classList.add("dark");
       }
     </script>
+    <script
+      is:inline
+      define:vars={{
+        key: SIDEBAR_WIDTH_KEY,
+        min: SIDEBAR_ICON_WIDTH,
+        max: SIDEBAR_MAX_WIDTH,
+        fallback: SIDEBAR_DEFAULT_WIDTH,
+        collapseBelow: SIDEBAR_COLLAPSE_BELOW,
+      }}
+    >
+      // The sidebar opens at its remembered width, before paint (app-sidebar-store.ts).
+      let w = fallback;
+      try {
+        const n = Number(localStorage.getItem(key));
+        if (Number.isFinite(n) && n > 0) w = Math.max(min, Math.min(max, Math.round(n)));
+      } catch {}
+      if (w < collapseBelow) w = min;
+      document.documentElement.style.setProperty("--sd-sidebar-w", w + "px");
+    </script>
   </head>
-  <body class:list={["flex flex-col", fullHeight ? "h-dvh overflow-hidden" : "min-h-dvh"]}>
-    <Navbar appActions={fullHeight} />
-    <main class:list={["flex flex-1 flex-col", fullHeight && "min-h-0 overflow-hidden"]}>
-      <slot />
-    </main>
-    <Footer />
+  <body class="flex h-dvh overflow-hidden">
+    <AppSidebar
+      client:load
+      homeHref={`${prefix}/`}
+      items={navItems}
+      bottomItems={bottomItems}
+      active={active}
+      labels={{ menu: l["sd.nav.menu"], collapse: l["sd.sidebar.collapse"], expand: l["sd.sidebar.expand"] }}
+    />
+    <div class="flex min-w-0 flex-1 flex-col">
+      <Navbar
+        appActions={fullHeight}
+        title={headerTitle}
+        mobileItems={[...navItems, ...bottomItems]}
+        active={active}
+      />
+      <main
+        class:list={[
+          "flex min-h-0 flex-1 flex-col",
+          fullHeight ? "overflow-hidden" : "overflow-y-auto",
+        ]}
+      >
+        <slot />
+      </main>
+      <Footer />
+    </div>
   </body>
 </html>

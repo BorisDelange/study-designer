@@ -39,18 +39,27 @@ test("the user menu resets every protocol", async ({ page }) => {
   await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toBeVisible();
 });
 
-test("the editor fills the window, sidebar down to the footer", async ({ page }) => {
+test("the editor fills the window, sidebar from top to bottom beside the header and footer", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
-  const sidebar = page.locator("aside").first();
-  await expect(sidebar).toBeVisible();
+  const sidebar = page.getByTestId("app-sidebar");
+  await expect(sidebar.getByRole("button", { name: "Informations générales" })).toBeVisible();
 
+  // Linkr's layout: the sidebar runs the window's full height; header, page and footer sit beside it.
   const footer = await page.getByRole("contentinfo").boundingBox();
+  const header = await page.getByRole("banner").boundingBox();
   const aside = await sidebar.boundingBox();
+  expect(aside!.y).toBe(0);
+  expect(aside!.y + aside!.height).toBeCloseTo(900, 0);
   expect(footer!.y + footer!.height).toBeCloseTo(900, 0);
-  expect(aside!.y + aside!.height).toBeCloseTo(footer!.y, 0);
+  expect(footer!.x).toBeCloseTo(aside!.x + aside!.width, 0);
+  expect(header!.height).toBe(48);
+  expect(header!.x).toBeCloseTo(aside!.x + aside!.width, 0);
   expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThanOrEqual(900);
+  // Back to the protocols: the sidebar lists the site's pages again.
+  await sidebar.getByRole("button", { name: "Retour aux protocoles" }).click();
+  await expect(sidebar.getByRole("link", { name: "Vocabulaires" })).toBeVisible();
 });
 
 test("a new protocol is kept after a reload", async ({ page }) => {
@@ -238,6 +247,12 @@ test("the sidebar resizes down to an icon rail and back", async ({ page }) => {
   await sidebar.getByRole("button", { name: "Déplier la barre latérale" }).click();
   expect(Math.round((await sidebar.boundingBox())!.width)).toBeGreaterThan(300);
   await expect(sidebar.getByText("Contexte et justification")).toBeVisible();
+
+  // Every page has the same sidebar, at the width it was left at.
+  const width = Math.round((await sidebar.boundingBox())!.width);
+  await page.goto("/templates");
+  await expect(sidebar.getByRole("link", { name: "Modèles" })).toHaveAttribute("aria-current", "page");
+  expect(Math.round((await sidebar.boundingBox())!.width)).toBe(width);
 });
 
 test("long texts: the context editor fills the page, objectives split in two tabs", async ({ page }) => {
@@ -441,4 +456,47 @@ test("schemas: save, export for Linkr, import back, and install from the catalog
 
   await page.locator("aside").getByRole("button", { name: /Sauvegarde et export/ }).click();
   await expect(page.getByRole("button", { name: /Linkr/ })).toContainText("Format Linkr 2.4.7");
+});
+
+test("concept sets: concepts in a table, edited in a dialog, columns shown or hidden", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Jeux de concepts" }).click();
+  await page.getByRole("row", { name: /Fréquence cardiaque/ }).click();
+
+  const row = page.getByRole("row", { name: /3027018/ });
+  await row.getByRole("button", { name: "Modifier le concept" }).click();
+  const dialog = page.getByRole("dialog", { name: "Modifier le concept" });
+  await expect(dialog.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+  await dialog.getByLabel("Nom du concept").fill("Fréquence cardiaque (LOINC)");
+  await dialog.getByRole("combobox", { name: "Domaine" }).click();
+  await page.getByRole("option", { name: "Observation", exact: true }).click();
+  await dialog.getByLabel("Inclure les descendants").check();
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toContainText("Fréquence cardiaque (LOINC)");
+  await expect(row).toContainText("Observation");
+  await expect(row.getByRole("img", { name: "Inclure les descendants" })).toBeVisible();
+
+  const nameHeader = page.getByRole("columnheader", { name: "Nom du concept" });
+  await nameHeader.getByRole("button").click();
+  await expect(nameHeader).toHaveAttribute("aria-sort", "ascending");
+  const nameFilter = page.getByRole("textbox", { name: "Filtrer Nom du concept" });
+  await nameFilter.fill("resting");
+  await expect(page.getByTestId("data-table-count")).toHaveText("1 / 6 résultats");
+  await nameFilter.fill("");
+
+  await expect(page.getByRole("columnheader", { name: "Vocabulaire" })).toBeVisible();
+  await page.getByRole("button", { name: "Colonnes" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Vocabulaire" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("columnheader", { name: "Vocabulaire" })).toHaveCount(0);
+
+  // The choice of columns is kept in this browser.
+  await page.reload();
+  await waitForIsland(page, "StudyDesignerApp");
+  await page.getByRole("row", { name: /Fréquence cardiaque/ }).click();
+  await expect(page.getByRole("row", { name: /3027018/ })).toContainText("Fréquence cardiaque (LOINC)");
+  await expect(page.getByRole("columnheader", { name: "Domaine" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Vocabulaire" })).toHaveCount(0);
 });

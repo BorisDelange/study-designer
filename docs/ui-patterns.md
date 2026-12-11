@@ -77,6 +77,7 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `CardMetaFooter` | The bottom strip of a card: author · date, each with a tooltip. Reduced from Linkr's (no user directory, no licence). |
 | `PageHeader` + `PageContainer` | Title, description and actions of a full page; `width="wide"` for card grids. |
 | `SearchInput` | A search box (`size="page"` above a list, `dense` in a panel). |
+| `ListPageToolbar` | A list page's row under its title: filters and sort in a popover (button with the count of active ones), then the search. Adapted from Linkr's; pure filtering in a `lib/` module (`project-filter.ts`). |
 | `EmptyState` | "Nothing here": `empty` for an empty collection, `filtered` for a search that matched nothing. |
 | `TruncatedText` | Text that may be cut: a tooltip appears only when it is. |
 | `Badge` | Chips (`variant="outline"` for a version, `secondary` for a mode). |
@@ -92,6 +93,28 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `FileDropZone` | The dashed "choose a file" area, click or drop. Linkr's, unchanged. |
 | `Tabs` | Linkr's, with one difference: the tab bar is centered over the page (Linkr's sits at the left), and it is as wide as its tabs. An icon at `size={14}` (`TabsTrigger className="gap-1.5 px-3"`), a count as `Badge variant="secondary"`. The chosen tab lives in the URL: `useUrlTab` (`src/hooks/use-url-tab.ts`), as in Linkr. |
 | `StatusPill` (`study-designer/ui/`) | A protocol's status, everywhere it shows (cards, General information). |
+| `DataTable` + `ColumnVisibilityMenu` | A table of records (a concept set's concepts). Written after Linkr's (not copies, see below). |
+
+## Tables
+
+A list of records with several fields each is a `DataTable` (`src/components/ui/data-table.tsx`),
+Linkr's look, rebuilt without TanStack (Linkr's file is AGPL; this one is written after it):
+
+- Header row on `bg-muted/50`, `text-xs` cells, compact rows (`px-2 py-1`), text cut with
+  `TruncatedText` (full value on hover). Ids and codes in `font-mono`.
+- A click on a header sorts: ascending, descending, off (`nextSorting`, `lib/data-table.ts`).
+  Empty values stay last.
+- `filter: true` puts a dashed text field under the header (every word, accents aside).
+- The footer reads `shown / total résultats`, then the gear (`ColumnVisibilityMenu`): one checkbox
+  per column, *Toutes / Aucune*. The caller holds visibility; `useColumnVisibility(key, defaults)`
+  keeps it in `localStorage` under a `linkr-sd-` key (list in architecture.md).
+- Flags are centred: an icon when set (`Check`, `Ban` for an exclusion), a faint dash when not.
+- **Row actions** sit in a last column with an empty header (never hidden, never sorted): Pencil
+  (`icon-xs`, opens the record's edit dialog), Trash (through `useConfirmDelete`). Read mode drops
+  the column and the add button.
+- **Editing is a dialog, not inline inputs**: a row cannot hold every field. `DialogShell
+  kind="form"`, a draft compared with the original to disable *Enregistrer* until something
+  changed (`dirtyTracked`), as `ConceptItemDialog` and `ReferenceDialog` do.
 
 ## Section pages
 
@@ -112,8 +135,12 @@ General information is the model for a section page:
 
 ## Pages
 
+- **Shell**: Linkr's. The sidebar (`AppSidebar`) runs the window's full height with the logo on
+  top and lists the site's pages; inside a protocol it lists the sections. The header is 48 px
+  with the page's name in `text-[13px] font-medium`. See *Page shell* in architecture.md.
 - **List page** (the dashboard): `PageContainer width="wide"` → `PageHeader` with *Import*
-  (outline) then *New …* (primary) → `SearchInput` → `CardGrid` of cards, or an `EmptyState`.
+  (outline) then *New …* (primary) → `ListPageToolbar` (Linkr's: a filters button opening
+  filters and sort in a popover, then the search) → `CardGrid` of cards, or an `EmptyState`.
   As in Linkr, the create button says **New protocol**, and a dialog it opens says *Create*.
 - **App-level actions** (back up every protocol, reset) live in the user menu (the header's
   avatar), not on a page, as in Linkr.

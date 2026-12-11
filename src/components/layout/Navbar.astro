@@ -1,15 +1,21 @@
 ---
-import { LinkrLogo } from "@/components/ui/linkr-logo";
 import NavbarMobile from "./NavbarMobile";
 import HeaderActions from "./HeaderActions";
+import type { AppNavItem, AppNavKey } from "./AppSidebar";
 import { getLocaleFromUrl, getStudyDesignerLabels } from "@/lib/i18n";
+import { HEADER_SLOT_ID } from "@/lib/app-sidebar-store";
 
 interface Props {
   /** Show the actions on every protocol (back up all, reset): only on pages that run the app. */
   appActions?: boolean;
+  /** The page's name, at the left as in Linkr's header. */
+  title: string;
+  /** The site's pages, for the menu that stands in for the sidebar on small screens. */
+  mobileItems: AppNavItem[];
+  active: AppNavKey | null;
 }
 
-const { appActions = false } = Astro.props;
+const { appActions = false, title, mobileItems, active } = Astro.props;
 const locale = getLocaleFromUrl(Astro.url);
 const l = getStudyDesignerLabels(locale);
 const headerLabels = {
@@ -27,58 +33,28 @@ const headerLabels = {
 };
 
 const prefix = locale === "en" ? "/en" : "";
-const homeHref = `${prefix}/`;
 const docsHref = "https://linkr.interhop.org/resources/#theme/sdTutorials";
-const current = Astro.url.pathname.replace(/\/$/, "") || "/";
-
-const navItems = [
-  { label: l["sd.nav.protocols"], href: homeHref },
-  { label: l["sd.nav.vocabularies"], href: `${prefix}/vocabularies` },
-  { label: l["sd.nav.templates"], href: `${prefix}/templates` },
-  { label: l["sd.nav.about"], href: `${prefix}/about` },
-];
-const isCurrent = (href: string) => (href.replace(/\/$/, "") || "/") === current;
 ---
 
-<header
-  class="sticky top-0 z-50 w-full shrink-0 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60"
->
-  <nav class="flex h-16 items-center justify-between px-4 sm:px-6">
-    <!-- Logo -->
-    <a
-      href={homeHref}
-      class="group/logo flex items-center gap-2.5 no-underline"
-    >
-      <LinkrLogo size={28} animated />
-      <span class="text-lg font-semibold text-foreground">Study Designer</span>
-    </a>
-
-    <!-- Desktop nav -->
-    <div class="hidden md:flex items-center gap-1">
-      {
-        navItems.map((item) => (
-          <a
-            href={item.href}
-            aria-current={isCurrent(item.href) ? "page" : undefined}
-            class="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground aria-[current=page]:text-foreground no-underline"
-          >
-            {item.label}
-          </a>
-        ))
-      }
-    </div>
-
-    <!-- Right side -->
-    <div class="flex items-center gap-1">
-      <HeaderActions
-        client:load
-        locale={locale}
-        docsHref={docsHref}
-        profileHref={`${prefix}/profile`}
-        appActions={appActions}
-        labels={headerLabels}
-      />
-      <NavbarMobile client:load navItems={navItems} />
-    </div>
-  </nav>
+<!--
+  Linkr's header (Header.tsx): 48px, the page's name at the left, Docs, language,
+  theme and the user menu at the right. Inside a protocol, the app renders its
+  breadcrumb and actions into the slot, which hides the page name (global.css).
+-->
+<header class="relative flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-background px-4">
+  <div class="flex min-w-0 flex-1 items-center gap-2.5">
+    <NavbarMobile client:load items={mobileItems} active={active} label={l["sd.nav.menu"]} />
+    <span data-header-title class="truncate text-[13px] font-medium text-foreground">{title}</span>
+    <div id={HEADER_SLOT_ID} class="flex min-w-0 flex-1 items-center gap-2.5"></div>
+  </div>
+  <div class="flex shrink-0 items-center">
+    <HeaderActions
+      client:load
+      locale={locale}
+      docsHref={docsHref}
+      profileHref={`${prefix}/profile`}
+      appActions={appActions}
+      labels={headerLabels}
+    />
+  </div>
 </header>

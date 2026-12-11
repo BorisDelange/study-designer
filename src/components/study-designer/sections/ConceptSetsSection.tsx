@@ -3,9 +3,12 @@ import { useStudyDesigner } from "../context/StudyDesignerContext";
 import ConceptSetPicker from "../variables/ConceptSetPicker";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
+import ConceptItemsTable from "./concept-sets/ConceptItemsTable";
+import ConceptItemDialog from "./concept-sets/ConceptItemDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fetchConceptSetFromUrl, getConceptSetName } from "@/lib/study-designer/concept-sets";
+import { createEmptyConceptItem, removeConceptItem, saveConceptItem } from "@/lib/study-designer/concept-set-items";
 import type { ConceptSet, ConceptSetItem } from "@/lib/study-designer/types";
 import UcumUnitPicker from "../ui/UcumUnitPicker";
 import {
@@ -14,8 +17,6 @@ import {
   Download,
   Link,
   Loader2,
-  Ban,
-  Check,
   ArrowLeft,
   Search,
 } from "lucide-react";
@@ -23,11 +24,6 @@ import {
 export default function ConceptSetsSection({ locale }: { locale: string }) {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
-  if (!activeProject) return null;
-
-  const readOnly = !state.editMode;
-  const conceptSets = activeProject.conceptSets;
-
   const [pickerOpen, setPickerOpen] = useState(false);
   const [urlInput, setUrlInput] = useState("");
   const [urlLoading, setUrlLoading] = useState(false);
@@ -38,6 +34,12 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [nameFilter, setNameFilter] = useState("");
   const [detailSetId, setDetailSetId] = useState<string | null>(null);
+  // The concept in the dialog: `index` null while it is a new one.
+  const [editingConcept, setEditingConcept] = useState<{ setId: string; index: number | null; item: ConceptSetItem } | null>(null);
+  if (!activeProject) return null;
+
+  const readOnly = !state.editMode;
+  const conceptSets = activeProject.conceptSets;
 
   function updateConceptSets(newSets: ConceptSet[]) {
     dispatch({
@@ -63,68 +65,6 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
       if (detailSetId === deleteTarget) setDetailSetId(null);
       setDeleteTarget(null);
     }
-  }
-
-  function toggleConceptExcluded(setId: string, conceptIdx: number) {
-    updateConceptSets(
-      conceptSets.map((s) => {
-        if (s.id !== setId) return s;
-        const items = s.expression.items.map((item, i) =>
-          i === conceptIdx ? { ...item, isExcluded: !item.isExcluded } : item,
-        );
-        return { ...s, expression: { items } };
-      }),
-    );
-  }
-
-  function removeConceptFromSet(setId: string, conceptIdx: number) {
-    updateConceptSets(
-      conceptSets.map((s) => {
-        if (s.id !== setId) return s;
-        const items = s.expression.items.filter((_, i) => i !== conceptIdx);
-        return { ...s, expression: { items } };
-      }),
-    );
-  }
-
-  function addConceptToSet(setId: string) {
-    updateConceptSets(
-      conceptSets.map((s) => {
-        if (s.id !== setId) return s;
-        const newItem: ConceptSetItem = {
-          concept: {
-            conceptId: "",
-            conceptName: "",
-            domainId: "",
-            vocabularyId: "",
-            conceptCode: "",
-          },
-          isExcluded: false,
-        };
-        return { ...s, expression: { items: [...s.expression.items, newItem] } };
-      }),
-    );
-  }
-
-  function updateConceptInSet(
-    setId: string,
-    conceptIdx: number,
-    field: string,
-    value: string,
-  ) {
-    updateConceptSets(
-      conceptSets.map((s) => {
-        if (s.id !== setId) return s;
-        const items = s.expression.items.map((item, i) => {
-          if (i !== conceptIdx) return item;
-          return {
-            ...item,
-            concept: { ...item.concept, [field]: value },
-          };
-        });
-        return { ...s, expression: { items } };
-      }),
-    );
   }
 
   async function handleUrlImport() {
@@ -248,12 +188,15 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
         <div className="space-y-4">
           {/* Back + set name */}
           <div className="flex items-center gap-3">
-            <button
+            <Button
+              variant="ghost"
+              size="icon-sm-tight"
               onClick={() => setDetailSetId(null)}
-              className="rounded p-1 text-muted-foreground hover:text-foreground transition-colors"
+              aria-label={t("sd.conceptSets.detail.backToList")}
+              className="text-muted-foreground hover:text-foreground"
             >
-              <ArrowLeft className="h-4 w-4" />
-            </button>
+              <ArrowLeft />
+            </Button>
             <div className="flex-1 min-w-0">
               {!readOnly ? (
                 <input
@@ -316,136 +259,18 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
             </div>
           </div>
 
-          {/* Concepts datatable */}
-          <div className="rounded-lg border border-border bg-card overflow-hidden">
-            {detailSet.expression.items.length === 0 && (
-              <p className="px-6 py-8 text-sm text-muted-foreground italic text-center">
-                {t("sd.conceptSets.empty")}
-              </p>
-            )}
-            {detailSet.expression.items.length > 0 && (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/30">
-                      <th className="px-3 py-2 text-left font-medium text-muted-foreground">{t("sd.conceptSets.conceptName")}</th>
-                      <th className="px-3 py-2 text-left font-medium text-muted-foreground w-28">{t("sd.conceptSets.vocabularyId")}</th>
-                      <th className="px-3 py-2 text-left font-medium text-muted-foreground w-24">{t("sd.conceptSets.conceptCode")}</th>
-                      <th className="px-3 py-2 text-left font-medium text-muted-foreground w-28">{t("sd.conceptSets.conceptId")}</th>
-                      <th className="px-3 py-2 text-left font-medium text-muted-foreground w-28">{t("sd.conceptSets.domainId")}</th>
-                      <th className="px-3 py-2 text-center font-medium text-muted-foreground w-16">{t("sd.conceptSets.included")}</th>
-                      {!readOnly && <th className="w-8" />}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {detailSet.expression.items.map((item, idx) => (
-                      <tr key={idx} className="border-b border-border last:border-b-0 hover:bg-muted/20">
-                        <td className="px-3 py-1.5">
-                          {!readOnly ? (
-                            <input
-                              value={item.concept.conceptName}
-                              onChange={(e) => updateConceptInSet(detailSet.id, idx, "conceptName", e.target.value)}
-                              className="w-full bg-transparent border border-border rounded px-1.5 py-0.5 text-xs focus:outline-none focus:border-violet-500"
-                            />
-                          ) : (
-                            <span>{item.concept.conceptName}</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-1.5">
-                          {!readOnly ? (
-                            <input
-                              value={item.concept.vocabularyId}
-                              onChange={(e) => updateConceptInSet(detailSet.id, idx, "vocabularyId", e.target.value)}
-                              className="w-full bg-transparent border border-border rounded px-1.5 py-0.5 text-xs focus:outline-none focus:border-violet-500"
-                            />
-                          ) : (
-                            <span>{item.concept.vocabularyId}</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-1.5">
-                          {!readOnly ? (
-                            <input
-                              value={item.concept.conceptCode || ""}
-                              onChange={(e) => updateConceptInSet(detailSet.id, idx, "conceptCode", e.target.value)}
-                              className="w-full bg-transparent border border-border rounded px-1.5 py-0.5 text-xs focus:outline-none focus:border-violet-500"
-                            />
-                          ) : (
-                            <span>{item.concept.conceptCode}</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-1.5">
-                          {!readOnly ? (
-                            <input
-                              type="text"
-                              value={item.concept.conceptId || ""}
-                              onChange={(e) => updateConceptInSet(detailSet.id, idx, "conceptId", e.target.value)}
-                              className="w-full bg-transparent border border-border rounded px-1.5 py-0.5 text-xs focus:outline-none focus:border-violet-500"
-                            />
-                          ) : (
-                            <span>{item.concept.conceptId}</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-1.5">
-                          {!readOnly ? (
-                            <input
-                              value={item.concept.domainId}
-                              onChange={(e) => updateConceptInSet(detailSet.id, idx, "domainId", e.target.value)}
-                              className="w-full bg-transparent border border-border rounded px-1.5 py-0.5 text-xs focus:outline-none focus:border-violet-500"
-                            />
-                          ) : (
-                            <span>{item.concept.domainId}</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-1.5 text-center">
-                          {!readOnly ? (
-                            <button
-                              onClick={() => toggleConceptExcluded(detailSet.id, idx)}
-                              className={`rounded p-0.5 transition-colors ${
-                                item.isExcluded
-                                  ? "text-destructive hover:text-destructive/80"
-                                  : "text-emerald-600 hover:text-emerald-500"
-                              }`}
-                              title={item.isExcluded ? t("sd.conceptSets.excluded") : t("sd.conceptSets.included")}
-                            >
-                              {item.isExcluded ? <Ban className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
-                            </button>
-                          ) : (
-                            <span>
-                              {item.isExcluded
-                                ? <Ban className="h-3.5 w-3.5 text-destructive inline" />
-                                : <Check className="h-3.5 w-3.5 text-emerald-600 inline" />}
-                            </span>
-                          )}
-                        </td>
-                        {!readOnly && (
-                          <td className="px-1 py-1.5">
-                            <Button
-                              variant="ghost"
-                              size="icon-xs"
-                              onClick={() => confirmDelete(item.concept.conceptName, () => removeConceptFromSet(detailSet.id, idx))}
-                              className="text-muted-foreground hover:text-destructive"
-                              title={t("sd.conceptSets.removeConcept")}
-                              aria-label={t("sd.conceptSets.removeConcept")}
-                            >
-                              <Trash2 />
-                            </Button>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            {!readOnly && (
-              <div className="px-3 py-2 border-t border-border">
-                <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => addConceptToSet(detailSet.id)}>
-                  <Plus size={14} />
-                  {t("sd.conceptSets.addConcept")}
-                </Button>
-              </div>
-            )}
-          </div>
+          <ConceptItemsTable
+            items={detailSet.expression.items}
+            readOnly={readOnly}
+            onAdd={() => setEditingConcept({ setId: detailSet.id, index: null, item: createEmptyConceptItem() })}
+            onEdit={(index) => setEditingConcept({ setId: detailSet.id, index, item: detailSet.expression.items[index] })}
+            onDelete={(index) =>
+              confirmDelete(detailSet.expression.items[index]?.concept.conceptName, () =>
+                updateConceptSets(removeConceptItem(conceptSets, detailSet.id, index)),
+              )
+            }
+            t={t}
+          />
         </div>
       ) : (
         /* List view: concept sets datatable */
@@ -545,6 +370,18 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
         confirmLabel={t("sd.dialog.confirmDelete")}
         cancelLabel={t("sd.dialog.cancel")}
         variant="destructive"
+      />
+      <ConceptItemDialog
+        open={editingConcept !== null}
+        initial={editingConcept?.item ?? null}
+        isNew={editingConcept?.index === null}
+        onClose={() => setEditingConcept(null)}
+        onSave={(item) => {
+          if (!editingConcept) return;
+          updateConceptSets(saveConceptItem(conceptSets, editingConcept.setId, editingConcept.index, item));
+          setEditingConcept(null);
+        }}
+        t={t}
       />
       {confirmDialog}
     </div>

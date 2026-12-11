@@ -134,9 +134,9 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
 
       {/* Where the data lives. Not a warning (nothing is wrong), so it is a quiet
           muted band rather than Linkr's NoticeBanner, which is for problems. */}
-      <div className="mt-6 flex items-start gap-3 rounded-lg border bg-muted/40 px-4 py-3">
+      <div className="mt-6 flex flex-wrap items-start gap-x-3 gap-y-2 rounded-lg border bg-muted/40 px-4 py-3">
         <HardDrive size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-56">
           <p className="text-sm font-medium text-foreground">{t("sd.dashboard.localStorageTitle")}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">{t("sd.dashboard.localStorageMessage")}</p>
         </div>
@@ -144,7 +144,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
           <Button
             variant="outline"
             size="sm"
-            className="shrink-0 gap-1 self-center text-xs"
+            className="ml-7 shrink-0 gap-1 self-center text-xs sm:ml-0"
             onClick={() => window.dispatchEvent(new Event(STUDY_DESIGNER_EVENTS.backupAll))}
           >
             <Download size={14} />
