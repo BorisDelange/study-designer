@@ -33,13 +33,13 @@ async function cardMenu(page: Page, name: string, item: string) {
 
 test("templates: create, import several, edit, export all and restore on another computer", async ({ page }) => {
   await openTemplates(page);
-  await expect(page.getByRole("heading", { name: "Mes modèles" })).toBeVisible();
-  await expect(page.getByText("Aucun modèle", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Mes templates" })).toBeVisible();
+  await expect(page.getByText("Aucun template", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Nouveau modèle" }).click();
-  await expect(card(page, "Modèle de départ")).toBeVisible();
-  const starter = await download(page, () => cardMenu(page, "Modèle de départ", "Télécharger"));
-  expect(starter.name).toBe("modele-de-depart.docx");
+  await page.getByRole("button", { name: "Nouveau template" }).click();
+  await expect(card(page, "Template de départ")).toBeVisible();
+  const starter = await download(page, () => cardMenu(page, "Template de départ", "Télécharger"));
+  expect(starter.name).toBe("template-de-depart.docx");
 
   // Several files at once; one that is not a Word document is reported, the others imported.
   await chooseFiles(page, () => page.getByRole("button", { name: "Importer" }).click(), [
@@ -55,7 +55,7 @@ test("templates: create, import several, edit, export all and restore on another
 
   // Edit: the dialog lists the placeholders the document uses.
   await card(page, "Essai").click();
-  const edit = page.getByRole("dialog", { name: "Modifier le modèle" });
+  const edit = page.getByRole("dialog", { name: "Modifier le template" });
   await expect(edit.getByText("Balises utilisées (24)")).toBeVisible();
   await edit.getByLabel("Nom").fill("Essai multicentrique");
   await edit.getByLabel("Description").fill("Pour les essais");
@@ -78,7 +78,7 @@ test("templates: create, import several, edit, export all and restore on another
   await chooseFiles(page, () => page.getByRole("button", { name: "Importer" }).click(), [
     { name: library.name, mimeType: "application/zip", buffer: library.bytes },
   ]);
-  const conflict = page.getByRole("alertdialog", { name: "Ce modèle est déjà présent" });
+  const conflict = page.getByRole("alertdialog", { name: "Ce template est déjà présent" });
   await expect(conflict).toBeVisible();
   await conflict.getByRole("button", { name: "Garder les deux" }).click();
   await expect(conflict).toBeVisible();
@@ -105,10 +105,10 @@ test("export page: export from a stored template; templates are added on the tem
   const cardBox = (await linkrCard.boundingBox())!;
   const badgeBox = (await linkrCard.getByText(/Format Linkr/).boundingBox())!;
   expect(cardBox.x + cardBox.width - (badgeBox.x + badgeBox.width)).toBeLessThanOrEqual(17);
-  await page.getByRole("button", { name: /^Word depuis un modèle/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Export depuis un modèle" });
+  await page.getByRole("button", { name: /^Word depuis un template/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Export depuis un template" });
   await expect(dialog.getByRole("button", { name: "Exporter" })).toBeDisabled();
-  await dialog.getByRole("link", { name: "Ouvrir Mes modèles" }).click();
+  await dialog.getByRole("link", { name: "Ouvrir Mes templates" }).click();
   await waitForIsland(page, "TemplateLibraryApp");
 
   // The templates page lists the placeholders, one click copies one.
@@ -118,14 +118,14 @@ test("export page: export from a stored template; templates are added on the tem
   await guide.getByRole("button", { name: "Copier [[acronym]]" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("[[acronym]]");
 
-  await page.getByRole("button", { name: "Nouveau modèle" }).click();
-  await expect(card(page, "Modèle de départ")).toBeVisible();
+  await page.getByRole("button", { name: "Nouveau template" }).click();
+  await expect(card(page, "Template de départ")).toBeVisible();
 
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
   await page.getByRole("button", { name: "Sauvegarde et export" }).first().click();
-  await page.getByRole("button", { name: /^Word depuis un modèle/ }).click();
-  await expect(dialog.getByRole("radio", { name: "Modèle de départ" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: /^Word depuis un template/ }).click();
+  await expect(dialog.getByRole("radio", { name: "Template de départ" })).toHaveAttribute("aria-checked", "true");
   // Only the stored templates: no file to pick here.
   await expect(dialog.getByRole("radio")).toHaveCount(1);
   const filled = await download(page, () => dialog.getByRole("button", { name: "Exporter" }).click());
@@ -135,7 +135,7 @@ test("export page: export from a stored template; templates are added on the tem
   expect(body).not.toContain("[[acronym]]");
   await expect(dialog).toHaveCount(0);
 
-  await page.getByRole("button", { name: /^Word depuis un modèle/ }).click();
+  await page.getByRole("button", { name: /^Word depuis un template/ }).click();
   await expect(dialog.getByText("Dernier utilisé")).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "Gérer mes modèles" })).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Gérer mes templates" })).toBeVisible();
 });

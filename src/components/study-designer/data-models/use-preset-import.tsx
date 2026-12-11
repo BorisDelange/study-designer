@@ -1,51 +1,65 @@
 import { useRef, useState, type ReactNode } from "react";
 import { ErrorDialog } from "@/components/ui/error-dialog";
-import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { ImportConflictDialog } from "@/components/ui/import-conflict-dialog";
 import { CatalogError } from "@/lib/study-designer/linkr-catalog";
 import { LINKR_TARGET_VERSION } from "@/lib/study-designer/linkr-format";
 import { PresetImportError, type ImportedPreset } from "@/lib/study-designer/linkr-preset-io";
 import { findExistingPreset, presetAsCopy, presetAsReplacement } from "@/lib/study-designer/schema-presets";
+import { upsertDataModel } from "@/lib/study-designer/data-model-library";
 import type { SchemaPresetSaved } from "@/lib/study-designer/types";
 
 export interface PresetImportNotice {
   label: string;
-  /** The schema holds parts Study Designer does not show (kept for export). */
+  /** The model holds parts Study Designer does not show (kept for export). */
   partial: boolean;
 }
 
+interface PresetImportOptions {
+  models: SchemaPresetSaved[];
+  /** Stores the whole library; throws when the browser refuses. */
+  save: (models: SchemaPresetSaved[]) => void;
+  /** The browser refused to store. */
+  onStorageError: () => void;
+  t: (key: string) => string;
+}
+
 /**
- * Bringing a schema in, from a file or the catalog, on the protocols' model: one
- * already saved (same lineage, else same readable id) is asked about, Replace or
- * Keep both, in Linkr's `ImportConflictDialog`.
+ * Bringing a data model in, from a file or the catalog, on the protocols' model: one
+ * already here (same lineage, else same readable id) is asked about, Replace or Keep
+ * both, in Linkr's `ImportConflictDialog`.
  */
-export function usePresetImport(): {
+export function usePresetImport({ models, save, onStorageError, t }: PresetImportOptions): {
   receive: (imported: ImportedPreset) => void;
   fail: (err: unknown) => void;
   notice: PresetImportNotice | null;
   clearNotice: () => void;
   dialogs: ReactNode;
 } {
-  const { state, dispatch, t } = useStudyDesigner();
   const [conflict, setConflict] = useState<{ incoming: ImportedPreset; existing: SchemaPresetSaved } | null>(null);
   const [notice, setNotice] = useState<PresetImportNotice | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // An install resolves after a network round trip: compare with the schemas saved by then.
-  const presets = useRef(state.customSchemaPresets);
-  presets.current = state.customSchemaPresets;
+  // An install resolves after a network round trip: compare with the models stored by then.
+  const current = useRef(models);
+  current.current = models;
 
-  function added(imported: ImportedPreset, preset: SchemaPresetSaved) {
+  function store(next: SchemaPresetSaved[], imported: ImportedPreset, preset: SchemaPresetSaved) {
+    try {
+      save(next);
+    } catch (err) {
+      console.error("Saving the data models failed:", err);
+      onStorageError();
+      return;
+    }
     setNotice({ label: preset.label, partial: imported.unsupported.length > 0 });
   }
 
   function receive(imported: ImportedPreset) {
-    const existing = findExistingPreset(presets.current, imported.preset);
+    const existing = findExistingPreset(current.current, imported.preset);
     if (existing) {
       setConflict({ incoming: imported, existing });
       return;
     }
-    dispatch({ type: "ADD_SCHEMA_PRESET", preset: imported.preset });
-    added(imported, imported.preset);
+    store([...current.current, imported.preset], imported, imported.preset);
   }
 
   function fail(err: unknown) {
@@ -60,7 +74,7 @@ export function usePresetImport(): {
       setError(t(err.kind === "network" ? "sd.schema.catalogNetworkError" : "sd.schema.installError"));
       return;
     }
-    console.error("Schema import failed:", err);
+    console.error("Data model import failed:", err);
     setError(t("sd.schema.importInvalid"));
   }
 
@@ -76,15 +90,13 @@ export function usePresetImport(): {
         overwriteLabel={t("sd.import.overwrite")}
         onDuplicate={() => {
           if (!conflict) return;
-          const copy = presetAsCopy(conflict.incoming.preset, presets.current, t("sd.project.copyLabel"));
-          dispatch({ type: "ADD_SCHEMA_PRESET", preset: copy });
-          added(conflict.incoming, copy);
+          const copy = presetAsCopy(conflict.incoming.preset, current.current, t("sd.project.copyLabel"));
+          store([...current.current, copy], conflict.incoming, copy);
         }}
         onOverwrite={() => {
           if (!conflict) return;
           const replacement = presetAsReplacement(conflict.incoming.preset, conflict.existing);
-          dispatch({ type: "REPLACE_SCHEMA_PRESET", preset: replacement });
-          added(conflict.incoming, replacement);
+          store(upsertDataModel(current.current, replacement), conflict.incoming, replacement);
         }}
       />
       <ErrorDialog

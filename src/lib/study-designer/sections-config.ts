@@ -9,7 +9,7 @@ export const SECTIONS: SectionNavItem[] = [
   { id: "context", labelKey: "sd.nav.context", icon: "BookOpen", group: "study" },
   { id: "objectives", labelKey: "sd.nav.objectives", icon: "Target", group: "study" },
   { id: "data-sources", labelKey: "sd.nav.dataSources", icon: "Database", group: "data" },
-  { id: "schema", labelKey: "sd.nav.schema", icon: "GitBranch", mode: "advanced", group: "data" },
+  { id: "schema", labelKey: "sd.nav.schema", icon: "Network", mode: "advanced", group: "data" },
   { id: "concept-sets", labelKey: "sd.nav.conceptSets", icon: "Library", group: "data" },
   { id: "criteria", labelKey: "sd.nav.criteria", icon: "Filter", group: "data" },
   { id: "variables", labelKey: "sd.nav.variables", icon: "Variable", group: "data" },

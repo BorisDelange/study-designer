@@ -101,6 +101,7 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `InfoTip` (`study-designer/ui/`) | An `Info` icon (14 px, muted, ghost `icon-xs` button) that explains what sits beside it, in a `Tooltip` on hover and keyboard focus. `variant="card"` for rich content (links, several paragraphs, as the sample-size calculator's sources). |
 | `SectionHeader`, `SubsectionHeader` (`study-designer/ui/`) | A section page's title (`h2`), or a card's or group's title inside it (`h3`), with its description in an `InfoTip`. |
 | `FieldInfo` (`study-designer/ui/FormField`) | A field's `InfoTip`, beside a label written by hand. `FormField` and its siblings, `MarkdownEditor`, `DateStepField` and `FactTile` take it as an `info` prop. |
+| `SchemaMappingEditor`, `DataModelSummary` (`study-designer/schema/`) | A data model's mapping, table by table (`onChange` to edit, else read-only), and its tables in a few lines with every column on demand. |
 | `ArchiveSelectionList` (`study-designer/versioning/`) | Pick what goes in or out, by kind then by element, as Linkr's workspace export: a row per kind (icon in its hue, name, count, a checkbox that takes or leaves all, indeterminate when some), a muted line on what the kind holds, a checkbox per element; an empty kind is greyed. An optional pill after a name (*already here*). Used by both tabs of Versioning & export. |
 | `DataTable` + `ColumnVisibilityMenu` | A table of records (a concept set's concepts). Written after Linkr's (not copies, see below). |
 
@@ -214,6 +215,17 @@ General information is the model for a section page:
 
 Users are clinicians. The UI never says *JSON*, *localStorage* or another file-format or storage
 term where a plain one exists. The re-importable file is a **backup** (*sauvegarde*); the one
-file holding every kind (protocols, authors, templates, schemas) is the **archive** (*archive*).
+file holding every kind (protocols, authors, templates, data models) is the **archive** (*archive*).
 The files made for people and other software are **exports**. Name a format only where the user picks one
 (Word, Excel, PDF).
+
+Two words that French would both call *modèle* are kept apart:
+
+- a Word document with placeholders is a **template**, in French too (*un template*, *Mes
+  templates*, *Word depuis un template*, *Templates Word*). Never *modèle* in that sense.
+- where a warehouse keeps its tables and columns (Linkr's *schema preset*) is a **data model**,
+  *modèle de données* (*Modèles de données*, *Nouveau modèle de données*), never *schéma* or
+  *preset* in the UI. Its table-by-table content is its *correspondance* / *mapping*.
+
+*Modèle* alone stays free for its other meanings (a prediction model, a Cox model). *Schéma*
+stays for a database schema (`cdm.person`) and a study design (*schéma d'étude*).

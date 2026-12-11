@@ -278,6 +278,5 @@ export function createInitialState(): StudyDesignerState {
     sidebarCollapsed: false,
     view: "dashboard",
     editMode: true,
-    customSchemaPresets: [],
   };
 }

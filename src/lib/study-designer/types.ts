@@ -418,13 +418,16 @@ export interface SchemaPresetSaved {
   /** Author-declared version, Linkr's `version` ("0.1.0"). */
   version?: string;
   createdAt?: string;
+  /** Last change on the data models page (name, description, mapping). */
+  updatedAt?: string;
   /** Who saved or imported it (the profile), as on protocols; an imported schema keeps its author. */
   createdBy?: string;
   createdByDetails?: AuthorDetails;
   /**
-   * The Linkr files this schema was imported from. Study Designer edits only part
-   * of a Linkr mapping (no notes, unit stays, joins or SQL expressions), and never
-   * edits a saved schema's mapping, so an export gives these back as they came.
+   * The Linkr files this schema was imported from. Study Designer shows only part
+   * of a Linkr mapping (no notes, unit stays, joins or SQL expressions), so an export
+   * gives these back as they came, until the mapping is edited on the data models
+   * page: the Linkr mapping is then dropped (`withMapping`), the manifest and DDL kept.
    */
   linkr?: LinkrPresetSource;
 }
@@ -432,8 +435,8 @@ export interface SchemaPresetSaved {
 export interface LinkrPresetSource {
   /** `entity.json`, as read (identity and provenance). */
   manifest: Record<string, unknown>;
-  /** `mapping.json`, as read: format v1 or v2. */
-  mapping: Record<string, unknown>;
+  /** `mapping.json`, as read: format v1 or v2. Absent once the mapping was edited here. */
+  mapping?: Record<string, unknown>;
   /** `schema.ddl`. */
   ddl?: string;
 }
@@ -680,7 +683,6 @@ export interface StudyDesignerState {
   sidebarCollapsed: boolean;
   view: "dashboard" | "editor";
   editMode: boolean;
-  customSchemaPresets: SchemaPresetSaved[];
 }
 
 // ── Actions ──
@@ -700,8 +702,4 @@ export type StudyDesignerAction =
   | { type: "SET_VIEW"; view: "dashboard" | "editor" }
   | { type: "TOGGLE_EDIT_MODE" }
   | { type: "RESET_ALL" }
-  | { type: "LOAD_STATE"; state: StudyDesignerState }
-  | { type: "ADD_SCHEMA_PRESET"; preset: SchemaPresetSaved }
-  | { type: "UPDATE_SCHEMA_PRESET"; id: string; label: string }
-  | { type: "REPLACE_SCHEMA_PRESET"; preset: SchemaPresetSaved }
-  | { type: "DELETE_SCHEMA_PRESET"; id: string };
+  | { type: "LOAD_STATE"; state: StudyDesignerState };
