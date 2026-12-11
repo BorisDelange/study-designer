@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ErrorDialog } from "@/components/ui/error-dialog";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { SectionHeader, SubsectionHeader } from "../ui/SectionHeader";
@@ -327,17 +328,13 @@ export default function ExportSection() {
 
       <TemplateExportDialog open={templateOpen} onOpenChange={setTemplateOpen} onExport={handleTemplateExport} t={t} />
 
-      {/* No confirm action: the footer is a single Close button. */}
-      <DialogShell
+      <ErrorDialog
         open={error !== null}
-        onOpenChange={(open) => { if (!open) setError(null); }}
+        onClose={() => setError(null)}
         title={t("sd.export.errorTitle")}
-        description={error?.message ?? ""}
-      >
-        {error?.detail ? (
-          <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md bg-muted px-3 py-2 font-mono text-xs text-muted-foreground">{error.detail}</pre>
-        ) : null}
-      </DialogShell>
+        message={error?.message}
+        detail={error?.detail}
+      />
       {confirmDialog}
     </div>
   );

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ErrorDialog } from "@/components/ui/error-dialog";
 import { stampAuthored, type AuthorDetails } from "@/lib/user-profile";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 import { createDefaultProtocol } from "@/lib/study-designer/defaults";
@@ -28,15 +29,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { backupFileName } from "@/lib/study-designer/backup";
 import { asCopy, asReplacement, partitionImport } from "@/lib/study-designer/import-merge";
 import { ImportConflictDialog } from "@/components/ui/import-conflict-dialog";
@@ -345,17 +337,12 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
         }}
       />
 
-      <AlertDialog open={importError} onOpenChange={setImportError}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("sd.export.importErrorTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("sd.export.importError")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogAction>OK</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ErrorDialog
+        open={importError}
+        onClose={() => setImportError(false)}
+        title={t("sd.export.importErrorTitle")}
+        message={t("sd.export.importError")}
+      />
     </PageContainer>
   );
 }

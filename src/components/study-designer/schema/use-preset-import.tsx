@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
+import { ErrorDialog } from "@/components/ui/error-dialog";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { ImportConflictDialog } from "@/components/ui/import-conflict-dialog";
-import { DialogShell } from "@/components/ui/dialog-shell";
 import { CatalogError } from "@/lib/study-designer/linkr-catalog";
 import { LINKR_TARGET_VERSION } from "@/lib/study-designer/linkr-format";
 import { PresetImportError, type ImportedPreset } from "@/lib/study-designer/linkr-preset-io";
@@ -87,15 +87,12 @@ export function usePresetImport(): {
           added(conflict.incoming, replacement);
         }}
       />
-      {/* No confirm action: the footer is a single Close button. */}
-      <DialogShell
+      <ErrorDialog
         open={error !== null}
-        onOpenChange={(open) => { if (!open) setError(null); }}
+        onClose={() => setError(null)}
         title={t("sd.schema.importErrorTitle")}
-        description={error ?? ""}
-      >
-        {null}
-      </DialogShell>
+        message={error}
+      />
     </>
   );
 

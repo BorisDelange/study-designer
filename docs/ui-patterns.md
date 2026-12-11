@@ -79,6 +79,7 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `SearchInput` | A search box (`size="page"` above a list, `dense` in a panel). |
 | `BadgeEditor`, `BadgeStrip`, `ProtocolBadgeChip` (`study-designer/ui/ProtocolBadges`) | Linkr's badges: rounded chips in a preset colour. The editor shows the attached ones (removable), the other protocols' badges as one-click suggestions, and a new label with a colour swatch; Enter adds (`data-no-enter-submit`). Cards show a `BadgeStrip` beside the version. |
 | `VersionField` (`ui/version-field`) | A version (`major.minor.patch`) with one button per bump, each showing the version it gives, as Linkr's. `lib/semver.ts`. |
+| `ErrorDialog` (`ui/error-dialog`) | Every error reported in a dialog: the title in red with an alert icon, the message in a red box (`role="alert"`), the technical detail under it, one Close button. An error inside a form stays a red line under its field (`text-xs text-destructive`). |
 | `ListPageToolbar` | A list page's row under its title: filters and sort in a popover (button with the count of active ones), then the search. Adapted from Linkr's; pure filtering in a `lib/` module (`project-filter.ts`). |
 | `EmptyState` | "Nothing here": `empty` for an empty collection, `filtered` for a search that matched nothing. |
 | `TruncatedText` | Text that may be cut: a tooltip appears only when it is. |

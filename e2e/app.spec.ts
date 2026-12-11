@@ -115,6 +115,29 @@ test("export page: a backup that imports back, and a self-contained HTML report"
   await expect(page.getByRole("button", { name: "IMPACT (copie)", exact: true })).toBeVisible();
 });
 
+test("importing a file that is not a backup shows the error in red", async ({ page }) => {
+  await openApp(page);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Importer" }).click();
+  await (await chooser).setFiles({ name: "notes.json", mimeType: "application/json", buffer: Buffer.from("{\"hello\": 1}") });
+  const dialog = page.getByRole("dialog", { name: "Erreur d'import" });
+  const alert = dialog.getByTestId("error-dialog").getByRole("alert");
+  await expect(alert).toContainText("pas une sauvegarde");
+  // Red: the destructive color, not the muted text of an ordinary dialog.
+  const [r, g, b] = await alert.evaluate((el) => {
+    // The computed color may be oklch: paint it to read it back in RGB.
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    ctx.fillStyle = getComputedStyle(el).color;
+    ctx.fillRect(0, 0, 1, 1);
+    return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+  });
+  expect(r).toBeGreaterThan(g + 40);
+  expect(r).toBeGreaterThan(b + 40);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId("protocol-card")).toHaveCount(1);
+});
+
 test("importing a backup of a renamed protocol recognizes it and can replace it", async ({ page }) => {
   await openApp(page);
   const card = page.getByRole("button", { name: "IMPACT", exact: true });

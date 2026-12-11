@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { ErrorDialog } from "@/components/ui/error-dialog";
 import { stampAuthored } from "@/lib/user-profile";
 import { FileStack, FileText, Plus, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CardGrid } from "@/components/ui/card-grid";
-import { DialogShell } from "@/components/ui/dialog-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ImportConflictDialog } from "@/components/ui/import-conflict-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
@@ -212,30 +212,28 @@ export default function TemplateLibraryPage({ t, locale }: TemplateLibraryPagePr
         onOverwrite={() => { if (conflict) void guard(() => save([templateAsReplacement(conflict.incoming, conflict.existing)])); }}
       />
 
-      <DialogShell
+      <ErrorDialog
         open={importErrors.length > 0}
-        onOpenChange={(open) => { if (!open) setImportErrors([]); }}
+        onClose={() => setImportErrors([])}
         title={t("sd.templates.importErrorsTitle")}
-        description={importedSome ? t("sd.templates.importErrorsDesc") : undefined}
+        message={importedSome ? t("sd.templates.importErrorsDesc") : undefined}
       >
         <ul className="space-y-1 text-sm">
           {importErrors.map((e, i) => (
             <li key={`${e.name}-${i}`} className="break-words">
               <span className="font-medium text-foreground">{e.name}</span>
-              <span className="text-muted-foreground"> — {t(`sd.templates.problem.${e.problem}`)}</span>
+              <span className="text-destructive"> — {t(`sd.templates.problem.${e.problem}`)}</span>
             </li>
           ))}
         </ul>
-      </DialogShell>
+      </ErrorDialog>
 
-      <DialogShell
+      <ErrorDialog
         open={storageError}
-        onOpenChange={(open) => { if (!open) setStorageError(false); }}
+        onClose={() => setStorageError(false)}
         title={t("sd.templates.errorTitle")}
-        description={t("sd.templates.storageError")}
-      >
-        {null}
-      </DialogShell>
+        message={t("sd.templates.storageError")}
+      />
     </PageContainer>
   );
 }

@@ -1,9 +1,9 @@
 import { useState } from "react";
+import { ErrorDialog } from "@/components/ui/error-dialog";
 import { BookUser, FileStack, Plus, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CardGrid } from "@/components/ui/card-grid";
-import { DialogShell } from "@/components/ui/dialog-shell";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ImportConflictDialog } from "@/components/ui/import-conflict-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
@@ -165,14 +165,12 @@ export default function AuthorLibraryPage({ t, locale }: AuthorLibraryPageProps)
         onOverwrite={() => { if (conflict) store(upsertLibraryAuthor(authors, authorAsReplacement(conflict.incoming, conflict.existing))); }}
       />
 
-      <DialogShell
+      <ErrorDialog
         open={error !== null}
-        onOpenChange={(open) => { if (!open) setError(null); }}
+        onClose={() => setError(null)}
         title={t("sd.authors.errorTitle")}
-        description={error === "unreadable" ? t("sd.authors.unreadable") : t("sd.authors.storageError")}
-      >
-        {null}
-      </DialogShell>
+        message={error === "unreadable" ? t("sd.authors.unreadable") : t("sd.authors.storageError")}
+      />
     </PageContainer>
   );
 }
