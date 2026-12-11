@@ -1,16 +1,27 @@
 /**
- * The protocol as one self-contained HTML report: inline CSS, the Linkr mark
- * inlined, no network request. It opens the same offline or as an e-mail
- * attachment, and its stylesheet lays it out on A4, so printing it ("Save as
- * PDF") is how the PDF export is made (print.ts).
+ * The protocol as one self-contained HTML report: inline CSS, the Linkr mark and
+ * the icons inlined, no network request. It opens the same offline or as an e-mail
+ * attachment, and its stylesheet lays it out on A4, so printing it ("Save as PDF")
+ * is how the PDF export is made (print.ts).
  *
  * Same shape as Linkr's cohort report (lib/cohort-report/render-html.ts): a pure
  * function from the data and `t` to a string, so it is unit tested.
+ *
+ * The sections follow the app's sidebar, in its groups and colours (`SECTION_GROUPS`).
+ * Every block is something the pagination script can place whole or split (lists by
+ * item, tables by row, the anchor timeline by figure), so nothing is cut mid-way:
+ * see report-template.ts and docs/architecture.md.
  */
-import type { CriteriaTreeNode, StudyProtocol } from "../types";
+import type { ConceptSet, CriteriaTreeNode, StudyProtocol } from "../types";
 import { formatReferenceCitation } from "../reference-utils";
+import { getConceptSetName } from "../concept-sets";
+import { dataCollectionColumnLabel } from "../data-collection";
+import { sectionGroup } from "../sections-config";
+import type { SectionGroupId, SectionId } from "../types";
+import { anchorTimelineSvgs, ANCHOR_PALETTE, orderedAnchors, windowText } from "./anchor-timeline";
 import { describeCriterion } from "./describe-criteria";
 import { markdownToHtml } from "./markdown-html";
+import { GROUP_HEX, icon, type ReportIcon } from "./report-icons";
 import { LINKR_LOGO_SVG, PAGINATE_SCRIPT, REPORT_STYLE } from "./report-template";
 
 type T = (key: string) => string;
@@ -37,9 +48,19 @@ function citationHtml(text: string | undefined): string {
   return esc(text).replace(/\*([^*]+)\*/g, "<em>$1</em>");
 }
 
-function md(text: string | undefined): string {
+/**
+ * A rich-text field, as the app's Markdown editor stores it. Its blocks are the
+ * container's children, which the pagination script places one by one (`.md`).
+ */
+function md(text: string | undefined, cls = ""): string {
   const html = markdownToHtml(text ?? "");
-  return html ? `<div class="md">${html}</div>` : "";
+  return html ? `<div class="md${cls ? ` ${cls}` : ""}">${html}</div>` : "";
+}
+
+/** A short rich-text field inside a table cell or a card: its paragraphs without the page's margins. */
+function mdCompact(text: string | undefined): string {
+  const html = markdownToHtml(text ?? "");
+  return html ? `<div class="md-compact">${html}</div>` : "";
 }
 
 function formatDate(iso: string, locale: string): string {
@@ -49,238 +70,317 @@ function formatDate(iso: string, locale: string): string {
   return d.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });
 }
 
-function field(label: string, value: string): string {
-  return value ? `<div class="field"><div class="field-k">${esc(label)}</div><div class="field-v">${value}</div></div>` : "";
-}
-
-function tableBlock(note: string, head: string[], rows: string[][], opts: { dense?: boolean; widths?: number[] } = {}): string {
+function tableBlock(note: string, head: string[], rows: string[][], opts: { dense?: boolean; widths?: number[]; cls?: string; rowClass?: (i: number) => string } = {}): string {
   const cols = opts.widths ? `<colgroup>${opts.widths.map((w) => `<col style="width:${w}%">`).join("")}</colgroup>` : "";
-  return `<div class="table-block">${note ? `<p class="table-note">${esc(note)}</p>` : ""}<table class="rpt-table${opts.dense ? " dense" : ""}">${cols}<thead><tr>${head
+  const body = rows.map((r, i) => `<tr${opts.rowClass?.(i) ? ` class="${opts.rowClass(i)}"` : ""}>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("");
+  return `<div class="table-block${opts.cls ? ` ${opts.cls}` : ""}">${note ? `<p class="table-note">${esc(note)}</p>` : ""}<table class="rpt-table${opts.dense ? " dense" : ""}">${cols}<thead><tr>${head
     .map((h) => `<th>${esc(h)}</th>`)
-    .join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    .join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
-function countCriteria(node: CriteriaTreeNode): number {
-  return node.kind === "group" ? node.children.reduce((n, c) => n + countCriteria(c), 0) : node.enabled ? 1 : 0;
+/** A sub-heading with the section's colour, kept with what follows it. */
+function h3(title: string): string {
+  return `<h3>${esc(title)}</h3>`;
 }
 
-function criteriaTree(node: CriteriaTreeNode, t: T): string {
+// ── Criteria ──
+
+function groupIntro(node: Extract<CriteriaTreeNode, { kind: "group" }>, t: T): string {
   const not = node.exclude ? `<span class="crit-op crit-not">${esc(t("sd.criteria.operatorNot"))}</span>` : "";
-  if (node.kind === "group") {
-    const items = node.children.map((c) => `<li>${criteriaTree(c, t)}</li>`).join("");
-    const opKey = node.operator === "OR" ? "sd.criteria.operatorOr" : "sd.criteria.operatorAnd";
-    const op = `<span class="crit-op">${esc(t(opKey))}</span>`;
-    const label = node.label ? ` <strong>${esc(node.label)}</strong>` : "";
-    return `${not}${op}${label}<ul>${items}</ul>`;
-  }
-  const text = esc(describeCriterion(node, t));
-  return `${not}<span class="${node.enabled ? "" : "crit-off"}">${text}</span>`;
+  const how = esc(t(node.operator === "OR" ? "sd.report.anyOf" : "sd.report.allOf"));
+  const How = how.charAt(0).toUpperCase() + how.slice(1);
+  return `${not}${node.label ? `<strong>${esc(node.label)}</strong> <span class="crit-how">— ${how}</span>` : `<span class="crit-how">${How}</span>`}`;
 }
 
-/** Phases as horizontal bars on the project's time span: a small Gantt chart, drawn with boxes, not SVG. */
-function gantt(protocol: StudyProtocol, locale: string): string {
-  const phases = [...protocol.timeline.phases]
-    .filter((p) => p.startDate && p.endDate)
-    .sort((a, b) => a.order - b.order);
-  const times = phases.flatMap((p) => [Date.parse(p.startDate), Date.parse(p.endDate)]).filter((x) => !Number.isNaN(x));
-  if (!phases.length || !times.length) return "";
-  const min = Math.min(...times);
-  const max = Math.max(...times);
-  const span = Math.max(max - min, 1);
-  const month = (iso: string) => new Date(iso).toLocaleDateString(locale, { month: "short", year: "numeric" });
-  const rows = phases
-    .map((p) => {
-      const start = Date.parse(p.startDate);
-      const end = Date.parse(p.endDate);
-      if (Number.isNaN(start) || Number.isNaN(end)) return "";
-      const left = ((start - min) / span) * 100;
-      const width = Math.max(((end - start) / span) * 100, 1.5);
-      const color = /^#[0-9a-f]{3,8}$/i.test(p.color) ? p.color : "var(--blue-600)";
-      return `<div class="gantt-row"><div class="gantt-name">${esc(p.name)}</div><div class="gantt-track"><span class="gantt-bar" style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%;background:${color}"></span></div></div>`;
-    })
-    .join("");
-  return `<div class="figure gantt">${rows}<div class="gantt-axis"><span>${esc(month(new Date(min).toISOString()))}</span><span>${esc(month(new Date(max).toISOString()))}</span></div></div>`;
+function criterionHtml(node: CriteriaTreeNode, t: T): string {
+  if (node.kind === "group") {
+    return `${groupIntro(node, t)}<ul>${node.children.map((c) => `<li>${criterionHtml(c, t)}</li>`).join("")}</ul>`;
+  }
+  const not = node.exclude ? `<span class="crit-op crit-not">${esc(t("sd.criteria.operatorNot"))}</span>` : "";
+  return `${not}<span class="${node.enabled ? "" : "crit-off"}">${esc(describeCriterion(node, t))}</span>`;
+}
+
+/**
+ * The criteria tree, one level unfolded: each top-level group is a heading and a
+ * list, so a long group splits between pages item by item.
+ */
+function criteriaBlocks(root: Extract<CriteriaTreeNode, { kind: "group" }>, t: T): string {
+  let out = `<p class="crit-root keep-next">${groupIntro(root, t)}</p>`;
+  let loose: string[] = [];
+  const flush = () => {
+    if (loose.length) out += `<ul class="crit-tree">${loose.join("")}</ul>`;
+    loose = [];
+  };
+  for (const child of root.children) {
+    if (child.kind === "group") {
+      flush();
+      const tone = child.exclude ? " crit-block-out" : "";
+      out += `<p class="crit-head keep-next${tone}">${groupIntro(child, t)}</p><ul class="crit-tree crit-block${tone}">${child.children.map((c) => `<li>${criterionHtml(c, t)}</li>`).join("")}</ul>`;
+    } else {
+      loose.push(`<li>${criterionHtml(child, t)}</li>`);
+    }
+  }
+  flush();
+  return out;
+}
+
+function conceptSetUses(set: ConceptSet, protocol: StudyProtocol): string[] {
+  const names: string[] = [];
+  for (const v of protocol.variables) if (v.conceptSetId === set.id) names.push(v.name);
+  const walk = (n: CriteriaTreeNode) => {
+    if (n.kind === "group") n.children.forEach(walk);
+    else if (n.type === "concept" && (n.config as { conceptSetId?: string }).conceptSetId === set.id) names.push(describeCriterionName(n));
+  };
+  const describeCriterionName = (n: CriteriaTreeNode) => (n.kind === "criterion" ? (n.config as { eventTableLabel?: string }).eventTableLabel || set.name : "");
+  walk(protocol.criteria);
+  for (const a of protocol.anchors) if (a.variableEventConfig?.conceptSetId === set.id) names.push(a.name);
+  return [...new Set(names.filter(Boolean))];
+}
+
+// ── The report ──
+
+interface Section {
+  id: SectionId | "authors" | "annex";
+  title: string;
+  icon: ReportIcon;
+  body: string;
+  newPage?: boolean;
 }
 
 export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOptions): string {
   const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, customSections, anchors, conceptSets } = protocol;
   const { locale } = opts;
+  const lang = locale.slice(0, 2);
   const title = gi.acronym || gi.title || t("sd.export.untitled");
   const subtitle = gi.acronym && gi.title ? gi.title : "";
   const generated = opts.generatedAt.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });
-  const authors = gi.authors.map((a) => `${a.firstName} ${a.lastName}`.trim()).filter(Boolean);
+  const authorName = (a: { firstName: string; lastName: string }) => `${a.firstName} ${a.lastName}`.trim();
+  const authors = gi.authors.map(authorName).filter(Boolean);
   const anchorName = (id: string) => anchors.find((a) => a.id === id)?.name || "";
   const varName = (id: string) => variables.find((v) => v.id === id)?.name || "";
+  const setName = (cs: ConceptSet) => getConceptSetName(cs, lang) || cs.name;
+  const sortedVars = [...variables].sort((a, b) => a.order - b.order);
 
   const studyType = gi.studyType ? (gi.studyType === "other" && gi.studyTypeOther ? gi.studyTypeOther : t(`sd.studyType.${gi.studyType}`)) : "";
   const studyObjective = gi.studyObjective
     ? gi.studyObjective === "other" && gi.studyObjectiveOther ? gi.studyObjectiveOther : t(`sd.studyObjective.${gi.studyObjective}`)
     : "";
   const period = gi.startDate || gi.endDate ? `${formatDate(gi.startDate, locale) || "…"} → ${formatDate(gi.endDate, locale) || "…"}` : "";
+  const unit = protocol.statisticalUnit
+    ? t(`sd.criteria.statisticalUnit.${protocol.statisticalUnit}`) + (protocol.statisticalUnit === "event" && protocol.eventDescription ? ` — ${protocol.eventDescription}` : "")
+    : "";
 
-  const sections: { title: string; body: string; newPage?: boolean }[] = [];
+  const sections: Section[] = [];
 
+  // ── Study ──
   if (gi.authors.length) {
-    sections.push({
-      title: t("sd.generalInfo.authors"),
-      body: tableBlock(
-        "",
-        [t("sd.generalInfo.authorName"), t("sd.generalInfo.authorRole"), t("sd.generalInfo.authorProfession"), t("sd.generalInfo.authorInstitution")],
-        gi.authors.map((a) => [
-          esc(`${a.firstName} ${a.lastName}`.trim()),
-          esc(a.role),
-          esc(a.profession ? t(`sd.profession.${a.profession}`) : ""),
-          esc(a.institution),
-        ]),
-        { widths: [26, 24, 22, 28] },
-      ),
+    const cards = gi.authors.map((a) => {
+      const sub = [a.profession ? t(`sd.profession.${a.profession}`) : "", a.institution].filter(Boolean).map(esc).join(" · ");
+      const contact = [a.email ? `${icon("email", 11)} ${esc(a.email)}` : "", a.orcid ? `<span class="orcid">ORCID</span> ${esc(a.orcid)}` : ""].filter(Boolean).join("<br>");
+      return `<div class="author"><div class="author-name">${esc(authorName(a))}</div>${a.role ? `<div class="author-role">${esc(a.role)}</div>` : ""}${sub ? `<div class="author-sub">${sub}</div>` : ""}${contact ? `<div class="author-contact">${contact}</div>` : ""}</div>`;
     });
+    // Two cards a row, three rows a block: a long list moves on to the next page between blocks.
+    let body = "";
+    for (let i = 0; i < cards.length; i += 6) body += `<div class="author-grid">${cards.slice(i, i + 6).join("")}</div>`;
+    sections.push({ id: "authors", title: t("sd.generalInfo.authors"), icon: "authors", body });
   }
 
-  if (context.content.trim()) sections.push({ title: t("sd.nav.context"), body: md(context.content) });
+  if (context.content.trim()) sections.push({ id: "context", title: t("sd.nav.context"), icon: "context", body: md(context.content) });
 
-  if (objectives.primaryObjective || objectives.secondaryObjectives.some(Boolean)) {
+  if (objectives.primaryObjective || objectives.primaryEndpoint || objectives.secondaryObjectives.some(Boolean) || objectives.secondaryEndpoints.some(Boolean)) {
     let body = "";
-    if (objectives.primaryObjective) {
-      body += `<div class="callout"><h3>${esc(t("sd.objectives.primaryObjective"))}</h3>${md(objectives.primaryObjective)}${
-        objectives.primaryEndpoint ? `<h3>${esc(t("sd.objectives.primaryEndpoint"))}</h3>${md(objectives.primaryEndpoint)}` : ""
+    if (objectives.primaryObjective || objectives.primaryEndpoint) {
+      body += `<div class="callout callout-primary">${objectives.primaryObjective ? `<div class="callout-k">${icon("objectives", 13)} ${esc(t("sd.objectives.primaryObjective"))}</div>${mdCompact(objectives.primaryObjective)}` : ""}${
+        objectives.primaryEndpoint ? `<div class="callout-k">${esc(t("sd.objectives.primaryEndpoint"))}</div>${mdCompact(objectives.primaryEndpoint)}` : ""
       }</div>`;
     }
-    const list = (items: string[]) => `<ul>${items.filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
-    if (objectives.secondaryObjectives.some(Boolean)) body += `<h3>${esc(t("sd.objectives.secondaryObjectives"))}</h3>${list(objectives.secondaryObjectives)}`;
-    if (objectives.secondaryEndpoints.some(Boolean)) body += `<h3>${esc(t("sd.objectives.secondaryEndpoints"))}</h3>${list(objectives.secondaryEndpoints)}`;
-    sections.push({ title: t("sd.nav.objectives"), body });
+    const list = (items: string[]) => `<ol class="num-list">${items.filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>`;
+    if (objectives.secondaryObjectives.some(Boolean)) body += h3(t("sd.objectives.secondaryObjectives")) + list(objectives.secondaryObjectives);
+    if (objectives.secondaryEndpoints.some(Boolean)) body += h3(t("sd.objectives.secondaryEndpoints")) + list(objectives.secondaryEndpoints);
+    sections.push({ id: "objectives", title: t("sd.nav.objectives"), icon: "objectives", body });
   }
 
-  if (dataSources.description.trim() || dataSources.studyDesign) {
+  // ── Population and data ──
+  if (dataSources.description.trim()) {
+    sections.push({ id: "data-sources", title: t("sd.nav.dataSources"), icon: "dataSources", body: md(dataSources.description) });
+  }
+
+  if (conceptSets.length) {
+    const rows = conceptSets.map((cs) => {
+      const items = cs.expression.items;
+      const excluded = items.filter((i) => i.isExcluded).length;
+      const vocabularies = [...new Set(items.map((i) => i.concept.vocabularyId).filter(Boolean))].join(", ");
+      const range = cs.retainedValueMin != null || cs.retainedValueMax != null ? `${cs.retainedValueMin ?? "…"} – ${cs.retainedValueMax ?? "…"}` : "";
+      const retained = [cs.retainedUnitLabel || cs.retainedUnit || "", range].filter(Boolean).join(", ");
+      const description = cs.metadata?.description || cs.metadata?.translations?.[lang === "fr" ? "fr" : "en"]?.shortDescription || "";
+      return [
+        `${esc(setName(cs))}${description ? `<div class="cell-sub">${esc(description)}</div>` : ""}`,
+        `<span class="num">${items.length - excluded}</span>${excluded ? ` <span class="cell-sub-inline">(+${excluded} ${esc(t("sd.report.flagExcluded"))})</span>` : ""}`,
+        esc(vocabularies),
+        esc(retained),
+        esc(conceptSetUses(cs, protocol).join(", ")),
+      ];
+    });
     sections.push({
-      title: t("sd.nav.dataSources"),
+      id: "concept-sets",
+      title: t("sd.nav.conceptSets"),
+      icon: "conceptSets",
       body:
-        (dataSources.studyDesign ? `<div class="field-grid">${field(t("sd.dataSources.studyDesign"), esc(t(`sd.dataSources.${dataSources.studyDesign}`)))}</div>` : "") +
-        md(dataSources.description),
+        tableBlock("", [t("sd.report.conceptSet"), t("sd.conceptSets.concepts"), t("sd.report.vocabularies"), t("sd.report.retained"), t("sd.report.usedBy")], rows, { dense: true, widths: [30, 13, 17, 16, 24] }) +
+        `<p class="figure-note">${esc(t("sd.report.conceptsInAnnex"))}</p>`,
     });
   }
 
   if (criteria.children.length) {
-    const unit = protocol.statisticalUnit
-      ? field(t("sd.criteria.statisticalUnit"), esc(t(`sd.criteria.statisticalUnit.${protocol.statisticalUnit}`) + (protocol.statisticalUnit === "event" && protocol.eventDescription ? ` — ${protocol.eventDescription}` : "")))
-      : "";
-    sections.push({
-      title: t("sd.nav.criteria"),
-      body: `${unit ? `<div class="field-grid">${unit}</div>` : ""}<ul class="crit-tree"><li>${criteriaTree(criteria, t)}</li></ul>`,
-    });
+    sections.push({ id: "criteria", title: t("sd.nav.criteria"), icon: "criteria", body: criteriaBlocks(criteria, t) });
   }
 
-  if (conceptSets.length) {
-    sections.push({
-      title: t("sd.nav.conceptSets"),
-      body: conceptSets
-        .map((cs) =>
-          `<h3>${esc(cs.name)}</h3>` +
-          tableBlock(
-            "",
-            [t("sd.report.concept"), t("sd.report.vocabulary"), t("sd.report.code")],
-            cs.expression.items.map((i) => [esc(i.concept.conceptName), esc(i.concept.vocabularyId), `<span class="num">${esc(i.concept.conceptCode ?? "")}</span>`]),
-            { dense: true, widths: [56, 22, 22] },
-          ),
-        )
-        .join(""),
-    });
-  }
-
-  if (variables.length) {
-    sections.push({
-      title: t("sd.nav.variables"),
-      body: tableBlock(
+  if (variables.length || anchors.length) {
+    let body = "";
+    if (variables.length) {
+      body += tableBlock(
         "",
-        [t("sd.variables.name"), t("sd.variables.dataType"), t("sd.variables.unit"), t("sd.variables.temporalAnchor"), t("sd.variables.timeWindow"), t("sd.variables.aggregateFunction")],
-        [...variables]
-          .sort((a, b) => a.order - b.order)
-          .map((v) => [
-            esc(v.name),
+        [t("sd.variables.name"), t("sd.report.type"), t("sd.report.unit"), t("sd.variables.conceptSet"), t("sd.variables.temporalAnchor"), t("sd.variables.timeWindow"), t("sd.report.aggregation")],
+        sortedVars.map((v) => {
+          const sub = [v.role ? t(`sd.role.${v.role}`) : "", v.sqlId ? `<code>${esc(v.sqlId)}</code>` : ""].filter(Boolean);
+          return [
+            `${esc(v.name)}${sub.length ? `<div class="cell-sub">${sub.map((s) => (s.startsWith("<code>") ? s : esc(s))).join(" · ")}</div>` : ""}${v.description ? `<div class="cell-sub">${esc(v.description)}</div>` : ""}`,
             esc(v.dataType ? t(`sd.dataType.${v.dataType}`) : ""),
             esc(v.unit),
+            esc(v.variableType === "computed" && v.computedKind ? t(`sd.variables.computedKind.${v.computedKind}`) : v.conceptSetName || conceptSets.find((c) => c.id === v.conceptSetId)?.name || ""),
             esc(v.temporalAnchor ? anchorName(v.temporalAnchor) : ""),
-            esc(v.timeWindowStart != null || v.timeWindowEnd != null ? `${v.timeWindowStart ?? "−∞"} → ${v.timeWindowEnd ?? "+∞"} ${t(`sd.timeUnit.${v.timeWindowUnit}`)}` : ""),
+            `<span class="nowrap">${esc(windowText(v, t))}</span>`,
             esc(v.aggregateFunction ? t(`sd.agg.${v.aggregateFunction}`) : ""),
-          ]),
-        { dense: true, widths: [28, 14, 10, 18, 16, 14] },
-      ),
-    });
+          ];
+        }),
+        { dense: true, cls: "vars", widths: [25, 13, 7, 15, 13, 15, 12] },
+      );
+    }
+    const figures = anchorTimelineSvgs(anchors, variables, t);
+    if (figures.length) {
+      body += `<h3>${esc(t("sd.report.anchorsTitle"))}</h3><p class="table-note keep-next">${esc(t("sd.report.anchorsNote"))}</p>`;
+      body += figures.map((svg) => `<div class="figure tl-figure">${svg}</div>`).join("");
+      const list = orderedAnchors(anchors, variables);
+      body += `<ul class="anchor-list">${list
+        .map((a, i) => {
+          const full = anchors.find((x) => x.id === a.id);
+          const kind = full ? t(`sd.variables.anchorType.${full.type}`) : "";
+          return `<li><span class="dot" style="background:${ANCHOR_PALETTE[i % ANCHOR_PALETTE.length].line}"></span><div><strong>${esc(a.name)}</strong>${kind ? ` <span class="anchor-kind">${esc(kind)}</span>` : ""}${full?.description ? `<div class="cell-sub">${esc(full.description)}</div>` : ""}</div></li>`;
+        })
+        .join("")}</ul>`;
+    }
+    sections.push({ id: "variables", title: t("sd.nav.variables"), icon: "variables", body });
   }
 
-  if (sampleSize.content.trim()) sections.push({ title: t("sd.nav.sampleSize"), body: md(sampleSize.content) });
-  if (missingData.content.trim()) sections.push({ title: t("sd.nav.missingData"), body: md(missingData.content) });
-
-  if (analysis.analyses.length || analysis.software) {
-    const items = [...analysis.analyses]
-      .sort((a, b) => a.order - b.order)
-      .map((a) => {
-        const kicker = [t(`sd.analysis.type.${a.type}`), a.endpointType ? t(`sd.analysis.endpointType.${a.endpointType}`) : ""].filter(Boolean).join(" · ");
-        const rows = [
-          a.outcomeVariableId && varName(a.outcomeVariableId) ? [t("sd.analysis.outcome"), varName(a.outcomeVariableId)] : null,
-          a.covariateVariableIds.length ? [t("sd.analysis.covariates"), a.covariateVariableIds.map(varName).filter(Boolean).join(", ")] : null,
-        ].filter((r): r is string[] => !!r && !!r[1]);
-        return `<div class="subject"><div class="subject-head"><span class="subject-kicker">${esc(kicker)}</span></div><h4>${esc(a.name)}</h4>${md(a.description)}${rows
-          .map(([k, v]) => `<div class="decision"><div class="decision-k">${esc(k)}</div><p>${esc(v)}</p></div>`)
-          .join("")}</div>`;
-      })
-      .join("");
-    const software = analysis.software ? `<div class="field-grid">${field(t("sd.analysis.software"), esc(analysis.software))}</div>` : "";
-    sections.push({ title: t("sd.nav.analysis"), body: software + items });
-  }
-
-  if (timeline.phases.length) {
+  const columns = protocol.dataCollection?.columns ?? [];
+  if (columns.length) {
     sections.push({
-      title: t("sd.nav.timeline"),
+      id: "data-collection",
+      title: t("sd.nav.dataCollection"),
+      icon: "dataCollection",
       body:
-        gantt(protocol, locale) +
         tableBlock(
-          "",
-          [t("sd.timeline.phaseName"), t("sd.generalInfo.startDate"), t("sd.generalInfo.endDate"), t("sd.variables.description")],
-          [...timeline.phases]
-            .sort((a, b) => a.order - b.order)
-            .map((p) => [esc(p.name), `<span class="num">${esc(formatDate(p.startDate, locale))}</span>`, `<span class="num">${esc(formatDate(p.endDate, locale))}</span>`, esc(p.description)]),
-          { widths: [26, 18, 18, 38] },
+          t("sd.report.dataCollectionNote").replace("{count}", String(variables.length)),
+          [t("sd.dataCollection.columnName"), t("sd.dataCollection.columnLabel"), t("sd.dataCollection.columnKind")],
+          columns.map((c) => [`<code>${esc(c.name)}</code>`, esc(dataCollectionColumnLabel(c, t)), esc(t(`sd.dataCollection.kind.${c.kind}`))]),
+          { dense: true, widths: [30, 45, 25] },
         ),
     });
   }
 
-  if (regulatory.regulatoryProcedures.trim()) sections.push({ title: t("sd.nav.regulatory"), body: md(regulatory.regulatoryProcedures) });
+  // ── Analysis ──
+  if (sampleSize.content.trim()) sections.push({ id: "sample-size", title: t("sd.nav.sampleSize"), icon: "sampleSize", body: md(sampleSize.content) });
+  if (missingData.content.trim()) sections.push({ id: "missing-data", title: t("sd.nav.missingData"), icon: "missingData", body: md(missingData.content) });
+
+  if (analysis.analyses.length || analysis.software.trim()) {
+    const items = [...analysis.analyses]
+      .sort((a, b) => a.order - b.order)
+      .map((a) => {
+        const kicker = [t(`sd.analysis.type.${a.type}`), a.endpointType ? t(`sd.analysis.endpointType.${a.endpointType}`) : ""].filter(Boolean).join(" · ");
+        const names = (ids: string[] | undefined) => (ids ?? []).map(varName).filter(Boolean).join(", ");
+        const rows: [string, string][] = [
+          [t("sd.analysis.outcome"), a.outcomeVariableId ? varName(a.outcomeVariableId) : ""],
+          [t("sd.analysis.exposure"), names(a.exposureVariableIds)],
+          [t("sd.analysis.covariates"), names(a.covariateVariableIds)],
+          [t("sd.analysis.groupVariable"), a.groupVariableId ? varName(a.groupVariableId) : ""],
+          [t("sd.analysis.timeVariable"), a.timeVariableId ? varName(a.timeVariableId) : ""],
+          [t("sd.analysis.variablesToShow"), names(a.variableIds)],
+        ];
+        return `<div class="subject${a.endpointType === "primary" ? "" : " secondary"}"><div class="subject-head"><span class="subject-kicker">${esc(kicker)}</span></div><h4>${esc(a.name)}</h4>${mdCompact(a.description)}${rows
+          .filter(([, v]) => v)
+          .map(([k, v]) => `<div class="decision"><div class="decision-k">${esc(k)}</div><p>${esc(v)}</p></div>`)
+          .join("")}</div>`;
+      })
+      .join("");
+    const software = analysis.software.trim() ? h3(t("sd.analysis.software")) + md(analysis.software) : "";
+    sections.push({ id: "analysis", title: t("sd.nav.analysis"), icon: "analysis", body: items + software });
+  }
+
+  // ── Conduct ──
+  if (timeline.phases.length) {
+    const phases = [...timeline.phases].sort((a, b) => a.order - b.order);
+    const color = (c: string) => (/^#[0-9a-f]{3,8}$/i.test(c) ? c : GROUP_HEX.conduct);
+    const list = phases
+      .map((p) => {
+        const dates = [formatDate(p.startDate, locale), formatDate(p.endDate, locale)].filter(Boolean).join(" → ");
+        return `<div class="phase" style="--phase:${color(p.color)}"><div class="phase-head"><strong>${esc(p.name)}</strong>${dates ? `<span class="phase-dates num">${esc(dates)}</span>` : ""}</div>${mdCompact(p.description)}</div>`;
+      })
+      .join("");
+    sections.push({ id: "timeline", title: t("sd.nav.timeline"), icon: "timeline", body: gantt(protocol, locale) + list });
+  }
+
+  if (regulatory.regulatoryProcedures.trim()) sections.push({ id: "regulatory", title: t("sd.nav.regulatory"), icon: "regulatory", body: md(regulatory.regulatoryProcedures) });
+
+  for (const s of [...customSections].sort((a, b) => a.order - b.order)) {
+    if (s.title || s.content) sections.push({ id: "custom-sections", title: s.title || t("sd.customSections.sectionTitle"), icon: "custom", body: md(s.content) });
+  }
 
   if (references.length) {
     sections.push({
+      id: "references",
       title: t("sd.nav.references"),
-      body: `<ol class="refs">${references
+      icon: "references",
+      body: `<ol class="refs">${[...references]
+        .sort((a, b) => a.order - b.order)
         .map((r, i) => `<li>${i + 1}. ${citationHtml(formatReferenceCitation(r, protocol.citationStyle))}</li>`)
         .join("")}</ol>`,
     });
   }
 
-  for (const s of customSections) {
-    if (s.title || s.content) sections.push({ title: s.title || t("sd.customSections.sectionTitle"), body: md(s.content) });
+  // ── Appendix: every concept of every set, compact, on its own pages ──
+  if (conceptSets.some((cs) => cs.expression.items.length)) {
+    sections.push({ id: "annex", title: t("sd.report.annexConcepts"), icon: "annex", body: conceptAnnex(conceptSets, setName, t), newPage: true });
   }
 
+  const colorOf = (s: Section): string => {
+    if (s.id === "authors") return GROUP_HEX.study;
+    if (s.id === "annex") return GROUP_HEX.outputs;
+    const g = sectionGroup(s.id)?.id as SectionGroupId | undefined;
+    return g ? GROUP_HEX[g] : GROUP_HEX.outputs;
+  };
+
   const toc = sections
-    .map((s, i) => `<li><a href="#s${i + 1}"><span class="toc-n">${i + 1}</span><span class="toc-t">${esc(s.title)}</span><span class="toc-dots"></span><span class="toc-pg" data-for="s${i + 1}"></span></a></li>`)
+    .map((s, i) => `<li><a href="#s${i + 1}"><span class="toc-ic" style="color:${colorOf(s)}">${icon(s.icon, 14)}</span><span class="toc-n">${s.id === "annex" ? "A" : i + 1}</span><span class="toc-t">${esc(s.title)}</span><span class="toc-dots"></span><span class="toc-pg" data-for="s${i + 1}"></span></a></li>`)
     .join("");
 
-  const kpis = [
-    { v: String(countCriteria(criteria)), l: t("sd.report.kpiCriteria") },
-    { v: String(variables.length), l: t("sd.nav.variables") },
-    { v: String(analysis.analyses.length), l: t("sd.report.kpiAnalyses") },
-  ];
-
+  // The study at a glance, opening the report after the cover.
+  const fact = (ic: ReportIcon, label: string, value: string) =>
+    value ? `<div class="fact"><span class="fact-ic">${icon(ic, 15)}</span><div><div class="fact-k">${esc(label)}</div><div class="fact-v">${esc(value)}</div></div></div>` : "";
   const facts = [
-    field(t("sd.generalInfo.studyType"), esc(studyType)),
-    field(t("sd.generalInfo.studyObjective"), esc(studyObjective)),
-    field(t("sd.report.period"), esc(period)),
-    field(t("sd.generalInfo.status"), esc(gi.status ? t(`sd.status.${gi.status}`) : "")),
+    fact("studyType", t("sd.generalInfo.studyType"), studyType),
+    fact("studyObjective", t("sd.generalInfo.studyObjective"), studyObjective),
+    fact("period", t("sd.report.period"), period),
+    fact("status", t("sd.generalInfo.status"), gi.status ? t(`sd.status.${gi.status}`) : ""),
+    fact("version", t("sd.generalInfo.version"), gi.version),
+    fact("design", t("sd.dataSources.studyDesign"), dataSources.studyDesign ? t(`sd.dataSources.${dataSources.studyDesign}`) : ""),
+    fact("unit", t("sd.criteria.statisticalUnit"), unit),
+    fact("dataModel", t("sd.report.dataModel"), protocol.schema?.presetLabel ?? ""),
   ].join("");
+  const identity = facts ? `<div class="identity"><div class="identity-title">${esc(t("sd.report.identity"))}</div><div class="fact-grid">${facts}</div></div>` : "";
 
+  const badges = (protocol.badges ?? []).map((b) => `<span class="badge badge-${esc(b.color)}">${esc(b.label)}</span>`).join("");
   const meta = [gi.version ? `${t("sd.generalInfo.version")} ${gi.version}` : "", generated].filter(Boolean).join(" · ");
   const footer = [title, `${t("sd.report.generatedWith")} Study Designer v${opts.appVersion}`].join(" · ");
-  const lang = locale.slice(0, 2);
 
   return `<!DOCTYPE html>
 <html lang="${esc(lang)}">
@@ -306,16 +406,19 @@ export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOp
   <h1>${esc(title)}</h1>
   ${subtitle ? `<p class="cover-sub">${esc(subtitle)}</p>` : ""}
   ${gi.description?.trim() ? `<p class="cover-desc">${esc(gi.description.trim())}</p>` : ""}
+  ${badges ? `<div class="cover-badges">${badges}</div>` : ""}
   ${authors.length ? `<p class="cover-who">${esc(authors.join(", "))}</p>` : ""}
   <div class="cover-rule"></div>
-  ${sections.length ? `<nav class="toc"><div class="toc-title">${esc(t("sd.report.toc"))}</div><ol>${toc}</ol></nav>` : ""}
+  ${sections.length ? `<nav class="toc${sections.length > 16 ? " toc-long toc-xlong" : sections.length > 11 ? " toc-long" : ""}"><div class="toc-title">${esc(t("sd.report.toc"))}</div><ol>${toc}</ol></nav>` : ""}
   <p class="cover-meta">${esc(meta)}</p>
 </div>
-<div>
-  ${facts ? `<div class="field-grid">${facts}</div>` : ""}
-  <div class="kpi-grid">${kpis.map((k) => `<div class="kpi"><div class="kpi-value num">${esc(k.v)}</div><div class="kpi-label">${esc(k.l)}</div></div>`).join("")}</div>
-</div>
-${sections.map((s, i) => `<section><h2 data-toc="s${i + 1}" id="s${i + 1}">${i + 1}. ${esc(s.title)}</h2>${s.body}</section>`).join("\n")}
+${identity}
+${sections
+  .map((s, i) => {
+    const n = s.id === "annex" ? "" : `${i + 1}. `;
+    return `<section${s.newPage ? ' class="new"' : ""} style="--sec:${colorOf(s)}"><h2 data-toc="s${i + 1}" id="s${i + 1}"><span class="h2-ic">${icon(s.icon, 17)}</span><span>${n}${esc(s.title)}</span></h2>${s.body}</section>`;
+  })
+  .join("\n")}
 </main>
 <footer class="rpt-footer">${esc(footer)}</footer>
 </div>
@@ -324,3 +427,67 @@ ${sections.map((s, i) => `<section><h2 data-toc="s${i + 1}" id="s${i + 1}">${i +
 </html>
 `;
 }
+
+/** Every concept of every set: one dense table, a row per set heading its concepts, split by row across pages. */
+function conceptAnnex(sets: ConceptSet[], setName: (cs: ConceptSet) => string, t: T): string {
+  const rows: string[][] = [];
+  const classes: string[] = [];
+  for (const cs of sets) {
+    if (!cs.expression.items.length) continue;
+    rows.push([`<strong>${esc(setName(cs))}</strong> <span class="cell-sub-inline">· ${cs.expression.items.length} ${esc(t("sd.conceptSets.concepts").toLowerCase())}</span>`]);
+    classes.push("grp");
+    for (const i of cs.expression.items) {
+      const flags = [
+        i.isExcluded ? `<span class="flag flag-out">${esc(t("sd.report.flagExcluded"))}</span>` : "",
+        i.includeDescendants ? `<span class="flag">${esc(t("sd.report.flagDescendants"))}</span>` : "",
+        i.includeMapped ? `<span class="flag">${esc(t("sd.report.flagMapped"))}</span>` : "",
+      ].join("");
+      rows.push([
+        `<span class="num">${esc(i.concept.conceptId)}</span>`,
+        esc(i.concept.conceptName),
+        esc(i.concept.domainId),
+        esc(i.concept.vocabularyId),
+        `<span class="num">${esc(i.concept.conceptCode ?? "")}</span>`,
+        flags,
+      ]);
+      classes.push("");
+    }
+  }
+  const head = [t("sd.conceptSets.conceptId"), t("sd.conceptSets.conceptName"), t("sd.conceptSets.domainId"), t("sd.conceptSets.vocabularyId"), t("sd.conceptSets.conceptCode"), t("sd.report.flags")];
+  const html = tableBlock(t("sd.report.annexNote"), head, rows, { dense: true, cls: "annex", widths: [12, 42, 12, 12, 11, 11], rowClass: (i) => classes[i] });
+  // A set's heading row spans the table.
+  return html.replace(/<tr class="grp"><td>(.*?)<\/td><\/tr>/g, '<tr class="grp"><td colspan="6">$1</td></tr>');
+}
+
+/** Phases as horizontal bars on the project's time span, with a tick per month: a small Gantt chart, drawn with boxes, not SVG. */
+function gantt(protocol: StudyProtocol, locale: string): string {
+  const phases = [...protocol.timeline.phases].filter((p) => p.startDate && p.endDate).sort((a, b) => a.order - b.order);
+  const times = phases.flatMap((p) => [Date.parse(p.startDate), Date.parse(p.endDate)]).filter((x) => !Number.isNaN(x));
+  if (!phases.length || !times.length) return "";
+  const min = Math.min(...times);
+  const max = Math.max(...times);
+  const span = Math.max(max - min, 1);
+  const pct = (x: number) => (((x - min) / span) * 100).toFixed(2);
+  const ticks: string[] = [];
+  const d = new Date(min);
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + 1);
+  const months = Math.round(span / (30.44 * 864e5));
+  const every = months > 24 ? 6 : months > 12 ? 3 : 1;
+  for (let i = 0; d.getTime() < max && i < 120; i++, d.setUTCMonth(d.getUTCMonth() + 1)) {
+    if (d.getUTCMonth() % every) continue;
+    ticks.push(`<span class="gantt-tick" style="left:${pct(d.getTime())}%"><span>${esc(d.toLocaleDateString(locale, { month: "short", year: d.getUTCMonth() === 0 || !ticks.length ? "2-digit" : undefined, timeZone: "UTC" }))}</span></span>`);
+  }
+  const rows = phases
+    .map((p) => {
+      const start = Date.parse(p.startDate);
+      const end = Date.parse(p.endDate);
+      if (Number.isNaN(start) || Number.isNaN(end)) return "";
+      const width = Math.max(((end - start) / span) * 100, 1.5);
+      const color = /^#[0-9a-f]{3,8}$/i.test(p.color) ? p.color : GROUP_HEX.conduct;
+      return `<div class="gantt-row"><div class="gantt-name">${esc(p.name)}</div><div class="gantt-track"><span class="gantt-bar" style="left:${pct(start)}%;width:${width.toFixed(2)}%;background:${color}"></span></div></div>`;
+    })
+    .join("");
+  return `<div class="figure gantt">${rows}<div class="gantt-axis"><div></div><div class="gantt-ticks">${ticks.join("")}</div></div></div>`;
+}
+

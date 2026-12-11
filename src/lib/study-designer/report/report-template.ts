@@ -7,7 +7,15 @@
  * Designer's only changes:
  * - the logos: Linkr's mark (LINKR_LOGO_SVG, Linkr's own constant) instead of
  *   the CDC and CHU images, sized by the `.rpt-header svg` rule at the end;
- * - the footer line is read from `<body data-footer>` and set as text, not HTML.
+ * - the footer line is read from `<body data-footer>` and set as text, not HTML;
+ * - the pagination unfolds a rich-text field (`.md`) into its paragraphs, so a
+ *   long text flows across pages instead of being one block taller than a page;
+ * - `.keep-next` keeps a block with the one after it, like a heading;
+ * - in a table, a group heading row (`tr.grp`) moves to the next page with the
+ *   row that follows it, and a table or list starts on the next page rather than
+ *   leave fewer than three rows at the foot of one;
+ * - a block placed on a sheet keeps its section's colour (`--sec`);
+ * - the styles after "Study Designer" at the end of REPORT_STYLE.
  *
  * The script paginates `#source` into A4 `.sheet`s (`#book`), repeats table
  * headers on each page, fills the table of contents' page numbers, then sets
@@ -570,9 +578,117 @@ body:not(.paged) #book { position:absolute; left:-10000px; top:0; visibility:hid
 .gantt { margin:14px 0 18px; }
 .gantt-row { display:grid; grid-template-columns:150px 1fr; gap:10px; align-items:center; margin-bottom:6px; font-size:12px; color:var(--slate-800); }
 .gantt-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.gantt-track { position:relative; height:14px; background:var(--slate-100); }
-.gantt-bar { position:absolute; top:0; height:14px; min-width:3px; }
-.gantt-axis { display:flex; justify-content:space-between; margin-left:160px; font-size:10px; color:var(--text-muted); }
+.gantt-track { position:relative; height:14px; background:var(--slate-100); border-radius:3px; }
+.gantt-bar { position:absolute; top:0; height:14px; min-width:3px; border-radius:3px; }
+.gantt-axis { display:grid; grid-template-columns:150px 1fr; gap:10px; margin-top:4px; }
+.gantt-ticks { position:relative; height:14px; border-top:1px solid var(--slate-300); }
+.gantt-tick { position:absolute; top:0; height:4px; border-left:1px solid var(--slate-400); }
+.gantt-tick span { position:absolute; top:4px; transform:translateX(-50%); font-size:9px; color:var(--text-muted); white-space:nowrap; }
+
+/* Section headings: the section's icon in a square of its sidebar group's colour (--sec). */
+.rpt h2 { display:flex; align-items:center; gap:10px; border-bottom-color:color-mix(in srgb, var(--sec, var(--blue-700)) 25%, white); }
+.h2-ic { display:inline-flex; align-items:center; justify-content:center; flex:none; width:30px; height:30px; border-radius:8px;
+  color:var(--sec, var(--blue-700)); background:color-mix(in srgb, var(--sec, var(--blue-700)) 12%, white); }
+.rpt section h3 { color:color-mix(in srgb, var(--sec, var(--cyan-500)) 80%, black); }
+.toc .toc-ic { display:inline-flex; width:16px; flex:none; transform:translateY(2px); }
+.toc a { gap:10px; padding:8px 4px; font-size:13.5px; }
+/* A long table of contents tightens so the cover stays one page. */
+.toc.toc-long a { padding:5px 4px; font-size:12.5px; }
+.toc.toc-long .toc-pg { font-size:12px; }
+.toc.toc-xlong a { padding:3px 4px; font-size:11.5px; }
+.rpt .cover:has(.toc-long) .cover-rule { margin:20px 0 22px; }
+.rpt .cover:has(.toc-long) .cover-meta { margin-top:18px; }
+
+/* The study at a glance, after the cover. */
+.identity { margin:0 0 30px; padding:16px 18px 6px; border:1px solid var(--slate-200); border-radius:10px; background:var(--slate-050); }
+.identity-title { font-size:11px; font-weight:var(--fw-semibold); letter-spacing:var(--ls-eyebrow); text-transform:uppercase; color:var(--cyan-500); margin-bottom:10px; }
+.fact-grid { display:grid; grid-template-columns:1fr 1fr; gap:0 22px; }
+.fact { display:flex; gap:10px; align-items:flex-start; padding:8px 0 10px; border-top:1px solid var(--slate-200); }
+.fact-grid .fact:nth-child(-n+2) { border-top:none; }
+.fact-ic { display:inline-flex; align-items:center; justify-content:center; flex:none; width:26px; height:26px; border-radius:7px; background:var(--blue-050); color:var(--blue-700); }
+.fact-k { font-size:9.5px; text-transform:uppercase; font-weight:var(--fw-semibold); letter-spacing:0.07em; color:var(--slate-500); }
+.fact-v { font-size:12.5px; line-height:1.45; color:var(--slate-800); margin-top:1px; }
+
+/* Cover badges, in the app's badge colours. */
+.cover-badges { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin:0 0 14px; }
+.badge { display:inline-block; font-size:10.5px; font-weight:var(--fw-medium); padding:2px 9px; border-radius:999px; border:1px solid; }
+.badge-blue { color:#1d4ed8; background:#eff6ff; border-color:#bfdbfe; }
+.badge-red { color:#b91c1c; background:#fef2f2; border-color:#fecaca; }
+.badge-green { color:#15803d; background:#f0fdf4; border-color:#bbf7d0; }
+.badge-violet { color:#6d28d9; background:#f5f3ff; border-color:#ddd6fe; }
+.badge-amber { color:#b45309; background:#fffbeb; border-color:#fde68a; }
+.badge-rose { color:#be123c; background:#fff1f2; border-color:#fecdd3; }
+.badge-cyan { color:#0e7490; background:#ecfeff; border-color:#a5f3fc; }
+.badge-slate { color:#334155; background:#f8fafc; border-color:#e2e8f0; }
+
+/* Authors: cards, two a row. */
+.author-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0 10px; break-inside:avoid; }
+.author { border:1px solid var(--slate-200); border-left:3px solid var(--sec, var(--blue-700)); border-radius:6px; padding:10px 12px; background:#fff; }
+.author-name { font-size:13.5px; font-weight:var(--fw-semibold); color:var(--ink); }
+.author-role { font-size:11px; font-weight:var(--fw-medium); color:var(--sec, var(--blue-700)); margin-top:1px; }
+.author-sub { font-size:11.5px; color:var(--slate-600); margin-top:3px; line-height:1.4; }
+.author-contact { font-size:10.5px; color:var(--slate-500); margin-top:5px; line-height:1.5; }
+.author-contact svg { display:inline; vertical-align:-1px; }
+.orcid { font-size:8.5px; font-weight:var(--fw-semibold); color:#5a8a1f; letter-spacing:0.04em; }
+
+/* Primary objective. */
+.callout-primary { border:1px solid color-mix(in srgb, var(--sec) 30%, white); border-left:4px solid var(--sec); background:color-mix(in srgb, var(--sec) 6%, white); border-radius:6px; }
+.callout-k { display:flex; align-items:center; gap:6px; font-size:10.5px; font-weight:var(--fw-semibold); text-transform:uppercase; letter-spacing:0.1em; color:color-mix(in srgb, var(--sec) 80%, black); margin:0 0 5px; }
+.callout-k svg { flex:none; }
+.md-compact + .callout-k { margin-top:12px; }
+.md-compact > * { margin-bottom:6px !important; }
+.md-compact > :last-child { margin-bottom:0 !important; }
+.md-compact p, .md-compact li { font-size:12.5px; line-height:1.55; }
+.num-list li::marker { color:var(--sec); font-weight:var(--fw-semibold); }
+
+/* Criteria: a sentence per group, its criteria below, inclusion and exclusion tinted. */
+.crit-root { font-size:13px; color:var(--slate-700); margin:6px 0 8px !important; }
+.crit-head { font-size:13px; margin:14px 0 6px !important; padding:6px 10px; border-radius:6px; background:color-mix(in srgb, var(--sec) 8%, white); border-left:3px solid var(--sec); }
+.crit-head.crit-block-out { background:#fdf2f2; border-left-color:#e05252; }
+.crit-how { color:var(--slate-500); font-size:12px; }
+.crit-tree.crit-block { margin-left:14px; padding-left:12px; border-left:2px solid color-mix(in srgb, var(--sec) 25%, white); }
+.crit-tree.crit-block.crit-block-out { border-left-color:#f3c7c7; }
+.crit-tree li { font-size:12.5px; position:relative; padding-left:14px; }
+.crit-tree li::before { content:""; position:absolute; left:2px; top:0.62em; width:5px; height:5px; border-radius:50%; background:var(--sec, var(--blue-600)); }
+
+/* Cells: a second, smaller line, and codes. */
+.cell-sub { font-size:10px; line-height:1.4; color:var(--slate-500); font-weight:400; margin-top:2px; }
+.cell-sub-inline { font-size:10px; color:var(--slate-500); font-weight:400; }
+table.rpt-table code, .cell-sub code { font-family:var(--font-code); font-size:9.5px; background:var(--slate-100); border:none; padding:0 3px; }
+.nowrap { white-space:nowrap; }
+table.rpt-table td .md-compact p { font-size:11px; }
+
+/* Time anchors: the figures, then the anchors with their colour. */
+.tl-figure { margin:10px 0 6px; padding:10px 10px 6px; border:1px solid var(--slate-200); border-radius:8px; }
+.tl-figure svg text { font-family:var(--font-sans); }
+.anchor-list { list-style:none; padding-left:0 !important; display:grid; grid-template-columns:1fr 1fr; gap:4px 20px; margin-top:10px !important; }
+.anchor-list li { display:flex; gap:8px; align-items:flex-start; font-size:12px; margin:2px 0; }
+.anchor-list .dot { flex:none; width:10px; height:10px; border-radius:3px; margin-top:4px; }
+.anchor-kind { font-size:10px; color:var(--slate-500); }
+
+/* Phases: a card each, in its colour. */
+.phase { border-left:4px solid var(--phase); background:color-mix(in srgb, var(--phase) 6%, white); border-radius:0 6px 6px 0; padding:8px 12px; margin:8px 0; break-inside:avoid; }
+.phase-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; font-size:13px; color:var(--ink); }
+.phase-dates { font-size:11px; color:var(--slate-500); white-space:nowrap; }
+.phase .md-compact { margin-top:4px; }
+
+/* Analyses: the kicker in the section's colour. */
+.subject { border-top-color:var(--sec); border-radius:6px; }
+.subject.secondary { border-top-color:color-mix(in srgb, var(--sec) 45%, white); }
+.subject-kicker { color:color-mix(in srgb, var(--sec) 80%, black); }
+
+/* Variables: one row each, as compact as stays readable (a protocol may have a hundred). */
+.vars table.rpt-table.dense td { padding:5px 6px; font-size:10.5px; line-height:1.35; }
+.vars table.rpt-table.dense th { padding:6px 6px; font-size:8.5px; }
+.vars .cell-sub { font-size:9.5px; margin-top:1px; }
+
+/* Appendix: compact, a heading row per set. */
+.annex table.rpt-table.dense th { font-size:8.5px; padding:5px 5px; }
+.annex table.rpt-table.dense td { font-size:9.5px; padding:3px 5px; line-height:1.35; }
+.annex table.rpt-table td:first-child { font-weight:400; color:var(--slate-600); }
+.annex tr.grp td { background:var(--slate-100); padding:5px 6px !important; font-size:10.5px !important; color:var(--ink) !important; }
+.flag { display:inline-block; font-size:8.5px; padding:0 4px; margin:0 2px 1px 0; border-radius:3px; background:var(--blue-050); color:var(--blue-700); white-space:nowrap; }
+.flag-out { background:#fdecec; color:#a32020; }
 `;
 
 export const PAGINATE_SCRIPT = `/* Study Designer: the footer line comes from the report, not a constant. */
@@ -600,7 +716,7 @@ function newSheet(book) {
 /* Blocs à ne jamais séparer de ce qui les suit : titres, légendes,
    et phrases d'introduction terminées par « : ». */
 const keepNext = n =>
-  n.matches("h1, h2, h3, .table-note") ||
+  n.matches("h1, h2, h3, .table-note, .keep-next") ||
   (n.tagName === "P" && /:\\s*$/.test(n.textContent.trim()));
 
 /* Blocs sécables : listes (par élément) et tableaux (par ligne,
@@ -643,14 +759,14 @@ async function paginate() {
   const blocks = [];
   const walk = (parent, sec) => {
     [...parent.children].forEach((n, i) => {
-      if (n.tagName === "SECTION" || (n.tagName === "DIV" && !n.className)) {
+      if (n.tagName === "SECTION" || (n.tagName === "DIV" && (!n.className || n.classList.contains("md")))) {
         const b0 = blocks.length;
         walk(n, n.tagName === "SECTION" ? n : sec);
         if (blocks[b0] && n.tagName === "SECTION") {
           blocks[b0].secStart = true;
           blocks[b0].newPage = n.classList.contains("new");
         }
-      } else blocks.push({ node: n });
+      } else blocks.push({ node: n, sec });
     });
   };
   walk(document.querySelector("#source main"), null);
@@ -666,7 +782,14 @@ async function paginate() {
   const place = nodes => nodes.forEach(n => body.appendChild(n));
   for (const g of groups) {
     if ((g[0].newPage || body.querySelector(":scope > .cover")) && body.children.length) body = newSheet(book);
-    const nodes = g.map(b => { const c = b.node.cloneNode(true); if (b.secStart) c.classList.add("sec-start"); return c; });
+    const nodes = g.map(b => {
+      const c = b.node.cloneNode(true);
+      if (b.secStart) c.classList.add("sec-start");
+      /* Study Designer: a block keeps its section's colour (--sec) once out of its <section>. */
+      const sec = b.sec && b.sec.style.getPropertyValue("--sec");
+      if (sec) c.style.setProperty("--sec", sec);
+      return c;
+    });
     const last = nodes[nodes.length - 1];
     const sp = splitter(last);
     if (sp) {
@@ -675,20 +798,27 @@ async function paginate() {
       let [box, target] = sp.make(true);
       body.appendChild(box);
       let placed = 0;
+      let firstBox = true;
       for (const u of sp.units) {
         target.appendChild(u);
         if (overflows()) {
           u.remove();
-          if (placed === 0) {
-            if (body.children.length > lead.length + 1) {
-              lead.forEach(n => n.remove()); box.remove();
-              body = newSheet(book);
-              place(lead); body.appendChild(box);
-            }
-          } else {
+          /* Study Designer: a table or list starts on the next page rather than
+             leave fewer than three of its rows (or items) at the foot of this one. */
+          if (firstBox && placed < 3 && body.children.length > lead.length + 1) {
+            lead.forEach(n => n.remove()); box.remove();
+            body = newSheet(book);
+            place(lead); body.appendChild(box);
+          } else if (placed > 0) {
+            /* Study Designer: a group heading row goes along with its first row. */
+            const prev = target.lastElementChild;
+            const carry = prev && prev.classList.contains("grp") && target.children.length > 1 ? prev : null;
+            if (carry) carry.remove();
             body = newSheet(book);
             [box, target] = sp.make(false);
             body.appendChild(box);
+            if (carry) target.appendChild(carry);
+            firstBox = false;
           }
           target.appendChild(u);
         }

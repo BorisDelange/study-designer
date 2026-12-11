@@ -52,7 +52,12 @@ protocol, delete) and an ATHENA download (import in the worker, search, remove),
 built in the test, with no network. `e2e/data-collection.spec.ts`: the Data collection page (add
 a column, a taken name refused, drag to reorder, example ids in the preview, the column menu,
 delete after confirming, read mode), the Excel export's data collection header read back with
-ExcelJS, and the columns kept after a reload. `e2e/versioning.spec.ts`: the Versioning & export page, reached from the sidebar: an archive exported with one kind unticked (its ZIP's manifest and folders checked), imported in a fresh browser context and its elements found on their pages; an archive imported back where it came from (conflicts across kinds, one kept as a copy, one cancelled, the summary), a file it does not read, a protocol backup recognized; the English page.
+ExcelJS, and the columns kept after a reload. `e2e/report.spec.ts`: the protocol report's pagination on the fixtures of `testing/report-fixtures.ts` (empty, short, the example study, a long protocol): rendered and paginated in Chromium, nothing cut or lost, no heading alone at the foot of a page, no table starting with fewer than three rows, the appendix on its own page, page numbers in order. `e2e/versioning.spec.ts`: the Versioning & export page, reached from the sidebar: an archive exported with one kind unticked (its ZIP's manifest and folders checked), imported in a fresh browser context and its elements found on their pages; an archive imported back where it came from (conflicts across kinds, one kept as a copy, one cancelled, the summary), a file it does not read, a protocol backup recognized; the English page.
+
+Unit tests of the report (`report/render-html.test.ts`): one self-contained file, labels and
+escaping, rich text rendered as Markdown (bold included), the authors' cards, the concept sets'
+summary with every concept in the appendix, the criteria unfolded by group, the anchor timeline
+cut into figures, the window notation, the data collection columns.
 
 Unit tests of the archive (`archive.test.ts`, `archive-import.test.ts`): the round trip of every
 kind, each element readable by its own page's parser, the manifest checks (other format, malformed

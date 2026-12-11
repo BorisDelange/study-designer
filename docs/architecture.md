@@ -542,15 +542,42 @@ The page is split in two, and the UI keeps the words apart:
 - **Exports**: documents for people and other software, never read back.
 
 The protocol report (`lib/study-designer/report/`) is one self-contained HTML file: inline CSS
-and script, Linkr's logo inlined, no network request. `report-template.ts` holds the stylesheet
-and the pagination script of the A4 report template the Rennes CDC reports use (the design
-Linkr's cohort report follows), kept verbatim. The script paginates the document into A4 sheets
-with a header, page numbers and a table of contents with page numbers, then sets
-`body[data-ready]`. `render-html.ts` builds the report from the protocol (pure, unit tested; rich
-text through `markdown-html.ts`, which escapes raw HTML; criteria as sentences through
-`describe-criteria.ts`). The **PDF** is the same HTML printed: `print.ts` loads it in an
-off-screen A4 frame, waits for `data-ready`, and opens the print dialog, where the user picks
-"Save as PDF" (Linkr's approach).
+and script, Linkr's logo and the icons inlined, no network request. `report-template.ts` holds the
+stylesheet and the pagination script of the A4 report template the Rennes CDC reports use (the
+design Linkr's cohort report follows), kept close to verbatim; its header comment lists Study
+Designer's changes. The script paginates the document into A4 sheets with a header, page numbers
+and a table of contents with page numbers, then sets `body[data-ready]`. `render-html.ts` builds
+the report from the protocol (pure, unit tested; rich text through `markdown-html.ts`, which
+escapes raw HTML; criteria as sentences through `describe-criteria.ts`). The **PDF** is the same
+HTML printed: `print.ts` loads it in an off-screen A4 frame, waits for `data-ready`, and opens the
+print dialog, where the user picks "Save as PDF" (Linkr's approach).
+
+What the report holds, in the sidebar's order and colours (`SECTION_GROUPS`; each section's
+heading has its app icon in its group's hue, `report-icons.ts`):
+
+- a cover (title, description, badges, authors, table of contents), then *the study at a glance*:
+  type, objective, period, status, version, design, statistical unit, data model;
+- the authors as cards (role, profession and institution, e-mail, ORCID);
+- every rich-text field rendered as Markdown (context, objectives, data sources, sample size,
+  missing data, software, phase descriptions, regulatory, custom sections);
+- the criteria, one sentence per criterion under a sentence per group (inclusion and exclusion
+  tinted);
+- the concept sets as a summary table (concepts, vocabularies, retained unit and range, which
+  variables, criteria and anchors use them); every concept goes to **Appendix A**, a compact
+  table on its own pages, a heading row per set;
+- the variables (role, SQL id, description, concept set, anchor, window as −before → +after),
+  then the **time anchors** drawn as the app's overview does (`anchor-timeline.ts`: static SVG,
+  one dashed line per anchor, a bar per variable, the exact window at the end of the row), and
+  each anchor with its type and description;
+- the data collection columns, the analyses as cards (every variable role), the timeline as a
+  Gantt chart with month ticks and a card per phase, the references.
+
+Pagination rules (in `report-template.ts`): a block is placed whole on a page or moved to the
+next; lists split by item and tables by row, with the header repeated; a heading, a table note
+or a `.keep-next` block stays with what follows; a rich-text field (`.md`) is unfolded into its
+paragraphs; a table or list does not start with fewer than three rows at the foot of a page; a
+set's heading row in the appendix moves with its first concept; the anchor timeline is cut into
+figures of 24 rows. `e2e/report.spec.ts` checks these on protocols of every size.
 
 The export page has two groups. **Protocol report**, the protocol laid out for people: PDF, HTML,
 Word (`docx`), Word from a template and Markdown. **Other exports**, its content for other
