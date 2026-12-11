@@ -1,7 +1,7 @@
 {
   "name": "study-designer",
   "type": "module",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Linkr Study Designer — a free, open-source tool to design clinical research protocols.",
   "license": "CECILL-2.1",
   "scripts": {
