@@ -57,12 +57,15 @@ protocol, delete) and an ATHENA download (import in the worker, search, remove),
 built in the test, with no network. `e2e/data-collection.spec.ts`: the Data collection page (add
 a column, a taken name refused, drag to reorder, example ids in the preview, the column menu,
 delete after confirming, read mode), the Excel export's data collection header read back with
-ExcelJS, and the columns kept after a reload. `e2e/report.spec.ts`: the protocol report's pagination on the fixtures of `testing/report-fixtures.ts` (empty, short, the example study, a long protocol): rendered and paginated in Chromium, nothing cut or lost, no heading alone at the foot of a page, no table starting with fewer than three rows, the appendix on its own page, page numbers in order. `e2e/versioning.spec.ts`: the Versioning & export page, reached from the sidebar: an archive exported with one kind unticked (its ZIP's manifest and folders checked), imported in a fresh browser context and its elements found on their pages; an archive imported back where it came from (conflicts across kinds, one kept as a copy, one cancelled, the summary), a file it does not read, a protocol backup recognized; the English page.
+ExcelJS, and the columns kept after a reload. `e2e/report.spec.ts`: the protocol report's pagination on the fixtures of `testing/report-fixtures.ts` (empty, short, the example study, a long protocol), each in three layouts (sections flowing, each section on a new page, every wide element in landscape): rendered and paginated in Chromium, nothing cut or lost, no heading alone at the foot of a page, no table starting with fewer than three rows, no description row parted from its variable, the appendix on its own page, page numbers in order, sheets at A4 in their orientation with landscape blocks only on landscape sheets; the PDF (`page.pdf`) with a landscape page for each landscape sheet; the anchor timeline's tooltip on hover, hidden in print. `e2e/report-export.spec.ts`: the export options dialog (PDF and HTML cards), its choices in the downloaded report and its dated file name (clock frozen), kept after a reload, and taken by a new protocol. `e2e/versioning.spec.ts`: the Versioning & export page, reached from the sidebar: an archive exported with one kind unticked (its ZIP's manifest and folders checked), imported in a fresh browser context and its elements found on their pages; an archive imported back where it came from (conflicts across kinds, one kept as a copy, one cancelled, the summary), a file it does not read, a protocol backup recognized; the English page.
 
 Unit tests of the report (`report/render-html.test.ts`): one self-contained file, labels and
 escaping, rich text rendered as Markdown (bold included), the authors' cards, the concept sets'
 summary with every concept in the appendix, the criteria unfolded by group, the anchor timeline
-cut into figures, the window notation, the data collection columns.
+cut into figures (names cut short given in full under their figure, the tooltip data), the window
+notation, the data collection columns, the description rows, the section page breaks and the
+landscape markers. `report/report-options.test.ts`: the export options' defaults, storage per
+protocol and inheritance by a new one, repair of what cannot be read, and the dated file names.
 
 Unit tests of the data models (`data-model-library.test.ts`): storage and the move out of an
 older app state (also in `persistence.test.ts`, including a browser that refuses to store),

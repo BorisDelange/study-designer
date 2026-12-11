@@ -13,9 +13,15 @@
  * - `.keep-next` keeps a block with the one after it, like a heading;
  * - in a table, a group heading row (`tr.grp`) moves to the next page with the
  *   row that follows it, and a table or list starts on the next page rather than
- *   leave fewer than three rows at the foot of one;
+ *   leave fewer than three rows at the foot of one (a row and its description
+ *   row, `tr.detail`, count as one and are never parted);
+ * - a block marked `data-landscape="<key>"` goes on landscape sheets
+ *   (`.sheet.landscape`, the CSS named page `landscape`, A4 landscape when
+ *   printed); each key starts its own sheet, and the blocks after it return to
+ *   portrait on a new sheet;
  * - a block placed on a sheet keeps its section's colour (`--sec`);
- * - the styles after "Study Designer" at the end of REPORT_STYLE.
+ * - the styles after "Study Designer" at the end of REPORT_STYLE;
+ * - TOOLTIP_SCRIPT, the anchor timeline's hover tooltip (screen only).
  *
  * The script paginates `#source` into A4 `.sheet`s (`#book`), repeats table
  * headers on each page, fills the table of contents' page numbers, then sets
@@ -682,6 +688,37 @@ table.rpt-table td .md-compact p { font-size:11px; }
 .vars table.rpt-table.dense th { padding:6px 6px; font-size:8.5px; }
 .vars .cell-sub { font-size:9.5px; margin-top:1px; }
 
+/* The anchor timeline's names cut short, in full under their figure. */
+.rpt .tl-notes { list-style:none; padding:6px 4px 0 !important; margin:4px 0 0 !important; border-top:1px solid var(--slate-200);
+  columns:2; column-gap:20px; }
+.rpt .tl-notes li { font-size:9.5px; line-height:1.4; color:var(--slate-600); margin:0 0 2px; break-inside:avoid; text-align:left; hyphens:none; }
+.sheet.landscape .tl-notes { columns:3; }
+.tl-ref { display:inline-block; min-width:16px; margin-right:6px; font-weight:var(--fw-semibold); color:var(--slate-800); font-variant-numeric:tabular-nums; }
+
+/* A row's description on a full-width row under it, so the other columns stay narrow. */
+table.rpt-table tbody tr.has-detail { border-bottom:none; }
+table.rpt-table tr.detail td, table.rpt-table tr.detail td:first-child {
+  padding-top:0 !important; padding-left:14px !important; font-size:9.5px !important; line-height:1.4 !important;
+  font-weight:400; color:var(--slate-500); }
+.annex tr.detail td { padding-left:10px !important; }
+
+/* Landscape sheets: a wide element on A4 landscape pages of its own (the named page
+   "landscape", which Chromium prints at its own size). */
+@page landscape { size:A4 landscape; margin:0; }
+.sheet.landscape { width:297mm; height:210mm; page:landscape; }
+
+/* The anchor timeline's tooltip, on screen only. */
+.tl-figure [data-tip] { cursor:default; }
+.tl-figure .tl-row:hover .tl-bar { filter:brightness(0.88); }
+.rpt-tip { position:fixed; z-index:20; pointer-events:none; max-width:320px; padding:7px 10px;
+  background:#0f172a; color:#fff; border-radius:8px; box-shadow:0 8px 24px rgba(15,23,42,.28);
+  font:11px/1.45 var(--font-sans); }
+.rpt-tip table { border-collapse:collapse; }
+.rpt-tip td { padding:1px 0; vertical-align:top; }
+.rpt-tip td:first-child { padding-right:10px; color:#cbd5e1; white-space:nowrap; }
+.rpt-tip td:last-child { font-weight:500; overflow-wrap:anywhere; }
+@media print { .rpt-tip { display:none !important; } }
+
 /* Appendix: compact, a heading row per set. */
 .annex table.rpt-table.dense th { font-size:8.5px; padding:5px 5px; }
 .annex table.rpt-table.dense td { font-size:9.5px; padding:3px 5px; line-height:1.35; }
@@ -694,9 +731,12 @@ table.rpt-table td .md-compact p { font-size:11px; }
 export const PAGINATE_SCRIPT = `/* Study Designer: the footer line comes from the report, not a constant. */
 const FOOTER_TEXT = document.body.dataset.footer || "";
 
+/* Study Designer: the orientation of the sheets newSheet makes, set by the blocks placed. */
+let landscapeNow = false;
+
 function newSheet(book) {
   const s = document.createElement("section");
-  s.className = "sheet";
+  s.className = landscapeNow ? "sheet landscape" : "sheet";
   s.appendChild(document.querySelector("#source .rpt-header").cloneNode(true));
   const body = document.createElement("div");
   body.className = "sheet-body rpt";
@@ -724,16 +764,21 @@ const keepNext = n =>
 function splitter(el) {
   if (el.matches("ul, ol")) {
     return {
-      units: [...el.children],
+      units: [...el.children].map(c => [c]),
       make: first => { const c = el.cloneNode(false); if (!first) c.classList.add("cont"); return [c, c]; },
       tail: null,
     };
   }
   if (el.matches(".table-block") && el.querySelector("tbody tr")) {
-    const rows = [...el.querySelectorAll("tbody tr")];
+    /* Study Designer: a unit is a row with its description row (tr.detail), never parted. */
+    const units = [];
+    el.querySelectorAll("tbody tr").forEach(r => {
+      if (r.classList.contains("detail") && units.length) units[units.length - 1].push(r);
+      else units.push([r]);
+    });
     const note = el.querySelector(":scope > .figure-note");
     return {
-      units: rows,
+      units,
       make: first => {
         const c = el.cloneNode(true);
         c.querySelectorAll("tbody tr").forEach(r => r.remove());
@@ -780,8 +825,16 @@ async function paginate() {
   if (cur.length) groups.push(cur);
 
   const place = nodes => nodes.forEach(n => body.appendChild(n));
+  let landscapeKey = null;
   for (const g of groups) {
-    if ((g[0].newPage || body.querySelector(":scope > .cover")) && body.children.length) body = newSheet(book);
+    /* Study Designer: a group holding a block marked data-landscape goes on landscape
+       sheets; a new key, or the return to portrait, starts a new sheet. */
+    const key = g.map(b => b.node.getAttribute("data-landscape")).find(Boolean) || null;
+    const turn = key !== landscapeKey;
+    landscapeKey = key;
+    landscapeNow = !!key;
+    if ((g[0].newPage || turn || body.querySelector(":scope > .cover")) && body.children.length) body = newSheet(book);
+    else if (!body.children.length) body.parentElement.classList.toggle("landscape", landscapeNow);
     const nodes = g.map(b => {
       const c = b.node.cloneNode(true);
       if (b.secStart) c.classList.add("sec-start");
@@ -800,9 +853,9 @@ async function paginate() {
       let placed = 0;
       let firstBox = true;
       for (const u of sp.units) {
-        target.appendChild(u);
+        u.forEach(n => target.appendChild(n));
         if (overflows()) {
-          u.remove();
+          u.forEach(n => n.remove());
           /* Study Designer: a table or list starts on the next page rather than
              leave fewer than three of its rows (or items) at the foot of this one. */
           if (firstBox && placed < 3 && body.children.length > lead.length + 1) {
@@ -820,7 +873,7 @@ async function paginate() {
             if (carry) target.appendChild(carry);
             firstBox = false;
           }
-          target.appendChild(u);
+          u.forEach(n => target.appendChild(n));
         }
         placed++;
       }
@@ -853,7 +906,7 @@ async function paginate() {
 /* Sur petit écran, on réduit les feuilles plutôt que de les déformer. */
 function fitToScreen() {
   const book = document.getElementById("book");
-  const sheetPx = 210 * 96 / 25.4;
+  const sheetPx = (book.querySelector(".sheet.landscape") ? 297 : 210) * 96 / 25.4;
   const z = Math.min(1, (window.innerWidth - 24) / sheetPx);
   book.style.zoom = z < 1 ? z : "";
 }
@@ -868,4 +921,45 @@ paginate().then(() => {
   console.error(e);
   document.getElementById("book").innerHTML = "";
 });
+`;
+
+/**
+ * The anchor timeline's tooltip in the HTML report: what the app's overview shows on
+ * hover, read from the figure's data-tip attribute (JSON pairs of label and value), in a
+ * dark box that follows the pointer. Set as text, never as HTML. Hidden in print.
+ */
+export const TOOLTIP_SCRIPT = `(() => {
+  let tip = null, current = null;
+  const hide = () => { current = null; if (tip) tip.style.display = "none"; };
+  const show = (el, x, y) => {
+    if (el !== current) fill(el);
+    if (!current) return;
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    const left = x + 14 + w > window.innerWidth - 8 ? Math.max(8, x - 14 - w) : x + 14;
+    const top = Math.min(Math.max(8, y + 14), window.innerHeight - h - 8);
+    tip.style.left = left + "px";
+    tip.style.top = top + "px";
+  };
+  const fill = el => {
+    let rows;
+    try { rows = JSON.parse(el.getAttribute("data-tip") || "[]"); } catch { rows = []; }
+    if (!rows.length) return hide();
+    if (!tip) { tip = document.createElement("div"); tip.className = "rpt-tip"; tip.setAttribute("role", "tooltip"); document.body.appendChild(tip); }
+    const table = document.createElement("table");
+    for (const [k, v] of rows) {
+      const tr = table.insertRow();
+      tr.insertCell().textContent = k;
+      tr.insertCell().textContent = v;
+    }
+    tip.replaceChildren(table);
+    tip.style.display = "block";
+    current = el;
+  };
+  document.addEventListener("mousemove", e => {
+    const el = e.target instanceof Element ? e.target.closest(".tl-figure [data-tip]") : null;
+    if (el) show(el, e.clientX, e.clientY); else hide();
+  });
+  document.addEventListener("scroll", hide, true);
+  window.addEventListener("beforeprint", hide);
+})();
 `;

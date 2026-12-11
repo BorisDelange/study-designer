@@ -14,6 +14,8 @@ import { backupFileName, fileSlug } from "@/lib/study-designer/backup";
 import { APP_VERSION } from "@/lib/version";
 import { Button } from "@/components/ui/button";
 import TemplateExportDialog from "../templates/TemplateExportDialog";
+import ReportOptionsDialog, { type ReportFormat } from "../export/ReportOptionsDialog";
+import { datedFileStem, type ReportExportOptions } from "@/lib/study-designer/report/report-options";
 import { exportToLinkrZip } from "@/lib/study-designer/export-linkr";
 import { LINKR_TARGET_VERSION } from "@/lib/study-designer/linkr-format";
 import { Badge } from "@/components/ui/badge";
@@ -73,6 +75,7 @@ function ExportCard({ icon: Icon, hue, label, description, badge, onClick }: { i
 export default function ExportSection() {
   const { activeProject, t } = useStudyDesigner();
   const [templateOpen, setTemplateOpen] = useState(false);
+  const [reportFormat, setReportFormat] = useState<ReportFormat | null>(null);
   const [error, setError] = useState<{ message: string; detail: string } | null>(null);
 
   if (!activeProject) return null;
@@ -90,21 +93,32 @@ export default function ExportSection() {
     }
   }
 
-  async function reportHtml(): Promise<string> {
+  async function reportHtml(options: ReportExportOptions, now: Date): Promise<string> {
     const { renderProtocolHtml } = await import("@/lib/study-designer/report/render-html");
     const locale = document.documentElement.lang || "fr";
-    return renderProtocolHtml(project, t, { locale, generatedAt: new Date(), appVersion: APP_VERSION });
+    return renderProtocolHtml(project, t, { locale, generatedAt: now, appVersion: APP_VERSION, layout: options });
   }
 
   const backup = () => downloadFile(exportSingleProjectJson(project), backupFileName(displayName), "application/json");
 
-  const exportPdf = () =>
-    run(async () => {
-      const [{ printHtml }, html] = await Promise.all([import("@/lib/study-designer/report/print"), reportHtml()]);
-      await printHtml(html);
+  /** The PDF (printed) or HTML report, with the options of the dialog that asked for it. */
+  async function exportReport(format: ReportFormat, options: ReportExportOptions): Promise<boolean> {
+    let ok = false;
+    await run(async () => {
+      const now = new Date();
+      const name = datedFileStem(stem, options.fileDate, now);
+      if (format === "pdf") {
+        const [{ printHtml }, html] = await Promise.all([import("@/lib/study-designer/report/print"), reportHtml(options, now)]);
+        // Not awaited: the options dialog closes while the print dialog is open.
+        void printHtml(html, { fileName: name });
+        ok = true;
+      } else {
+        downloadFile(await reportHtml(options, now), `${name}.html`, "text/html");
+        ok = true;
+      }
     });
-
-  const exportHtml = () => run(async () => downloadFile(await reportHtml(), `${stem}.html`, "text/html"));
+    return ok;
+  }
 
   const exportWord = () => run(async () => downloadBlob(await exportToWord(project, t), `${stem}.docx`));
 
@@ -156,8 +170,8 @@ export default function ExportSection() {
       <section className="space-y-3" aria-labelledby="sd-reports-title">
         <SubsectionHeader id="sd-reports-title" title={t("sd.export.reportsTitle")} description={t("sd.export.reportsDesc")} />
         <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">
-          <ExportCard icon={Printer} hue="red" label={t("sd.export.pdf")} description={t("sd.export.pdfDesc")} onClick={exportPdf} />
-          <ExportCard icon={Globe} hue="sky" label={t("sd.export.html")} description={t("sd.export.htmlDesc")} onClick={exportHtml} />
+          <ExportCard icon={Printer} hue="red" label={t("sd.export.pdf")} description={t("sd.export.pdfDesc")} onClick={() => setReportFormat("pdf")} />
+          <ExportCard icon={Globe} hue="sky" label={t("sd.export.html")} description={t("sd.export.htmlDesc")} onClick={() => setReportFormat("html")} />
           <ExportCard icon={FileDown} hue="blue" label="Word (.docx)" description={t("sd.export.wordDesc")} onClick={exportWord} />
           <ExportCard icon={FileUp} hue="violet" label={t("sd.export.template")} description={t("sd.export.templateDesc")} onClick={() => setTemplateOpen(true)} />
           <ExportCard icon={FileText} hue="slate" label="Markdown" description={t("sd.export.markdownDesc")} onClick={exportMarkdown} />
@@ -178,6 +192,8 @@ export default function ExportSection() {
           />
         </div>
       </section>
+
+      <ReportOptionsDialog format={reportFormat} onClose={() => setReportFormat(null)} project={project} stem={stem} onExport={exportReport} t={t} />
 
       <TemplateExportDialog open={templateOpen} onOpenChange={setTemplateOpen} onExport={handleTemplateExport} t={t} />
 

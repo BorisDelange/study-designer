@@ -193,8 +193,9 @@ Other keys: `theme`, `linkr-sd-advanced-mode` (sidebar Simple / Advanced),
 export), `linkr-sd-concept-columns` (the columns shown in a concept set's table, `useColumnVisibility`),
 `linkr-sd-concept-set-columns` (the columns shown in the protocol's table of concept sets),
 `linkr-sd-sidebar-closed-groups` (the protocol sidebar's folded section groups), `linkr-sd-authors`
-(the author directory), `linkr-sd-data-models` (the data models). *Reset* in the user menu clears
-the protocols and the data models, as it did when the models were in the state.
+(the author directory), `linkr-sd-data-models` (the data models), `linkr-sd-report-options` (the
+report export's options, per protocol, see *Exports*). *Reset* in the user menu clears the
+protocols and the data models, as it did when the models were in the state.
 
 Loading and importing also give a protocol saved by an older version the sections and fields
 added since (`fillMissingFields`): the screens tolerated a missing field, the exports did not.
@@ -640,7 +641,31 @@ and a table of contents with page numbers, then sets `body[data-ready]`. `render
 the report from the protocol (pure, unit tested; rich text through `markdown-html.ts`, which
 escapes raw HTML; criteria as sentences through `describe-criteria.ts`). The **PDF** is the same
 HTML printed: `print.ts` loads it in an off-screen A4 frame, waits for `data-ready`, and opens the
-print dialog, where the user picks "Save as PDF" (Linkr's approach).
+print dialog, where the user picks "Save as PDF" (Linkr's approach). For the time of the dialog,
+the frame's and the page's titles are the file name, which browsers suggest for the PDF.
+
+**Export options.** The PDF and HTML cards open a dialog first (`export/ReportOptionsDialog.tsx`):
+start each section on a new page; put wide elements on landscape pages (a folding list of the
+protocol's eligible elements, *check all / uncheck all*); and the file name with no date, the
+date (`ases-2026-11-03`) or the date and local time (`ases-2026-11-03_23-32-12`). Logic in
+`report/report-options.ts` (unit tested): the eligible elements (`LANDSCAPE_ELEMENTS`, by key:
+concept sets table, variables table, anchor timeline figures, data collection table, Gantt chart,
+Appendix A; `landscapeCandidates` lists those this protocol has), the defaults (sections flowing,
+all portrait, no date), the file names, and storage: `localStorage` `linkr-sd-report-options`,
+`{ version: 1, last, projects: { [protocolId]: options } }`. A protocol with no stored options
+starts from `last`, the options of the latest export on any protocol. Landscape picks are keys; a
+key the protocol no longer has is kept and ignored, so the pick comes back with the element.
+`renderProtocolHtml` takes them as `layout`: every section gets `class="new"`, and a picked
+element's blocks are marked `data-landscape="<key>"`.
+
+**Landscape pages.** The pagination script places a group holding a `data-landscape` block on
+`.sheet.landscape` sheets (297 × 210 mm on screen), starting a new sheet for each key and again
+when it returns to portrait; a table split across pages stays on landscape sheets. Printed, those
+sheets use the CSS named page `landscape` (`.sheet.landscape { page: landscape }`, `@page landscape
+{ size: A4 landscape }`): Chromium's print and "Save as PDF" give them landscape pages, the others
+stay portrait (checked by `e2e/report.spec.ts` with `page.pdf({ preferCSSPageSize: true })`). The
+anchor timeline is drawn wider on a landscape page (1000 SVG units instead of 686), so its rows
+keep their height and longer names fit.
 
 What the report holds, in the sidebar's order and colours (`SECTION_GROUPS`; each section's
 heading has its app icon in its group's hue, `report-icons.ts`):
@@ -655,19 +680,27 @@ heading has its app icon in its group's hue, `report-icons.ts`):
 - the concept sets as a summary table (concepts, vocabularies, retained unit and range, which
   variables, criteria and anchors use them); every concept goes to **Appendix A**, a compact
   table on its own pages, a heading row per set;
-- the variables (role, SQL id, description, concept set, anchor, window as −before → +after),
-  then the **time anchors** drawn as the app's overview does (`anchor-timeline.ts`: static SVG,
-  one dashed line per anchor, a bar per variable, the exact window at the end of the row), and
-  each anchor with its type and description;
+- the variables (role, SQL id, concept set, anchor, window as −before → +after), each
+  description on a full-width row under its variable (`tr.detail`, so the columns stay narrow;
+  the concept sets' summary does the same with a set's description), then the **time anchors**
+  drawn as the app's overview does (`anchor-timeline.ts`: static SVG, one dashed line per anchor,
+  a bar per variable, the exact window at the end of the row; a name cut short ends with a small
+  number and is given in full under its figure, in the same block), and each anchor with its type
+  and description. In the HTML, hovering a variable's row or an anchor shows the app's tooltip
+  (name, SQL id, concept set, data type, anchor, window, aggregation, description; anchor type and
+  description), from the figure's `data-tip` attributes, by `TOOLTIP_SCRIPT` (`report-template.ts`;
+  plain script, dark box, hidden in print);
 - the data collection columns, the analyses as cards (every variable role), the timeline as a
   Gantt chart with month ticks and a card per phase, the references.
 
 Pagination rules (in `report-template.ts`): a block is placed whole on a page or moved to the
 next; lists split by item and tables by row, with the header repeated; a heading, a table note
 or a `.keep-next` block stays with what follows; a rich-text field (`.md`) is unfolded into its
-paragraphs; a table or list does not start with fewer than three rows at the foot of a page; a
+paragraphs; a table or list does not start with fewer than three rows at the foot of a page (a
+row with its description row counts as one, and the two are never parted); a
 set's heading row in the appendix moves with its first concept; the anchor timeline is cut into
-figures of 24 rows. `e2e/report.spec.ts` checks these on protocols of every size.
+figures of 24 rows; landscape blocks as above. `e2e/report.spec.ts` checks these on protocols of
+every size, in each layout (flowing, sections on new pages, every element in landscape).
 
 The export page has two groups. **Protocol report**, the protocol laid out for people: PDF, HTML,
 Word (`docx`), Word from a template and Markdown. **Other exports**, its content for other

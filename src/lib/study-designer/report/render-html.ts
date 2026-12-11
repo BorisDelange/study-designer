@@ -18,11 +18,12 @@ import { getConceptSetName } from "../concept-sets";
 import { dataCollectionColumnLabel } from "../data-collection";
 import { sectionGroup } from "../sections-config";
 import type { SectionGroupId, SectionId } from "../types";
-import { anchorTimelineSvgs, ANCHOR_PALETTE, orderedAnchors, windowText } from "./anchor-timeline";
+import { anchorTimelineFigures, ANCHOR_PALETTE, orderedAnchors, TIMELINE_WIDTH_LANDSCAPE, windowText } from "./anchor-timeline";
 import { describeCriterion } from "./describe-criteria";
 import { markdownToHtml } from "./markdown-html";
 import { GROUP_HEX, icon, type ReportIcon } from "./report-icons";
-import { LINKR_LOGO_SVG, PAGINATE_SCRIPT, REPORT_STYLE } from "./report-template";
+import { LINKR_LOGO_SVG, PAGINATE_SCRIPT, REPORT_STYLE, TOOLTIP_SCRIPT } from "./report-template";
+import { ganttPhases, type LandscapeElementKey, type ReportLayout } from "./report-options";
 
 type T = (key: string) => string;
 
@@ -31,6 +32,8 @@ export interface ReportOptions {
   /** When the report was made, shown on the cover and in the page header. */
   generatedAt: Date;
   appVersion: string;
+  /** Page layout chosen before the export (report-options.ts); portrait, sections flowing, when omitted. */
+  layout?: ReportLayout;
 }
 
 export function escapeHtml(s: string | null | undefined): string {
@@ -70,12 +73,34 @@ function formatDate(iso: string, locale: string): string {
   return d.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });
 }
 
-function tableBlock(note: string, head: string[], rows: string[][], opts: { dense?: boolean; widths?: number[]; cls?: string; rowClass?: (i: number) => string } = {}): string {
+/**
+ * `detail` gives a row a second, full-width row under it (`tr.detail`, a long
+ * description), so the other columns stay narrow; the pagination keeps the two
+ * together. `landscape` marks the block for a landscape page (`data-landscape`).
+ */
+function tableBlock(
+  note: string,
+  head: string[],
+  rows: string[][],
+  opts: { dense?: boolean; widths?: number[]; cls?: string; rowClass?: (i: number) => string; detail?: (i: number) => string; landscape?: string } = {},
+): string {
   const cols = opts.widths ? `<colgroup>${opts.widths.map((w) => `<col style="width:${w}%">`).join("")}</colgroup>` : "";
-  const body = rows.map((r, i) => `<tr${opts.rowClass?.(i) ? ` class="${opts.rowClass(i)}"` : ""}>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("");
-  return `<div class="table-block${opts.cls ? ` ${opts.cls}` : ""}">${note ? `<p class="table-note">${esc(note)}</p>` : ""}<table class="rpt-table${opts.dense ? " dense" : ""}">${cols}<thead><tr>${head
+  const body = rows
+    .map((r, i) => {
+      const detail = opts.detail?.(i) ?? "";
+      const cls = [opts.rowClass?.(i) ?? "", detail ? "has-detail" : ""].filter(Boolean).join(" ");
+      const row = `<tr${cls ? ` class="${cls}"` : ""}>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`;
+      return detail ? `${row}<tr class="detail"><td colspan="${head.length}">${detail}</td></tr>` : row;
+    })
+    .join("");
+  return `<div class="table-block${opts.cls ? ` ${opts.cls}` : ""}"${landscapeAttr(opts.landscape)}>${note ? `<p class="table-note">${esc(note)}</p>` : ""}<table class="rpt-table${opts.dense ? " dense" : ""}">${cols}<thead><tr>${head
     .map((h) => `<th>${esc(h)}</th>`)
     .join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+/** Marks a block for a landscape page of its own; the pagination script reads it. */
+function landscapeAttr(key: string | undefined): string {
+  return key ? ` data-landscape="${esc(key)}"` : "";
 }
 
 /** A sub-heading with the section's colour, kept with what follows it. */
@@ -150,6 +175,9 @@ interface Section {
 export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOptions): string {
   const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, customSections, anchors, conceptSets } = protocol;
   const { locale } = opts;
+  const landscapeKeys = new Set(opts.layout?.landscape ?? []);
+  /** The element's key when it goes on a landscape page, else undefined. */
+  const ls = (key: LandscapeElementKey) => (landscapeKeys.has(key) ? key : undefined);
   const lang = locale.slice(0, 2);
   const title = gi.acronym || gi.title || t("sd.export.untitled");
   const subtitle = gi.acronym && gi.title ? gi.title : "";
@@ -206,15 +234,15 @@ export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOp
   }
 
   if (conceptSets.length) {
+    const descriptions = conceptSets.map((cs) => cs.metadata?.description || cs.metadata?.translations?.[lang === "fr" ? "fr" : "en"]?.shortDescription || "");
     const rows = conceptSets.map((cs) => {
       const items = cs.expression.items;
       const excluded = items.filter((i) => i.isExcluded).length;
       const vocabularies = [...new Set(items.map((i) => i.concept.vocabularyId).filter(Boolean))].join(", ");
       const range = cs.retainedValueMin != null || cs.retainedValueMax != null ? `${cs.retainedValueMin ?? "…"} – ${cs.retainedValueMax ?? "…"}` : "";
       const retained = [cs.retainedUnitLabel || cs.retainedUnit || "", range].filter(Boolean).join(", ");
-      const description = cs.metadata?.description || cs.metadata?.translations?.[lang === "fr" ? "fr" : "en"]?.shortDescription || "";
       return [
-        `${esc(setName(cs))}${description ? `<div class="cell-sub">${esc(description)}</div>` : ""}`,
+        esc(setName(cs)),
         `<span class="num">${items.length - excluded}</span>${excluded ? ` <span class="cell-sub-inline">(+${excluded} ${esc(t("sd.report.flagExcluded"))})</span>` : ""}`,
         esc(vocabularies),
         esc(retained),
@@ -226,8 +254,14 @@ export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOp
       title: t("sd.nav.conceptSets"),
       icon: "conceptSets",
       body:
-        tableBlock("", [t("sd.report.conceptSet"), t("sd.conceptSets.concepts"), t("sd.report.vocabularies"), t("sd.report.retained"), t("sd.report.usedBy")], rows, { dense: true, widths: [30, 13, 17, 16, 24] }) +
-        `<p class="figure-note">${esc(t("sd.report.conceptsInAnnex"))}</p>`,
+        tableBlock("", [t("sd.report.conceptSet"), t("sd.conceptSets.concepts"), t("sd.report.vocabularies"), t("sd.report.retained"), t("sd.report.usedBy")], rows, {
+          dense: true,
+          cls: "sets",
+          widths: [30, 13, 17, 16, 24],
+          detail: (i) => esc(descriptions[i]),
+          landscape: ls("concept-sets-table"),
+        }) +
+        `<p class="figure-note"${landscapeAttr(ls("concept-sets-table"))}>${esc(t("sd.report.conceptsInAnnex"))}</p>`,
     });
   }
 
@@ -244,7 +278,7 @@ export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOp
         sortedVars.map((v) => {
           const sub = [v.role ? t(`sd.role.${v.role}`) : "", v.sqlId ? `<code>${esc(v.sqlId)}</code>` : ""].filter(Boolean);
           return [
-            `${esc(v.name)}${sub.length ? `<div class="cell-sub">${sub.map((s) => (s.startsWith("<code>") ? s : esc(s))).join(" · ")}</div>` : ""}${v.description ? `<div class="cell-sub">${esc(v.description)}</div>` : ""}`,
+            `${esc(v.name)}${sub.length ? `<div class="cell-sub">${sub.map((s) => (s.startsWith("<code>") ? s : esc(s))).join(" · ")}</div>` : ""}`,
             esc(v.dataType ? t(`sd.dataType.${v.dataType}`) : ""),
             esc(v.unit),
             esc(v.variableType === "computed" && v.computedKind ? t(`sd.variables.computedKind.${v.computedKind}`) : v.conceptSetName || conceptSets.find((c) => c.id === v.conceptSetId)?.name || ""),
@@ -253,15 +287,22 @@ export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOp
             esc(v.aggregateFunction ? t(`sd.agg.${v.aggregateFunction}`) : ""),
           ];
         }),
-        { dense: true, cls: "vars", widths: [25, 13, 7, 15, 13, 15, 12] },
+        { dense: true, cls: "vars", widths: [25, 13, 7, 15, 13, 15, 12], detail: (i) => esc(sortedVars[i].description), landscape: ls("variables-table") },
       );
     }
-    const figures = anchorTimelineSvgs(anchors, variables, t);
+    const tl = ls("anchor-timeline");
+    const figures = anchorTimelineFigures(anchors, variables, t, {
+      width: tl ? TIMELINE_WIDTH_LANDSCAPE : undefined,
+      conceptSetName: (v) => v.conceptSetName || conceptSets.find((c) => c.id === v.conceptSetId)?.name || "",
+    });
     if (figures.length) {
-      body += `<h3>${esc(t("sd.report.anchorsTitle"))}</h3><p class="table-note keep-next">${esc(t("sd.report.anchorsNote"))}</p>`;
-      body += figures.map((svg) => `<div class="figure tl-figure">${svg}</div>`).join("");
+      body += `<h3${landscapeAttr(tl)}>${esc(t("sd.report.anchorsTitle"))}</h3><p class="table-note keep-next"${landscapeAttr(tl)}>${esc(t("sd.report.anchorsNote"))}</p>`;
+      // Names cut short in a figure, in full under it, inside the same block so they travel together.
+      const notes = (list: string[]) =>
+        list.length ? `<ol class="tl-notes">${list.map((n, i) => `<li><span class="tl-ref">${i + 1}</span>${esc(n)}</li>`).join("")}</ol>` : "";
+      body += figures.map((f) => `<div class="figure tl-figure"${landscapeAttr(tl)}>${f.svg}${notes(f.notes)}</div>`).join("");
       const list = orderedAnchors(anchors, variables);
-      body += `<ul class="anchor-list">${list
+      body += `<ul class="anchor-list"${landscapeAttr(tl)}>${list
         .map((a, i) => {
           const full = anchors.find((x) => x.id === a.id);
           const kind = full ? t(`sd.variables.anchorType.${full.type}`) : "";
@@ -283,7 +324,7 @@ export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOp
           t("sd.report.dataCollectionNote").replace("{count}", String(variables.length)),
           [t("sd.dataCollection.columnName"), t("sd.dataCollection.columnLabel"), t("sd.dataCollection.columnKind")],
           columns.map((c) => [`<code>${esc(c.name)}</code>`, esc(dataCollectionColumnLabel(c, t)), esc(t(`sd.dataCollection.kind.${c.kind}`))]),
-          { dense: true, widths: [30, 45, 25] },
+          { dense: true, widths: [30, 45, 25], landscape: ls("data-collection-table") },
         ),
     });
   }
@@ -326,7 +367,7 @@ export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOp
         return `<div class="phase" style="--phase:${color(p.color)}"><div class="phase-head"><strong>${esc(p.name)}</strong>${dates ? `<span class="phase-dates num">${esc(dates)}</span>` : ""}</div>${mdCompact(p.description)}</div>`;
       })
       .join("");
-    sections.push({ id: "timeline", title: t("sd.nav.timeline"), icon: "timeline", body: gantt(protocol, locale) + list });
+    sections.push({ id: "timeline", title: t("sd.nav.timeline"), icon: "timeline", body: gantt(protocol, locale, ls("gantt")) + list });
   }
 
   if (regulatory.regulatoryProcedures.trim()) sections.push({ id: "regulatory", title: t("sd.nav.regulatory"), icon: "regulatory", body: md(regulatory.regulatoryProcedures) });
@@ -349,7 +390,7 @@ export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOp
 
   // ── Appendix: every concept of every set, compact, on its own pages ──
   if (conceptSets.some((cs) => cs.expression.items.length)) {
-    sections.push({ id: "annex", title: t("sd.report.annexConcepts"), icon: "annex", body: conceptAnnex(conceptSets, setName, t), newPage: true });
+    sections.push({ id: "annex", title: t("sd.report.annexConcepts"), icon: "annex", body: conceptAnnex(conceptSets, setName, t, ls("annex-concepts")), newPage: true });
   }
 
   const colorOf = (s: Section): string => {
@@ -416,20 +457,21 @@ ${identity}
 ${sections
   .map((s, i) => {
     const n = s.id === "annex" ? "" : `${i + 1}. `;
-    return `<section${s.newPage ? ' class="new"' : ""} style="--sec:${colorOf(s)}"><h2 data-toc="s${i + 1}" id="s${i + 1}"><span class="h2-ic">${icon(s.icon, 17)}</span><span>${n}${esc(s.title)}</span></h2>${s.body}</section>`;
+    return `<section${s.newPage || opts.layout?.sectionPageBreak ? ' class="new"' : ""} style="--sec:${colorOf(s)}"><h2 data-toc="s${i + 1}" id="s${i + 1}"><span class="h2-ic">${icon(s.icon, 17)}</span><span>${n}${esc(s.title)}</span></h2>${s.body}</section>`;
   })
   .join("\n")}
 </main>
 <footer class="rpt-footer">${esc(footer)}</footer>
 </div>
 <script>${PAGINATE_SCRIPT}</script>
+<script>${TOOLTIP_SCRIPT}</script>
 </body>
 </html>
 `;
 }
 
 /** Every concept of every set: one dense table, a row per set heading its concepts, split by row across pages. */
-function conceptAnnex(sets: ConceptSet[], setName: (cs: ConceptSet) => string, t: T): string {
+function conceptAnnex(sets: ConceptSet[], setName: (cs: ConceptSet) => string, t: T, landscape?: string): string {
   const rows: string[][] = [];
   const classes: string[] = [];
   for (const cs of sets) {
@@ -454,14 +496,14 @@ function conceptAnnex(sets: ConceptSet[], setName: (cs: ConceptSet) => string, t
     }
   }
   const head = [t("sd.conceptSets.conceptId"), t("sd.conceptSets.conceptName"), t("sd.conceptSets.domainId"), t("sd.conceptSets.vocabularyId"), t("sd.conceptSets.conceptCode"), t("sd.report.flags")];
-  const html = tableBlock(t("sd.report.annexNote"), head, rows, { dense: true, cls: "annex", widths: [12, 42, 12, 12, 11, 11], rowClass: (i) => classes[i] });
+  const html = tableBlock(t("sd.report.annexNote"), head, rows, { dense: true, cls: "annex", widths: [12, 42, 12, 12, 11, 11], rowClass: (i) => classes[i], landscape });
   // A set's heading row spans the table.
   return html.replace(/<tr class="grp"><td>(.*?)<\/td><\/tr>/g, '<tr class="grp"><td colspan="6">$1</td></tr>');
 }
 
 /** Phases as horizontal bars on the project's time span, with a tick per month: a small Gantt chart, drawn with boxes, not SVG. */
-function gantt(protocol: StudyProtocol, locale: string): string {
-  const phases = [...protocol.timeline.phases].filter((p) => p.startDate && p.endDate).sort((a, b) => a.order - b.order);
+function gantt(protocol: StudyProtocol, locale: string, landscape?: string): string {
+  const phases = ganttPhases(protocol);
   const times = phases.flatMap((p) => [Date.parse(p.startDate), Date.parse(p.endDate)]).filter((x) => !Number.isNaN(x));
   if (!phases.length || !times.length) return "";
   const min = Math.min(...times);
@@ -488,6 +530,6 @@ function gantt(protocol: StudyProtocol, locale: string): string {
       return `<div class="gantt-row"><div class="gantt-name">${esc(p.name)}</div><div class="gantt-track"><span class="gantt-bar" style="left:${pct(start)}%;width:${width.toFixed(2)}%;background:${color}"></span></div></div>`;
     })
     .join("");
-  return `<div class="figure gantt">${rows}<div class="gantt-axis"><div></div><div class="gantt-ticks">${ticks.join("")}</div></div></div>`;
+  return `<div class="figure gantt"${landscapeAttr(landscape)}>${rows}<div class="gantt-axis"><div></div><div class="gantt-ticks">${ticks.join("")}</div></div></div>`;
 }
 

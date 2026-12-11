@@ -4,8 +4,14 @@
  * report's pagination script, which lays the A4 sheets out after load and marks
  * `body[data-ready]` when done. The frame is A4-sized but off screen, so the
  * script measures real sheets; the app itself stays out of the printout.
+ *
+ * `fileName` (no extension) is the name "Save as PDF" suggests: browsers take it
+ * from the document's title, the frame's or the page's, so both carry it until the
+ * dialog closes. Landscape pages come from the report's CSS (named page
+ * `landscape`), which Chromium honours page by page.
  */
-export function printHtml(html: string, timeoutMs = 8000): Promise<void> {
+export function printHtml(html: string, opts: { fileName?: string; timeoutMs?: number } = {}): Promise<void> {
+  const timeoutMs = opts.timeoutMs ?? 8000;
   return new Promise((resolve) => {
     const frame = document.createElement("iframe");
     frame.setAttribute("aria-hidden", "true");
@@ -26,7 +32,12 @@ export function printHtml(html: string, timeoutMs = 8000): Promise<void> {
         }
         // Removed after the dialog closes, not before: Safari prints nothing from
         // a frame that is already gone.
-        win.addEventListener("afterprint", () => { frame.remove(); resolve(); }, { once: true });
+        const pageTitle = document.title;
+        if (opts.fileName) {
+          win.document.title = opts.fileName;
+          document.title = opts.fileName;
+        }
+        win.addEventListener("afterprint", () => { document.title = pageTitle; frame.remove(); resolve(); }, { once: true });
         win.focus();
         win.print();
       };
