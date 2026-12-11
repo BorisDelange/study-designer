@@ -497,7 +497,9 @@ test("sample size: Riley's prediction model criteria, their source, and the just
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
   await page.locator("aside").first().getByRole("button", { name: "Taille d'échantillon" }).click();
 
-  await page.getByRole("button", { name: "Calculateur" }).click();
+  // The text and the calculator are two tabs; the calculator's explanations are behind info icons.
+  await page.getByRole("tab", { name: "Calculateur" }).click();
+  await expect(page.getByText("Quelle méthode ?")).toHaveCount(0);
   await page.getByRole("button", { name: "Références des méthodes" }).hover();
   await expect(page.getByRole("tooltip")).toContainText("BMJ 2020;368:m441");
 
@@ -513,7 +515,9 @@ test("sample size: Riley's prediction model criteria, their source, and the just
   await expect(page.getByText(/Taille minimale : 5 249 participants \(263 événements/)).toBeVisible();
   await expect(page.getByRole("row", { name: /B3/ })).toContainText("5 249");
 
+  // Inserting goes back to the text tab, where the paragraph landed.
   await page.getByRole("button", { name: "Insérer le résultat" }).click();
+  await expect(page.getByRole("tab", { name: "Texte" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("textbox", { name: "Justification et calcul de la taille d'échantillon" })).toHaveValue(/Riley RD, et al\. BMJ 2020;368:m441/);
 });
 

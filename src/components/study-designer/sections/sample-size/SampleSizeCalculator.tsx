@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Calculator, ChevronDown, ChevronRight } from "lucide-react";
+import { Binary, Calculator, ChartLine, Crosshair, Grid3x3, Hourglass, Percent, Scale, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -22,11 +22,33 @@ import {
 } from "@/lib/study-designer/sample-size-methods";
 import { CalculatorResult, ResultHeadline } from "./CalculatorResult";
 import { FieldGroup, NumberField, ReferencesInfo, fieldGrid } from "./parts";
+import { FieldInfo } from "../../ui/FormField";
 
 type Inputs = Record<FieldKey, string>;
 
 const INITIAL_INPUTS = Object.fromEntries(Object.entries(DEFAULT_VALUES).map(([k, v]) => [k, String(v)])) as Inputs;
 const R2_SOURCES: R2Source[] = ["nagelkerke", "cs", "lr"];
+
+/** An icon per method, so the list reads at a glance; the method's explanation is behind the info icon. */
+const METHOD_ICONS: Record<SampleSizeMethod, LucideIcon> = {
+  prediction_binary: Binary,
+  prediction_survival: Hourglass,
+  prediction_continuous: ChartLine,
+  two_proportions: Percent,
+  two_means: Scale,
+  chi_squared: Grid3x3,
+  proportion_precision: Crosshair,
+};
+
+function MethodOption({ method, label }: { method: SampleSizeMethod; label: string }) {
+  const Icon = METHOD_ICONS[method];
+  return (
+    <span className="flex items-center gap-2">
+      <Icon size={14} className="shrink-0 text-violet-500" />
+      {label}
+    </span>
+  );
+}
 
 function parseInputs(inputs: Inputs): FieldValues {
   return Object.fromEntries(
@@ -51,8 +73,8 @@ interface SampleSizeCalculatorProps {
   onInsert: (markdown: string) => void;
 }
 
+/** The calculator, the Sample size page's second tab. */
 export function SampleSizeCalculator({ t, onInsert }: SampleSizeCalculatorProps) {
-  const [open, setOpen] = useState(false);
   const [method, setMethod] = useState<SampleSizeMethod>("prediction_binary");
   const [source, setSource] = useState<R2Source>("nagelkerke");
   const [inputs, setInputs] = useState<Inputs>(INITIAL_INPUTS);
@@ -88,90 +110,73 @@ export function SampleSizeCalculator({ t, onInsert }: SampleSizeCalculatorProps)
     if (calculation) onInsert(sampleSizeReport(calculation, t, locale));
   }
 
-  const renderField = (f: FieldKey) => (
-    <NumberField key={f} field={f} label={t(`sd.sampleSize.field.${f}`)} value={inputs[f]} onChange={(v) => setField(f, v)} />
+  // The explanations live behind info icons, beside what they explain.
+  const FIELD_INFO: Partial<Record<FieldKey, string>> = {
+    parameters: t("sd.sampleSize.field.parametersHint"),
+    ...(method === "prediction_survival"
+      ? { rate: t("sd.sampleSize.field.timeUnitHint"), timepoint: t("sd.sampleSize.field.timeUnitHint"), meanFollowUp: t("sd.sampleSize.field.timeUnitHint") }
+      : {}),
+  };
+  const renderField = (f: FieldKey, className?: string) => (
+    <NumberField key={f} field={f} label={t(`sd.sampleSize.field.${f}`)} value={inputs[f]} onChange={(v) => setField(f, v)} info={FIELD_INFO[f]} className={className} />
   );
+  const r2Fields = fields.r2cs ? R2_SOURCE_FIELDS[source] : [];
 
   return (
-    <div className="rounded-lg border border-border bg-card">
-      <div className="flex items-center gap-1 px-4 py-2 transition-colors hover:bg-muted/30">
-        <button
-          type="button"
-          onClick={() => setOpen(!open)}
-          aria-expanded={open}
-          aria-controls="sd-ss-calculator"
-          className="flex items-center gap-2 py-1 text-sm font-medium text-foreground"
-        >
-          <Calculator className="h-4 w-4 text-violet-500" />
-          {t("sd.sampleSize.calculator")}
-        </button>
-        <ReferencesInfo t={t} />
-        {/* The rest of the bar toggles too, for the mouse; the title button above is the accessible control. */}
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-hidden="true"
-          onClick={() => setOpen(!open)}
-          className="flex flex-1 justify-end self-stretch items-center text-muted-foreground"
-        >
-          {open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-        </button>
-      </div>
-
-      {open && (
-        <div id="sd-ss-calculator" className="space-y-6 border-t border-border px-4 py-4">
+    <div id="sd-ss-calculator" className="space-y-6 rounded-lg border border-border bg-card p-4">
           <div className="space-y-2">
-            <Label htmlFor="sd-ss-method">{t("sd.sampleSize.method")}</Label>
+            <div className="flex items-center gap-1">
+              <Label htmlFor="sd-ss-method">{t("sd.sampleSize.method")}</Label>
+              <FieldInfo text={`${t(`sd.sampleSize.method.${METHOD_KEYS[method]}Hint`)}\n\n${t("sd.sampleSize.whichMethod")}`} />
+              <span className="ml-auto"><ReferencesInfo t={t} /></span>
+            </div>
+            <div className={fieldGrid}>
             <Select value={method} onValueChange={handleMethodChange}>
-              <SelectTrigger id="sd-ss-method" className="w-full sm:max-w-xl">
-                <SelectValue>{methodLabel(method)}</SelectValue>
+              <SelectTrigger id="sd-ss-method" className="w-full sm:col-span-2">
+                <SelectValue><MethodOption method={method} label={methodLabel(method)} /></SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {METHOD_GROUPS.map((g) => (
                   <SelectGroup key={g.id}>
                     <SelectLabel>{t(`sd.sampleSize.group.${g.id}`)}</SelectLabel>
                     {g.methods.map((m) => (
-                      <SelectItem key={m} value={m}>
-                        <span className="flex flex-col items-start gap-0.5">
-                          <span>{methodLabel(m)}</span>
-                          <span className="text-xs text-muted-foreground">{t(`sd.sampleSize.method.${METHOD_KEYS[m]}Hint`)}</span>
-                        </span>
+                      <SelectItem key={m} value={m} title={t(`sd.sampleSize.method.${METHOD_KEYS[m]}Hint`)}>
+                        <MethodOption method={m} label={methodLabel(m)} />
                       </SelectItem>
                     ))}
                   </SelectGroup>
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">{t(`sd.sampleSize.method.${METHOD_KEYS[method]}Hint`)}</p>
-            <p className="max-w-3xl text-xs text-muted-foreground">{t("sd.sampleSize.whichMethod")}</p>
+            </div>
           </div>
 
           <FieldGroup title={t("sd.sampleSize.studyInputs")}>
-            <div className={fieldGrid}>{fields.main.map(renderField)}</div>
-            {fields.main.includes("parameters") && <p className="text-xs text-muted-foreground">{t("sd.sampleSize.field.parametersHint")}</p>}
-            {method === "prediction_survival" && <p className="text-xs text-muted-foreground">{t("sd.sampleSize.field.timeUnitHint")}</p>}
+            <div className={fieldGrid}>{fields.main.map((f) => renderField(f))}</div>
           </FieldGroup>
 
           {fields.r2cs && (
-            <FieldGroup title={t("sd.sampleSize.field.r2Source")}>
-              <Select value={source} onValueChange={handleSourceChange}>
-                <SelectTrigger aria-label={t("sd.sampleSize.field.r2Source")} className="w-full sm:max-w-md"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {R2_SOURCES.map((s) => <SelectItem key={s} value={s}>{t(`sd.sampleSize.r2Source.${s}`)}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <div className={fieldGrid}>{R2_SOURCE_FIELDS[source].map(renderField)}</div>
+            // The choice and its value as wide as two fields above, on the same grid.
+            <FieldGroup title={t("sd.sampleSize.field.r2Source")} info={t("sd.sampleSize.r2Advice")}>
+              <div className={fieldGrid}>
+                <Select value={source} onValueChange={handleSourceChange}>
+                  <SelectTrigger aria-label={t("sd.sampleSize.field.r2Source")} className="w-full sm:col-span-2"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {R2_SOURCES.map((s) => <SelectItem key={s} value={s}>{t(`sd.sampleSize.r2Source.${s}`)}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className={fieldGrid}>{r2Fields.map((f) => renderField(f, r2Fields.length === 1 ? "sm:col-span-2" : undefined))}</div>
               {r2 && Number.isFinite(r2.maxR2cs) && (
                 <p className="text-xs text-foreground/80">
                   {fill(t("sd.sampleSize.r2Info"), { max: fmt(r2.maxR2cs), r2cs: Number.isFinite(r2.r2cs) ? fmt(r2.r2cs) : "—" })}
                 </p>
               )}
-              <p className="max-w-3xl text-xs text-muted-foreground">{t("sd.sampleSize.r2Advice")}</p>
             </FieldGroup>
           )}
 
           <FieldGroup title={t("sd.sampleSize.targets")}>
-            <div className={fieldGrid}>{fields.targets.map(renderField)}</div>
+            <div className={fieldGrid}>{fields.targets.map((f) => renderField(f))}</div>
           </FieldGroup>
 
           {/* The result on the left where it is read, the action on the right where a form ends. */}
@@ -192,8 +197,6 @@ export function SampleSizeCalculator({ t, onInsert }: SampleSizeCalculatorProps)
             </div>
             {calculation && <CalculatorResult computation={calculation.computation} values={calculation.values} t={t} fmt={fmt} />}
           </div>
-        </div>
-      )}
     </div>
   );
 }

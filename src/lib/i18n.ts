@@ -1418,6 +1418,7 @@ export const ui = {
     "sd.table.nextPage": "Page suivante",
     "sd.table.page": "Page",
     "sd.conceptSets.filterSelected": "{count} sélectionnés",
+    "sd.sampleSize.tabText": "Texte",
 },
   en: {
     "sd.nav.generalInfo": "General Information",
@@ -2830,6 +2831,7 @@ export const ui = {
     "sd.table.nextPage": "Next page",
     "sd.table.page": "Page",
     "sd.conceptSets.filterSelected": "{count} selected",
+    "sd.sampleSize.tabText": "Text",
 },
 } as const;
 

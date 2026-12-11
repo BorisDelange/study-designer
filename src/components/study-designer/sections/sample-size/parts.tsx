@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InfoTip } from "../../ui/InfoTip";
+import { FieldInfo } from "../../ui/FormField";
 import type { FieldKey } from "@/lib/study-designer/sample-size-methods";
 import { cn } from "@/lib/utils";
 
@@ -14,28 +15,39 @@ interface NumberFieldProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  /** What the field expects, behind an info icon beside its label. */
+  info?: string;
+  className?: string;
 }
 
-export function NumberField({ field, label, value, onChange }: NumberFieldProps) {
+export function NumberField({ field, label, value, onChange, info, className }: NumberFieldProps) {
   const id = `sd-ss-${field}`;
   return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
+    <div className={cn("space-y-2", className)}>
+      {/* min-h-5: a label with an info icon and one without sit on the same line. */}
+      <div className="flex min-h-5 items-center gap-1">
+        <Label htmlFor={id} className="whitespace-nowrap">{label}</Label>
+        {info && <FieldInfo text={info} />}
+      </div>
       <Input id={id} type="number" inputMode="decimal" step={STEPS[field] ?? 0.01} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }
 
-export function FieldGroup({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+export function FieldGroup({ title, info, children, className }: { title: string; info?: string; children: ReactNode; className?: string }) {
   return (
     <section className={cn("space-y-3", className)}>
-      <h3 className="text-sm font-medium text-foreground">{title}</h3>
+      <div className="flex items-center gap-1">
+        <h3 className="text-sm font-medium text-foreground">{title}</h3>
+        {info && <FieldInfo text={info} />}
+      </div>
       {children}
     </section>
   );
 }
 
-export const fieldGrid = "grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4";
+/** Columns wide enough for the longest label on one line ("Erreur absolue moyenne de prédiction"). */
+export const fieldGrid = "grid grid-cols-1 items-end gap-3 sm:grid-cols-[repeat(auto-fill,minmax(19rem,1fr))]";
 
 interface ReferencesInfoProps {
   t: (key: string) => string;
