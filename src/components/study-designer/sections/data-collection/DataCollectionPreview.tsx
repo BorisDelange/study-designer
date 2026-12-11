@@ -13,6 +13,25 @@ interface DataCollectionPreviewProps {
   t: (key: string) => string;
 }
 
+/** A variable column's tooltip: its name, then its four dimensions. */
+function ColumnDetails({ label, details }: { label: string; details: { label: string; value: string }[] }) {
+  return (
+    <div className="space-y-1 text-left" data-testid="data-collection-column-details">
+      <p className="font-semibold">{label}</p>
+      <table className="border-collapse">
+        <tbody>
+          {details.map((d) => (
+            <tr key={d.label}>
+              <td className="whitespace-nowrap py-px pr-3 align-top opacity-70">{d.label}</td>
+              <td className="py-px">{d.value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /** Wide enough for the header and its sort arrow, so identifiers are not cut. */
 function columnWidth(name: string): number {
   return Math.min(260, Math.max(110, name.length * 7 + 36));
@@ -32,7 +51,7 @@ export default function DataCollectionPreview({ columns, t }: DataCollectionPrev
       columns.map((c) => ({
         id: c.key,
         header: c.name,
-        headerHint: c.label !== c.name ? c.label : undefined,
+        headerHint: c.details ? <ColumnDetails label={c.label} details={c.details} /> : c.label !== c.name ? c.label : undefined,
         accessor: (r) => r.values[c.key],
         width: columnWidth(c.name),
         cellClassName: isIdentifierKind(c.kind) ? "font-mono text-muted-foreground" : undefined,

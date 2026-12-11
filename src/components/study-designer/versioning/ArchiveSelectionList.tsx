@@ -38,7 +38,8 @@ interface ArchiveSelectionListProps {
 /**
  * Linkr's export list (`WsExportTab`): one row per kind with its icon, its count and a
  * checkbox that takes or leaves every element, what the kind holds in a muted line,
- * then one checkbox per element.
+ * then one checkbox per element. "All" / "None" at the row's right do the same as the
+ * kind's checkbox, spelled out.
  */
 export default function ArchiveSelectionList({
   idPrefix,
@@ -92,6 +93,29 @@ export default function ArchiveSelectionList({
                   <span className="font-normal text-muted-foreground"> {empty ? `— ${emptyLabel ?? ""}` : `(${count})`}</span>
                 </span>
               </Label>
+              {!empty && (
+                <div className="ml-auto flex items-center gap-1 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setKind(kind, items.map(archiveItemKey))}
+                    disabled={all}
+                    aria-label={`${t("sd.versioning.selectAll")} — ${t(`sd.versioning.kind.${kind}`)}`}
+                    className="rounded px-1.5 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+                  >
+                    {t("sd.versioning.selectAll")}
+                  </button>
+                  <span aria-hidden className="text-muted-foreground/40">/</span>
+                  <button
+                    type="button"
+                    onClick={() => setKind(kind, [])}
+                    disabled={!some}
+                    aria-label={`${t("sd.versioning.selectNone")} — ${t(`sd.versioning.kind.${kind}`)}`}
+                    className="rounded px-1.5 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+                  >
+                    {t("sd.versioning.selectNone")}
+                  </button>
+                </div>
+              )}
             </div>
             <p className="pb-1 pl-6 text-xs leading-relaxed text-muted-foreground/80">{t(`sd.versioning.kindDesc.${kind}`)}</p>
             {!empty && (

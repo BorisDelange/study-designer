@@ -25,6 +25,13 @@ test("data collection: edit the columns, preview the table with example ids, exp
   await expect(columns).toHaveCount(8);
   await expect(columns.first()).toContainText("ID du patient");
   await expect(page.getByRole("columnheader", { name: "patient_id" })).toBeVisible();
+  // A variable's header tells its four dimensions on hover.
+  await page.getByRole("columnheader", { name: "age" }).getByText("age", { exact: true }).hover();
+  const details = page.getByTestId("data-collection-column-details");
+  await expect(details).toContainText("Age");
+  await expect(details).toContainText("Ancrage temporel");
+  await expect(details).toContainText("Fenêtre temporelle");
+  await page.mouse.move(0, 0);
 
   // Add a column: the name follows the label until it is typed; a taken name is refused.
   await page.getByRole("button", { name: "Ajouter une colonne" }).click();

@@ -56,8 +56,14 @@ test("versioning: export an archive with a section left out, restore it in anoth
   await expect(page.getByRole("checkbox", { name: /Modèles de données/ })).toBeDisabled();
   await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).toBeChecked();
 
-  // Leave the protocols out.
-  await protocols.click();
+  // "None" and "All" at a section's right untick and tick its elements; leave the protocols out.
+  await page.getByRole("button", { name: "Aucun — Auteurs" }).click();
+  await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Aucun — Auteurs" })).toBeDisabled();
+  await page.getByRole("button", { name: "Tout — Auteurs" }).click();
+  await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).toBeChecked();
+  await page.getByRole("button", { name: "Aucun — Protocoles" }).click();
+  await expect(protocols).not.toBeChecked();
   await expect(page.getByRole("checkbox", { name: "IMPACT" })).not.toBeChecked();
   const archive = await download(page, () => page.getByRole("button", { name: "Télécharger l'archive" }).click());
   expect(archive.name).toMatch(/^study-designer-archive-\d{4}-\d{2}-\d{2}\.zip$/);

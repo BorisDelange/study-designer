@@ -196,7 +196,7 @@ export default function AnalysisDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative w-full max-w-lg mx-4 max-h-[85vh] flex flex-col rounded-lg border border-border bg-card shadow-xl">
+      <div className="relative w-full max-w-3xl mx-4 max-h-[85vh] flex flex-col rounded-lg border border-border bg-card shadow-xl">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-border shrink-0">
           <h3 className="text-sm font-semibold text-foreground">

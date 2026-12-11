@@ -4,12 +4,15 @@
  * both from `dataCollectionTableColumns`, so the two always agree.
  */
 import { createDefaultDataCollection, generateId } from "./defaults";
+import { windowText } from "./report/anchor-timeline";
 import type {
   DataCollectionBuiltIn,
   DataCollectionColumn,
   DataCollectionColumnKind,
   DataCollectionSection,
   StudyProtocol,
+  TemporalAnchor,
+  VariableDefinition,
 } from "./types";
 
 export const DATA_COLLECTION_KINDS: readonly DataCollectionColumnKind[] = [
@@ -115,6 +118,30 @@ export interface DataCollectionTableColumn {
   /** What the column holds, in words. */
   label: string;
   kind: DataCollectionColumnKind | "variable";
+  /**
+   * A variable's four dimensions, as the preview's header tooltip lists them: what is
+   * measured (its concept set, or what it computes), its temporal anchor, its time window
+   * and its aggregation. Absent for the protocol's own columns.
+   */
+  details?: { label: string; value: string }[];
+}
+
+/** A variable's four dimensions, each "—" when not set. */
+export function variableDimensions(
+  v: VariableDefinition,
+  anchors: TemporalAnchor[],
+  t: (key: string) => string,
+): { label: string; value: string }[] {
+  const what = v.variableType === "computed"
+    ? { label: t("sd.variables.computedKind"), value: v.computedKind ? t(`sd.variables.computedKind.${v.computedKind}`) : "—" }
+    : { label: t("sd.variables.conceptSet"), value: v.conceptSetName || "—" };
+  const anchor = v.temporalAnchor ? anchors.find((a) => a.id === v.temporalAnchor)?.name || v.temporalAnchor : "";
+  return [
+    what,
+    { label: t("sd.variables.temporalAnchor"), value: anchor || "—" },
+    { label: t("sd.variables.timeWindow"), value: windowText(v, t) || "—" },
+    { label: t("sd.variables.aggregateFunction"), value: v.aggregateFunction ? t(`sd.agg.${v.aggregateFunction}`) : "—" },
+  ];
 }
 
 /**
@@ -137,6 +164,7 @@ export function dataCollectionTableColumns(protocol: StudyProtocol, t: (key: str
       name: (v.sqlId || toSqlId(v.name)).trim(),
       label: v.name,
       kind: "variable",
+      details: variableDimensions(v, protocol.anchors ?? [], t),
     }))
     .filter((c) => c.name);
   return [...own, ...vars];

@@ -27,7 +27,7 @@ export interface DataTableColumn<T> {
   /** Plain-text name, shown in the header and the column menu. Empty for a control column (row actions): never hidden, never sorted. */
   header: string
   /** What the column holds, in a tooltip on its header (a header that is an identifier). */
-  headerHint?: string
+  headerHint?: ReactNode
   /** Value used for sorting, filtering, and the default cell. */
   accessor?: (row: T) => CellValue
   /** Custom cell; defaults to the accessor's value, truncated with a tooltip. */

@@ -8,6 +8,7 @@ import {
   dataCollectionTableColumns,
   normalizeDataCollection,
   toSqlId,
+  variableDimensions,
   validateColumnName,
   type DataCollectionTableColumn,
 } from "./data-collection";
@@ -139,12 +140,32 @@ describe("dataCollectionTableColumns", () => {
       },
       variables: [variable("v2", "Lactate", 2), variable("v1", "Fréquence cardiaque", 1, "hr_max"), variable("v3", "  ", 3)],
     };
+    const unset = variableDimensions(variable("x", "x", 0), [], t);
     expect(dataCollectionTableColumns(protocol, t)).toEqual([
       { key: "col:patient_id", name: "patient_id", label: "[sd.dataCollection.col.patientId]", kind: "patient_id" },
       { key: "col:care_site", name: "care_site", label: "Unité", kind: "other" },
-      { key: "var:v1", name: "hr_max", label: "Fréquence cardiaque", kind: "variable" },
-      { key: "var:v2", name: "lactate", label: "Lactate", kind: "variable" },
+      { key: "var:v1", name: "hr_max", label: "Fréquence cardiaque", kind: "variable", details: unset },
+      { key: "var:v2", name: "lactate", label: "Lactate", kind: "variable", details: unset },
     ]);
+  });
+});
+
+describe("variableDimensions", () => {
+  const anchors = [{ id: "adm", name: "Admission", description: "", type: "admission", order: 0 }] as StudyProtocol["anchors"];
+
+  it("gives what is measured, the anchor, the window and the aggregation", () => {
+    const v = { ...variable("v", "Lactate", 0), conceptSetName: "Lactate", temporalAnchor: "adm", timeWindowStart: 0, timeWindowEnd: 24, timeWindowUnit: "hours", aggregateFunction: "max" } as VariableDefinition;
+    expect(variableDimensions(v, anchors, t)).toEqual([
+      { label: "[sd.variables.conceptSet]", value: "Lactate" },
+      { label: "[sd.variables.temporalAnchor]", value: "Admission" },
+      { label: "[sd.variables.timeWindow]", value: "0 → +24 [sd.timeUnit.hours]" },
+      { label: "[sd.variables.aggregateFunction]", value: "[sd.agg.max]" },
+    ]);
+  });
+
+  it("names what a computed variable computes, and puts a dash where nothing is set", () => {
+    const v = { ...variable("v", "Age", 0), variableType: "computed", computedKind: "age" } as VariableDefinition;
+    expect(variableDimensions(v, anchors, t).map((d) => d.value)).toEqual(["[sd.variables.computedKind.age]", "—", "—", "—"]);
   });
 });
 
