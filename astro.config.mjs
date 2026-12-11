@@ -17,7 +17,7 @@ function readCommit() {
 }
 
 export default defineConfig({
-  site: "https://study-designer-832415.frama.io",
+  site: "https://study-designer.interhop.org",
   integrations: [react(), sitemap()],
   devToolbar: { enabled: false },
   vite: {

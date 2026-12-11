@@ -1,6 +1,6 @@
 # Study Designer
 
-[![Try it online](https://img.shields.io/badge/Try%20it%20online-Study%20Designer-2ea44f?style=for-the-badge)](https://study-designer-832415.frama.io/)
+[![Try it online](https://img.shields.io/badge/Try%20it%20online-Study%20Designer-2ea44f?style=for-the-badge)](https://study-designer.interhop.org/)
 
 A free, open-source web tool to design clinical research protocols on health data warehouses.
 
