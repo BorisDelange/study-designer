@@ -32,6 +32,7 @@ import ConfirmDialog from "../ui/ConfirmDialog";
 import TemplateCard from "./TemplateCard";
 import TemplateEditDialog from "./TemplateEditDialog";
 import { IMPORT_ACCEPT, pickFiles, readFiles } from "./pick-files";
+import PlaceholderGuide from "./PlaceholderGuide";
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -178,6 +179,8 @@ export default function TemplateLibraryPage({ t, locale }: TemplateLibraryPagePr
           ))}
         </CardGrid>
       )}
+
+      {templates !== null && <PlaceholderGuide t={t} className="mt-10" />}
 
       <TemplateEditDialog
         template={list.find((tpl) => tpl.id === editId) ?? null}

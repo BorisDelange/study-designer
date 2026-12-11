@@ -38,7 +38,8 @@ source link, the editor filling the window with the sidebar down to the footer, 
 kept across a reload, the English site, saved schemas (save, export for Linkr, import back,
 install from a mocked catalog). `e2e/templates.spec.ts`: Word templates created,
 imported several at once, edited, exported as one file and restored (conflicts included), and the
-export page filling a stored or one-off template. `e2e/vocabularies.spec.ts`: the Vocabularies page's
+export page filling a stored template (the dialog sends to the templates page when there is none) and
+the placeholder list copied from the templates page. `e2e/vocabularies.spec.ts`: the Vocabularies page's
 sections and tabs in the URL, a data dictionary from a ZIP (preview, add, browse, picked in a
 protocol, delete) and an ATHENA download (import in the worker, search, remove), all from files
 built in the test, with no network.

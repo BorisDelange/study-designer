@@ -90,19 +90,36 @@ test("templates: create, import several, edit, export all and restore on another
   await expect(page.getByRole("button", { name: /\(copie\)$/ })).toHaveCount(1);
 });
 
-test("export page: export from a stored template, or from a one-off file kept in the library", async ({ page }) => {
-  await openTemplates(page);
+test("export page: export from a stored template; templates are added on the templates page", async ({ page }) => {
+  // No template yet: the dialog sends to the templates page.
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.getByRole("button", { name: "Sauvegarde et export" }).first().click();
+  await expect(page.getByRole("heading", { name: "Rapport du protocole" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Autres exports" })).toBeVisible();
+  await page.getByRole("button", { name: /^Word depuis un modèle/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Export depuis un modèle" });
+  await expect(dialog.getByRole("button", { name: "Exporter" })).toBeDisabled();
+  await dialog.getByRole("link", { name: "Ouvrir Mes modèles" }).click();
+  await waitForIsland(page, "TemplateLibraryApp");
+
+  // The templates page lists the placeholders, one click copies one.
+  const guide = page.getByTestId("placeholder-guide");
+  await expect(guide.getByRole("button", { name: /^Copier \[\[/ })).toHaveCount(24);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await guide.getByRole("button", { name: "Copier [[acronym]]" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("[[acronym]]");
+
   await page.getByRole("button", { name: "Nouveau modèle" }).click();
   await expect(card(page, "Modèle de départ")).toBeVisible();
-  const starter = await download(page, () => cardMenu(page, "Modèle de départ", "Télécharger"));
 
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
   await page.getByRole("button", { name: "Sauvegarde et export" }).first().click();
-  await page.getByRole("button", { name: /^Modèle Word/ }).click();
-
-  const dialog = page.getByRole("dialog", { name: "Export depuis un modèle" });
+  await page.getByRole("button", { name: /^Word depuis un modèle/ }).click();
   await expect(dialog.getByRole("radio", { name: "Modèle de départ" })).toHaveAttribute("aria-checked", "true");
+  // Only the stored templates: no file to pick here.
+  await expect(dialog.getByRole("radio")).toHaveCount(1);
   const filled = await download(page, () => dialog.getByRole("button", { name: "Exporter" }).click());
   expect(filled.name).toBe("impact.docx");
   const body = await (await JSZip.loadAsync(filled.bytes)).file("word/document.xml")!.async("string");
@@ -110,17 +127,7 @@ test("export page: export from a stored template, or from a one-off file kept in
   expect(body).not.toContain("[[acronym]]");
   await expect(dialog).toHaveCount(0);
 
-  // A one-off file, saved to the library on the way.
-  await page.getByRole("button", { name: /^Modèle Word/ }).click();
+  await page.getByRole("button", { name: /^Word depuis un modèle/ }).click();
   await expect(dialog.getByText("Dernier utilisé")).toBeVisible();
-  await dialog.getByRole("radio", { name: "Autre fichier" }).click();
-  await chooseFiles(page, () => dialog.getByRole("button", { name: /Cliquez ou glissez/ }).click(), [
-    { name: "Ponctuel.docx", mimeType: DOCX, buffer: starter.bytes },
-  ]);
-  await expect(dialog.getByText("Balises utilisées (24)")).toBeVisible();
-  await dialog.getByLabel("Enregistrer dans mes modèles").check();
-  await download(page, () => dialog.getByRole("button", { name: "Exporter" }).click());
-
-  await openTemplates(page);
-  await expect(card(page, "Ponctuel")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Gérer mes modèles" })).toBeVisible();
 });

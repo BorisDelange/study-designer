@@ -278,15 +278,23 @@ export default function ExportSection() {
         </div>
       </section>
 
-      <section className="space-y-3" aria-labelledby="sd-export-title">
-        <SubsectionHeader id="sd-export-title" title={t("sd.export.documentsTitle")} description={t("sd.export.documentsDesc")} />
+      {/* Reports: the protocol laid out for people. Other exports: its content
+          for other software. Neither can be imported back. */}
+      <section className="space-y-3" aria-labelledby="sd-reports-title">
+        <SubsectionHeader id="sd-reports-title" title={t("sd.export.reportsTitle")} description={t("sd.export.reportsDesc")} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <ExportCard icon={Printer} hue="red" label={t("sd.export.pdf")} description={t("sd.export.pdfDesc")} onClick={exportPdf} />
           <ExportCard icon={Globe} hue="sky" label={t("sd.export.html")} description={t("sd.export.htmlDesc")} onClick={exportHtml} />
           <ExportCard icon={FileDown} hue="blue" label="Word (.docx)" description={t("sd.export.wordDesc")} onClick={exportWord} />
-          <ExportCard icon={FileSpreadsheet} hue="emerald" label="Excel (.xlsx)" description={t("sd.export.excelDesc")} onClick={() => setExcelModalOpen(true)} />
           <ExportCard icon={FileUp} hue="violet" label={t("sd.export.template")} description={t("sd.export.templateDesc")} onClick={() => setTemplateOpen(true)} />
           <ExportCard icon={FileText} hue="slate" label="Markdown" description={t("sd.export.markdownDesc")} onClick={exportMarkdown} />
+        </div>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="sd-other-exports-title">
+        <SubsectionHeader id="sd-other-exports-title" title={t("sd.export.otherTitle")} description={t("sd.export.otherDesc")} />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <ExportCard icon={FileSpreadsheet} hue="emerald" label="Excel (.xlsx)" description={t("sd.export.excelDesc")} onClick={() => setExcelModalOpen(true)} />
           <ExportCard
             icon={FolderArchive}
             hue="cyan"

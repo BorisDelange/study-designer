@@ -401,11 +401,16 @@ text through `markdown-html.ts`, which escapes raw HTML; criteria as sentences t
 off-screen A4 frame, waits for `data-ready`, and opens the print dialog, where the user picks
 "Save as PDF" (Linkr's approach).
 
-Other exports, `lib/study-designer/export-*.ts`: Markdown, Word (`docx`), Word from a user template with
-placeholders (`export-template.ts`, loaded on demand; the placeholder list is in
-`template-placeholders.ts` so the export page does not load docxtemplater; the dialog picks a
-stored template, the last used one first, or a one-off file it can keep), Excel (summary, authors,
-variables, timeline, custom sections, data collection sheet), and a Linkr project ZIP.
+The export page has two groups. **Protocol report**, the protocol laid out for people: PDF, HTML,
+Word (`docx`), Word from a template and Markdown. **Other exports**, its content for other
+software: Excel (summary, authors, variables, timeline, custom sections, data collection sheet) and
+a Linkr project ZIP. The code is in `lib/study-designer/export-*.ts`.
+
+Word from a template (`export-template.ts`, loaded on demand) fills one of the user's stored
+templates; the dialog only chooses among them, the last used one first, and links to the templates
+page, where templates are added and checked. The placeholder list is in `template-placeholders.ts`,
+so screens do not load docxtemplater; the templates page lists it (`PlaceholderGuide`, a click
+copies a placeholder).
 
 The **Linkr project** (`export-linkr.ts`) follows Linkr 2.4.7's layout (`LINKR_TARGET_VERSION`,
 named on the export card as "Format Linkr 2.4.7"): `entity.json` (`entityId` from the acronym,
