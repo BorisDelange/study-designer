@@ -17,6 +17,8 @@ import { clearState, downloadFile, exportProjectsJson, loadState, saveState } fr
 import { STUDY_DESIGNER_EVENTS } from "@/lib/study-designer/app-events";
 import { allBackupFileName } from "@/lib/study-designer/backup";
 import { copyAcronym } from "@/lib/study-designer/project-names";
+import { applyRoute, localeBase, parseRoute, pathForState, takeRedirectedPath } from "@/lib/study-designer/routes";
+import { navigate } from "@/hooks/use-location";
 import {
   createInitialState,
   generateId,
@@ -35,6 +37,9 @@ function studyDesignerReducer(
 
     case "SET_VIEW":
       return { ...state, view: action.view };
+
+    case "APPLY_ROUTE":
+      return applyRoute(state, action.route);
 
     case "TOGGLE_SIDEBAR":
       return { ...state, sidebarCollapsed: !state.sidebarCollapsed };
@@ -81,6 +86,8 @@ function studyDesignerReducer(
       const dup: StudyProtocol = {
         ...copy,
         id: generateId(),
+        lineageId: generateId(),
+        parentLineageId: copy.lineageId,
         name: `${displayLabel} (${action.copyLabel})`,
         generalInfo: { ...copy.generalInfo, acronym: copyAcronym(state.projects, copy.generalInfo?.acronym ?? "", action.copyLabel) },
         createdAt: new Date().toISOString(),
@@ -105,6 +112,12 @@ function studyDesignerReducer(
               }
             : p,
         ),
+      };
+
+    case "REPLACE_PROJECT":
+      return {
+        ...state,
+        projects: state.projects.map((p) => (p.id === action.project.id ? action.project : p)),
       };
 
     case "IMPORT_PROJECTS":
@@ -158,6 +171,8 @@ interface StudyDesignerContextValue {
   dispatch: React.Dispatch<StudyDesignerAction>;
   activeProject: StudyProtocol | null;
   t: (key: string) => string;
+  /** False until the saved protocols are loaded (the first client render). */
+  hydrated: boolean;
 }
 
 const StudyDesignerContext =
@@ -166,10 +181,13 @@ const StudyDesignerContext =
 export function StudyDesignerProvider({
   children,
   labels,
+  locale,
 }: {
   children: ReactNode;
   labels: Record<string, string>;
+  locale: string;
 }) {
+  const base = localeBase(locale);
   // Start with empty state (matches SSR), then hydrate from localStorage
   const [state, dispatch] = useReducer(studyDesignerReducer, {
     projects: [],
@@ -183,11 +201,34 @@ export function StudyDesignerProvider({
   const [hydrated, setHydrated] = useState(false);
 
   // Load persisted state from localStorage after mount (client-only)
+  // and open what the URL names (see routes.ts).
   useEffect(() => {
+    // Arriving through the 404 page: put the protocol URL back in the address bar.
+    const redirected = takeRedirectedPath(window.location.search);
+    if (redirected) window.history.replaceState(null, "", redirected);
     const persisted = loadState();
-    dispatch({ type: "LOAD_STATE", state: persisted });
+    dispatch({ type: "LOAD_STATE", state: applyRoute(persisted, parseRoute(window.location.pathname, base)) });
     setHydrated(true);
-  }, []);
+  }, [base]);
+
+  // The URL follows the state: a page change adds a Back step; the first sync only
+  // corrects the address (a protocol not found, a section left out).
+  const firstSync = useRef(true);
+  useEffect(() => {
+    if (!hydrated) return;
+    const path = pathForState(state, base);
+    if (path !== window.location.pathname) {
+      navigate(firstSync.current ? path + window.location.search : path, { replace: firstSync.current });
+    }
+    firstSync.current = false;
+  }, [hydrated, base, state.view, state.activeProjectId, state.activeSectionId, state.projects]);
+
+  // Back and Forward.
+  useEffect(() => {
+    const onPop = () => dispatch({ type: "APPLY_ROUTE", route: parseRoute(window.location.pathname, base) });
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [base]);
 
   // Auto-save to localStorage (skip until hydrated to avoid overwriting with initial state)
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -232,7 +273,7 @@ export function StudyDesignerProvider({
 
   return (
     <StudyDesignerContext.Provider
-      value={{ state, dispatch, activeProject, t }}
+      value={{ state, dispatch, activeProject, t, hydrated }}
     >
       {children}
     </StudyDesignerContext.Provider>

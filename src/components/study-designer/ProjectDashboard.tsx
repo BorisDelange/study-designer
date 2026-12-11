@@ -33,6 +33,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { backupFileName } from "@/lib/study-designer/backup";
+import { asCopy, asReplacement, partitionImport } from "@/lib/study-designer/import-merge";
+import { ImportConflictDialog } from "@/components/ui/import-conflict-dialog";
 import { projectDisplayName as displayName } from "@/lib/study-designer/project-names";
 import { cardMenuTriggerClass } from "@/lib/utils";
 
@@ -51,6 +53,9 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [editTarget, setEditTarget] = useState<string | null>(null);
   const [importError, setImportError] = useState(false);
+  // Imported protocols already here, asked about one at a time.
+  const [conflicts, setConflicts] = useState<{ incoming: StudyProtocol; existing: StudyProtocol }[]>([]);
+  const conflict = conflicts[0];
 
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const filtered = state.projects.filter((p) => {
@@ -73,6 +78,14 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
     dispatch({ type: "CREATE_PROJECT", project });
   }
 
+  function conflictDescription(c: (typeof conflicts)[number] | undefined): string {
+    if (!c) return "";
+    const fileName = displayName(c.incoming, t("sd.project.untitled"));
+    const localName = displayName(c.existing, t("sd.project.untitled"));
+    const text = t("sd.import.conflictDesc").replace("{name}", fileName);
+    return localName === fileName ? text : `${text} ${t("sd.import.conflictRenamed").replace("{name}", localName)}`;
+  }
+
   function handleBackup(project: StudyProtocol) {
     downloadFile(exportSingleProjectJson(project), backupFileName(displayName(project, "protocol")), "application/json");
   }
@@ -85,8 +98,9 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
       const file = (e.target as HTMLInputElement).files?.[0];
       if (!file) return;
       try {
-        const projects = importProjectsJson(await file.text());
-        dispatch({ type: "IMPORT_PROJECTS", projects, replace: false });
+        const { fresh, conflicts } = partitionImport(state.projects, importProjectsJson(await file.text()));
+        if (fresh.length) dispatch({ type: "IMPORT_PROJECTS", projects: fresh, replace: false });
+        setConflicts(conflicts);
       } catch {
         setImportError(true);
       }
@@ -256,6 +270,22 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
         confirmLabel={t("sd.dashboard.delete")}
         cancelLabel={t("sd.dialog.cancel")}
         variant="destructive"
+      />
+
+      <ImportConflictDialog
+        open={conflict !== undefined}
+        onOpenChange={(open) => { if (!open) setConflicts((c) => c.slice(1)); }}
+        title={t("sd.import.conflictTitle")}
+        description={conflictDescription(conflict)}
+        cancelLabel={t("sd.dialog.cancel")}
+        duplicateLabel={t("sd.import.keepBoth")}
+        overwriteLabel={t("sd.import.overwrite")}
+        onDuplicate={() => {
+          if (conflict) dispatch({ type: "IMPORT_PROJECTS", projects: [asCopy(conflict.incoming, state.projects, t("sd.project.copyLabel"))], replace: false });
+        }}
+        onOverwrite={() => {
+          if (conflict) dispatch({ type: "REPLACE_PROJECT", project: asReplacement(conflict.incoming, conflict.existing) });
+        }}
       />
 
       <AlertDialog open={importError} onOpenChange={setImportError}>

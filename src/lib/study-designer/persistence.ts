@@ -11,7 +11,13 @@ function migrateProject(p: any): void {
     p.regulatory = p.ethics;
     delete p.ethics;
   }
-  // Added field, no version bump: protocols saved before it get an empty description.
+  // Added fields, no version bump. A protocol saved before lineages takes its id as
+  // its lineage: the id travelled with its backups, so two copies of the same old
+  // backup, imported on two computers, still recognize each other.
+  if (typeof p.lineageId !== "string" && typeof p.id === "string") {
+    p.lineageId = p.id;
+  }
+  // Protocols saved before the description field get an empty one.
   if (p.generalInfo && typeof p.generalInfo.description !== "string") {
     p.generalInfo.description = "";
   }

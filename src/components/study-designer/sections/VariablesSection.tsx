@@ -1,3 +1,4 @@
+import { useUrlTab } from "@/hooks/use-url-tab";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
@@ -321,6 +322,8 @@ function SortableAnchorRow({
   );
 }
 
+const VARIABLE_TABS = ["overview", "anchors", "variables"] as const;
+
 export default function VariablesSection({ locale = "fr" }: { locale?: string }) {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -331,6 +334,7 @@ export default function VariablesSection({ locale = "fr" }: { locale?: string })
   const [deleteAnchorId, setDeleteAnchorId] = useState<string | null>(null);
   const [deleteVarId, setDeleteVarId] = useState<string | null>(null);
 
+  const [tab, setTab] = useUrlTab({ key: `variables:${activeProject?.id}`, tabs: VARIABLE_TABS, defaultTab: "overview" });
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor),
@@ -426,7 +430,7 @@ export default function VariablesSection({ locale = "fr" }: { locale?: string })
         <p className="text-sm text-muted-foreground mt-1">{t("sd.variables.desc")}</p>
       </div>
 
-      <Tabs defaultValue="overview">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as (typeof VARIABLE_TABS)[number])}>
         <TabsList>
           <TabsTrigger value="overview">{t("sd.variables.overviewTab")}</TabsTrigger>
           <TabsTrigger value="anchors">{t("sd.variables.anchorsTab")}</TabsTrigger>

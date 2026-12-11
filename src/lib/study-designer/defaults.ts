@@ -214,6 +214,7 @@ export function createDefaultProtocol(name?: string): StudyProtocol {
   const now = new Date().toISOString();
   return {
     id: generateId(),
+    lineageId: generateId(),
     name: name || "",
     createdAt: now,
     updatedAt: now,

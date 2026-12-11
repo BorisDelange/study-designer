@@ -528,7 +528,16 @@ export type CitationStyle = "vancouver" | "apa" | "harvard";
 // ── Main Protocol ──
 
 export interface StudyProtocol {
+  /** Local key: names the protocol in this browser and in its URLs. */
   id: string;
+  /**
+   * The protocol's identity across browsers, as Linkr's `lineageId`: minted once at
+   * creation, kept through renames, backups and imports, so importing a backup on
+   * another computer recognizes the same protocol. A duplicate gets a new one.
+   */
+  lineageId: string;
+  /** For a duplicate: the lineage of the protocol it was copied from. */
+  parentLineageId?: string;
   name: string;
   createdAt: string;
   updatedAt: string;
@@ -574,9 +583,11 @@ export type StudyDesignerAction =
   | { type: "CREATE_PROJECT"; project: StudyProtocol }
   | { type: "DELETE_PROJECT"; projectId: string }
   | { type: "RENAME_PROJECT"; projectId: string; name: string }
+  | { type: "APPLY_ROUTE"; route: import("./routes").Route }
   | { type: "DUPLICATE_PROJECT"; projectId: string; copyLabel: string; open?: boolean }
   | { type: "UPDATE_SECTION"; projectId: string; section: keyof StudyProtocol; data: unknown }
   | { type: "IMPORT_PROJECTS"; projects: StudyProtocol[]; replace: boolean }
+  | { type: "REPLACE_PROJECT"; project: StudyProtocol }
   | { type: "SET_VIEW"; view: "dashboard" | "editor" }
   | { type: "TOGGLE_EDIT_MODE" }
   | { type: "RESET_ALL" }

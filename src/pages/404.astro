@@ -1,0 +1,30 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+---
+
+<!--
+  The site is static, so a protocol URL (/protocols/…, /en/protocols/…) has no file
+  behind it and the host serves this page. It sends the visitor to the app page of the
+  right language with the path in ?p=, and the app restores it (routes.ts). Any other
+  unknown path gets the not-found message below.
+-->
+<script is:inline>
+  (function () {
+    var m = window.location.pathname.match(/^(\/en)?\/protocols\//);
+    if (m) {
+      var path = window.location.pathname + window.location.search;
+      window.location.replace((m[1] || "") + "/?p=" + encodeURIComponent(path));
+    }
+  })();
+</script>
+
+<BaseLayout title="Page introuvable · Study Designer" locale="fr">
+  <main class="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center px-4 py-24 text-center">
+    <p class="text-sm font-medium text-violet-600 dark:text-violet-400">404</p>
+    <h1 class="mt-2 text-2xl font-bold text-foreground">Page introuvable</h1>
+    <p class="mt-2 text-sm text-muted-foreground" lang="en">Page not found</p>
+    <a href="/" class="mt-8 rounded-md border px-4 py-2 text-sm font-medium text-foreground no-underline hover:bg-accent">
+      Retour aux protocoles
+    </a>
+  </main>
+</BaseLayout>

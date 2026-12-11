@@ -723,6 +723,11 @@ export const ui = {
     "sd.objectives.tabSecondary": "Secondaires",
     "sd.sidebar.collapse": "Réduire la barre latérale",
     "sd.sidebar.expand": "Déplier la barre latérale",
+    "sd.import.conflictTitle": "Ce protocole est déjà présent",
+    "sd.import.conflictDesc": "Le fichier contient « {name} », qui est déjà dans vos protocoles. Le remplacer par la version du fichier, ou garder les deux ?",
+    "sd.import.conflictRenamed": "Il s'appelle ici « {name} ».",
+    "sd.import.keepBoth": "Garder les deux",
+    "sd.import.overwrite": "Remplacer",
 },
   en: {
     "sd.nav.generalInfo": "General Information",
@@ -1440,6 +1445,11 @@ export const ui = {
     "sd.objectives.tabSecondary": "Secondary",
     "sd.sidebar.collapse": "Collapse sidebar",
     "sd.sidebar.expand": "Expand sidebar",
+    "sd.import.conflictTitle": "This protocol is already here",
+    "sd.import.conflictDesc": "The file holds “{name}”, which is already among your protocols. Replace it with the version in the file, or keep both?",
+    "sd.import.conflictRenamed": "Here it is named “{name}”.",
+    "sd.import.keepBoth": "Keep both",
+    "sd.import.overwrite": "Replace",
 },
 } as const;
 

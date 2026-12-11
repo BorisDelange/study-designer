@@ -27,7 +27,7 @@ src/
 │   └── study-designer/       # The app
 │       ├── StudyDesignerApp.tsx  # Entry: provider + AppContent
 │       ├── AppContent.tsx        # Dashboard or editor (sidebar + header + section)
-│       ├── ProjectDashboard.tsx  # Project cards, create / import / export / reset
+│       ├── ProjectDashboard.tsx  # Project cards, create / import (conflicts) / back up
 │       ├── SectionRouter.tsx     # activeSectionId → section component
 │       ├── context/              # StudyDesignerContext: reducer, persistence, t()
 │       ├── sections/             # One component per section
@@ -51,16 +51,21 @@ The navbar is an Astro component with inline FR/EN ternaries. The footer (`Foote
 `StatusBar`, a React island fed with `sd.footer.*` labels; the app itself uses the `sd.*` label
 table through its context. UI components follow Linkr's: see [ui-patterns.md](ui-patterns.md).
 
-The footer sits outside the app's React island, so its settings menu (back up every protocol,
-reset) sends window events (`lib/study-designer/app-events.ts`) that `StudyDesignerContext`
-answers. The menu shows only on app pages (`Footer appActions`), where something listens.
+The header's settings menu (`SettingsMenu.tsx`: back up every protocol, reset) sits outside the
+app's React island, so it sends window events (`lib/study-designer/app-events.ts`) that
+`StudyDesignerContext` answers. It shows only on app pages (`Navbar appActions`), where something
+listens.
+
+The protocol sidebar can be dragged from 52 px (an icon rail, labels in tooltips) to 440 px;
+released under 180 px it snaps to the rail (`hooks/use-resizable-sidebar.ts`, adapted from
+Linkr's; width in `localStorage` `linkr-sd-sidebar-width`).
 
 ## Version and footer
 
 `package.json` `version` and the short commit hash are injected at build time by
 `astro.config.mjs` (`__APP_VERSION__`, `__APP_COMMIT__`; CI's `CI_COMMIT_SHORT_SHA`, else
-`git rev-parse`) and read through `src/lib/version.ts`. The footer shows both (the hash links to
-the commit on Framagit), the deployment mode (`lib/deployment.ts`: client-only unless the build
+`git rev-parse`) and read through `src/lib/version.ts`. The footer shows the version as a link to
+its commit on Framagit (the hash in its tooltip), the deployment mode (`lib/deployment.ts`: client-only unless the build
 sets `PUBLIC_API_URL`, as Linkr decides with `VITE_API_URL`) and the source code dialog.
 `vitest.config.ts` defines the same constants.
 
@@ -73,8 +78,25 @@ controlled components: they read the active project and dispatch `UPDATE_SECTION
 section key and its new value. Labels come from the same context: `t(key)` returns the key itself
 when a label is missing.
 
-There is no URL routing inside the app: the section is state, and a reload always opens the
-dashboard (`loadState` forces `view: "dashboard"`).
+## URLs
+
+Every page and tab has its URL, on Linkr's model (`lib/study-designer/routes.ts`):
+`/protocols/<short id>/<section>?tab=<tab>`, under `/en` for English. The short id is the first
+8 characters of the protocol's UUID, longer only when two protocols share them, resolved back by
+prefix (`lib/short-id.ts`, copied from Linkr). There is no router: the reducer stays the source of
+truth and the URL follows it.
+
+- On load, `StudyDesignerContext` reads the path (`applyRoute`) into the state it loads. A protocol
+  this browser does not hold, or an ambiguous prefix, opens the dashboard.
+- A change of page pushes a history entry (`pathForState`, `hooks/use-location.ts`); Back and
+  Forward dispatch `APPLY_ROUTE`.
+- Tabs keep their choice in `?tab=` through `useUrlTab` (adapted from Linkr's hook; its rules in
+  `hooks/url-tab.ts`, copied verbatim). The default tab writes no parameter.
+- The site is static, so a protocol URL has no file behind it. `src/pages/404.astro`, which the
+  host serves for a missing path, sends `/protocols/…` to the app page of its language with the
+  path in `?p=`; the app puts it back in the address bar (`takeRedirectedPath`). The visitor sees
+  the protocol URL throughout, and the page answers 200.
+- The language switcher reads the current address when clicked, so it keeps the page.
 
 ## Persistence
 
@@ -84,10 +106,20 @@ dashboard (`loadState` forces `view: "dashboard"`).
 v1 → v2 renames `ethics` to `regulatory`. A schema change to `StudyProtocol` that an older file
 would misread needs a new migration step and a version bump of `CURRENT_VERSION`.
 
+Each protocol has an `id` (its local key, in URLs) and a `lineageId`, Linkr's identity across
+browsers: minted once, kept through renames, backups and imports; a duplicate gets a new one and
+records its source in `parentLineageId`. A protocol saved before lineages takes its `id` as its
+lineage (the id travelled with its backups). Importing a backup (`import-merge.ts`): a protocol
+whose lineage, or id, is already here is a conflict, asked about one at a time in Linkr's
+`ImportConflictDialog`: **Replace** (the file's version, under the local id) or **Keep both** (a
+copy with a new id and lineage, and an acronym that is not taken). The others are added as they
+are.
+
 JSON import accepts `{ version, projects }` or a bare array of projects. A first visit, or
 unreadable data, starts from `createInitialState()`: one example study (`example-study.ts`).
 
-Other keys: `theme`, `linkr-sd-advanced-mode` (sidebar Simple / Advanced).
+Other keys: `theme`, `linkr-sd-advanced-mode` (sidebar Simple / Advanced),
+`linkr-sd-sidebar-width`.
 
 ## Sections
 
@@ -135,7 +167,7 @@ The page is split in two, and the UI keeps the words apart:
 - **Backup** (*sauvegarde*): the whole protocol as a JSON file (`persistence.ts`,
   `exportSingleProjectJson`; names in `backup.ts`). It is the only file Study Designer imports
   back, so it is also how a protocol moves to another browser or to a colleague. The dashboard
-  card menu and the footer (every protocol) offer it too.
+  card menu and the header's settings menu (every protocol) offer it too.
 - **Exports**: documents for people and other software, never read back.
 
 The protocol report (`lib/study-designer/report/`) is one self-contained HTML file: inline CSS

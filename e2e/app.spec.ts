@@ -58,9 +58,11 @@ test("a new protocol is kept after a reload", async ({ page }) => {
   await page.getByRole("button", { name: "Nouveau protocole" }).first().click();
   await expect(page.locator("aside").first()).toBeVisible();
 
+  // The URL names the protocol: a reload reopens it.
   await page.reload();
   await waitForIsland(page, "StudyDesignerApp");
-  await expect(page.getByRole("heading", { name: "Mes protocoles" })).toBeVisible();
+  await expect(page.getByTestId("project-menu")).toContainText("Sans titre");
+  await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
   await expect(page.getByRole("button", { name: "Sans titre", exact: true })).toBeVisible();
 });
 
@@ -93,12 +95,40 @@ test("export page: a backup that imports back, and a self-contained HTML report"
   expect(await reportPage.locator(".sheet").count()).toBeGreaterThan(3);
   await expect(reportPage.locator(".sheet").first().getByRole("heading", { name: "IMPACT" })).toBeVisible();
 
-  // The backup is what "Import" on the dashboard reads back.
+  // The backup is what "Import" on the dashboard reads back. Here the protocol is
+  // already present, so the import asks: keep both.
   await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Importer" }).click();
   await (await chooser).setFiles(await backup.path());
-  await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toHaveCount(2);
+  await page.getByRole("alertdialog", { name: "Ce protocole est déjà présent" }).getByRole("button", { name: "Garder les deux" }).click();
+  await expect(page.getByTestId("protocol-card")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "IMPACT (copie)", exact: true })).toBeVisible();
+});
+
+test("importing a backup of a renamed protocol recognizes it and can replace it", async ({ page }) => {
+  await openApp(page);
+  const card = page.getByRole("button", { name: "IMPACT", exact: true });
+  const [backup] = await Promise.all([
+    page.waitForEvent("download"),
+    card.getByRole("button", { name: "Actions" }).click().then(() => page.getByRole("menuitem", { name: "Télécharger une sauvegarde" }).click()),
+  ]);
+
+  // Renamed since the backup: still the same protocol.
+  await card.getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("menuitem", { name: "Modifier" }).click();
+  await page.getByRole("dialog").getByLabel("Sigle / acronyme").fill("RENAMED");
+  await page.getByRole("dialog").getByRole("button", { name: "Enregistrer" }).click();
+
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Importer" }).click();
+  await (await chooser).setFiles(await backup.path());
+  const dialog = page.getByRole("alertdialog", { name: "Ce protocole est déjà présent" });
+  await expect(dialog).toContainText("« RENAMED »");
+  await dialog.getByRole("button", { name: "Remplacer" }).click();
+
+  await expect(page.getByTestId("protocol-card")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toBeVisible();
 });
 
 test("PDF export prints the report once it is paginated", async ({ page }) => {
@@ -226,4 +256,38 @@ test("long texts: the context editor fills the page, objectives split in two tab
   await expect(page.getByText("Objectifs secondaires")).toHaveCount(0);
   await page.getByRole("tab", { name: /Secondaires/ }).click();
   await expect(page.getByText("Objectifs secondaires")).toBeVisible();
+});
+
+test("every page and tab has its URL: reload, Back, a shared link through the 404 page", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await expect(page).toHaveURL(/\/protocols\/[0-9a-f]{8}\/general-info$/);
+  const short = new URL(page.url()).pathname.split("/")[2];
+
+  await page.locator("aside").getByRole("button", { name: "Objectifs" }).click();
+  await page.getByRole("tab", { name: /Secondaires/ }).click();
+  await expect(page).toHaveURL(`/protocols/${short}/objectives?tab=secondary`);
+
+  await page.reload();
+  await expect(page.getByRole("tab", { name: /Secondaires/ })).toHaveAttribute("aria-selected", "true");
+
+  await page.goBack();
+  await expect(page).toHaveURL(`/protocols/${short}/general-info`);
+  await expect(page.getByRole("tab", { name: /Détails/ })).toBeVisible();
+
+  // A protocol URL has no file on the static site: the 404 page hands it to the app.
+  await page.goto(`/protocols/${short}/context`);
+  await expect(page).toHaveURL(`/protocols/${short}/context`);
+  await expect(page.getByRole("heading", { name: "Contexte et justification", level: 2 })).toBeVisible();
+
+  // The same page in English keeps its place.
+  await page.getByRole("link", { name: "Switch to EN" }).click();
+  await expect(page).toHaveURL(`/en/protocols/${short}/context`);
+  await expect(page.getByRole("heading", { name: "Context & Rationale", level: 2 })).toBeVisible();
+});
+
+test("a protocol this browser does not hold leads to the dashboard", async ({ page }) => {
+  await page.goto("/protocols/deadbeef/context");
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { name: "Mes protocoles" })).toBeVisible();
 });

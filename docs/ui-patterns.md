@@ -85,7 +85,7 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `DialogShell` | Every dialog. `kind="form"` (one column of fields), `settings`, `workbench` (pickers, viewers). Omit `onConfirm` for a single Close button. |
 | `ConfirmDialog` (`study-designer/ui/`) | A yes/no question, destructive or not. Built on `AlertDialog`. |
 | `Input`, `Textarea`, `Select`, `Label`, `Separator` | Form controls, as in Linkr. `Select` for a long list of choices. |
-| `Tabs` | Linkr's. Tabs fill the width: `TabsList className="w-full"`, `TabsTrigger className="flex-1"`, an icon at `size={14}`, a count as `Badge variant="secondary"`. |
+| `Tabs` | Linkr's. Tabs fill the width: `TabsList className="w-full"`, `TabsTrigger className="flex-1"`, an icon at `size={14}`, a count as `Badge variant="secondary"`. The chosen tab lives in the URL: `useUrlTab` (`src/hooks/use-url-tab.ts`), as in Linkr. |
 | `StatusPill` (`study-designer/ui/`) | A protocol's status, everywhere it shows (cards, General information). |
 
 ## Section pages

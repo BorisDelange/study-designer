@@ -36,7 +36,7 @@ describe("import / export", () => {
 
   it("migrates the v1 `ethics` section to `regulatory`", () => {
     const [project] = importProjectsJson(JSON.stringify({ version: 1, projects: [{ id: "p", ethics: { content: "IRB" } }] }));
-    expect(project).toEqual({ id: "p", regulatory: { content: "IRB" } });
+    expect(project).toEqual({ id: "p", lineageId: "p", regulatory: { content: "IRB" } });
   });
 
   it("gives protocols saved before the description field an empty one", () => {

@@ -16,7 +16,7 @@ const SIDEBAR_MAX_WIDTH = 440;
 const COLLAPSE_BELOW = 180;
 
 export default function AppContent({ locale }: { locale: string }) {
-  const { state } = useStudyDesigner();
+  const { state, hydrated } = useStudyDesigner();
   const [mobileOpen, setMobileOpen] = useState(false);
   const sidebar = useResizableSidebar({
     defaultWidth: SIDEBAR_DEFAULT_WIDTH,
@@ -32,6 +32,10 @@ export default function AppContent({ locale }: { locale: string }) {
   // Width to come back to when the rail is expanded again.
   const [expandedWidth, setExpandedWidth] = useState(SIDEBAR_DEFAULT_WIDTH);
   const collapsed = sidebar.width < COLLAPSE_BELOW;
+
+  // Nothing until the saved protocols are loaded: the server-rendered state is empty,
+  // and showing it would flash an empty dashboard before a protocol URL opens.
+  if (!hydrated) return null;
 
   if (state.view === "dashboard") {
     return <ProjectDashboard locale={locale} />;

@@ -11,7 +11,7 @@ export default function StudyDesignerApp({
   locale,
 }: StudyDesignerAppProps) {
   return (
-    <StudyDesignerProvider labels={labels}>
+    <StudyDesignerProvider labels={labels} locale={locale}>
       <AppContent locale={locale} />
     </StudyDesignerProvider>
   );

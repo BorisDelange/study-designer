@@ -14,7 +14,6 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 
 | Question | Effort |
 |---|---|
-| Keep the section in the URL (`#/<project>/<section>`) so a reload or a shared link reopens it, or keep always reopening on the dashboard (commit `b933618` chose the dashboard)? | S |
 | Run the end-to-end journeys in CI (Playwright image, ~1 min), or keep them local and on demand? | S |
 | Version source once a server exists: keep `package.json`, or a root `VERSION` file both sides read, as Linkr does? | S |
 | Server mode: the open questions of [dual-mode-plan.md](dual-mode-plan.md) §4 | M |
@@ -32,7 +31,6 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Word and Markdown exports still describe a criterion by its type only; reuse `report/describe-criteria.ts` | S |
 | Generated SQL: a free-text criterion breaks the cohort query (`AND /* … */` with no condition); death, duration and care-site criteria produce nothing; period dates and text descriptions go in unescaped. Pinned as is in `__snapshots__/sql-builder.test.ts.snap` | M |
 | Accessibility: `FormField`, `FormTextarea` and `FormSelect` now tie their label to the control; `MarkdownEditor` and the list fields (`FormList`) do not yet | S |
-| The server-rendered dashboard shows before React hydrates, and a click then is lost: show it inert (skeleton) until hydrated, or render client-only | S |
 | `astro check` in `typecheck` (`.astro` files are not checked today); ESLint | S |
 | Unit tests for the Linkr ZIP and Excel exports; a journey for editing criteria | M |
 
@@ -50,4 +48,5 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Bundle size (~700 KB gzipped): split the app per section | M |
 | Translate the About pages and the navbar through the label table rather than inline ternaries | S |
 | Share code with Linkr instead of copying it: the UI primitives (`src/components/ui/`) and the report template (`report-template.ts`) are copies today. A shared package needs both repos to agree on its home and release | M |
-| Linkr's footer to show the commit hash too, as Study Designer's does | S |
+| Linkr's footer to link its version to its commit, as Study Designer's does | S |
+| A "Not found" page in the app for a protocol URL this browser does not hold (Linkr's `EntityNotFound`), instead of opening the dashboard | S |

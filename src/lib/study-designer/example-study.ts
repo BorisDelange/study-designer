@@ -387,6 +387,7 @@ export function createExampleProtocol(): StudyProtocol {
 
   return {
     id: generateId(),
+    lineageId: generateId(),
     name: "IMPACT — ICU Mortality Prediction",
     createdAt: now,
     updatedAt: now,

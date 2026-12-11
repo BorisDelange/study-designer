@@ -1,3 +1,4 @@
+import { useUrlTab } from "@/hooks/use-url-tab";
 import { isAcronymTaken } from "@/lib/study-designer/project-names";
 import { Textarea } from "@/components/ui/textarea";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
@@ -192,8 +193,11 @@ function ChipChoice<V extends string>({
   );
 }
 
+const GENERAL_INFO_TABS = ["details", "authors"] as const;
+
 export default function GeneralInfoSection({ locale }: { locale: string }) {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
+  const [tab, setTab] = useUrlTab({ key: `general-info:${activeProject?.id}`, tabs: GENERAL_INFO_TABS, defaultTab: "details" });
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor),
@@ -251,7 +255,7 @@ export default function GeneralInfoSection({ locale }: { locale: string }) {
         <p className="text-sm text-muted-foreground mt-1">{t("sd.generalInfo.desc")}</p>
       </div>
 
-      <Tabs defaultValue="details">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as (typeof GENERAL_INFO_TABS)[number])}>
         <TabsList className="w-full">
           <TabsTrigger value="details" className="flex-1 gap-1.5">
             <FileText size={14} />
