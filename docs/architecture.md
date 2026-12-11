@@ -22,13 +22,14 @@ src/
 ├── pages/                    # index, vocabularies, templates, authors, profile, about (FR) and the same under en/
 ├── layouts/BaseLayout.astro  # HTML shell, theme bootstrap, navbar, footer
 ├── components/
-│   ├── layout/               # Navbar, NavbarMobile, HeaderActions, Footer, StatusBar
+│   ├── layout/               # AppSidebar (+ sidebar-parts), Navbar, NavbarMobile, HeaderActions, Footer, StatusBar
 │   ├── profile/              # ProfilePage
 │   ├── ui/                   # Shared primitives (tabs), LinkrLogo, SourceCodeButtons
 │   └── study-designer/       # The app
 │       ├── StudyDesignerApp.tsx  # Entry: provider + AppContent
 │       ├── AppContent.tsx        # Dashboard or editor (sidebar + header + section)
 │       ├── ProjectDashboard.tsx  # Project cards, create / import (conflicts) / back up
+│       ├── ProjectMenu.tsx       # A protocol's actions, from its card or the header chip
 │       ├── SectionRouter.tsx     # activeSectionId → section component
 │       ├── context/              # StudyDesignerContext: reducer, persistence, t()
 │       ├── sections/             # One component per section
@@ -55,21 +56,27 @@ scrolls inside its own panes. Inline scripts apply the theme (`localStorage.them
 `prefers-color-scheme`) and the sidebar's width (`--sd-sidebar-w`) before paint.
 
 **Sidebar** (`layout/AppSidebar.tsx`, an island on every page): the logo and the collapse button
-at the top, the site's pages (Protocols, Authors, Vocabularies, Templates), About at the bottom. It can be
+(Linkr's `PanelLeft`) at the top, the site's pages (Protocols, Authors, Vocabularies, Templates)
+under a *Menu* label, About at the bottom. Its rows and label are Linkr's (`layout/sidebar-parts.tsx`,
+shared with the protocol's sections and the mobile menus; see ui-patterns.md). It can be
 dragged from 52 px (an icon rail, labels in tooltips) to 440 px; released under 180 px it snaps to
 the rail; the width is kept in `localStorage` `linkr-sd-sidebar-width` and is the same on every
 page. Its state lives in `lib/app-sidebar-store.ts`, a module shared by the page's islands (Astro
 bundles it once per page). Inside a protocol the app sets `mode: "project"`: the page list gives
-way to a slot (`#sd-sidebar-slot`) the app renders into with a portal (back to the protocols, the
-protocol menu, Simple / Advanced, the sections), as a project takes over Linkr's sidebar. The app
+way to a slot (`#sd-sidebar-slot`) the app renders into with a portal (`StudyDesignerSidebar`:
+back to the protocols, Simple / Advanced, then the sections under *Menu*), as a project takes over
+Linkr's sidebar. The protocol's name is not repeated there: it is the header's chip. The app
 portals only once the sidebar has hydrated (`ready`), so React never hydrates over it. Below
-`lg` the sidebar is hidden: the header's menu button lists the pages, and inside a protocol a
-second button opens the sections.
+`lg` the sidebar is hidden: the header's menu button lists the pages; inside a protocol the
+protocol's own menu button takes its place (`global.css` hides the site's) and opens the sections
+in a panel sliding from the left (`StudyDesignerMobileSidebar`).
 
 **Header** (`layout/Navbar.astro`), Linkr's `Header.tsx`: 48 px, the page's name at the left in
 `text-[13px] font-medium`; inside a protocol the app renders into the header's slot
 (`#sd-header-slot`) its breadcrumb (back arrow, the protocol's name as a chip, the section) and
-the read / edit switch with the save state, which hides the page's name (`global.css`). On the
+the read / edit switch with the save state, which hides the page's name (`global.css`). The chip
+is Linkr's header entity chip: a click (or a right click) opens the protocol's menu
+(`ProjectMenu`, the same as on its dashboard card: edit, duplicate, download a backup, delete). On the
 right, in Linkr's order and styles (`HeaderActions.tsx`): *Docs* as an amber button to the
 tutorials, the language, the theme, then the user's avatar. As in Linkr there is no settings
 button: the avatar's menu holds the Profile and, on app pages (`Navbar appActions`), the actions

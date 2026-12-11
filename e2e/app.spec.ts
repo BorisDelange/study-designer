@@ -57,9 +57,16 @@ test("the editor fills the window, sidebar from top to bottom beside the header 
   expect(header!.height).toBe(48);
   expect(header!.x).toBeCloseTo(aside!.x + aside!.width, 0);
   expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThanOrEqual(900);
+  // Linkr's sidebar rows: 32 px, under a "Menu" label; the protocol's name is in the header only.
+  await expect(sidebar.getByText("Menu", { exact: true })).toBeVisible();
+  expect((await sidebar.getByRole("button", { name: "Informations générales" }).boundingBox())!.height).toBe(32);
+  await expect(sidebar.getByText("IMPACT")).toHaveCount(0);
   // Back to the protocols: the sidebar lists the site's pages again.
   await sidebar.getByRole("button", { name: "Retour aux protocoles" }).click();
-  await expect(sidebar.getByRole("link", { name: "Vocabulaires" })).toBeVisible();
+  await expect(sidebar.getByText("Menu", { exact: true })).toBeVisible();
+  const vocabularies = sidebar.getByRole("link", { name: "Vocabulaires" });
+  await expect(vocabularies).toBeVisible();
+  expect((await vocabularies.boundingBox())!.height).toBe(32);
 });
 
 test("a new protocol is kept after a reload", async ({ page }) => {
@@ -70,7 +77,7 @@ test("a new protocol is kept after a reload", async ({ page }) => {
   // The URL names the protocol: a reload reopens it.
   await page.reload();
   await waitForIsland(page, "StudyDesignerApp");
-  await expect(page.getByTestId("project-menu")).toContainText("Sans titre");
+  await expect(page.getByRole("banner").getByRole("button", { name: "Menu du protocole Sans titre" })).toBeVisible();
   await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
   await expect(page.getByRole("button", { name: "Sans titre", exact: true })).toBeVisible();
 });
@@ -223,25 +230,60 @@ test("edit a protocol's name and description from its card", async ({ page }) =>
   await expect(edited.getByText("Mortalité en réanimation.")).toBeVisible();
 });
 
-test("the project menu edits, duplicates and deletes the open protocol", async ({ page }) => {
+test("the protocol's chip in the header edits, duplicates, backs up and deletes it", async ({ page }) => {
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  const header = page.getByRole("banner");
+  const chip = (name: string) => header.getByRole("button", { name: `Menu du protocole ${name}` });
 
-  // Only actions on this protocol: switching protocol goes through the dashboard.
-  await page.getByTestId("project-menu").click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Modifier", "Dupliquer", "Supprimer"]);
-  await page.getByRole("menuitem", { name: "Dupliquer" }).click();
+  // The same actions as the dashboard card: switching protocol goes through the dashboard.
+  await chip("IMPACT").click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Modifier", "Dupliquer", "Télécharger une sauvegarde", "Supprimer"]);
+
+  // Edit the acronym: the chip follows.
+  await page.getByRole("menuitem", { name: "Modifier" }).click();
+  const dialog = page.getByRole("dialog", { name: "Modifier le protocole" });
+  await dialog.getByLabel("Sigle / acronyme").fill("IMPACT-2");
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(chip("IMPACT-2")).toHaveText("IMPACT-2");
+  await expect(page.getByRole("button", { name: "Informations générales" }).first()).toHaveAttribute("aria-current", "page");
+
+  const [backup] = await Promise.all([
+    page.waitForEvent("download"),
+    chip("IMPACT-2").click().then(() => page.getByRole("menuitem", { name: "Télécharger une sauvegarde" }).click()),
+  ]);
+  expect(backup.suggestedFilename()).toBe("study-designer-impact-2.json");
+
   // The copy opens, under a name of its own.
-  await expect(page.getByTestId("project-menu")).toContainText("IMPACT (copie)");
+  await chip("IMPACT-2").click();
+  await page.getByRole("menuitem", { name: "Dupliquer" }).click();
+  await expect(chip("IMPACT-2 (copie)")).toBeVisible();
   await expect(page.getByRole("menu")).toHaveCount(0);
 
-  await page.getByTestId("project-menu").click();
-  await expect(page.getByRole("menu")).toBeVisible();
+  // Delete asks first, then lands on the dashboard.
+  await chip("IMPACT-2 (copie)").click();
   await page.getByRole("menuitem", { name: "Supprimer" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
   await expect(page.getByRole("heading", { name: "Mes protocoles" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "IMPACT (copie)", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "IMPACT-2 (copie)", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "IMPACT-2", exact: true })).toBeVisible();
+});
+
+test("deleting from the dashboard card asks first and leaves the dashboard in place", async ({ page }) => {
+  await openApp(page);
+  const card = page.getByRole("button", { name: "IMPACT", exact: true });
+  await card.getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("menuitem", { name: "Supprimer" }).click();
+  // Cancelling inside the dialog does not open the card behind it.
+  await page.getByRole("alertdialog").getByRole("button", { name: "Annuler" }).click();
+  await expect(page.getByRole("heading", { name: "Mes protocoles" })).toBeVisible();
+
+  await card.getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("menuitem", { name: "Supprimer" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.getByRole("heading", { name: "Mes protocoles" })).toBeVisible();
+  await expect(card).toHaveCount(0);
 });
 
 test("the sidebar resizes down to an icon rail and back", async ({ page }) => {

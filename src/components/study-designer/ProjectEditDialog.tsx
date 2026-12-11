@@ -11,9 +11,9 @@ import { isAcronymTaken } from "@/lib/study-designer/project-names";
 
 /**
  * Edit what a protocol is called and what it is about: the acronym (its short name,
- * on cards and in the sidebar), the full title, a short description and its badges. The same
+ * on cards and in the header chip), the full title, a short description and its badges. The same
  * fields are editable in General information; this dialog reaches them from the
- * dashboard card and the project menu without switching to edit mode.
+ * dashboard card and the header chip's menu without switching to edit mode.
  */
 export default function ProjectEditDialog({
   project,

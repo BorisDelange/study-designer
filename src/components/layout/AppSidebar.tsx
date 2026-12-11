@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { ClipboardList, FileText, Info, Library, PanelLeftClose, PanelLeftOpen, UsersRound } from "lucide-react";
+import { ClipboardList, FileText, Info, Library, UsersRound } from "lucide-react";
 import { LinkrLogo } from "@/components/ui/linkr-logo";
+import { SidebarGroupLabel, SidebarMenuList, SidebarToggleButton, sidebarItemClass } from "./sidebar-parts";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAppSidebar } from "@/hooks/use-app-sidebar";
 import { RESIZE_HANDLE_ACTIVE, RESIZE_HANDLE_CLASS } from "@/hooks/use-resizable-sidebar";
@@ -32,17 +33,6 @@ const NAV_ICONS: Record<AppNavKey, { icon: ComponentType<{ className?: string }>
   authors: { icon: UsersRound, color: "text-amber-500" },
   about: { icon: Info, color: "text-slate-400" },
 };
-
-/** One entry of the sidebar: the same look for the site's pages and a protocol's sections. */
-export function sidebarItemClass(active: boolean, rail: boolean): string {
-  return cn(
-    "flex items-center rounded-md transition-colors no-underline",
-    rail ? "size-9 justify-center" : "w-full gap-2.5 px-2.5 py-2 text-left text-[15px] leading-snug",
-    active
-      ? "bg-violet-50 font-medium text-violet-700 dark:bg-violet-950/30 dark:text-violet-300"
-      : "text-muted-foreground hover:bg-accent hover:text-foreground",
-  );
-}
 
 interface AppSidebarProps {
   homeHref: string;
@@ -112,23 +102,26 @@ export default function AppSidebar({ homeHref, items, bottomItems, active, label
     const isActive = item.key === active;
     const link = (
       <a
-        key={item.key}
         href={item.href}
         aria-current={isActive ? "page" : undefined}
         aria-label={rail ? item.label : undefined}
         className={sidebarItemClass(isActive, rail)}
       >
-        <Icon className={cn("size-[18px] shrink-0", !isActive && color)} />
-        {!rail && <span className="min-w-0 truncate">{item.label}</span>}
+        <Icon className={cn(!isActive && color)} />
+        {!rail && <span>{item.label}</span>}
       </a>
     );
-    return rail ? (
-      <Tooltip key={item.key}>
-        <TooltipTrigger asChild>{link}</TooltipTrigger>
-        <TooltipContent side="right">{item.label}</TooltipContent>
-      </Tooltip>
-    ) : (
-      link
+    return (
+      <li key={item.key}>
+        {rail ? (
+          <Tooltip>
+            <TooltipTrigger asChild>{link}</TooltipTrigger>
+            <TooltipContent side="right">{item.label}</TooltipContent>
+          </Tooltip>
+        ) : (
+          link
+        )}
+      </li>
     );
   };
 
@@ -139,7 +132,7 @@ export default function AppSidebar({ homeHref, items, bottomItems, active, label
       <aside
         data-testid="app-sidebar"
         data-collapsed={rail || undefined}
-        className="relative hidden h-full shrink-0 flex-col border-r border-border bg-card lg:flex"
+        className="relative hidden h-full shrink-0 flex-col border-r border-border bg-sidebar text-sidebar-foreground lg:flex"
         // The width is a CSS variable: BaseLayout sets it before paint from the
         // remembered width, the store keeps it current (no jump on page load).
         style={{ width: "var(--sd-sidebar-w, 272px)" }}
@@ -147,36 +140,30 @@ export default function AppSidebar({ homeHref, items, bottomItems, active, label
         <div className={cn("flex h-12 shrink-0 items-center", rail ? "justify-center" : "justify-between px-3")}>
           {!rail && (
             <a href={homeHref} className="group/logo flex min-w-0 items-center gap-2.5 no-underline transition-opacity hover:opacity-80">
-              <LinkrLogo size={26} animated />
-              <span className="truncate text-[15px] font-semibold text-foreground">Study Designer</span>
+              <LinkrLogo size={28} animated />
+              <span className="truncate text-[15px] font-semibold text-sidebar-foreground">Study Designer</span>
             </a>
           )}
           <Tooltip>
             <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={toggle}
-                aria-label={toggleLabel}
-                className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              >
-                {rail ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-              </button>
+              <SidebarToggleButton onClick={toggle} aria-label={toggleLabel} />
             </TooltipTrigger>
             <TooltipContent side="right">{toggleLabel}</TooltipContent>
           </Tooltip>
         </div>
 
         {mode === "app" && (
-          <nav aria-label={labels.menu} className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto pb-3 pt-1", rail ? "items-center px-2" : "px-3")}>
-            <div className={cn("space-y-0.5", rail && "flex flex-col items-center")}>{items.map(renderItem)}</div>
+          <nav aria-label={labels.menu} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
+            {!rail && <SidebarGroupLabel>{labels.menu}</SidebarGroupLabel>}
+            <SidebarMenuList rail={rail}>{items.map(renderItem)}</SidebarMenuList>
           </nav>
         )}
         {/* The open protocol's navigation, rendered here by the protocol app. */}
         <div id={SIDEBAR_SLOT_ID} className={cn("min-h-0 flex-1 flex-col overflow-hidden", mode === "project" ? "flex" : "hidden")} />
 
         {mode === "app" && bottomItems.length > 0 && (
-          <div className={cn("shrink-0 border-t border-border py-2", rail ? "flex flex-col items-center px-2" : "px-3")}>
-            {bottomItems.map(renderItem)}
+          <div className="shrink-0 border-t border-sidebar-border p-2">
+            <SidebarMenuList rail={rail}>{bottomItems.map(renderItem)}</SidebarMenuList>
           </div>
         )}
 

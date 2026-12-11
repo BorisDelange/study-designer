@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowLeft } from "lucide-react";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 import StudyDesignerSidebar from "./StudyDesignerSidebar";
 import StudyDesignerHeader from "./StudyDesignerHeader";
@@ -19,7 +18,7 @@ import { HEADER_SLOT_ID, SIDEBAR_SLOT_ID, isRail, setSidebarState } from "@/lib/
  * does in Linkr.
  */
 export default function AppContent({ locale }: { locale: string }) {
-  const { state, dispatch, t, hydrated } = useStudyDesigner();
+  const { state, hydrated } = useStudyDesigner();
   const [mobileOpen, setMobileOpen] = useState(false);
   const sidebar = useAppSidebar();
   const inProject = hydrated && state.view !== "dashboard";
@@ -47,23 +46,7 @@ export default function AppContent({ locale }: { locale: string }) {
 
   return (
     <>
-      {sidebarSlot &&
-        createPortal(
-          <div className="flex min-h-0 flex-1 flex-col">
-            {!rail && (
-              <button
-                type="button"
-                onClick={() => dispatch({ type: "SET_VIEW", view: "dashboard" })}
-                className="mx-3 mb-1 flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              >
-                <ArrowLeft size={12} />
-                {t("sd.dashboard.backToDashboard")}
-              </button>
-            )}
-            <StudyDesignerSidebar collapsed={rail} />
-          </div>,
-          sidebarSlot,
-        )}
+      {sidebarSlot && createPortal(<StudyDesignerSidebar collapsed={rail} />, sidebarSlot)}
       {headerSlot && createPortal(<StudyDesignerHeader onToggleMobile={() => setMobileOpen((v) => !v)} />, headerSlot)}
 
       <StudyDesignerMobileSidebar open={mobileOpen} onClose={() => setMobileOpen(false)} />

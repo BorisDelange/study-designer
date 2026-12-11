@@ -3,12 +3,11 @@ import { ErrorDialog } from "@/components/ui/error-dialog";
 import { stampAuthored, type AuthorDetails } from "@/lib/user-profile";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 import { createDefaultProtocol } from "@/lib/study-designer/defaults";
-import ConfirmDialog from "./ui/ConfirmDialog";
-import ProjectEditDialog from "./ProjectEditDialog";
+import ProjectMenu from "./ProjectMenu";
 import { StatusPill } from "./ui/StatusPill";
-import { importProjectsJson, exportSingleProjectJson, downloadFile } from "@/lib/study-designer/persistence";
+import { importProjectsJson } from "@/lib/study-designer/persistence";
 import type { StudyProtocol } from "@/lib/study-designer/types";
-import { ClipboardList, Copy, Download, HardDrive, MoreHorizontal, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
+import { ClipboardList, Download, HardDrive, MoreHorizontal, Plus, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -22,14 +21,6 @@ import { STATUS_STYLE } from "./ui/StatusPill";
 import { BadgeStrip } from "./ui/ProtocolBadges";
 import { badgeLabelsInUse } from "@/lib/study-designer/badges";
 import { TruncatedText } from "@/components/ui/truncated-text";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { backupFileName } from "@/lib/study-designer/backup";
 import { asCopy, asReplacement, partitionImport } from "@/lib/study-designer/import-merge";
 import { ImportConflictDialog } from "@/components/ui/import-conflict-dialog";
 import { projectDisplayName as displayName } from "@/lib/study-designer/project-names";
@@ -51,8 +42,6 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
   const { state, dispatch, t } = useStudyDesigner();
   const professionLabel = (p: string | undefined) => (p ? (t(`sd.profession.${p}`).startsWith("sd.") ? p : t(`sd.profession.${p}`)) : undefined);
   const [query, setQuery] = useState<ProjectQuery>(EMPTY_PROJECT_QUERY);
-  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
-  const [editTarget, setEditTarget] = useState<string | null>(null);
   const [importError, setImportError] = useState(false);
   // Imported protocols already here, asked about one at a time.
   const [conflicts, setConflicts] = useState<{ incoming: StudyProtocol; existing: StudyProtocol }[]>([]);
@@ -83,10 +72,6 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
     const localName = displayName(c.existing, t("sd.project.untitled"));
     const text = t("sd.import.conflictDesc").replace("{name}", fileName);
     return localName === fileName ? text : `${text} ${t("sd.import.conflictRenamed").replace("{name}", localName)}`;
-  }
-
-  function handleBackup(project: StudyProtocol) {
-    downloadFile(exportSingleProjectJson(project), backupFileName(displayName(project, "protocol")), "application/json");
   }
 
   function handleImport() {
@@ -233,42 +218,23 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
                         <StatusPill status={status} label={t(`sd.status.${status}`)} />
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon-sm"
-                              className={cardMenuTriggerClass}
-                              aria-label={t("sd.common.actions")}
-                              onClick={(e) => e.stopPropagation()}
-                              onKeyDown={(e) => e.stopPropagation()}
-                            >
-                              <MoreHorizontal size={14} />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                            <DropdownMenuItem onClick={() => setEditTarget(project.id)}>
-                              <Pencil size={14} />
-                              {t("sd.project.edit")}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleBackup(project)}>
-                              <Download size={14} />
-                              {t("sd.backup.download")}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => dispatch({ type: "DUPLICATE_PROJECT", projectId: project.id, copyLabel: t("sd.project.copyLabel"), authored: stampAuthored() })}>
-                              <Copy size={14} />
-                              {t("sd.dashboard.duplicate")}
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() => setDeleteTarget(project.id)}
-                              className="text-destructive focus:text-destructive"
-                            >
-                              <Trash2 size={14} className="text-destructive" />
-                              {t("sd.dashboard.delete")}
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        {/* The menu's dialogs are portals: their clicks must not bubble to the card and open it. */}
+                        <div className="contents" onClick={(e) => e.stopPropagation()}>
+                          <ProjectMenu
+                            project={project}
+                            trigger={
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className={cardMenuTriggerClass}
+                                aria-label={t("sd.common.actions")}
+                                onKeyDown={(e) => e.stopPropagation()}
+                              >
+                                <MoreHorizontal size={14} />
+                              </Button>
+                            }
+                          />
+                        </div>
                       </div>
                     </div>
                     <div className="mt-2 h-4">
@@ -301,25 +267,6 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
           })}
         </CardGrid>
       )}
-
-      <ProjectEditDialog
-        project={state.projects.find((p) => p.id === editTarget) ?? null}
-        open={editTarget !== null}
-        onOpenChange={(open) => { if (!open) setEditTarget(null); }}
-      />
-
-      <ConfirmDialog
-        open={deleteTarget !== null}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() => {
-          if (deleteTarget) dispatch({ type: "DELETE_PROJECT", projectId: deleteTarget });
-        }}
-        title={t("sd.dashboard.delete")}
-        message={t("sd.dashboard.deleteConfirm")}
-        confirmLabel={t("sd.dashboard.delete")}
-        cancelLabel={t("sd.dialog.cancel")}
-        variant="destructive"
-      />
 
       <ImportConflictDialog
         open={conflict !== undefined}

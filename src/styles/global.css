@@ -174,7 +174,9 @@ body {
 }
 
 /* Inside a protocol the app fills the header's slot (Navbar.astro) with its
-   breadcrumb, which stands in for the page's name. */
-header:has(#sd-header-slot:not(:empty)) [data-header-title] {
+   breadcrumb, which stands in for the page's name, and its own menu button,
+   which stands in for the site's on small screens. */
+header:has(#sd-header-slot:not(:empty)) [data-header-title],
+header:has(#sd-header-slot:not(:empty)) [data-site-menu] {
   display: none;
 }

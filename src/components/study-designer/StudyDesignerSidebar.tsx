@@ -1,32 +1,31 @@
 import { useState, useEffect } from "react";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 import { SECTIONS } from "@/lib/study-designer/sections-config";
 import { LUCIDE_ICONS } from "./icons";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import ProjectMenu from "./ProjectMenu";
+import { SidebarGroupLabel, SidebarMenuList, sidebarItemClass } from "@/components/layout/sidebar-parts";
 
 const ADVANCED_MODE_KEY = "linkr-sd-advanced-mode";
 
 /**
- * The protocol's navigation: its name and menu, the Simple / Advanced switch, and
- * one entry per section.
+ * The open protocol's navigation, laid out as Linkr's project sidebar: back to the
+ * protocols, the Simple / Advanced switch, then the sections under a "Menu" label,
+ * in the same rows as the site's pages. The protocol's name and actions are in the
+ * header's chip (`StudyDesignerHeader`).
  *
  * `collapsed` is the icon-only rail the desktop sidebar becomes when dragged narrow:
- * each entry keeps its icon, and its label moves to a tooltip. The mode switch is
- * hidden there (it has no icon form); the sections shown still follow it.
- * `onToggleCollapsed` adds the button that collapses or expands the rail, the
- * keyboard-reachable twin of dragging the edge.
+ * each entry keeps its icon, and its label moves to a tooltip. The back link, the
+ * mode switch and the label are hidden there (no icon form, as in Linkr); the
+ * sections shown still follow the mode.
  */
 export default function StudyDesignerSidebar({
   onNavigate,
   collapsed = false,
-  onToggleCollapsed,
 }: {
   onNavigate?: () => void;
   collapsed?: boolean;
-  onToggleCollapsed?: () => void;
 }) {
   const { state, dispatch, t } = useStudyDesigner();
   const [advancedMode, setAdvancedMode] = useState(() => {
@@ -62,78 +61,72 @@ export default function StudyDesignerSidebar({
 
   return (
     <TooltipProvider delayDuration={300}>
-      <nav className={cn("flex h-full w-full flex-col py-3", collapsed ? "items-center px-2" : "px-3")}>
-        <ProjectMenu collapsed={collapsed} />
-
-        <div className={cn("my-3 border-t border-border", collapsed ? "w-8" : "w-full")} />
-
+      <div className="flex min-h-0 w-full flex-1 flex-col">
         {!collapsed && (
-          <div className="mb-3 flex justify-center">
-            <div className="inline-flex rounded-md bg-muted/60 p-0.5">
-              {modeButton(false, t("sd.sidebar.simpleMode"))}
-              {modeButton(true, t("sd.sidebar.advancedMode"))}
-            </div>
-          </div>
-        )}
-
-        <div className={cn("flex-1 space-y-0.5 overflow-y-auto scrollbar-none", collapsed && "flex flex-col items-center")}>
-          {visibleSections.map((section) => {
-            const isActive = state.activeSectionId === section.id;
-            const Icon = LUCIDE_ICONS[section.icon];
-            const label = t(section.labelKey);
-
-            const button = (
+          <>
+            {/* Linkr's "back to projects" link, above the project's menu. */}
+            <div className="mx-2 mb-1">
               <button
-                key={section.id}
                 type="button"
-                aria-current={isActive ? "page" : undefined}
-                aria-label={collapsed ? label : undefined}
                 onClick={() => {
-                  dispatch({ type: "SET_ACTIVE_SECTION", sectionId: section.id });
+                  dispatch({ type: "SET_VIEW", view: "dashboard" });
                   onNavigate?.();
                 }}
-                className={cn(
-                  "flex items-center rounded-md transition-colors",
-                  collapsed ? "size-9 justify-center" : "w-full gap-2.5 px-2.5 py-2 text-left text-[15px] leading-snug",
-                  isActive
-                    ? "bg-violet-50 font-medium text-violet-700 dark:bg-violet-950/30 dark:text-violet-300"
-                    : "text-muted-foreground hover:bg-accent hover:text-foreground",
-                )}
+                className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
               >
-                {Icon && <Icon className="size-[18px] shrink-0" />}
-                {!collapsed && <span className="min-w-0">{label}</span>}
+                <ArrowLeft size={12} />
+                {t("sd.dashboard.backToDashboard")}
               </button>
-            );
+            </div>
+            <div className="mb-1 flex justify-center px-2">
+              <div className="inline-flex rounded-md bg-muted/60 p-0.5">
+                {modeButton(false, t("sd.sidebar.simpleMode"))}
+                {modeButton(true, t("sd.sidebar.advancedMode"))}
+              </div>
+            </div>
+          </>
+        )}
 
-            return collapsed ? (
-              <Tooltip key={section.id}>
-                <TooltipTrigger asChild>{button}</TooltipTrigger>
-                <TooltipContent side="right">{label}</TooltipContent>
-              </Tooltip>
-            ) : (
-              button
-            );
-          })}
-        </div>
+        <nav aria-label={t("sd.nav.menu")} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2 scrollbar-none">
+          {!collapsed && <SidebarGroupLabel>{t("sd.nav.menu")}</SidebarGroupLabel>}
+          <SidebarMenuList rail={collapsed}>
+            {visibleSections.map((section) => {
+              const isActive = state.activeSectionId === section.id;
+              const Icon = LUCIDE_ICONS[section.icon];
+              const label = t(section.labelKey);
 
-        {onToggleCollapsed && (
-          <div className={cn("mt-2 flex border-t border-border pt-2", collapsed ? "justify-center" : "justify-end")}>
-            <Tooltip>
-              <TooltipTrigger asChild>
+              const button = (
                 <button
                   type="button"
-                  onClick={onToggleCollapsed}
-                  aria-label={collapsed ? t("sd.sidebar.expand") : t("sd.sidebar.collapse")}
-                  className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  aria-current={isActive ? "page" : undefined}
+                  aria-label={collapsed ? label : undefined}
+                  onClick={() => {
+                    dispatch({ type: "SET_ACTIVE_SECTION", sectionId: section.id });
+                    onNavigate?.();
+                  }}
+                  className={sidebarItemClass(isActive, collapsed)}
                 >
-                  {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+                  {Icon && <Icon className={cn(!isActive && "text-muted-foreground")} />}
+                  {!collapsed && <span>{label}</span>}
                 </button>
-              </TooltipTrigger>
-              <TooltipContent side="right">{collapsed ? t("sd.sidebar.expand") : t("sd.sidebar.collapse")}</TooltipContent>
-            </Tooltip>
-          </div>
-        )}
-      </nav>
+              );
+
+              return (
+                <li key={section.id}>
+                  {collapsed ? (
+                    <Tooltip>
+                      <TooltipTrigger asChild>{button}</TooltipTrigger>
+                      <TooltipContent side="right">{label}</TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    button
+                  )}
+                </li>
+              );
+            })}
+          </SidebarMenuList>
+        </nav>
+      </div>
     </TooltipProvider>
   );
 }

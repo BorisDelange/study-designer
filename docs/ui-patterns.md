@@ -85,6 +85,8 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `TruncatedText` | Text that may be cut: a tooltip appears only when it is. |
 | `Badge` | Chips (`variant="outline"` for a version, `secondary` for a mode). |
 | `DropdownMenu` | Menus. A card's "…" trigger is `Button variant="ghost" size="icon-sm"` with `cardMenuTriggerClass` (`@/lib/utils`). `density="compact"` for a menu opened from small chrome (the footer). |
+| `ProjectMenu` (`study-designer/`) | A protocol's actions (edit, duplicate, download a backup, delete after confirming), opened by the `trigger` it is given: the dashboard card's "…" or the header chip (`isOpen`: the copy opens, a delete returns to the dashboard). It hosts its own dialogs; on a card, wrap it in an element that stops click propagation. |
+| `sidebarItemClass`, `SidebarMenuList`, `SidebarGroupLabel`, `SidebarToggleButton` (`layout/sidebar-parts`) | Linkr's sidebar rows, label and toggle. See *Pages* → *Sidebar*. |
 | `Tooltip` | Every tooltip. Never the native `title=` attribute on a control. |
 | `DialogShell` | Every dialog. `kind="form"` (one column of fields), `settings`, `workbench` (pickers, viewers). Omit `onConfirm` for a single Close button. |
 | `ConfirmDialog` (`study-designer/ui/`) | A yes/no question, destructive or not. Built on `AlertDialog`. |
@@ -157,6 +159,28 @@ General information is the model for a section page:
 - **Shell**: Linkr's. The sidebar (`AppSidebar`) runs the window's full height with the logo on
   top and lists the site's pages; inside a protocol it lists the sections. The header is 48 px
   with the page's name in `text-[13px] font-medium`. See *Page shell* in architecture.md.
+- **Sidebar** (Linkr's `components/ui/sidebar.tsx` and `layout/Sidebar.tsx`, rebuilt in
+  `layout/sidebar-parts.tsx`): every sidebar list (site pages, a protocol's sections, the mobile
+  menus) uses these, never hand-written rows.
+  - Toggle: `SidebarToggleButton`, a ghost `size-7` button with lucide `PanelLeft` (16 px), the
+    same icon to collapse and to expand, right of the logo (`LinkrLogo size={28}`, the name in
+    `text-[15px] font-semibold`); centred alone in the rail.
+  - Label: `SidebarGroupLabel`, *Menu* above the list: `h-8 px-2 text-xs font-medium
+    text-sidebar-foreground/70`. Hidden in the rail. Inside a protocol the sections are under
+    *Menu* too (Linkr puts its workspace's name there; a protocol has no parent to name).
+  - Rows: `sidebarItemClass(active, rail)` in a `SidebarMenuList` (`gap-1`, group padding `p-2`):
+    `h-8 p-2 gap-2 rounded-md text-sm`, 16 px icon; hover `bg-sidebar-accent
+    text-sidebar-accent-foreground` with no colour transition; active the same background plus
+    `font-medium`. A page's icon keeps its hue when inactive (`NAV_ICONS`) and takes the text
+    colour when active; a section's icon is `text-muted-foreground` when inactive. In the rail,
+    a `size-8` square with the label in a tooltip.
+  - Back link (inside a protocol): Linkr's, `text-xs text-sidebar-foreground/60`, `ArrowLeft
+    size={12}`, hidden in the rail.
+  - Surface: `bg-sidebar text-sidebar-foreground`, `border-sidebar-border` above the bottom items.
+- **The open protocol's chip** (header): Linkr's `HeaderEntityBadge`, a grey outline `Badge`
+  (`bg-muted text-xs`, `hover:bg-foreground/10`) with `ClipboardList`, the name, then
+  `MoreHorizontal`. It is a button that opens `ProjectMenu` (also on a right click), the same
+  menu as the dashboard card's "…". The sidebar does not repeat the protocol's name.
 - **List page** (the dashboard): `PageContainer width="wide"` → `PageHeader` with *Import*
   (outline) then *New …* (primary) → `ListPageToolbar` (Linkr's: a filters button opening
   filters and sort in a popover, then the search) → `CardGrid` of cards, or an `EmptyState`.
