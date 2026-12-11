@@ -10,7 +10,12 @@ import { todayIso } from "@/lib/study-designer/date-shift";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import { generateId } from "@/lib/study-designer/defaults";
 import type { TimelinePhase, TimelineData, ReferenceItem } from "@/lib/study-designer/types";
-import { Plus, Trash2, GripVertical } from "lucide-react";
+import { CalendarRange, ListOrdered, Plus, Trash2, GripVertical } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useUrlTab } from "@/hooks/use-url-tab";
+
+const TIMELINE_TABS = ["calendar", "phases"] as const;
 import {
   DndContext,
   closestCenter,
@@ -225,6 +230,7 @@ export default function TimelineSection({ locale }: { locale: string }) {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const [tab, setTab] = useUrlTab({ key: `timeline:${activeProject?.id}`, tabs: TIMELINE_TABS, defaultTab: "calendar" });
   if (!activeProject) return null;
 
   const readOnly = !state.editMode;
@@ -281,55 +287,70 @@ export default function TimelineSection({ locale }: { locale: string }) {
     <div className="space-y-6">
       <SectionHeader title={t("sd.timeline.title")} description={t("sd.timeline.desc")} />
 
-      {/* Project duration */}
-      <div className="rounded-lg border border-border bg-card p-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <DateStepField label={t("sd.timeline.projectStart")} info={t("sd.timeline.projectStartInfo")} value={tl.projectStartDate} onChange={(v) => updateTimeline({ projectStartDate: v })} readOnly={readOnly} t={t} locale={locale} />
-          <DateStepField label={t("sd.timeline.projectEnd")} info={t("sd.timeline.projectEndInfo")} value={tl.projectEndDate} onChange={(v) => updateTimeline({ projectEndDate: v })} readOnly={readOnly} t={t} locale={locale} />
-        </div>
-      </div>
+      {/* The calendar (the project's dates, the chart) and the phases' details in two tabs. */}
+      <Tabs value={tab} onValueChange={(v) => setTab(v as (typeof TIMELINE_TABS)[number])}>
+        <TabsList>
+          <TabsTrigger value="calendar" className="gap-1.5 px-3">
+            <CalendarRange size={14} />
+            {t("sd.timeline.tabCalendar")}
+          </TabsTrigger>
+          <TabsTrigger value="phases" className="gap-1.5 px-3">
+            <ListOrdered size={14} />
+            {t("sd.timeline.phases")}
+            {phases.length > 0 && <Badge variant="secondary" className="px-1.5">{phases.length}</Badge>}
+          </TabsTrigger>
+        </TabsList>
 
-      {/* Phase title, the add button at the right of its row */}
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold text-foreground">{t("sd.timeline.phases")}</h3>
-        {!readOnly && (
-          <Button size="sm" className="gap-1 text-xs" onClick={addPhase}>
-            <Plus size={14} />
-            {t("sd.timeline.addPhase")}
-          </Button>
-        )}
-      </div>
+        <TabsContent value="calendar" className="space-y-6">
+          <div className="rounded-lg border border-border bg-card p-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <DateStepField label={t("sd.timeline.projectStart")} info={t("sd.timeline.projectStartInfo")} value={tl.projectStartDate} onChange={(v) => updateTimeline({ projectStartDate: v })} readOnly={readOnly} t={t} locale={locale} />
+              <DateStepField label={t("sd.timeline.projectEnd")} info={t("sd.timeline.projectEndInfo")} value={tl.projectEndDate} onChange={(v) => updateTimeline({ projectEndDate: v })} readOnly={readOnly} t={t} locale={locale} />
+            </div>
+          </div>
 
-      {/* Gantt chart, once a phase has its dates */}
-      {phases.some((p) => p.startDate && p.endDate) && (
-        <div className="rounded-lg border border-border bg-card p-6">
-          <GanttChart phases={phases} projectStart={tl.projectStartDate} projectEnd={tl.projectEndDate} locale={locale} t={t} />
-        </div>
-      )}
+          {/* Gantt chart, once a phase has its dates */}
+          {phases.some((p) => p.startDate && p.endDate) && (
+            <div className="rounded-lg border border-border bg-card p-6">
+              <GanttChart phases={phases} projectStart={tl.projectStartDate} projectEnd={tl.projectEndDate} locale={locale} t={t} />
+            </div>
+          )}
+        </TabsContent>
 
-      {/* Study phases */}
-      <div className="rounded-lg border border-border bg-card p-6 space-y-4">
-        {phases.length === 0 && (
-          <p className="text-sm text-muted-foreground italic">{t("sd.timeline.noPhases")}</p>
-        )}
+        <TabsContent value="phases" className="space-y-4">
+          {/* The add button at the right, above the list. */}
+          {!readOnly && (
+            <div className="flex justify-end">
+              <Button size="sm" className="gap-1 text-xs" onClick={addPhase}>
+                <Plus size={14} />
+                {t("sd.timeline.addPhase")}
+              </Button>
+            </div>
+          )}
+          <div className="rounded-lg border border-border bg-card p-6 space-y-4">
+            {phases.length === 0 && (
+              <p className="text-sm text-muted-foreground italic">{t("sd.timeline.noPhases")}</p>
+            )}
 
-        <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={handleDragEnd}>
-          <SortableContext items={phases.map((p) => p.id)} strategy={verticalListSortingStrategy}>
-            {phases.map((phase) => (
-              <SortablePhase
-                key={phase.id}
-                phase={phase}
-                readOnly={readOnly}
-                locale={locale}
-                t={t}
-                refs={refs}
-                onUpdate={updatePhase}
-                onRemove={(id) => confirmDelete(phase.name, () => removePhase(id))}
-              />
-            ))}
-          </SortableContext>
-        </DndContext>
-      </div>
+            <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={handleDragEnd}>
+              <SortableContext items={phases.map((p) => p.id)} strategy={verticalListSortingStrategy}>
+                {phases.map((phase) => (
+                  <SortablePhase
+                    key={phase.id}
+                    phase={phase}
+                    readOnly={readOnly}
+                    locale={locale}
+                    t={t}
+                    refs={refs}
+                    onUpdate={updatePhase}
+                    onRemove={(id) => confirmDelete(phase.name, () => removePhase(id))}
+                  />
+                ))}
+              </SortableContext>
+            </DndContext>
+          </div>
+        </TabsContent>
+      </Tabs>
       {confirmDialog}
     </div>
   );

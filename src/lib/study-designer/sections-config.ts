@@ -47,4 +47,4 @@ export function sectionGroup(id: SectionId) {
  * Sections made of one long text: while editing, their editor takes the full height
  * of the page instead of growing with its content.
  */
-export const FILL_SECTIONS: ReadonlySet<string> = new Set(["context", "objectives", "data-sources", "missing-data", "regulatory"]);
+export const FILL_SECTIONS: ReadonlySet<string> = new Set(["context", "objectives", "data-sources", "missing-data", "analysis", "regulatory"]);

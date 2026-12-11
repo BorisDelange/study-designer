@@ -24,6 +24,11 @@ test("data collection: edit the columns, preview the table with example ids, exp
   const columns = page.getByTestId("data-collection-column");
   await expect(columns).toHaveCount(8);
   await expect(columns.first()).toContainText("ID du patient");
+  // The columns and the preview are two tabs.
+  const columnsTab = page.getByRole("tab", { name: /Colonnes du recueil/ });
+  const previewTab = page.getByRole("tab", { name: "Aperçu du tableau" });
+  await expect(columnsTab).toHaveAttribute("aria-selected", "true");
+  await previewTab.click();
   await expect(page.getByRole("columnheader", { name: "patient_id" })).toBeVisible();
   // A variable's header tells its four dimensions on hover.
   await page.getByRole("columnheader", { name: "age" }).getByText("age", { exact: true }).hover();
@@ -32,6 +37,7 @@ test("data collection: edit the columns, preview the table with example ids, exp
   await expect(details).toContainText("Ancrage temporel");
   await expect(details).toContainText("Fenêtre temporelle");
   await page.mouse.move(0, 0);
+  await columnsTab.click();
 
   // Add a column: the name follows the label until it is typed; a taken name is refused.
   await page.getByRole("button", { name: "Ajouter une colonne" }).click();
@@ -45,7 +51,6 @@ test("data collection: edit the columns, preview the table with example ids, exp
   await dialog.getByRole("button", { name: "Ajouter" }).click();
   await expect(columns).toHaveCount(9);
   await expect(columns.last()).toContainText("care_unit");
-  await expect(page.getByRole("columnheader", { name: "care_unit" })).toBeVisible();
 
   // Drag it up one place.
   const grip = await page.getByRole("button", { name: "Déplacer la colonne care_unit" }).boundingBox();
@@ -56,6 +61,8 @@ test("data collection: edit the columns, preview the table with example ids, exp
   await page.mouse.move(grip!.x + grip!.width / 2, above!.y + above!.height / 2 - 4, { steps: 2 });
   await page.mouse.up();
   await expect(columns.nth(7)).toContainText("care_unit");
+  await previewTab.click();
+  await expect(page.getByRole("columnheader", { name: "care_unit" })).toBeVisible();
 
   // Example ids in the identifier columns only: patient > hospitalization > unit stay.
   await expect(page.getByText("Données fictives")).toBeVisible();
@@ -77,6 +84,7 @@ test("data collection: edit the columns, preview the table with example ids, exp
   await expect(page.getByRole("columnheader", { name: "birth_date" })).toHaveCount(0);
 
   // Deleting asks first.
+  await columnsTab.click();
   await page.getByRole("button", { name: "Supprimer la colonne unit_discharge_dt" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
   await expect(columns).toHaveCount(8);
@@ -88,6 +96,7 @@ test("data collection: edit the columns, preview the table with example ids, exp
   await page.getByRole("button", { name: "Modifier", exact: true }).click();
 
   // The Excel export writes the same table: the protocol's columns, then the variables.
+  await previewTab.click();
   const previewHeaders = await page.getByRole("columnheader").allTextContents();
   // The preview's button leads to the export page, where the workbook is written.
   await page.getByRole("button", { name: "Exporter en Excel" }).click();
@@ -115,5 +124,6 @@ test("data collection: edit the columns, preview the table with example ids, exp
   await page.reload();
   await waitForIsland(page, "StudyDesignerApp");
   await sidebar.getByRole("button", { name: "Recueil de données" }).click();
+  await columnsTab.click();
   await expect(columns.nth(7)).toContainText("care_unit");
 });

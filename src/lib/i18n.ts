@@ -1419,6 +1419,7 @@ export const ui = {
     "sd.table.page": "Page",
     "sd.conceptSets.filterSelected": "{count} sélectionnés",
     "sd.sampleSize.tabText": "Texte",
+    "sd.timeline.tabCalendar": "Calendrier",
 },
   en: {
     "sd.nav.generalInfo": "General Information",
@@ -2832,6 +2833,7 @@ export const ui = {
     "sd.table.page": "Page",
     "sd.conceptSets.filterSelected": "{count} selected",
     "sd.sampleSize.tabText": "Text",
+    "sd.timeline.tabCalendar": "Calendar",
 },
 } as const;
 

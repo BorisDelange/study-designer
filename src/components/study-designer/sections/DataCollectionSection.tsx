@@ -1,17 +1,22 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, FileSpreadsheet, FlaskConical, Plus } from "lucide-react";
+import { ArrowRight, Columns3, FileSpreadsheet, FlaskConical, Plus, Table2 } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useUrlTab } from "@/hooks/use-url-tab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { generateId } from "@/lib/study-designer/defaults";
 import { EXAMPLE_ROW_COUNT, dataCollectionTableColumns } from "@/lib/study-designer/data-collection";
 import type { DataCollectionColumn } from "@/lib/study-designer/types";
+import type { ColumnVisibility } from "@/lib/data-table";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { SectionHeader, SubsectionHeader } from "../ui/SectionHeader";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import DataCollectionColumnDialog from "./data-collection/DataCollectionColumnDialog";
 import DataCollectionColumnList from "./data-collection/DataCollectionColumnList";
 import DataCollectionPreview from "./data-collection/DataCollectionPreview";
+
+const DATA_COLLECTION_TABS = ["columns", "preview"] as const;
 
 interface Editing {
   column: DataCollectionColumn;
@@ -24,8 +29,12 @@ interface Editing {
  */
 export default function DataCollectionSection() {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
+  const [tab, setTab] = useUrlTab({ key: `data-collection:${activeProject?.id}`, tabs: DATA_COLLECTION_TABS, defaultTab: "columns" });
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   const [editing, setEditing] = useState<Editing | null>(null);
+  // The preview's shown columns, for this visit only (the columns are the protocol's own and
+  // change with it), held here so they survive a switch to the Columns tab.
+  const [previewVisibility, setPreviewVisibility] = useState<ColumnVisibility>({});
 
   const tableColumns = useMemo(() => (activeProject ? dataCollectionTableColumns(activeProject, t) : []), [activeProject, t]);
 
@@ -59,6 +68,20 @@ export default function DataCollectionSection() {
       <div className="space-y-8">
         <SectionHeader title={t("sd.dataCollection.title")} description={t("sd.dataCollection.desc")} />
 
+        {/* The columns and the table they make, in two tabs rather than one under the other. */}
+        <Tabs value={tab} onValueChange={(v) => setTab(v as (typeof DATA_COLLECTION_TABS)[number])}>
+          <TabsList>
+            <TabsTrigger value="columns" className="gap-1.5 px-3">
+              <Columns3 size={14} />
+              {t("sd.dataCollection.columnsTitle")}
+              <Badge variant="secondary" className="px-1.5">{columns.length}</Badge>
+            </TabsTrigger>
+            <TabsTrigger value="preview" className="gap-1.5 px-3">
+              <Table2 size={14} />
+              {t("sd.dataCollection.previewTitle")}
+            </TabsTrigger>
+          </TabsList>
+        <TabsContent value="columns">
         <section className="space-y-3" aria-labelledby="sd-dc-columns-title">
           <div className="flex items-center justify-between gap-3">
             <SubsectionHeader id="sd-dc-columns-title" title={t("sd.dataCollection.columnsTitle")} description={t("sd.dataCollection.columnsDesc")} />
@@ -81,7 +104,9 @@ export default function DataCollectionSection() {
             t={t}
           />
         </section>
+        </TabsContent>
 
+        <TabsContent value="preview">
         <section className="space-y-3" aria-labelledby="sd-dc-preview-title">
           <div className="flex flex-wrap items-center gap-2">
             <SubsectionHeader id="sd-dc-preview-title" title={t("sd.dataCollection.previewTitle")} description={t("sd.dataCollection.previewDesc")} />
@@ -104,8 +129,10 @@ export default function DataCollectionSection() {
           <p className="text-xs text-muted-foreground">
             {t("sd.dataCollection.exampleNote").replace("{count}", String(EXAMPLE_ROW_COUNT))}
           </p>
-          <DataCollectionPreview columns={tableColumns} t={t} />
+          <DataCollectionPreview columns={tableColumns} t={t} visibility={previewVisibility} onVisibilityChange={setPreviewVisibility} />
         </section>
+        </TabsContent>
+        </Tabs>
 
         <DataCollectionColumnDialog
           open={editing !== null}

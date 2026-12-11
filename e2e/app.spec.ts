@@ -463,13 +463,20 @@ test("phases: dates move by day, month and year; a colour from one swatch; delet
   await page.getByRole("button", { name: "Un jour plus tôt (Début du projet)" }).click();
   await expect(start).toHaveValue("2025-09-30");
 
+  // The phases are edited in their own tab; the chart, in the Calendar tab, follows.
+  const calendarTab = page.getByRole("tab", { name: "Calendrier" });
+  const phasesTab = page.getByRole("tab", { name: /Phases de l'étude/ });
+  await phasesTab.click();
   await page.getByRole("button", { name: "Couleur" }).first().click();
   await page.getByRole("button", { name: "#ef4444" }).click();
+  await calendarTab.click();
   await expect(page.getByTestId("phase-gantt").locator("span[tabindex]").first()).toHaveCSS("background-color", "rgb(239, 68, 68)");
 
+  await phasesTab.click();
   await page.getByRole("button", { name: "Supprimer la phase" }).first().click();
   await expect(page.getByRole("alertdialog")).toContainText("Protocol and approvals");
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await calendarTab.click();
   await expect(page.getByTestId("phase-gantt")).not.toContainText("Protocol and approvals");
 });
 

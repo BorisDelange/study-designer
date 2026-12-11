@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import {
   buildExampleRows,
@@ -11,6 +11,9 @@ import type { ColumnVisibility } from "@/lib/data-table";
 interface DataCollectionPreviewProps {
   columns: DataCollectionTableColumn[];
   t: (key: string) => string;
+  /** The columns shown, held by the page so they survive a switch to the other tab. */
+  visibility: ColumnVisibility;
+  onVisibilityChange: (next: ColumnVisibility) => void;
 }
 
 /** A variable column's tooltip: its name, then its four dimensions. */
@@ -41,9 +44,7 @@ function columnWidth(name: string): number {
  * The data collection table as the Excel export writes it, filled with made-up identifiers
  * so its shape (one row per unit stay, hospitalization or patient) can be read.
  */
-export default function DataCollectionPreview({ columns, t }: DataCollectionPreviewProps) {
-  // Held for this visit only: the columns are the protocol's own, and change with it.
-  const [visibility, setVisibility] = useState<ColumnVisibility>({});
+export default function DataCollectionPreview({ columns, t, visibility, onVisibilityChange: setVisibility }: DataCollectionPreviewProps) {
   const rows = useMemo(() => buildExampleRows(columns), [columns]);
 
   const tableColumns = useMemo<DataTableColumn<ExampleRow>[]>(

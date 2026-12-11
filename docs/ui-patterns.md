@@ -142,6 +142,14 @@ Linkr's look, rebuilt without TanStack (Linkr's file is AGPL; this one is writte
 
 ## Section pages
 
+- **Tabs rather than blocks stacked one under the other**: a page with several parts puts each in a
+  tab (`useUrlTab`, so the tab is in the URL), a count badge on a tab that lists things. Objectives
+  (primary / secondary), Sample size (text / calculator), Statistical analyses (analyses /
+  software), Timeline (calendar / phases), Data collection (columns / preview), Variables, General
+  information. A tab that is one long text fills the page while editing (`FILL_SECTIONS`).
+- **Explanations behind info icons** (`FieldInfo`, `InfoTip`) beside what they explain, not as
+  paragraphs under a field.
+
 General information is the model for a section page:
 
 - **One tile per field** (`FactTile`, `sections/general-info/parts.tsx`): a tinted icon square in

@@ -6,10 +6,18 @@ import { SectionHeader, SubsectionHeader } from "../ui/SectionHeader";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import AnalysisDialog from "../analysis/AnalysisDialog";
 import type { AnalysisSection as AnalysisData, AnalysisItem } from "@/lib/study-designer/types";
-import { Plus, Trash2, Pencil } from "lucide-react";
+import { BarChart3, Plus, Trash2, Pencil, Wrench } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useUrlTab } from "@/hooks/use-url-tab";
+import { cn } from "@/lib/utils";
+
+const ANALYSIS_TABS = ["analyses", "software"] as const;
 
 export default function AnalysisSection() {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
+  const [tab, setTab] = useUrlTab({ key: `analysis:${activeProject?.id}`, tabs: ANALYSIS_TABS, defaultTab: "analyses" });
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   if (!activeProject) return null;
 
@@ -85,13 +93,38 @@ export default function AnalysisSection() {
     return chips;
   }
 
+  // Editing, the software text takes the rest of the page's height (see FILL_SECTIONS).
+  const fill = !readOnly && tab === "software";
+
   return (
-    <div className="space-y-6">
+    <div className={cn("space-y-6", fill && "flex flex-1 flex-col")}>
       <SectionHeader title={t("sd.analysis.title")} description={t("sd.analysis.desc")} />
 
-      {/* Structured analyses — first */}
+      {/* The analyses and the software in two tabs rather than one under the other. */}
+      <Tabs className={cn(fill && "flex-1")} value={tab} onValueChange={(v) => setTab(v as (typeof ANALYSIS_TABS)[number])}>
+        <TabsList>
+          <TabsTrigger value="analyses" className="gap-1.5 px-3">
+            <BarChart3 size={14} />
+            {t("sd.analysis.structuredTitle")}
+            {sortedAnalyses.length > 0 && <Badge variant="secondary" className="px-1.5">{sortedAnalyses.length}</Badge>}
+          </TabsTrigger>
+          <TabsTrigger value="software" className="gap-1.5 px-3">
+            <Wrench size={14} />
+            {t("sd.analysis.software")}
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="analyses">
       <div className="rounded-lg border border-border bg-card p-6 space-y-4">
-        <SubsectionHeader title={t("sd.analysis.structuredTitle")} description={t("sd.analysis.structuredDesc")} />
+        <div className="flex items-center justify-between gap-3">
+          <SubsectionHeader title={t("sd.analysis.structuredTitle")} description={t("sd.analysis.structuredDesc")} />
+          {!readOnly && (
+            <Button size="sm" className="gap-1 text-xs" onClick={() => { setEditingItem(undefined); setDialogOpen(true); }}>
+              <Plus size={14} />
+              {t("sd.analysis.addAnalysis")}
+            </Button>
+          )}
+        </div>
 
         {sortedAnalyses.length === 0 && !readOnly && (
           <p className="text-sm text-muted-foreground italic">—</p>
@@ -151,21 +184,15 @@ export default function AnalysisSection() {
           );
         })}
 
-        {!readOnly && (
-          <button
-            onClick={() => { setEditingItem(undefined); setDialogOpen(true); }}
-            className="inline-flex items-center gap-1 rounded-md bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 px-3 py-1.5 text-xs font-medium hover:opacity-90 transition-opacity"
-          >
-            <Plus className="h-3 w-3" />
-            {t("sd.analysis.addAnalysis")}
-          </button>
-        )}
       </div>
+        </TabsContent>
 
-      {/* Software — second */}
-      <div className="rounded-lg border border-border bg-card p-6">
-        <MarkdownEditor label={t("sd.analysis.software")} info={t("sd.analysis.softwareInfo")} value={data.software} onChange={(v) => update({ software: v })} readOnly={readOnly} references={refs} />
-      </div>
+        <TabsContent value="software" className={cn(fill && "flex flex-1 flex-col")}>
+          <div className={cn("rounded-lg border border-border bg-card p-6", fill && "flex flex-1 flex-col")}>
+            <MarkdownEditor label={t("sd.analysis.software")} info={t("sd.analysis.softwareInfo")} value={data.software} onChange={(v) => update({ software: v })} readOnly={readOnly} references={refs} fill={fill} />
+          </div>
+        </TabsContent>
+      </Tabs>
 
       <AnalysisDialog
         key={editingItem?.id ?? "__new__"}
