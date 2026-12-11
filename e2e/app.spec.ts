@@ -25,16 +25,17 @@ test("footer: version linked to its commit, deployment mode and the source code 
   );
 });
 
-test("settings: reached from the sidebar and the user menu, reset what is ticked, about in a tab", async ({ page }) => {
+test("settings: reached from the sidebar, reset what is ticked, about in a tab", async ({ page }) => {
   await openApp(page);
   await waitForIsland(page, "HeaderActions");
   await createProtocol(page);
   await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
   await expect(page.getByRole("button", { name: "ESSAI", exact: true })).toBeVisible();
 
-  // The user menu holds the profile and the settings, no longer a reset or a backup of every protocol.
+  // The user menu holds the profile only: no settings, reset or backup of every protocol.
   await page.getByRole("banner").getByRole("button", { name: "Menu utilisateur" }).click();
-  await expect(page.getByRole("menuitem", { name: "Paramètres" })).toHaveAttribute("href", "/settings");
+  await expect(page.getByRole("menuitem", { name: "Profil" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Paramètres" })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Réinitialiser" })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Sauvegarder tous les protocoles" })).toHaveCount(0);
   await page.keyboard.press("Escape");

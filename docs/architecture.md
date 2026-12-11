@@ -81,8 +81,7 @@ the read / edit switch with the save state, which hides the page's name (`global
 is Linkr's header entity chip: a click (or a right click) opens the protocol's menu
 (`ProjectMenu`, the same as on its dashboard card: edit, duplicate, download a backup, delete). On the
 right, in Linkr's order and styles (`HeaderActions.tsx`): *Docs* as an amber button to the
-tutorials, the language, the theme, then the user's avatar, whose menu holds the Profile and
-Settings.
+tutorials, the language, the theme, then the user's avatar, whose menu holds the Profile.
 
 **Settings** (`/settings`, `components/settings/SettingsApp.tsx`, an island outside the app's
 provider): tabs *Reset* and *About*. *Reset* (`ResetPanel.tsx`, `lib/study-designer/reset.ts`)

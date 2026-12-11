@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BookOpen, Languages, Moon, Settings, Sun, UserRound } from "lucide-react";
+import { BookOpen, Languages, Moon, Sun, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -20,23 +20,21 @@ export interface HeaderActionsLabels {
   userMenu: string;
   noProfile: string;
   profile: string;
-  settings: string;
 }
 
 interface Props {
   locale: string;
   docsHref: string;
   profileHref: string;
-  settingsHref: string;
   labels: HeaderActionsLabels;
 }
 
 /**
  * The right of the header, in Linkr's order and styles (apps/web/src/components/layout/Header.tsx):
  * Docs as an amber button, the language, the theme, then the user's avatar whose menu holds
- * the profile and the settings (also in the sidebar, at the bottom).
+ * the profile. Settings are the sidebar's bottom entry.
  */
-export default function HeaderActions({ locale, docsHref, profileHref, settingsHref, labels }: Props) {
+export default function HeaderActions({ locale, docsHref, profileHref, labels }: Props) {
   const profile = useProfile();
   const [dark, setDark] = useState(false);
 
@@ -111,12 +109,7 @@ export default function HeaderActions({ locale, docsHref, profileHref, settingsH
                 {labels.profile}
               </a>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <a href={settingsHref}>
-                <Settings size={14} />
-                {labels.settings}
-              </a>
-            </DropdownMenuItem>
+
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
