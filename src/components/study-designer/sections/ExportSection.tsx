@@ -56,7 +56,7 @@ function ExportCard({ icon: Icon, hue, label, description, badge, onClick }: { i
       type="button"
       onClick={onClick}
       data-testid="export-card"
-      className="flex h-full min-h-[88px] w-full items-start gap-3 rounded-xl border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex h-full min-h-[88px] w-full items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", HUES[hue])}>
         <Icon size={20} />
