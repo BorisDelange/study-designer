@@ -43,20 +43,26 @@ const HUES = {
 } as const;
 type Hue = keyof typeof HUES;
 
+/**
+ * One export. Every card has the same height, in both sections: the description
+ * keeps room for two lines (the longest are two lines on a half-width card), and a
+ * grid row stretches its cards. A badge sits at the top right, as on Linkr's cards.
+ */
 function ExportCard({ icon: Icon, hue, label, description, badge, onClick }: { icon: LucideIcon; hue: Hue; label: string; description: string; badge?: string; onClick: () => void }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-start gap-3 rounded-xl border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      data-testid="export-card"
+      className="flex h-full min-h-[88px] w-full items-start gap-3 rounded-xl border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", HUES[hue])}>
         <Icon size={20} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-foreground">
-          {label}
-          {badge && <Badge variant="outline">{badge}</Badge>}
+        <span className="flex items-start justify-between gap-2">
+          <span className="min-w-0 text-sm font-medium text-foreground">{label}</span>
+          {badge && <Badge variant="outline" className="shrink-0 py-0 leading-4">{badge}</Badge>}
         </span>
         <span className="mt-0.5 block text-xs text-muted-foreground">{description}</span>
       </span>
@@ -149,7 +155,7 @@ export default function ExportSection() {
           for other software. Neither can be imported back. */}
       <section className="space-y-3" aria-labelledby="sd-reports-title">
         <SubsectionHeader id="sd-reports-title" title={t("sd.export.reportsTitle")} description={t("sd.export.reportsDesc")} />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">
           <ExportCard icon={Printer} hue="red" label={t("sd.export.pdf")} description={t("sd.export.pdfDesc")} onClick={exportPdf} />
           <ExportCard icon={Globe} hue="sky" label={t("sd.export.html")} description={t("sd.export.htmlDesc")} onClick={exportHtml} />
           <ExportCard icon={FileDown} hue="blue" label="Word (.docx)" description={t("sd.export.wordDesc")} onClick={exportWord} />
@@ -160,7 +166,7 @@ export default function ExportSection() {
 
       <section className="space-y-3" aria-labelledby="sd-other-exports-title">
         <SubsectionHeader id="sd-other-exports-title" title={t("sd.export.otherTitle")} description={t("sd.export.otherDesc")} />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">
           <ExportCard icon={FileSpreadsheet} hue="emerald" label="Excel (.xlsx)" description={t("sd.export.excelDesc")} onClick={exportExcel} />
           <ExportCard
             icon={FolderArchive}

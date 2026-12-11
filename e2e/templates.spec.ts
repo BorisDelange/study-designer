@@ -97,6 +97,14 @@ test("export page: export from a stored template; templates are added on the tem
   await page.getByRole("button", { name: "Sauvegarde et export" }).first().click();
   await expect(page.getByRole("heading", { name: "Rapport du protocole" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Autres exports" })).toBeVisible();
+  // Every export card has the same height, and the Linkr format badge sits at the right.
+  const heights = await page.getByTestId("export-card").evaluateAll((cards) => cards.map((c) => c.getBoundingClientRect().height));
+  expect(heights).toHaveLength(7);
+  expect(new Set(heights).size).toBe(1);
+  const linkrCard = page.getByTestId("export-card").filter({ hasText: "Linkr" });
+  const cardBox = (await linkrCard.boundingBox())!;
+  const badgeBox = (await linkrCard.getByText(/Format Linkr/).boundingBox())!;
+  expect(cardBox.x + cardBox.width - (badgeBox.x + badgeBox.width)).toBeLessThanOrEqual(17);
   await page.getByRole("button", { name: /^Word depuis un modèle/ }).click();
   const dialog = page.getByRole("dialog", { name: "Export depuis un modèle" });
   await expect(dialog.getByRole("button", { name: "Exporter" })).toBeDisabled();
