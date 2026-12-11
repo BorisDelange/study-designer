@@ -1,3 +1,4 @@
+import type { Authored, AuthorDetails } from "@/lib/user-profile";
 // ── Section identifiers ──
 
 export type SectionId =
@@ -523,7 +524,7 @@ export type StatisticalUnit = "patient" | "visit" | "visit_detail" | "event";
 
 // ── Citation Style ──
 
-export type CitationStyle = "vancouver" | "apa" | "harvard";
+export type CitationStyle = "vancouver" | "apa" | "harvard" | "ama" | "ieee" | "chicago" | "mla" | "nature";
 
 // ── Main Protocol ──
 
@@ -538,6 +539,9 @@ export interface StudyProtocol {
   lineageId: string;
   /** For a duplicate: the lineage of the protocol it was copied from. */
   parentLineageId?: string;
+  /** Who created the protocol, a snapshot of their profile (`src/lib/user-profile.ts`), as in Linkr. */
+  createdBy?: string;
+  createdByDetails?: AuthorDetails;
   name: string;
   createdAt: string;
   updatedAt: string;
@@ -584,7 +588,7 @@ export type StudyDesignerAction =
   | { type: "DELETE_PROJECT"; projectId: string }
   | { type: "RENAME_PROJECT"; projectId: string; name: string }
   | { type: "APPLY_ROUTE"; route: import("./routes").Route }
-  | { type: "DUPLICATE_PROJECT"; projectId: string; copyLabel: string; open?: boolean }
+  | { type: "DUPLICATE_PROJECT"; projectId: string; copyLabel: string; open?: boolean; authored?: Authored }
   | { type: "UPDATE_SECTION"; projectId: string; section: keyof StudyProtocol; data: unknown }
   | { type: "IMPORT_PROJECTS"; projects: StudyProtocol[]; replace: boolean }
   | { type: "REPLACE_PROJECT"; project: StudyProtocol }

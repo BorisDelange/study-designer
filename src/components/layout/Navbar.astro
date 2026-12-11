@@ -1,40 +1,43 @@
 ---
 import { LinkrLogo } from "@/components/ui/linkr-logo";
-import ThemeToggle from "./ThemeToggle";
-import LanguageSwitcher from "./LanguageSwitcher";
 import NavbarMobile from "./NavbarMobile";
-import SettingsMenu from "./SettingsMenu";
+import HeaderActions from "./HeaderActions";
 import { getLocaleFromUrl, getStudyDesignerLabels } from "@/lib/i18n";
 
 interface Props {
-  /** Show the settings menu (back up all, reset): only on pages that run the app. */
+  /** Show the actions on every protocol (back up all, reset): only on pages that run the app. */
   appActions?: boolean;
 }
 
 const { appActions = false } = Astro.props;
 const locale = getLocaleFromUrl(Astro.url);
 const l = getStudyDesignerLabels(locale);
-const settingsLabels = {
-  settings: l["sd.settings.title"],
+const headerLabels = {
+  docs: l["sd.header.docs"],
+  docsShort: l["sd.header.docsShort"],
+  switchLanguage: l["sd.header.switchLanguage"],
+  toggleTheme: l["sd.header.toggleTheme"],
+  userMenu: l["sd.header.userMenu"],
+  noProfile: l["sd.header.noProfile"],
+  profile: l["sd.profile.title"],
   backupAll: l["sd.settings.backupAll"],
   reset: l["sd.resetAll"],
   resetConfirm: l["sd.resetConfirm"],
-  resetAction: l["sd.resetAll"],
   cancel: l["sd.dialog.cancel"],
 };
 
-const homeHref = locale === "en" ? "/en/" : "/";
-const aboutHref = locale === "en" ? "/en/about" : "/about";
+const prefix = locale === "en" ? "/en" : "";
+const homeHref = `${prefix}/`;
+const docsHref = "https://linkr.interhop.org/resources/#theme/sdTutorials";
+const current = Astro.url.pathname.replace(/\/$/, "") || "/";
 
 const navItems = [
-  { label: locale === "en" ? "Protocols" : "Protocoles", href: homeHref },
-  {
-    label: locale === "en" ? "Documentation" : "Documentation",
-    href: "https://linkr.interhop.org/resources/#theme/sdTutorials",
-    external: true,
-  },
-  { label: locale === "en" ? "About" : "À propos", href: aboutHref },
+  { label: l["sd.nav.protocols"], href: homeHref },
+  { label: l["sd.nav.vocabularies"], href: `${prefix}/vocabularies` },
+  { label: l["sd.nav.templates"], href: `${prefix}/templates` },
+  { label: l["sd.nav.about"], href: `${prefix}/about` },
 ];
+const isCurrent = (href: string) => (href.replace(/\/$/, "") || "/") === current;
 ---
 
 <header
@@ -56,9 +59,8 @@ const navItems = [
         navItems.map((item) => (
           <a
             href={item.href}
-            target={item.external ? "_blank" : undefined}
-            rel={item.external ? "noopener noreferrer" : undefined}
-            class="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground no-underline"
+            aria-current={isCurrent(item.href) ? "page" : undefined}
+            class="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground aria-[current=page]:text-foreground no-underline"
           >
             {item.label}
           </a>
@@ -68,12 +70,13 @@ const navItems = [
 
     <!-- Right side -->
     <div class="flex items-center gap-1">
-      {appActions && <SettingsMenu client:load labels={settingsLabels} />}
-      <ThemeToggle client:load />
-      <LanguageSwitcher
+      <HeaderActions
         client:load
-        currentLocale={locale}
-        currentPath={Astro.url.pathname}
+        locale={locale}
+        docsHref={docsHref}
+        profileHref={`${prefix}/profile`}
+        appActions={appActions}
+        labels={headerLabels}
       />
       <NavbarMobile client:load navItems={navItems} />
     </div>

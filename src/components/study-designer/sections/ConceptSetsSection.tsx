@@ -2,6 +2,9 @@ import { useState } from "react";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import ConceptSetPicker from "../variables/ConceptSetPicker";
 import ConfirmDialog from "../ui/ConfirmDialog";
+import { useConfirmDelete } from "../ui/useConfirmDelete";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { fetchConceptSetFromUrl, getConceptSetName } from "@/lib/study-designer/concept-sets";
 import type { ConceptSet, ConceptSetItem } from "@/lib/study-designer/types";
 import UcumUnitPicker from "../ui/UcumUnitPicker";
@@ -19,6 +22,7 @@ import {
 
 export default function ConceptSetsSection({ locale }: { locale: string }) {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
+  const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   if (!activeProject) return null;
 
   const readOnly = !state.editMode;
@@ -176,67 +180,64 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
       {!readOnly && (
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => setPickerOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-md bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 px-3 py-1.5 text-xs font-medium hover:opacity-90 transition-opacity"
-            >
-              <Download className="h-3 w-3" />
+            <Button size="sm" className="gap-1 text-xs" onClick={() => setPickerOpen(true)}>
+              <Download size={14} />
               {t("sd.conceptSets.addFromCatalog")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1 text-xs"
+              aria-pressed={showUrlForm}
               onClick={() => { setShowUrlForm(!showUrlForm); setShowManualForm(false); }}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
             >
-              <Link className="h-3 w-3" />
+              <Link size={14} />
               {t("sd.conceptSets.addFromUrl")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1 text-xs"
+              aria-pressed={showManualForm}
               onClick={() => { setShowManualForm(!showManualForm); setShowUrlForm(false); }}
-              className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
             >
-              <Plus className="h-3 w-3" />
+              <Plus size={14} />
               {t("sd.conceptSets.addManual")}
-            </button>
+            </Button>
           </div>
 
           {showUrlForm && (
             <div className="flex items-center gap-2 rounded-md border border-border p-3">
-              <input
+              <Input
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
                 placeholder={t("sd.conceptSets.urlPlaceholder")}
-                className="flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                aria-label={t("sd.conceptSets.addFromUrl")}
+                className="flex-1"
                 onKeyDown={(e) => e.key === "Enter" && handleUrlImport()}
               />
-              <button
-                onClick={handleUrlImport}
-                disabled={urlLoading || !urlInput.trim()}
-                className="inline-flex items-center gap-1 rounded-md bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 px-3 py-1.5 text-xs font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
-              >
-                {urlLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+              <Button size="sm" className="gap-1 text-xs" onClick={handleUrlImport} disabled={urlLoading || !urlInput.trim()}>
+                {urlLoading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
                 {t("sd.conceptSets.urlImport")}
-              </button>
+              </Button>
               {urlError && <span className="text-xs text-destructive">{urlError}</span>}
             </div>
           )}
 
           {showManualForm && (
             <div className="flex items-center gap-2 rounded-md border border-border p-3">
-              <input
+              <Input
                 value={manualName}
                 onChange={(e) => setManualName(e.target.value)}
                 placeholder={t("sd.conceptSets.namePlaceholder")}
-                className="flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                aria-label={t("sd.conceptSets.addManual")}
+                className="flex-1"
                 onKeyDown={(e) => e.key === "Enter" && handleManualCreate()}
               />
-              <button
-                onClick={handleManualCreate}
-                disabled={!manualName.trim()}
-                className="inline-flex items-center gap-1 rounded-md bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 px-3 py-1.5 text-xs font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
-              >
-                <Plus className="h-3 w-3" />
+              <Button size="sm" className="gap-1 text-xs" onClick={handleManualCreate} disabled={!manualName.trim()}>
+                <Plus size={14} />
                 {t("sd.conceptSets.create")}
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -418,13 +419,16 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
                         </td>
                         {!readOnly && (
                           <td className="px-1 py-1.5">
-                            <button
-                              onClick={() => removeConceptFromSet(detailSet.id, idx)}
-                              className="rounded p-0.5 text-muted-foreground hover:text-destructive transition-colors"
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
+                              onClick={() => confirmDelete(item.concept.conceptName, () => removeConceptFromSet(detailSet.id, idx))}
+                              className="text-muted-foreground hover:text-destructive"
                               title={t("sd.conceptSets.removeConcept")}
+                              aria-label={t("sd.conceptSets.removeConcept")}
                             >
-                              <Trash2 className="h-3 w-3" />
-                            </button>
+                              <Trash2 />
+                            </Button>
                           </td>
                         )}
                       </tr>
@@ -435,13 +439,10 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
             )}
             {!readOnly && (
               <div className="px-3 py-2 border-t border-border">
-                <button
-                  onClick={() => addConceptToSet(detailSet.id)}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-                >
-                  <Plus className="h-3 w-3" />
+                <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => addConceptToSet(detailSet.id)}>
+                  <Plus size={14} />
                   {t("sd.conceptSets.addConcept")}
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -505,13 +506,16 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
                       <td className="px-3 py-2.5">
                         <div className="flex items-center justify-center gap-1">
                           {!readOnly && (
-                            <button
+                            <Button
+                              variant="ghost"
+                              size="icon-sm-tight"
                               onClick={(e) => { e.stopPropagation(); removeConceptSet(cs.id); }}
-                              className="rounded p-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                              className="text-muted-foreground hover:text-destructive"
                               title={t("sd.conceptSets.removeSet")}
+                              aria-label={t("sd.conceptSets.removeSet")}
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                              <Trash2 />
+                            </Button>
                           )}
                         </div>
                       </td>
@@ -542,6 +546,7 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
         cancelLabel={t("sd.dialog.cancel")}
         variant="destructive"
       />
+      {confirmDialog}
     </div>
   );
 }

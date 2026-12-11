@@ -46,9 +46,10 @@ export default function CriteriaSection() {
         </p>
       </div>
 
-      <div className="flex items-end gap-4">
-        <div className="max-w-xs">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div>
           <FormSelect
+            inline
             label={t("sd.criteria.statisticalUnit")}
             value={activeProject.statisticalUnit}
             onChange={updateStatisticalUnit}
@@ -58,7 +59,7 @@ export default function CriteriaSection() {
           />
         </div>
         {activeProject.statisticalUnit === "event" && (
-          <div className="flex-1 max-w-sm">
+          <div className="min-w-64 flex-1 max-w-md">
             <FormField
               label={t("sd.criteria.eventDescription")}
               value={activeProject.eventDescription || ""}

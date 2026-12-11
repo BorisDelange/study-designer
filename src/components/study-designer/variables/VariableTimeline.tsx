@@ -2,6 +2,8 @@ import type { VariableDefinition, TemporalAnchor } from "@/lib/study-designer/ty
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { cn } from "@/lib/utils";
 import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { usePortalTarget } from "@/lib/portal-container";
 
 interface VariableTimelineProps {
   variables: VariableDefinition[];
@@ -19,6 +21,10 @@ const ANCHOR_COLORS = [
 export default function VariableTimeline({ variables }: VariableTimelineProps) {
   const { t, activeProject } = useStudyDesigner();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  // Where the hovered bar sits on screen. The tooltip is drawn above the page in a portal: inside
+  // the SVG it was painted under the rows that follow it, and clipped by the scrolling column.
+  const [hoverRect, setHoverRect] = useState<DOMRect | null>(null);
+  const portalTarget = usePortalTarget();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const projectAnchors: TemporalAnchor[] = activeProject?.anchors ?? [];
@@ -125,8 +131,11 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
                   x={labelWidth - 8}
                   y={y + rowHeight / 2 + 1}
                   textAnchor="end"
-                  onMouseEnter={() => setHoveredId(v.id)}
-                  onMouseLeave={() => setHoveredId(null)}
+                  onMouseEnter={(e) => {
+                    setHoveredId(v.id);
+                    setHoverRect(e.currentTarget.querySelector("[data-bar]")?.getBoundingClientRect() ?? null);
+                  }}
+                  onMouseLeave={() => { setHoveredId(null); setHoverRect(null); }}
                   className={cn(
                     "text-[11px] cursor-pointer",
                     isHovered
@@ -204,8 +213,11 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
               return (
                 <g
                   key={v.id}
-                  onMouseEnter={() => setHoveredId(v.id)}
-                  onMouseLeave={() => setHoveredId(null)}
+                  onMouseEnter={(e) => {
+                    setHoveredId(v.id);
+                    setHoverRect(e.currentTarget.querySelector("[data-bar]")?.getBoundingClientRect() ?? null);
+                  }}
+                  onMouseLeave={() => { setHoveredId(null); setHoverRect(null); }}
                   className="cursor-pointer"
                 >
                   {/* Invisible hit area for the full row */}
@@ -213,6 +225,7 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
 
                   {/* Bar */}
                   <rect
+                    data-bar
                     x={barX}
                     y={y + 5}
                     width={barWidth}
@@ -241,37 +254,34 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
                     if (v.aggregateFunction)
                       rows.push([t("sd.variables.aggregateFunction"), t(`sd.agg.${v.aggregateFunction}` as any)]);
 
+                    if (!hoverRect) return null;
                     const tooltipW = 280;
                     const tooltipH = rows.length * 20 + 16;
-                    const tooltipX = barX + barWidth + 8;
-                    const clampedX = tooltipX + tooltipW > chartWidth + 20
-                      ? barX - tooltipW - 8
-                      : tooltipX;
+                    const right = hoverRect.right + 8;
+                    const left = right + tooltipW > window.innerWidth - 8 ? Math.max(8, hoverRect.left - tooltipW - 8) : right;
+                    const top = Math.min(
+                      Math.max(8, hoverRect.top + hoverRect.height / 2 - tooltipH / 2),
+                      window.innerHeight - tooltipH - 8,
+                    );
 
-                    const rawTooltipY = y - tooltipH / 2 + rowHeight / 2;
-                    const tooltipY = Math.max(0, rawTooltipY);
-
-                    return (
-                      <foreignObject
-                        x={clampedX}
-                        y={tooltipY}
-                        width={tooltipW}
-                        height={tooltipH + 40}
-                        style={{ overflow: "visible" }}
+                    return createPortal(
+                      <div
+                        role="tooltip"
+                        className="pointer-events-none fixed z-50 rounded-md border border-border bg-popover px-2.5 py-1.5 text-[11px] text-popover-foreground shadow-lg"
+                        style={{ left, top, width: tooltipW }}
                       >
-                        <div className="rounded-md bg-popover border border-border shadow-lg px-2.5 py-1.5 text-[10px] text-foreground">
-                          <table className="w-full border-collapse">
-                            <tbody>
-                              {rows.map(([label, val]) => (
-                                <tr key={label}>
-                                  <td className="pr-2 py-[1px] text-muted-foreground whitespace-nowrap align-top">{label}</td>
-                                  <td className="py-[1px] font-medium">{val}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      </foreignObject>
+                        <table className="w-full border-collapse">
+                          <tbody>
+                            {rows.map(([label, val]) => (
+                              <tr key={label}>
+                                <td className="pr-2 py-[1px] text-muted-foreground whitespace-nowrap align-top">{label}</td>
+                                <td className="py-[1px] font-medium">{val}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>,
+                      portalTarget,
                     );
                   })()}
                 </g>

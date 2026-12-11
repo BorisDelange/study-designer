@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import { Fragment, type MouseEvent, type ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
@@ -7,7 +7,9 @@ import { cn } from "@/lib/utils";
  * (apps/web/src/components/ui/card-meta-footer.tsx): same classes, same order
  * (author · date), same tooltip on the date saying which is which. Linkr's
  * version also resolves users and organizations from its stores and shows a
- * licence chip; Study Designer has neither, so the author is a plain name.
+ * licence chip; Study Designer has neither. The author is Linkr's `AuthorChip`: initials in a
+ * small avatar, then the name; its tooltip lists what the caller passes in `authorRows`
+ * (affiliation, profession, email, ORCID).
  */
 
 const Sep = () => <span aria-hidden className="text-muted-foreground/50">·</span>;
@@ -25,10 +27,16 @@ export function formatCardDate(iso: string | undefined, locale: string): string 
   return `${d.getFullYear()}-${m}-${day}`;
 }
 
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  return (parts[0] ?? "").slice(0, 2).toUpperCase();
+}
+
 interface CardMetaFooterProps {
   author?: string;
-  /** Shown under the author's name in its tooltip (institution, role). */
-  authorDetail?: string;
+  /** Label / value rows under the author's name in its tooltip; empty values are skipped. */
+  authorRows?: [string, string | undefined][];
   createdAt?: string;
   updatedAt?: string;
   locale: string;
@@ -37,7 +45,7 @@ interface CardMetaFooterProps {
   className?: string;
 }
 
-export function CardMetaFooter({ author, authorDetail, createdAt, updatedAt, locale, labels, trailing, className }: CardMetaFooterProps) {
+export function CardMetaFooter({ author, authorRows = [], createdAt, updatedAt, locale, labels, trailing, className }: CardMetaFooterProps) {
   const created = formatCardDate(createdAt, locale);
   const updated = formatCardDate(updatedAt, locale);
   const shown = updated || created;
@@ -50,13 +58,22 @@ export function CardMetaFooter({ author, authorDetail, createdAt, updatedAt, loc
           {author && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span tabIndex={0} onClick={stopChipClick} className="min-w-0 truncate cursor-default rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  {author}
+                <span tabIndex={0} onClick={stopChipClick} className="flex min-w-0 cursor-default items-center gap-1.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <span aria-hidden className="flex size-4 shrink-0 items-center justify-center rounded-full bg-primary text-[8px] font-medium text-primary-foreground">
+                    {initials(author)}
+                  </span>
+                  <span className="truncate">{author}</span>
                 </span>
               </TooltipTrigger>
               <TooltipContent side="top">
                 <p className="font-medium">{author}</p>
-                {authorDetail && <p className="opacity-80">{authorDetail}</p>}
+                {authorRows.some(([, v]) => v) && (
+                  <div className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+                    {authorRows.filter(([, v]) => v).map(([k, v]) => (
+                      <Fragment key={k}><span className="opacity-70">{k}</span><span>{v}</span></Fragment>
+                    ))}
+                  </div>
+                )}
               </TooltipContent>
             </Tooltip>
           )}

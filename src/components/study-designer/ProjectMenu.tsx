@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, ClipboardList, Copy, Pencil, Trash2 } from "lucide-react";
+import { stampAuthored } from "@/lib/user-profile";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 import ProjectEditDialog from "./ProjectEditDialog";
 import ConfirmDialog from "./ui/ConfirmDialog";
@@ -73,7 +74,7 @@ export default function ProjectMenu({ collapsed = false }: { collapsed?: boolean
             <Pencil size={14} />
             {t("sd.project.edit")}
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => dispatch({ type: "DUPLICATE_PROJECT", projectId: activeProject.id, copyLabel: t("sd.project.copyLabel"), open: true })}>
+          <DropdownMenuItem onClick={() => dispatch({ type: "DUPLICATE_PROJECT", projectId: activeProject.id, copyLabel: t("sd.project.copyLabel"), authored: stampAuthored(), open: true })}>
             <Copy size={14} />
             {t("sd.project.duplicate")}
           </DropdownMenuItem>

@@ -1,5 +1,5 @@
 import type { StudyDesignerState, StudyProtocol } from "./types";
-import { createInitialState } from "./defaults";
+import { createDefaultProtocol, createInitialState } from "./defaults";
 
 const STORAGE_KEY = "linkr-study-designer";
 const CURRENT_VERSION = 2;
@@ -20,6 +20,32 @@ function migrateProject(p: any): void {
   // Protocols saved before the description field get an empty one.
   if (p.generalInfo && typeof p.generalInfo.description !== "string") {
     p.generalInfo.description = "";
+  }
+  fillMissingFields(p);
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+/**
+ * Gives a protocol saved by an older version the fields added since, with their default
+ * value: each missing section, and each missing field of a section. Nothing that is
+ * present is changed. The screens tolerate a missing field; the exports do not.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function fillMissingFields(p: any): void {
+  if (!isPlainObject(p)) return;
+  const defaults = createDefaultProtocol() as unknown as Record<string, unknown>;
+  for (const [key, value] of Object.entries(defaults)) {
+    if (key === "id" || key === "lineageId") continue;
+    if (p[key] === undefined || p[key] === null) {
+      p[key] = value;
+    } else if (isPlainObject(value) && isPlainObject(p[key])) {
+      for (const [field, fieldDefault] of Object.entries(value)) {
+        if (p[key][field] === undefined || p[key][field] === null) p[key][field] = fieldDefault;
+      }
+    }
   }
 }
 

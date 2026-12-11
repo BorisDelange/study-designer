@@ -34,7 +34,7 @@ export default function SectionRouter({ locale }: { locale: string }) {
     case "analysis":
       return <AnalysisSection />;
     case "timeline":
-      return <TimelineSection />;
+      return <TimelineSection locale={locale} />;
     case "data-sources":
       return <DataSourcesSection />;
     case "schema":

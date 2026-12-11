@@ -1,11 +1,14 @@
 import { useUrlTab } from "@/hooks/use-url-tab";
+import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { isAcronymTaken } from "@/lib/study-designer/project-names";
 import { Textarea } from "@/components/ui/textarea";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { FormField, FormSelect } from "../ui/FormField";
 import { generateId } from "@/lib/study-designer/defaults";
 import type { GeneralInfo, Author, StudyType, StudyObjective, StudyStatus } from "@/lib/study-designer/types";
-import { Plus, Trash2, GripVertical, ClipboardList, FlaskConical, Compass, CircleDot, Tag, FileText, Users } from "lucide-react";
+import { Plus, Trash2, GripVertical, ClipboardList, FlaskConical, Compass, CircleDot, Tag, FileText, Users, UserRoundPlus } from "lucide-react";
+import { profileDisplayName } from "@/lib/user-profile";
+import { useProfile } from "@/hooks/use-profile";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -197,6 +200,8 @@ const GENERAL_INFO_TABS = ["details", "authors"] as const;
 
 export default function GeneralInfoSection({ locale }: { locale: string }) {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
+  const profile = useProfile();
+  const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   const [tab, setTab] = useUrlTab({ key: `general-info:${activeProject?.id}`, tabs: GENERAL_INFO_TABS, defaultTab: "details" });
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -231,6 +236,27 @@ export default function GeneralInfoSection({ locale }: { locale: string }) {
     });
   }
 
+  // The user's profile as an author, unless it is already in the list.
+  const profileName = profileDisplayName(profile);
+  const profileListed = info.authors.some((a) => profileDisplayName(a).toLowerCase() === profileName.toLowerCase());
+  function addMe() {
+    update({
+      authors: [
+        ...info.authors,
+        {
+          id: generateId(),
+          firstName: profile.firstName,
+          lastName: profile.lastName,
+          role: "",
+          profession: profile.profession,
+          institution: profile.affiliation,
+          email: profile.email,
+          orcid: profile.orcid,
+        },
+      ],
+    });
+  }
+
   function removeAuthor(id: string) {
     update({ authors: info.authors.filter((a) => a.id !== id) });
   }
@@ -256,12 +282,12 @@ export default function GeneralInfoSection({ locale }: { locale: string }) {
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as (typeof GENERAL_INFO_TABS)[number])}>
-        <TabsList className="w-full">
-          <TabsTrigger value="details" className="flex-1 gap-1.5">
+        <TabsList>
+          <TabsTrigger value="details" className="gap-1.5 px-3">
             <FileText size={14} />
             {t("sd.generalInfo.tabDetails")}
           </TabsTrigger>
-          <TabsTrigger value="authors" className="flex-1 gap-1.5">
+          <TabsTrigger value="authors" className="gap-1.5 px-3">
             <Users size={14} />
             {t("sd.generalInfo.tabAuthors")}
             {info.authors.length > 0 && <Badge variant="secondary" className="px-1.5">{info.authors.length}</Badge>}
@@ -408,21 +434,30 @@ export default function GeneralInfoSection({ locale }: { locale: string }) {
               <SortableContext items={info.authors.map((a) => a.id)} strategy={verticalListSortingStrategy}>
                 <div className={cn(readOnly ? "grid gap-3 sm:grid-cols-2" : "space-y-3")}>
                   {info.authors.map((author) => (
-                    <SortableAuthorCard key={author.id} author={author} readOnly={readOnly} onUpdate={updateAuthor} onRemove={removeAuthor} t={t} />
+                    <SortableAuthorCard key={author.id} author={author} readOnly={readOnly} onUpdate={updateAuthor} onRemove={(id) => confirmDelete(profileDisplayName(author), () => removeAuthor(id))} t={t} />
                   ))}
                 </div>
               </SortableContext>
             </DndContext>
 
             {!readOnly && (
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={addAuthor}>
-                <Plus size={14} />
-                {t("sd.generalInfo.addAuthor")}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" className="gap-1.5" onClick={addAuthor}>
+                  <Plus size={14} />
+                  {t("sd.generalInfo.addAuthor")}
+                </Button>
+                {profileName && !profileListed && (
+                  <Button variant="outline" size="sm" className="gap-1.5" onClick={addMe}>
+                    <UserRoundPlus size={14} />
+                    {t("sd.generalInfo.addMe")}
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         </TabsContent>
       </Tabs>
+      {confirmDialog}
     </div>
   );
 }

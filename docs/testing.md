@@ -35,7 +35,9 @@ The first run on a machine needs `npx playwright install chromium`.
 
 Covered today (`e2e/app.spec.ts`): the dashboard and its example study, the footer's version and
 source link, the editor filling the window with the sidebar down to the footer, a new protocol
-kept across a reload, the English site.
+kept across a reload, the English site. `e2e/templates.spec.ts`: Word templates created,
+imported several at once, edited, exported as one file and restored (conflicts included), and the
+export page filling a stored or one-off template.
 
 Writing a journey:
 

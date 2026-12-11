@@ -385,6 +385,33 @@ pao2_first AS (
     WHERE v_a.person_id = cohort.patient_id
 ) + INTERVAL '24 hours'
     GROUP BY fv.person_id, fv.measurement_datetime
+),
+lactate_max_h0_h6_after_first AS (
+    SELECT
+        fv.person_id AS patient_id
+        , MAX(fv.value_as_number) AS value
+        , fv.measurement_datetime AS evt_date
+    FROM filtered_abg_lactate fv
+    INNER JOIN cohort
+        ON cohort.patient_id = fv.person_id
+    WHERE 1=1
+        AND fv.measurement_datetime BETWEEN (
+    SELECT e_anchor.measurement_datetime
+    FROM measurement e_anchor
+    WHERE e_anchor.person_id = cohort.patient_id
+        AND e_anchor.measurement_concept_id IN (/* concept_set: ABG lactate */)
+    ORDER BY e_anchor.measurement_datetime ASC
+    LIMIT 1
+) - INTERVAL '0 hours'
+            AND (
+    SELECT e_anchor.measurement_datetime
+    FROM measurement e_anchor
+    WHERE e_anchor.person_id = cohort.patient_id
+        AND e_anchor.measurement_concept_id IN (/* concept_set: ABG lactate */)
+    ORDER BY e_anchor.measurement_datetime ASC
+    LIMIT 1
+) + INTERVAL '6 hours'
+    GROUP BY fv.person_id, fv.measurement_datetime
 )
 SELECT
     cohort.patient_id
@@ -407,6 +434,7 @@ SELECT
     , hemoglobin_first.value AS "Hemoglobin (first)"
     , fio2_max.value AS "FiO2 (max)"
     , pao2_first.value AS "PaO2 (first)"
+    , lactate_max_h0_h6_after_first.value AS "Lactate (max, H0–H6 after first)"
 FROM cohort
 LEFT JOIN age
     ON age.patient_id = cohort.patient_id
@@ -446,6 +474,8 @@ LEFT JOIN fio2_max
     ON fio2_max.patient_id = cohort.patient_id
 LEFT JOIN pao2_first
     ON pao2_first.patient_id = cohort.patient_id
+LEFT JOIN lactate_max_h0_h6_after_first
+    ON lactate_max_h0_h6_after_first.patient_id = cohort.patient_id
 ;"
 `;
 

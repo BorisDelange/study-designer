@@ -18,6 +18,14 @@ import {
 } from "@dnd-kit/sortable";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
+import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { useConfirmDelete } from "./useConfirmDelete";
+
+/** A list item as the delete dialog names it: its first words. */
+function itemName(text: string): string {
+  const one = text.trim().replace(/\s+/g, " ");
+  return one.length > 60 ? `${one.slice(0, 60)}…` : one;
+}
 
 export function autoResize(el: HTMLTextAreaElement) {
   el.style.height = "auto";
@@ -203,6 +211,8 @@ interface FormSelectProps {
   tooltip?: string;
   className?: string;
   readOnly?: boolean;
+  /** The label and the list on one line, for a short choice that does not need a row of its own. */
+  inline?: boolean;
 }
 
 export function FormSelect({
@@ -214,12 +224,14 @@ export function FormSelect({
   tooltip,
   className,
   readOnly,
+  inline,
 }: FormSelectProps) {
   const id = useId();
+  const layout = inline ? "flex flex-wrap items-center gap-x-3 gap-y-1.5" : "space-y-2";
   if (readOnly) {
     const selected = options.find((o) => o.value === value);
     return (
-      <div className={cn("space-y-1.5", className)}>
+      <div className={cn(inline ? layout : "space-y-1.5", className)}>
         <FieldLabel label={label} tooltip={tooltip} />
         <ReadOnlyValue value={selected?.label || ""} />
       </div>
@@ -227,13 +239,13 @@ export function FormSelect({
   }
 
   return (
-    <div className={cn("space-y-2", className)}>
+    <div className={cn(layout, className)}>
       <FieldLabel label={label} tooltip={tooltip} htmlFor={id} />
       <select
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 dark:focus:border-violet-400 dark:focus:ring-violet-400"
+        className={cn(inline ? "w-auto min-w-56" : "w-full", "rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 dark:focus:border-violet-400 dark:focus:ring-violet-400")}
       >
         {placeholder && (
           <option value="" disabled>
@@ -294,6 +306,8 @@ export function FormDynamicList({
   className,
   readOnly,
 }: FormDynamicListProps) {
+  const { t } = useStudyDesigner();
+  const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   if (readOnly) {
     return (
       <div className={cn("space-y-1.5", className)}>
@@ -338,7 +352,13 @@ export function FormDynamicList({
             />
             <button
               type="button"
-              onClick={() => onChange(items.filter((_, j) => j !== i))}
+              onClick={() => {
+                const remove = () => onChange(items.filter((_, j) => j !== i));
+                // An empty line goes at once; one with text asks first.
+                if (item.trim()) confirmDelete(itemName(item), remove);
+                else remove();
+              }}
+              aria-label={t("sd.confirm.delete")}
               className="mt-2 shrink-0 rounded p-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
             >
               <X className="h-3.5 w-3.5" />
@@ -354,6 +374,7 @@ export function FormDynamicList({
         <Plus className="h-3 w-3" />
         {addLabel}
       </button>
+      {confirmDialog}
     </div>
   );
 }
@@ -425,6 +446,8 @@ export function FormDynamicListSortable({
   className,
   readOnly,
 }: FormDynamicListProps) {
+  const { t } = useStudyDesigner();
+  const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor),
@@ -491,8 +514,12 @@ export function FormDynamicListSortable({
                   onChange(updated);
                 }}
                 onRemove={() => {
-                  ids.splice(i, 1);
-                  onChange(items.filter((_, j) => j !== i));
+                  const remove = () => {
+                    ids.splice(i, 1);
+                    onChange(items.filter((_, j) => j !== i));
+                  };
+                  if (item.trim()) confirmDelete(itemName(item), remove);
+                  else remove();
                 }}
                 placeholder={placeholder}
               />
@@ -511,6 +538,7 @@ export function FormDynamicListSortable({
         <Plus className="h-3 w-3" />
         {addLabel}
       </button>
+      {confirmDialog}
     </div>
   );
 }

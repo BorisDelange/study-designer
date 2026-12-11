@@ -36,7 +36,8 @@ describe("import / export", () => {
 
   it("migrates the v1 `ethics` section to `regulatory`", () => {
     const [project] = importProjectsJson(JSON.stringify({ version: 1, projects: [{ id: "p", ethics: { content: "IRB" } }] }));
-    expect(project).toEqual({ id: "p", lineageId: "p", regulatory: { content: "IRB" } });
+    expect(project).toMatchObject({ id: "p", lineageId: "p", regulatory: { content: "IRB" } });
+    expect(project).not.toHaveProperty("ethics");
   });
 
   it("gives protocols saved before the description field an empty one", () => {
@@ -44,6 +45,20 @@ describe("import / export", () => {
     const { description: _, ...legacyInfo } = protocol.generalInfo;
     const [project] = importProjectsJson(JSON.stringify({ version: 2, projects: [{ ...protocol, generalInfo: legacyInfo }] }));
     expect(project.generalInfo.description).toBe("");
+  });
+
+  it("gives protocols saved by an older version the sections and fields added since", () => {
+    const old = createExampleProtocol() as unknown as Record<string, unknown>;
+    delete old.customSections;
+    delete old.references;
+    delete old.anchors;
+    delete (old.objectives as Record<string, unknown>).secondaryEndpoints;
+    const [p] = importProjectsJson(JSON.stringify({ projects: [old] }));
+    expect(p.customSections).toEqual([]);
+    expect(p.references).toEqual([]);
+    expect(p.anchors).toEqual([]);
+    expect(p.objectives.secondaryEndpoints).toEqual([]);
+    expect(p.objectives.primaryObjective).toBe(createExampleProtocol().objectives.primaryObjective);
   });
 
   it("rejects a file that holds no project list", () => {

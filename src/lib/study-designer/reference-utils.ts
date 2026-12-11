@@ -12,6 +12,16 @@ export function formatReferenceCitation(ref: ReferenceItem, style: CitationStyle
       return formatApa(ref);
     case "harvard":
       return formatHarvard(ref);
+    case "ama":
+      return formatAma(ref);
+    case "ieee":
+      return formatIeee(ref);
+    case "chicago":
+      return formatChicago(ref);
+    case "mla":
+      return formatMla(ref);
+    case "nature":
+      return formatNature(ref);
     default:
       return formatVancouver(ref);
   }
@@ -70,6 +80,94 @@ function formatHarvard(ref: ReferenceItem): string {
   }
   if (ref.doi) parts.push(`doi:${ref.doi}`);
   return parts.join(", ").replace(/,\./g, ".");
+}
+
+/*
+ * The styles below follow each guide's journal-article pattern. Like the three above they write
+ * plain text (no italics), and they take the authors as typed: a style that wants another
+ * order of names than the one entered does not reorder them.
+ */
+
+/** Ends a part with a full stop unless it already ends with one (or with ? or !). */
+function stop(s: string): string {
+  return /[.?!]$/.test(s) ? s : `${s}.`;
+}
+
+/** AMA (11th ed.): Authors. Title. Journal. Year;Vol(Issue):Pages. doi:DOI */
+function formatAma(ref: ReferenceItem): string {
+  const parts: string[] = [];
+  if (ref.authors) parts.push(stop(ref.authors));
+  if (ref.title) parts.push(stop(ref.title));
+  if (ref.journal) parts.push(stop(ref.journal));
+  let issue = ref.year || "";
+  const volIssue = [ref.volume, ref.issue ? `(${ref.issue})` : ""].filter(Boolean).join("");
+  if (volIssue) issue += `;${volIssue}`;
+  if (ref.pages) issue += `:${ref.pages}`;
+  if (issue) parts.push(stop(issue));
+  if (ref.doi) parts.push(`doi:${ref.doi}`);
+  return parts.join(" ");
+}
+
+/** IEEE: Authors, "Title," Journal, vol. V, no. I, pp. P, Year, doi: DOI. */
+function formatIeee(ref: ReferenceItem): string {
+  const parts: string[] = [];
+  if (ref.authors) parts.push(ref.authors);
+  if (ref.title) parts.push(`"${ref.title},"`);
+  const rest: string[] = [];
+  if (ref.journal) rest.push(ref.journal);
+  if (ref.volume) rest.push(`vol. ${ref.volume}`);
+  if (ref.issue) rest.push(`no. ${ref.issue}`);
+  if (ref.pages) rest.push(`pp. ${ref.pages}`);
+  if (ref.year) rest.push(ref.year);
+  if (ref.doi) rest.push(`doi: ${ref.doi}`);
+  const head = parts.length === 2 ? `${parts[0]}, ${parts[1]}` : parts.join(", ");
+  return stop([head, rest.join(", ")].filter(Boolean).join(" "));
+}
+
+/** Chicago (17th ed., author-date): Authors. Year. "Title." Journal Vol (Issue): Pages. https://doi.org/DOI. */
+function formatChicago(ref: ReferenceItem): string {
+  const parts: string[] = [];
+  if (ref.authors) parts.push(stop(ref.authors));
+  if (ref.year) parts.push(stop(ref.year));
+  if (ref.title) parts.push(`"${stop(ref.title)}"`);
+  if (ref.journal) {
+    let j = ref.journal;
+    if (ref.volume) j += ` ${ref.volume}`;
+    if (ref.issue) j += ` (${ref.issue})`;
+    if (ref.pages) j += `: ${ref.pages}`;
+    parts.push(stop(j));
+  }
+  if (ref.doi) parts.push(`https://doi.org/${ref.doi}.`);
+  return parts.join(" ");
+}
+
+/** MLA (9th ed.): Authors. "Title." Journal, vol. V, no. I, Year, pp. P. https://doi.org/DOI. */
+function formatMla(ref: ReferenceItem): string {
+  const parts: string[] = [];
+  if (ref.authors) parts.push(stop(ref.authors));
+  if (ref.title) parts.push(`"${stop(ref.title)}"`);
+  const container: string[] = [];
+  if (ref.journal) container.push(ref.journal);
+  if (ref.volume) container.push(`vol. ${ref.volume}`);
+  if (ref.issue) container.push(`no. ${ref.issue}`);
+  if (ref.year) container.push(ref.year);
+  if (ref.pages) container.push(`pp. ${ref.pages}`);
+  if (container.length) parts.push(stop(container.join(", ")));
+  if (ref.doi) parts.push(`https://doi.org/${ref.doi}.`);
+  return parts.join(" ");
+}
+
+/** Nature: Authors. Title. Journal Vol, Pages (Year). */
+function formatNature(ref: ReferenceItem): string {
+  const parts: string[] = [];
+  if (ref.authors) parts.push(stop(ref.authors));
+  if (ref.title) parts.push(stop(ref.title));
+  let j = ref.journal || "";
+  if (ref.volume) j += `${j ? " " : ""}${ref.volume}`;
+  if (ref.pages) j += `${j ? ", " : ""}${ref.pages}`;
+  if (ref.year) j += `${j ? " " : ""}(${ref.year})`;
+  if (j) parts.push(stop(j));
+  return parts.join(" ");
 }
 
 export async function fetchDoi(doi: string): Promise<Partial<ReferenceItem>> {

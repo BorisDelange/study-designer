@@ -1,4 +1,5 @@
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { FormField } from "../ui/FormField";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import { generateId } from "@/lib/study-designer/defaults";
@@ -8,6 +9,7 @@ import { useState } from "react";
 
 export default function CustomSectionsSection() {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
+  const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   if (!activeProject) return null;
@@ -93,7 +95,8 @@ export default function CustomSectionsSection() {
               </span>
               {!readOnly && (
                 <button
-                  onClick={() => removeSection(section.id)}
+                  onClick={() => confirmDelete(section.title, () => removeSection(section.id))}
+                  aria-label={t("sd.confirm.delete")}
                   className="rounded p-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -129,6 +132,7 @@ export default function CustomSectionsSection() {
           </button>
         )}
       </div>
+      {confirmDialog}
     </div>
   );
 }

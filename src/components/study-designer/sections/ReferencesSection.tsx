@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
-import { FormField, FormSelect } from "../ui/FormField";
 import { createDefaultReference } from "@/lib/study-designer/defaults";
 import type { ReferenceItem, ReferenceType, CitationStyle } from "@/lib/study-designer/types";
 import {
@@ -14,13 +13,19 @@ import {
 import {
   Plus,
   Trash2,
-  ChevronDown,
-  ChevronRight,
+  Pencil,
   Search,
   Loader2,
   FileText,
   GripVertical,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DialogShell } from "@/components/ui/dialog-shell";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { useConfirmDelete } from "../ui/useConfirmDelete";
 import {
   DndContext,
   closestCenter,
@@ -39,25 +44,24 @@ import {
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
 
+const REFERENCE_TYPES: ReferenceType[] = ["article", "book", "chapter", "conference", "thesis", "report", "web", "other"];
+
+/** One reference as a line: its citation in the chosen style, with Edit and Delete. */
 function SortableRefCard({
   reference,
   index,
   readOnly,
-  expanded,
   citationStyle,
-  onToggle,
-  onUpdate,
+  onEdit,
   onRemove,
   t,
 }: {
   reference: ReferenceItem;
   index: number;
   readOnly: boolean;
-  expanded: boolean;
   citationStyle: CitationStyle;
-  onToggle: () => void;
-  onUpdate: (id: string, changes: Partial<ReferenceItem>) => void;
-  onRemove: (id: string) => void;
+  onEdit: () => void;
+  onRemove: () => void;
   t: (key: string) => string;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: reference.id });
@@ -66,146 +70,135 @@ function SortableRefCard({
     transition,
     opacity: isDragging ? 0.5 : 1,
   };
-
   const citation = formatReferenceCitation(reference, citationStyle);
-  const typeOptions: { value: string; label: string }[] = [
-    { value: "article", label: t("sd.references.refType.article") },
-    { value: "book", label: t("sd.references.refType.book") },
-    { value: "chapter", label: t("sd.references.refType.chapter") },
-    { value: "conference", label: t("sd.references.refType.conference") },
-    { value: "thesis", label: t("sd.references.refType.thesis") },
-    { value: "report", label: t("sd.references.refType.report") },
-    { value: "web", label: t("sd.references.refType.web") },
-    { value: "other", label: t("sd.references.refType.other") },
-  ];
 
   return (
-    <div ref={setNodeRef} style={style} className="rounded-md border border-border">
-      {/* Header row */}
-      <div className="flex items-center gap-1.5 px-3 py-2">
-        {!readOnly && (
-          <button
-            type="button"
-            className="shrink-0 cursor-grab rounded p-0.5 text-muted-foreground/40 hover:text-muted-foreground active:cursor-grabbing"
-            {...attributes}
-            {...listeners}
-          >
-            <GripVertical className="h-3.5 w-3.5" />
-          </button>
-        )}
-        <span className="text-xs text-muted-foreground/60 w-5 shrink-0 text-right">{index + 1}.</span>
-        <button onClick={onToggle} className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground">
-          {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+    <div ref={setNodeRef} style={style} data-testid="reference-item" className="group flex items-start gap-1.5 rounded-md border border-border bg-background px-3 py-2">
+      {!readOnly && (
+        <button
+          type="button"
+          className="mt-0.5 shrink-0 cursor-grab rounded p-0.5 text-muted-foreground/40 hover:text-muted-foreground active:cursor-grabbing"
+          {...attributes}
+          {...listeners}
+        >
+          <GripVertical className="h-3.5 w-3.5" />
         </button>
-        <div className="flex-1 min-w-0 text-sm text-foreground truncate">
-          {citation || reference.text || <span className="italic text-muted-foreground/50">—</span>}
-        </div>
-        {!readOnly && (
-          <button
-            onClick={() => onRemove(reference.id)}
-            className="shrink-0 rounded p-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+      )}
+      <span className="mt-0.5 w-6 shrink-0 text-right text-xs tabular-nums text-muted-foreground/70">{index + 1}.</span>
+      <p className="min-w-0 flex-1 text-sm leading-6 text-foreground">
+        {citation || reference.text || <span className="italic text-muted-foreground/50">—</span>}
+      </p>
+      {!readOnly && (
+        <div className="flex shrink-0 items-center gap-0.5">
+          <Button variant="ghost" size="icon-sm-tight" onClick={onEdit} aria-label={t("sd.references.edit")} title={t("sd.references.edit")}>
+            <Pencil />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm-tight"
+            onClick={onRemove}
+            aria-label={t("sd.references.delete")}
+            title={t("sd.references.delete")}
+            className="text-muted-foreground hover:text-destructive"
           >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        )}
-      </div>
-
-      {/* Expanded detail */}
-      {expanded && (
-        <div className="border-t border-border px-4 py-3 space-y-3">
-          {/* Citation preview */}
-          {citation && (
-            <div className="rounded-md bg-muted/30 px-3 py-2">
-              <span className="text-xs font-medium text-muted-foreground">{t("sd.references.preview")}</span>
-              <p className="text-sm text-foreground mt-0.5">{citation}</p>
-            </div>
-          )}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <FormSelect
-              label={t("sd.references.type")}
-              value={reference.type}
-              onChange={(v) => onUpdate(reference.id, { type: v as ReferenceType })}
-              options={typeOptions}
-              readOnly={readOnly}
-            />
-            <FormField
-              label={t("sd.references.authors")}
-              value={reference.authors}
-              onChange={(v) => onUpdate(reference.id, { authors: v })}
-              readOnly={readOnly}
-            />
-            <FormField
-              label={t("sd.references.refTitle")}
-              value={reference.title}
-              onChange={(v) => onUpdate(reference.id, { title: v })}
-              readOnly={readOnly}
-              className="md:col-span-2"
-            />
-            <FormField
-              label={t("sd.references.journal")}
-              value={reference.journal}
-              onChange={(v) => onUpdate(reference.id, { journal: v })}
-              readOnly={readOnly}
-            />
-            <FormField
-              label={t("sd.references.year")}
-              value={reference.year}
-              onChange={(v) => onUpdate(reference.id, { year: v })}
-              readOnly={readOnly}
-            />
-            <FormField
-              label={t("sd.references.volume")}
-              value={reference.volume}
-              onChange={(v) => onUpdate(reference.id, { volume: v })}
-              readOnly={readOnly}
-            />
-            <FormField
-              label={t("sd.references.issue")}
-              value={reference.issue}
-              onChange={(v) => onUpdate(reference.id, { issue: v })}
-              readOnly={readOnly}
-            />
-            <FormField
-              label={t("sd.references.pages")}
-              value={reference.pages}
-              onChange={(v) => onUpdate(reference.id, { pages: v })}
-              readOnly={readOnly}
-            />
-            <FormField
-              label={t("sd.references.doi")}
-              value={reference.doi}
-              onChange={(v) => onUpdate(reference.id, { doi: v })}
-              readOnly={readOnly}
-            />
-            <FormField
-              label={t("sd.references.url")}
-              value={reference.url}
-              onChange={(v) => onUpdate(reference.id, { url: v })}
-              readOnly={readOnly}
-              className="md:col-span-2"
-            />
-            <FormField
-              label={t("sd.references.text")}
-              value={reference.text}
-              onChange={(v) => onUpdate(reference.id, { text: v })}
-              readOnly={readOnly}
-              className="md:col-span-2"
-            />
-          </div>
+            <Trash2 />
+          </Button>
         </div>
       )}
     </div>
   );
 }
 
+/** Every field of a reference in a dialog, with the citation previewed as it will be printed. */
+function ReferenceDialog({
+  open,
+  initial,
+  isNew,
+  citationStyle,
+  onSave,
+  onClose,
+  t,
+}: {
+  open: boolean;
+  initial: ReferenceItem | null;
+  isNew: boolean;
+  citationStyle: CitationStyle;
+  onSave: (ref: ReferenceItem) => void;
+  onClose: () => void;
+  t: (key: string) => string;
+}) {
+  const [draft, setDraft] = useState<ReferenceItem | null>(initial);
+  const [seen, setSeen] = useState<ReferenceItem | null>(initial);
+  // A new reference to edit replaces the draft (React's "adjust state on prop change").
+  if (initial !== seen) {
+    setSeen(initial);
+    setDraft(initial);
+  }
+  if (!draft) return null;
+
+  const set = (changes: Partial<ReferenceItem>) => setDraft((d) => (d ? { ...d, ...changes } : d));
+  const citation = formatReferenceCitation(draft, citationStyle);
+  const unchanged = JSON.stringify(draft) === JSON.stringify(initial);
+  const empty = !draft.authors && !draft.title && !draft.text;
+
+  const field = (key: keyof ReferenceItem, label: string, className?: string) => (
+    <div className={className}>
+      <Label htmlFor={`ref-${key}`} className="mb-1.5">{label}</Label>
+      <Input id={`ref-${key}`} value={String(draft[key] ?? "")} onChange={(e) => set({ [key]: e.target.value } as Partial<ReferenceItem>)} />
+    </div>
+  );
+
+  return (
+    <DialogShell
+      open={open}
+      onOpenChange={(o) => { if (!o) onClose(); }}
+      kind="form"
+      className="sm:max-w-2xl"
+      title={isNew ? t("sd.references.addTitle") : t("sd.references.editTitle")}
+      onConfirm={() => onSave(draft)}
+      confirmLabel={isNew ? t("sd.references.add") : undefined}
+      confirmDisabled={(!isNew && unchanged) || empty}
+      dirtyTracked
+    >
+      <div className="rounded-md bg-muted/40 px-3 py-2">
+        <p className="text-xs font-medium text-muted-foreground">{t("sd.references.preview")}</p>
+        <p className="mt-0.5 min-h-5 text-sm text-foreground">{citation || draft.text || "—"}</p>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-6">
+        <div className="sm:col-span-2">
+          <Label htmlFor="ref-type" className="mb-1.5">{t("sd.references.type")}</Label>
+          <Select value={draft.type} onValueChange={(v) => set({ type: v as ReferenceType })}>
+            <SelectTrigger id="ref-type" className="w-full"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {REFERENCE_TYPES.map((rt) => (
+                <SelectItem key={rt} value={rt}>{t(`sd.references.refType.${rt}`)}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {field("authors", t("sd.references.authors"), "sm:col-span-4")}
+        {field("title", t("sd.references.refTitle"), "sm:col-span-6")}
+        {field("journal", t("sd.references.journal"), "sm:col-span-4")}
+        {field("year", t("sd.references.year"), "sm:col-span-2")}
+        {field("volume", t("sd.references.volume"), "sm:col-span-2")}
+        {field("issue", t("sd.references.issue"), "sm:col-span-2")}
+        {field("pages", t("sd.references.pages"), "sm:col-span-2")}
+        {field("doi", t("sd.references.doi"), "sm:col-span-3")}
+        {field("url", t("sd.references.url"), "sm:col-span-3")}
+        <div className="sm:col-span-6">
+          <Label htmlFor="ref-text" className="mb-1.5">{t("sd.references.text")}</Label>
+          <Textarea id="ref-text" rows={2} value={draft.text} onChange={(e) => set({ text: e.target.value })} />
+        </div>
+      </div>
+    </DialogShell>
+  );
+}
+
 export default function ReferencesSection() {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
-  if (!activeProject) return null;
-
-  const readOnly = !state.editMode;
-  const refs = [...activeProject.references].sort((a, b) => a.order - b.order);
-
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
+  // The reference in the dialog; `isNew` until it is saved.
+  const [editing, setEditing] = useState<{ ref: ReferenceItem; isNew: boolean } | null>(null);
   const [doiInput, setDoiInput] = useState("");
   const [doiLoading, setDoiLoading] = useState(false);
   const [doiError, setDoiError] = useState("");
@@ -217,6 +210,10 @@ export default function ReferencesSection() {
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor),
   );
+  if (!activeProject) return null;
+
+  const readOnly = !state.editMode;
+  const refs = [...activeProject.references].sort((a, b) => a.order - b.order);
 
   function updateRefs(newRefs: ReferenceItem[]) {
     dispatch({
@@ -228,17 +225,13 @@ export default function ReferencesSection() {
   }
 
   function addRef() {
-    const newRef = { ...createDefaultReference(), order: refs.length };
-    updateRefs([...activeProject!.references, newRef]);
-    setExpandedIds((prev) => new Set(prev).add(newRef.id));
+    setEditing({ ref: { ...createDefaultReference(), order: refs.length }, isNew: true });
   }
 
-  function updateRef(id: string, changes: Partial<ReferenceItem>) {
-    updateRefs(
-      activeProject!.references.map((r) =>
-        r.id === id ? { ...r, ...changes } : r,
-      ),
-    );
+  function saveRef(ref: ReferenceItem) {
+    const exists = activeProject!.references.some((r) => r.id === ref.id);
+    updateRefs(exists ? activeProject!.references.map((r) => (r.id === ref.id ? ref : r)) : [...activeProject!.references, ref]);
+    setEditing(null);
   }
 
   function removeRef(id: string) {
@@ -247,20 +240,6 @@ export default function ReferencesSection() {
         .filter((r) => r.id !== id)
         .map((r, i) => ({ ...r, order: i })),
     );
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      next.delete(id);
-      return next;
-    });
-  }
-
-  function toggleExpand(id: string) {
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
   }
 
   function handleDragEnd(event: DragEndEvent) {
@@ -281,7 +260,6 @@ export default function ReferencesSection() {
       const partial = await fetchDoi(doiInput.trim());
       const newRef = createReferenceFromPartial(partial, refs.length);
       updateRefs([...activeProject!.references, newRef]);
-      setExpandedIds((prev) => new Set(prev).add(newRef.id));
       setDoiInput("");
     } catch (e: any) {
       setDoiError(e.message || "DOI lookup failed");
@@ -312,6 +290,11 @@ export default function ReferencesSection() {
     { value: "vancouver", label: t("sd.references.style.vancouver") },
     { value: "apa", label: t("sd.references.style.apa") },
     { value: "harvard", label: t("sd.references.style.harvard") },
+    { value: "ama", label: t("sd.references.style.ama") },
+    { value: "chicago", label: t("sd.references.style.chicago") },
+    { value: "ieee", label: t("sd.references.style.ieee") },
+    { value: "mla", label: t("sd.references.style.mla") },
+    { value: "nature", label: t("sd.references.style.nature") },
   ];
 
   function setCitationStyle(style: CitationStyle) {
@@ -330,17 +313,18 @@ export default function ReferencesSection() {
           <h2 className="text-xl font-bold text-foreground">{t("sd.references.title")}</h2>
           <p className="text-sm text-muted-foreground mt-1">{t("sd.references.desc")}</p>
         </div>
-        <div className="shrink-0 space-y-1">
-          <label className="block text-sm font-medium text-foreground/80">{t("sd.references.citationStyle")}</label>
-          <select
-            value={citationStyle}
-            onChange={(e) => setCitationStyle(e.target.value as CitationStyle)}
-            className="h-8 rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
-          >
-            {citationStyleOptions.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </select>
+        <div className="w-56 shrink-0 space-y-1.5">
+          <Label htmlFor="citation-style">{t("sd.references.citationStyle")}</Label>
+          <Select value={citationStyle} onValueChange={(v) => setCitationStyle(v as CitationStyle)}>
+            <SelectTrigger id="citation-style" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {citationStyleOptions.map((o) => (
+                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
@@ -350,67 +334,69 @@ export default function ReferencesSection() {
           {/* DOI lookup */}
           <div className="flex items-center gap-2">
             <Search className="h-4 w-4 text-muted-foreground shrink-0" />
-            <input
+            <Input
               value={doiInput}
               onChange={(e) => setDoiInput(e.target.value)}
               placeholder={t("sd.references.doiPlaceholder")}
-              className="flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+              aria-label={t("sd.references.doiLookup")}
+              className="flex-1"
               onKeyDown={(e) => e.key === "Enter" && handleDoiLookup()}
             />
-            <button
-              onClick={handleDoiLookup}
-              disabled={doiLoading || !doiInput.trim()}
-              className="inline-flex items-center gap-1 rounded-md bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 px-3 py-1.5 text-xs font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
-            >
-              {doiLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Search className="h-3 w-3" />}
+            <Button size="sm" className="gap-1 text-xs" onClick={handleDoiLookup} disabled={doiLoading || !doiInput.trim()}>
+              {doiLoading ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
               {t("sd.references.doiImport")}
-            </button>
+            </Button>
           </div>
           {doiError && <p className="text-xs text-destructive">{doiError}</p>}
 
           {/* Import buttons */}
           <div className="flex flex-wrap gap-2">
-            <button
+            <Button
+              variant="outline"
+              size="sm"
+              aria-pressed={importMode === "bibtex"}
               onClick={() => setImportMode(importMode === "bibtex" ? "" : "bibtex")}
-              className={`inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-xs transition-colors ${importMode === "bibtex" ? "border-violet-500 bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300" : "border-border text-muted-foreground hover:text-foreground hover:bg-accent"}`}
+              className="gap-1 text-xs aria-pressed:border-primary aria-pressed:bg-accent"
             >
-              <FileText className="h-3 w-3" />
+              <FileText size={14} />
               {t("sd.references.bibtexImport")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-pressed={importMode === "ris"}
               onClick={() => setImportMode(importMode === "ris" ? "" : "ris")}
-              className={`inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-xs transition-colors ${importMode === "ris" ? "border-violet-500 bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300" : "border-border text-muted-foreground hover:text-foreground hover:bg-accent"}`}
+              className="gap-1 text-xs aria-pressed:border-primary aria-pressed:bg-accent"
             >
-              <FileText className="h-3 w-3" />
+              <FileText size={14} />
               {t("sd.references.risImport")}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-pressed={importMode === "zotero"}
               onClick={() => setImportMode(importMode === "zotero" ? "" : "zotero")}
-              className={`inline-flex items-center gap-1 rounded-md border px-3 py-1.5 text-xs transition-colors ${importMode === "zotero" ? "border-violet-500 bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300" : "border-border text-muted-foreground hover:text-foreground hover:bg-accent"}`}
+              className="gap-1 text-xs aria-pressed:border-primary aria-pressed:bg-accent"
             >
-              <FileText className="h-3 w-3" />
+              <FileText size={14} />
               {t("sd.references.zoteroImport")}
-            </button>
+            </Button>
           </div>
 
           {/* Import textarea */}
           {importMode && (
             <div className="space-y-2">
-              <textarea
+              <Textarea
                 value={importText}
                 onChange={(e) => setImportText(e.target.value)}
                 placeholder={t("sd.references.importPlaceholder")}
                 rows={6}
-                className="w-full rounded-md border border-border bg-background px-3 py-2 text-xs font-mono focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                className="font-mono text-xs"
               />
               <div className="flex items-center gap-2">
-                <button
-                  onClick={handleImport}
-                  disabled={!importText.trim()}
-                  className="inline-flex items-center gap-1 rounded-md bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 px-3 py-1.5 text-xs font-medium hover:opacity-90 transition-opacity disabled:opacity-50"
-                >
+                <Button size="sm" className="text-xs" onClick={handleImport} disabled={!importText.trim()}>
                   {t("sd.references.import")}
-                </button>
+                </Button>
                 {importMessage && <span className="text-xs text-emerald-600">{importMessage}</span>}
               </div>
             </div>
@@ -437,11 +423,9 @@ export default function ReferencesSection() {
                 reference={r}
                 index={i}
                 readOnly={readOnly}
-                expanded={expandedIds.has(r.id)}
                 citationStyle={citationStyle}
-                onToggle={() => toggleExpand(r.id)}
-                onUpdate={updateRef}
-                onRemove={removeRef}
+                onEdit={() => setEditing({ ref: r, isNew: false })}
+                onRemove={() => confirmDelete(r.title || r.text, () => removeRef(r.id))}
                 t={t}
               />
             ))}
@@ -449,15 +433,23 @@ export default function ReferencesSection() {
         </DndContext>
 
         {!readOnly && (
-          <button
-            onClick={addRef}
-            className="inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-          >
-            <Plus className="h-3 w-3" />
+          <Button size="sm" className="gap-1 text-xs" onClick={addRef}>
+            <Plus size={14} />
             {t("sd.references.addManual")}
-          </button>
+          </Button>
         )}
       </div>
+
+      <ReferenceDialog
+        open={editing !== null}
+        initial={editing?.ref ?? null}
+        isNew={editing?.isNew ?? false}
+        citationStyle={citationStyle}
+        onSave={saveRef}
+        onClose={() => setEditing(null)}
+        t={t}
+      />
+      {confirmDialog}
     </div>
   );
 }

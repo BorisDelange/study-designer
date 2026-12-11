@@ -63,6 +63,13 @@ describe("renderProtocolHtml", () => {
     expect(out).not.toContain("<img src=x");
   });
 
+  it("skips phases whose dates cannot be read, and fields left undefined", () => {
+    const p = createExampleProtocol();
+    p.timeline.phases = [{ ...p.timeline.phases[0], startDate: "not a date", endDate: "nor this" }];
+    (p.variables[0] as { unit?: string }).unit = undefined;
+    expect(() => renderProtocolHtml(p, t, opts)).not.toThrow();
+  });
+
   it("renders an empty protocol", () => {
     expect(renderProtocolHtml(createDefaultProtocol(), t, opts)).toContain(labels["sd.export.untitled"]);
   });

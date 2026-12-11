@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useConfirmDelete } from "../ui/useConfirmDelete";
 import {
   DndContext,
   closestCenter,
@@ -15,7 +16,7 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Power, X, Pencil, Check } from "lucide-react";
+import { GripVertical, Power, Pencil, Check, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { CriterionCard } from "./CriterionCard";
 import { AddCriterionMenu } from "./AddCriterionMenu";
@@ -67,6 +68,7 @@ export function CriteriaGroupNodeComponent({
   readOnly,
 }: CriteriaGroupNodeComponentProps) {
   const [editingLabel, setEditingLabel] = useState(false);
+  const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   const [labelDraft, setLabelDraft] = useState(node.label ?? "");
 
   const sensors = useSensors(
@@ -215,10 +217,11 @@ export function CriteriaGroupNodeComponent({
 
               <button
                 type="button"
-                onClick={() => onRemove(node.id)}
+                onClick={() => (node.children.length ? confirmDelete(node.label, () => onRemove(node.id)) : onRemove(node.id))}
+                aria-label={t("sd.confirm.delete")}
                 className="h-6 w-6 flex items-center justify-center rounded hover:bg-accent transition-colors shrink-0"
               >
-                <X className="h-3 w-3" />
+                <Trash2 className="h-3 w-3" />
               </button>
             </>
           )}
@@ -288,6 +291,7 @@ export function CriteriaGroupNodeComponent({
           )}
         </div>
       </div>
+      {confirmDialog}
     </div>
   );
 }

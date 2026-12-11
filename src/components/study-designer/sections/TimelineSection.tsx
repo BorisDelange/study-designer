@@ -1,6 +1,12 @@
-import { useState } from "react";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
-import { FormField, FormDate } from "../ui/FormField";
+import { FormField } from "../ui/FormField";
+import { DateStepField } from "../ui/DateStepField";
+import { useConfirmDelete } from "../ui/useConfirmDelete";
+import { Button } from "@/components/ui/button";
+import { ColorButton } from "@/components/ui/color-button";
+import { Label } from "@/components/ui/label";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { todayIso } from "@/lib/study-designer/date-shift";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import { generateId } from "@/lib/study-designer/defaults";
 import type { TimelinePhase, TimelineData, ReferenceItem } from "@/lib/study-designer/types";
@@ -21,6 +27,7 @@ import {
 } from "@dnd-kit/sortable";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
+import { cn } from "@/lib/utils";
 
 const PHASE_COLORS = [
   "#8b5cf6", // violet
@@ -36,13 +43,14 @@ const PHASE_COLORS = [
 interface SortablePhaseProps {
   phase: TimelinePhase;
   readOnly: boolean;
+  locale: string;
   t: (key: string) => string;
   refs: ReferenceItem[];
   onUpdate: (id: string, changes: Partial<TimelinePhase>) => void;
   onRemove: (id: string) => void;
 }
 
-function SortablePhase({ phase, readOnly, t, refs, onUpdate, onRemove }: SortablePhaseProps) {
+function SortablePhase({ phase, readOnly, locale, t, refs, onUpdate, onRemove }: SortablePhaseProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: phase.id });
 
   const style = {
@@ -52,44 +60,41 @@ function SortablePhase({ phase, readOnly, t, refs, onUpdate, onRemove }: Sortabl
   };
 
   return (
-    <div ref={setNodeRef} style={style} className="rounded-md border border-border p-3 space-y-2">
+    <div ref={setNodeRef} style={style} className="rounded-lg border border-border bg-background p-4 space-y-3">
       <div className="flex items-start gap-2">
         {!readOnly && (
-          <button {...attributes} {...listeners} className="mt-5 cursor-grab text-muted-foreground hover:text-foreground active:cursor-grabbing">
+          <button {...attributes} {...listeners} className="mt-8 cursor-grab text-muted-foreground hover:text-foreground active:cursor-grabbing">
             <GripVertical className="h-4 w-4" />
           </button>
         )}
-        <div className="flex-1 grid grid-cols-1 sm:grid-cols-4 gap-2">
+        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
           <FormField label={t("sd.timeline.phaseName")} value={phase.name} onChange={(v) => onUpdate(phase.id, { name: v })} readOnly={readOnly} />
-          <FormDate label={t("sd.timeline.phaseStart")} value={phase.startDate} onChange={(v) => onUpdate(phase.id, { startDate: v })} readOnly={readOnly} />
-          <FormDate label={t("sd.timeline.phaseEnd")} value={phase.endDate} onChange={(v) => onUpdate(phase.id, { endDate: v })} readOnly={readOnly} />
+          <DateStepField label={t("sd.timeline.phaseStart")} value={phase.startDate} onChange={(v) => onUpdate(phase.id, { startDate: v })} readOnly={readOnly} t={t} locale={locale} />
+          <DateStepField label={t("sd.timeline.phaseEnd")} value={phase.endDate} onChange={(v) => onUpdate(phase.id, { endDate: v })} readOnly={readOnly} t={t} locale={locale} />
           {!readOnly && (
-            <div className="space-y-1">
-              <label className="block text-sm font-medium text-foreground/80">{t("sd.timeline.color")}</label>
-              <div className="flex items-center gap-1.5 mt-1.5">
-                {PHASE_COLORS.map((c) => (
-                  <button
-                    key={c}
-                    onClick={() => onUpdate(phase.id, { color: c })}
-                    className="h-4 w-4 rounded-full border-2 transition-all"
-                    style={{
-                      backgroundColor: c,
-                      borderColor: phase.color === c ? c : "transparent",
-                      boxShadow: phase.color === c ? `0 0 0 2px var(--color-background), 0 0 0 3px ${c}` : "none",
-                    }}
-                  />
-                ))}
-              </div>
+            <div className="space-y-1.5">
+              <Label>{t("sd.timeline.color")}</Label>
+              <ColorButton
+                value={phase.color || PHASE_COLORS[0]}
+                onChange={(c) => onUpdate(phase.id, { color: c })}
+                palette={PHASE_COLORS}
+                label={t("sd.timeline.color")}
+                customLabel={t("sd.timeline.customColor")}
+              />
             </div>
           )}
         </div>
         {!readOnly && (
-          <button
+          <Button
+            variant="ghost"
+            size="icon-sm"
             onClick={() => onRemove(phase.id)}
-            className="mt-5 rounded p-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+            aria-label={t("sd.timeline.deletePhase")}
+            title={t("sd.timeline.deletePhase")}
+            className="mt-6 text-muted-foreground hover:text-destructive"
           >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+            <Trash2 size={14} />
+          </Button>
         )}
       </div>
       <MarkdownEditor
@@ -105,128 +110,125 @@ function SortablePhase({ phase, readOnly, t, refs, onUpdate, onRemove }: Sortabl
 
 /* ── Gantt chart ── */
 
-function GanttChart({ phases, projectStart, projectEnd, t }: {
+const LABEL_COL = "11rem";
+
+/**
+ * The phases as bars on the study's time span, in HTML with positions in percent: it takes the
+ * whole width of its card at any size. Months are drawn as faint lines with a label every few
+ * months, the project's start and end as dashed lines, and today as a red line when it falls
+ * inside the span.
+ */
+function GanttChart({ phases, projectStart, projectEnd, locale, t }: {
   phases: TimelinePhase[];
   projectStart: string;
   projectEnd: string;
+  locale: string;
   t: (key: string) => string;
 }) {
-  const phasesWithDates = phases.filter((p) => p.startDate && p.endDate);
+  const time = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).getTime() : NaN);
+  const phasesWithDates = phases.filter((p) => !Number.isNaN(time(p.startDate)) && !Number.isNaN(time(p.endDate)));
   if (phasesWithDates.length === 0) return null;
 
-  // Determine time range
-  const allDates = [
-    ...(projectStart ? [projectStart] : []),
-    ...(projectEnd ? [projectEnd] : []),
-    ...phasesWithDates.flatMap((p) => [p.startDate, p.endDate]),
-  ].map((d) => new Date(d).getTime()).filter((d) => !isNaN(d));
+  const allTimes = [projectStart, projectEnd, ...phasesWithDates.flatMap((p) => [p.startDate, p.endDate])]
+    .map(time)
+    .filter((d) => !Number.isNaN(d));
+  const minTime = Math.min(...allTimes);
+  // A one-day phase still gets a visible span.
+  const maxTime = Math.max(Math.max(...allTimes), minTime + 86_400_000);
+  const range = maxTime - minTime;
+  const pct = (ms: number) => ((ms - minTime) / range) * 100;
 
-  if (allDates.length < 2) return null;
-
-  const minTime = Math.min(...allDates);
-  const maxTime = Math.max(...allDates);
-  const totalRange = maxTime - minTime;
-  if (totalRange <= 0) return null;
-
-  const labelW = 160;
-  const chartW = 500;
-  const rowH = 36;
-  const topPad = 8;
-  const chartTop = topPad;
-  const chartBottom = chartTop + phasesWithDates.length * rowH;
-  const bottomLabelH = 60; // space for rotated labels below chart
-  const totalH = chartBottom + bottomLabelH;
-
-  // Generate month ticks
-  const startDate = new Date(minTime);
-  const endDate = new Date(maxTime);
+  // A tick on the first of each month inside the span; a label on one in every few.
   const ticks: { x: number; label: string }[] = [];
-  const cursor = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
-  while (cursor <= endDate) {
-    const tickTime = cursor.getTime();
-    if (tickTime >= minTime && tickTime <= maxTime) {
-      const x = labelW + ((tickTime - minTime) / totalRange) * chartW;
-      ticks.push({ x, label: `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, "0")}` });
+  const cursor = new Date(new Date(minTime).getFullYear(), new Date(minTime).getMonth(), 1);
+  while (cursor.getTime() <= maxTime) {
+    if (cursor.getTime() >= minTime) {
+      ticks.push({ x: pct(cursor.getTime()), label: cursor.toLocaleDateString(locale, { month: "short", year: "2-digit" }) });
     }
     cursor.setMonth(cursor.getMonth() + 1);
   }
-
-  // Show every Nth tick label to avoid overlap
-  const tickStep = ticks.length > 18 ? 3 : ticks.length > 8 ? 2 : 1;
+  const labelEvery = Math.max(1, Math.ceil(ticks.length / 12));
+  const today = Date.now();
+  const markers = [
+    { at: time(projectStart), label: t("sd.timeline.projectStart") },
+    { at: time(projectEnd), label: t("sd.timeline.projectEnd") },
+  ].filter((m) => !Number.isNaN(m.at));
+  const fmt = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
 
   return (
-    <div className="overflow-x-auto mt-4">
-      <svg width={labelW + chartW + 20} height={totalH} className="text-xs">
-        {/* Tick lines */}
-        {ticks.map((tick, i) => (
-          <g key={i}>
-            <line x1={tick.x} y1={chartTop} x2={tick.x} y2={chartBottom} stroke="currentColor" strokeWidth={0.5} className="text-border" />
-          </g>
-        ))}
+    <TooltipProvider delayDuration={150}>
+      <div className="relative" data-testid="phase-gantt">
+        {/* Grid lines and markers, over the bars' column only */}
+        <div className="pointer-events-none absolute inset-y-0 right-0" style={{ left: LABEL_COL }} aria-hidden>
+          {ticks.map((tick, i) => (
+            <span key={i} className="absolute top-0 bottom-6 border-l border-border/70" style={{ left: `${tick.x}%` }} />
+          ))}
+          {markers.map((m) => (
+            <span key={m.label} className="absolute top-0 bottom-6 border-l-2 border-dashed border-muted-foreground/40" style={{ left: `${pct(m.at)}%` }} />
+          ))}
+          {today >= minTime && today <= maxTime && (
+            <span className="absolute top-0 bottom-6 border-l-2 border-red-500/70" style={{ left: `${pct(today)}%` }} title={t("sd.timeline.today")} />
+          )}
+        </div>
 
-        {/* Phase rows */}
-        {phasesWithDates.map((phase, i) => {
-          const y = chartTop + i * rowH;
-          const pStart = new Date(phase.startDate).getTime();
-          const pEnd = new Date(phase.endDate).getTime();
-          const barX = labelW + ((pStart - minTime) / totalRange) * chartW;
-          const barW = Math.max(((pEnd - pStart) / totalRange) * chartW, 4);
+        <div className="relative space-y-1">
+          {phasesWithDates.map((phase, i) => {
+            const start = time(phase.startDate);
+            const end = time(phase.endDate);
+            const left = pct(Math.min(start, end));
+            const width = Math.max(Math.abs(pct(end) - pct(start)), 0.8);
+            return (
+              <div key={phase.id} className={cn("grid items-center rounded-md", i % 2 === 0 && "bg-muted/40")} style={{ gridTemplateColumns: `${LABEL_COL} 1fr` }}>
+                <span className="truncate px-3 py-2 text-xs font-medium text-foreground" title={phase.name}>{phase.name || "—"}</span>
+                <div className="relative h-9">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span
+                        tabIndex={0}
+                        className="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded-md px-2 text-[11px] font-medium text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        style={{ left: `${left}%`, width: `${width}%`, backgroundColor: phase.color || PHASE_COLORS[0] }}
+                      >
+                        <span className="truncate">{phase.name}</span>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="top">
+                      <p className="font-medium">{phase.name || "—"}</p>
+                      <p className="opacity-80">{fmt(phase.startDate)} → {fmt(phase.endDate)}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              </div>
+            );
+          })}
+        </div>
 
-          return (
-            <g key={phase.id}>
-              {i % 2 === 0 && (
-                <rect x={0} y={y} width={labelW + chartW + 20} height={rowH} className="fill-muted/20" />
-              )}
-              <text x={labelW - 10} y={y + rowH / 2 + 3} textAnchor="end" className="fill-muted-foreground text-[11px]">
-                {phase.name.length > 22 ? phase.name.slice(0, 22) + "…" : (phase.name || "—")}
-              </text>
-              <rect x={barX} y={y + 8} width={barW} height={rowH - 18} rx={4} fill={phase.color || "#8b5cf6"} opacity={0.85} />
-              {barW > 50 && (
-                <text x={barX + barW / 2} y={y + rowH / 2 + 2} textAnchor="middle" className="fill-white text-[9px] font-medium">
-                  {phase.name.length > 15 ? phase.name.slice(0, 15) + "…" : phase.name}
-                </text>
-              )}
-            </g>
-          );
-        })}
-
-        {/* Bottom axis line */}
-        <line x1={labelW} y1={chartBottom} x2={labelW + chartW} y2={chartBottom} stroke="currentColor" strokeWidth={0.5} className="text-border" />
-
-        {/* Rotated 45° tick labels below chart */}
-        {ticks.map((tick, i) => (
-          i % tickStep === 0 && (
-            <g key={`label-${i}`}>
-              <line x1={tick.x} y1={chartBottom} x2={tick.x} y2={chartBottom + 4} stroke="currentColor" strokeWidth={0.5} className="text-muted-foreground" />
-              <text
-                x={tick.x}
-                y={chartBottom + 10}
-                textAnchor="end"
-                className="fill-muted-foreground text-[9px]"
-                transform={`rotate(-45, ${tick.x}, ${chartBottom + 10})`}
-              >
+        {/* Month labels */}
+        <div className="relative mt-1 h-5 text-[10px] text-muted-foreground" style={{ marginLeft: LABEL_COL }}>
+          {ticks.map((tick, i) =>
+            i % labelEvery === 0 ? (
+              <span key={i} className="absolute -translate-x-1/2 whitespace-nowrap" style={{ left: `${tick.x}%` }}>
                 {tick.label}
-              </text>
-            </g>
-          )
-        ))}
-      </svg>
-    </div>
+              </span>
+            ) : null,
+          )}
+        </div>
+      </div>
+    </TooltipProvider>
   );
 }
 
 /* ── Main ── */
 
-export default function TimelineSection() {
+export default function TimelineSection({ locale }: { locale: string }) {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
+  const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   if (!activeProject) return null;
 
   const readOnly = !state.editMode;
   const tl = activeProject.timeline;
   const phases = [...tl.phases].sort((a, b) => a.order - b.order);
   const refs = activeProject.references;
-
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
   function updateTimeline(changes: Partial<TimelineData>) {
     dispatch({
@@ -247,8 +249,8 @@ export default function TimelineSection() {
       {
         id: generateId(),
         name: "",
-        startDate: new Date().toISOString().split("T")[0],
-        endDate: new Date().toISOString().split("T")[0],
+        startDate: todayIso(),
+        endDate: todayIso(),
         description: "",
         color: PHASE_COLORS[tl.phases.length % PHASE_COLORS.length],
         order: phases.length,
@@ -283,21 +285,20 @@ export default function TimelineSection() {
       {/* Project duration */}
       <div className="rounded-lg border border-border bg-card p-6">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <FormDate label={t("sd.timeline.projectStart")} value={tl.projectStartDate} onChange={(v) => updateTimeline({ projectStartDate: v })} readOnly={readOnly} />
-          <FormDate label={t("sd.timeline.projectEnd")} value={tl.projectEndDate} onChange={(v) => updateTimeline({ projectEndDate: v })} readOnly={readOnly} />
+          <DateStepField label={t("sd.timeline.projectStart")} value={tl.projectStartDate} onChange={(v) => updateTimeline({ projectStartDate: v })} readOnly={readOnly} t={t} locale={locale} />
+          <DateStepField label={t("sd.timeline.projectEnd")} value={tl.projectEndDate} onChange={(v) => updateTimeline({ projectEndDate: v })} readOnly={readOnly} t={t} locale={locale} />
         </div>
       </div>
 
       {/* Phase title */}
       <h3 className="text-sm font-semibold text-foreground">{t("sd.timeline.phases")}</h3>
 
-      {/* Gantt chart */}
-      <div className="rounded-lg border border-border bg-card p-6">
-        <GanttChart phases={phases} projectStart={tl.projectStartDate} projectEnd={tl.projectEndDate} t={t} />
-        {phases.filter((p) => p.startDate && p.endDate).length === 0 && (
-          <p className="text-sm text-muted-foreground italic">{t("sd.timeline.noPhases")}</p>
-        )}
-      </div>
+      {/* Gantt chart, once a phase has its dates */}
+      {phases.some((p) => p.startDate && p.endDate) && (
+        <div className="rounded-lg border border-border bg-card p-6">
+          <GanttChart phases={phases} projectStart={tl.projectStartDate} projectEnd={tl.projectEndDate} locale={locale} t={t} />
+        </div>
+      )}
 
       {/* Study phases */}
       <div className="rounded-lg border border-border bg-card p-6 space-y-4">
@@ -308,21 +309,28 @@ export default function TimelineSection() {
         <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={handleDragEnd}>
           <SortableContext items={phases.map((p) => p.id)} strategy={verticalListSortingStrategy}>
             {phases.map((phase) => (
-              <SortablePhase key={phase.id} phase={phase} readOnly={readOnly} t={t} refs={refs} onUpdate={updatePhase} onRemove={removePhase} />
+              <SortablePhase
+                key={phase.id}
+                phase={phase}
+                readOnly={readOnly}
+                locale={locale}
+                t={t}
+                refs={refs}
+                onUpdate={updatePhase}
+                onRemove={(id) => confirmDelete(phase.name, () => removePhase(id))}
+              />
             ))}
           </SortableContext>
         </DndContext>
 
         {!readOnly && (
-          <button
-            onClick={addPhase}
-            className="inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-          >
-            <Plus className="h-3 w-3" />
+          <Button size="sm" className="gap-1 text-xs" onClick={addPhase}>
+            <Plus size={14} />
             {t("sd.timeline.addPhase")}
-          </button>
+          </Button>
         )}
       </div>
+      {confirmDialog}
     </div>
   );
 }

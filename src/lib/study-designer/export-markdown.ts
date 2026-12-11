@@ -1,3 +1,4 @@
+import { formatReferenceCitation } from "./reference-utils";
 import type { StudyProtocol, ReferenceItem } from "./types";
 
 function toSqlId(name: string): string {
@@ -9,21 +10,6 @@ function toSqlId(name: string): string {
     .replace(/^_|_$/g, "");
 }
 
-function formatReferenceCitation(ref: ReferenceItem): string {
-  if (ref.authors || ref.title) {
-    const parts: string[] = [];
-    if (ref.authors) parts.push(ref.authors);
-    if (ref.title) parts.push(ref.title);
-    if (ref.journal) parts.push(`*${ref.journal}*`);
-    const volIssue = [ref.volume, ref.issue ? `(${ref.issue})` : ""].filter(Boolean).join("");
-    if (volIssue) parts.push(volIssue);
-    if (ref.pages) parts.push(ref.pages);
-    if (ref.year) parts.push(`(${ref.year})`);
-    if (ref.doi) parts.push(`doi:${ref.doi}`);
-    return parts.join(". ").replace(/\.\./g, ".");
-  }
-  return ref.text || "";
-}
 
 export function exportToMarkdown(
   protocol: StudyProtocol,
@@ -251,7 +237,7 @@ export function exportToMarkdown(
     lines.push(`## ${t("sd.nav.references")}`);
     lines.push("");
     references.forEach((r, i) => {
-      const citation = formatReferenceCitation(r);
+      const citation = formatReferenceCitation(r, protocol.citationStyle);
       lines.push(`${i + 1}. ${citation}`);
     });
     lines.push("");

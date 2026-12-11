@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { stampAuthored, type AuthorDetails } from "@/lib/user-profile";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 import { createDefaultProtocol } from "@/lib/study-designer/defaults";
 import ConfirmDialog from "./ui/ConfirmDialog";
@@ -37,18 +38,22 @@ import { asCopy, asReplacement, partitionImport } from "@/lib/study-designer/imp
 import { ImportConflictDialog } from "@/components/ui/import-conflict-dialog";
 import { projectDisplayName as displayName } from "@/lib/study-designer/project-names";
 import { cardMenuTriggerClass } from "@/lib/utils";
+import { STUDY_DESIGNER_EVENTS } from "@/lib/study-designer/app-events";
 
-function firstAuthor(project: StudyProtocol): { name: string; detail: string } | null {
+/** Who made the protocol, as Linkr's cards show it; a protocol made before authoring shows its first listed author. */
+function cardAuthor(project: StudyProtocol): { name: string; details?: AuthorDetails } | null {
+  if (project.createdBy) return { name: project.createdBy, details: project.createdByDetails };
   const a = project.generalInfo?.authors?.find((x) => x.firstName || x.lastName);
   if (!a) return null;
   return {
     name: [a.firstName, a.lastName].filter(Boolean).join(" "),
-    detail: [a.role, a.institution].filter(Boolean).join(" · "),
+    details: { firstName: a.firstName, lastName: a.lastName, affiliation: a.institution, profession: a.profession, email: a.email, orcid: a.orcid },
   };
 }
 
 export default function ProjectDashboard({ locale }: { locale: string }) {
   const { state, dispatch, t } = useStudyDesigner();
+  const professionLabel = (p: string | undefined) => (p ? (t(`sd.profession.${p}`).startsWith("sd.") ? p : t(`sd.profession.${p}`)) : undefined);
   const [search, setSearch] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [editTarget, setEditTarget] = useState<string | null>(null);
@@ -73,7 +78,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
       name = `${baseName} ${i}`;
       i++;
     }
-    const project = createDefaultProtocol();
+    const project = { ...createDefaultProtocol(), ...stampAuthored() };
     project.generalInfo.acronym = name;
     dispatch({ type: "CREATE_PROJECT", project });
   }
@@ -131,10 +136,21 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
           muted band rather than Linkr's NoticeBanner, which is for problems. */}
       <div className="mt-6 flex items-start gap-3 rounded-lg border bg-muted/40 px-4 py-3">
         <HardDrive size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-foreground">{t("sd.dashboard.localStorageTitle")}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">{t("sd.dashboard.localStorageMessage")}</p>
         </div>
+        {state.projects.length > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="shrink-0 gap-1 self-center text-xs"
+            onClick={() => window.dispatchEvent(new Event(STUDY_DESIGNER_EVENTS.backupAll))}
+          >
+            <Download size={14} />
+            {t("sd.dashboard.downloadAll")}
+          </Button>
+        )}
       </div>
 
       {state.projects.length > 0 && (
@@ -160,7 +176,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
             const status = project.generalInfo?.status || "draft";
             const title = project.generalInfo?.title;
             const description = project.generalInfo?.description;
-            const author = firstAuthor(project);
+            const author = cardAuthor(project);
 
             return (
               <Card
@@ -212,7 +228,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
                               <Download size={14} />
                               {t("sd.backup.download")}
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => dispatch({ type: "DUPLICATE_PROJECT", projectId: project.id, copyLabel: t("sd.project.copyLabel") })}>
+                            <DropdownMenuItem onClick={() => dispatch({ type: "DUPLICATE_PROJECT", projectId: project.id, copyLabel: t("sd.project.copyLabel"), authored: stampAuthored() })}>
                               <Copy size={14} />
                               {t("sd.dashboard.duplicate")}
                             </DropdownMenuItem>
@@ -240,7 +256,12 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
                   </div>
                   <CardMetaFooter
                     author={author?.name}
-                    authorDetail={author?.detail}
+                    authorRows={[
+                      [t("sd.profile.affiliation"), author?.details?.affiliation],
+                      [t("sd.generalInfo.authorProfession"), professionLabel(author?.details?.profession)],
+                      [t("sd.generalInfo.authorEmail"), author?.details?.email],
+                      [t("sd.generalInfo.authorOrcid"), author?.details?.orcid],
+                    ]}
                     createdAt={project.createdAt}
                     updatedAt={project.updatedAt}
                     locale={locale}

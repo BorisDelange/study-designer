@@ -1,0 +1,15 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import TemplateLibraryApp from "@/components/study-designer/templates/TemplateLibraryApp";
+import { getStudyDesignerLabels } from "@/lib/i18n";
+
+const labels = getStudyDesignerLabels("en");
+---
+
+<BaseLayout
+  title="My templates · Study Designer"
+  description="Manage your Word templates for exporting protocols."
+  locale="en"
+>
+  <TemplateLibraryApp client:load labels={labels} locale="en" />
+</BaseLayout>

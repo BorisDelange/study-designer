@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { exportToMarkdown } from "@/lib/study-designer/export-markdown";
 import { exportToWord } from "@/lib/study-designer/export-word";
@@ -14,7 +15,7 @@ import { APP_VERSION } from "@/lib/version";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DialogShell } from "@/components/ui/dialog-shell";
-import { TEMPLATE_PLACEHOLDERS } from "@/lib/study-designer/export-template";
+import TemplateExportDialog from "../templates/TemplateExportDialog";
 import { exportToLinkrZip } from "@/lib/study-designer/export-linkr";
 import {
   FileText,
@@ -22,7 +23,6 @@ import {
   FileDown,
   FileUp,
   FolderArchive,
-  Upload,
   Trash2,
   Plus,
   GripVertical,
@@ -153,12 +153,11 @@ function getDefaultColumns(t: (key: string) => string): DcColumnEditable[] {
 
 export default function ExportSection() {
   const { activeProject, t } = useStudyDesigner();
+  const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   const [templateOpen, setTemplateOpen] = useState(false);
-  const [templateFile, setTemplateFile] = useState<File | null>(null);
-  const [templateExporting, setTemplateExporting] = useState(false);
   const [excelModalOpen, setExcelModalOpen] = useState(false);
   const [dcColumns, setDcColumns] = useState<DcColumnEditable[]>(() => getDefaultColumns(t));
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; detail: string } | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -176,7 +175,7 @@ export default function ExportSection() {
       await action();
     } catch (err) {
       console.error("Export failed:", err);
-      setError(message);
+      setError({ message, detail: err instanceof Error ? err.message : String(err) });
     }
   }
 
@@ -216,17 +215,14 @@ export default function ExportSection() {
     });
   }
 
-  async function handleTemplateExport() {
-    if (!templateFile) return;
-    setTemplateExporting(true);
+  async function handleTemplateExport(template: ArrayBuffer): Promise<boolean> {
+    let ok = false;
     await run(async () => {
       const { exportFromTemplate } = await import("@/lib/study-designer/export-template");
-      const blob = await exportFromTemplate(project, t, await templateFile.arrayBuffer());
-      downloadBlob(blob, `${stem}.docx`);
-      setTemplateOpen(false);
-      setTemplateFile(null);
+      downloadBlob(await exportFromTemplate(project, t, template), `${stem}.docx`);
+      ok = true;
     }, t("sd.export.templateError"));
-    setTemplateExporting(false);
+    return ok;
   }
 
   function updateColumn(id: string, field: "label" | "name", value: string) {
@@ -310,7 +306,7 @@ export default function ExportSection() {
             <SortableContext items={dcColumns.map((c) => c.id)} strategy={verticalListSortingStrategy}>
               <div className="space-y-2">
                 {dcColumns.map((col) => (
-                  <SortableColumnRow key={col.id} col={col} onUpdate={updateColumn} onDelete={deleteColumn} t={t} />
+                  <SortableColumnRow key={col.id} col={col} onUpdate={updateColumn} onDelete={(id) => confirmDelete(col.name, () => deleteColumn(id))} t={t} />
                 ))}
               </div>
             </SortableContext>
@@ -322,55 +318,20 @@ export default function ExportSection() {
         </div>
       </DialogShell>
 
-      <DialogShell
-        open={templateOpen}
-        onOpenChange={(open) => { setTemplateOpen(open); if (!open) setTemplateFile(null); }}
-        kind="form"
-        title={t("sd.export.templateTitle")}
-        onConfirm={handleTemplateExport}
-        confirmLabel={t("sd.export.exportAction")}
-        confirmDisabled={!templateFile}
-        busy={templateExporting}
-        cancelLabel={t("sd.cancel")}
-      >
-        <div className="space-y-4">
-          <div>
-            <p className="mb-1.5 text-xs font-medium text-foreground">{t("sd.export.templateUpload")}</p>
-            <label className="flex h-28 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed transition-colors hover:bg-accent/50">
-              <Upload size={20} className="mb-1.5 text-muted-foreground" />
-              <span className="text-xs text-muted-foreground">
-                {templateFile ? templateFile.name : t("sd.export.templateDragOrClick")}
-              </span>
-              <input type="file" accept=".docx" className="hidden" onChange={(e) => setTemplateFile(e.target.files?.[0] || null)} />
-            </label>
-          </div>
-          <div>
-            <p className="mb-1.5 text-xs font-medium text-foreground">{t("sd.export.templatePlaceholders")}</p>
-            <div className="max-h-48 overflow-y-auto rounded-lg border bg-muted/30 p-3">
-              <table className="w-full text-xs">
-                <tbody>
-                  {TEMPLATE_PLACEHOLDERS.map((p) => (
-                    <tr key={p.tag}>
-                      <td className="whitespace-nowrap py-0.5 pr-3 align-baseline font-mono text-violet-600 dark:text-violet-400">[[{p.tag}]]</td>
-                      <td className="py-0.5 align-baseline text-muted-foreground">{t(p.descKey)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </DialogShell>
+      <TemplateExportDialog open={templateOpen} onOpenChange={setTemplateOpen} onExport={handleTemplateExport} t={t} />
 
       {/* No confirm action: the footer is a single Close button. */}
       <DialogShell
         open={error !== null}
         onOpenChange={(open) => { if (!open) setError(null); }}
         title={t("sd.export.errorTitle")}
-        description={error ?? ""}
+        description={error?.message ?? ""}
       >
-        {null}
+        {error?.detail ? (
+          <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-md bg-muted px-3 py-2 font-mono text-xs text-muted-foreground">{error.detail}</pre>
+        ) : null}
       </DialogShell>
+      {confirmDialog}
     </div>
   );
 }

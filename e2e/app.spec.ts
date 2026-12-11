@@ -24,14 +24,14 @@ test("footer: version linked to its commit, deployment mode and the source code 
   );
 });
 
-test("the header settings menu resets every protocol", async ({ page }) => {
+test("the user menu resets every protocol", async ({ page }) => {
   await openApp(page);
-  await waitForIsland(page, "SettingsMenu");
+  await waitForIsland(page, "HeaderActions");
   await page.getByRole("button", { name: "Nouveau protocole" }).click();
   await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
   await expect(page.getByRole("button", { name: "Sans titre", exact: true })).toBeVisible();
 
-  await page.getByRole("banner").getByRole("button", { name: "Paramètres" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Menu utilisateur" }).click();
   await page.getByRole("menuitem", { name: "Réinitialiser" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
 
@@ -281,7 +281,7 @@ test("every page and tab has its URL: reload, Back, a shared link through the 40
   await expect(page.getByRole("heading", { name: "Contexte et justification", level: 2 })).toBeVisible();
 
   // The same page in English keeps its place.
-  await page.getByRole("link", { name: "Switch to EN" }).click();
+  await page.getByRole("button", { name: "Passer en anglais" }).click();
   await expect(page).toHaveURL(`/en/protocols/${short}/context`);
   await expect(page.getByRole("heading", { name: "Context & Rationale", level: 2 })).toBeVisible();
 });
@@ -290,4 +290,97 @@ test("a protocol this browser does not hold leads to the dashboard", async ({ pa
   await page.goto("/protocols/deadbeef/context");
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("heading", { name: "Mes protocoles" })).toBeVisible();
+});
+
+test("the profile signs the protocols you create, and you can add yourself as an author", async ({ page }) => {
+  await page.goto("/profile");
+  await waitForIsland(page, "ProfilePage");
+  await page.getByLabel("Prénom").fill("Ada");
+  await page.getByLabel("Nom", { exact: true }).fill("Lovelace");
+  await page.getByLabel("Affiliation").fill("CHU de Rennes");
+  await page.getByLabel("ORCID").fill("1234");
+  await expect(page.getByText("Un ORCID a la forme")).toBeVisible();
+  await page.getByLabel("ORCID").fill("https://orcid.org/0000-0002-1825-0097");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByRole("status")).toHaveText(/Enregistré/);
+  await expect(page.getByTestId("user-menu")).toHaveText("AL");
+
+  await page.getByRole("link", { name: "Protocoles" }).click();
+  await waitForIsland(page, "StudyDesignerApp");
+  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  await page.getByRole("tab", { name: /Auteurs/ }).click();
+  await page.getByRole("button", { name: "M'ajouter" }).click();
+  await expect(page.getByRole("button", { name: "M'ajouter" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
+  const card = page.getByTestId("protocol-card").filter({ hasText: "Sans titre" });
+  await expect(card).toContainText("Ada Lovelace");
+});
+
+test("phases: dates move by day, month and year; a colour from one swatch; deleting asks first", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.getByRole("button", { name: /Chronologie/ }).first().click();
+  await expect(page.getByTestId("phase-gantt")).toBeVisible();
+
+  const start = page.getByRole("textbox", { name: "Début du projet" });
+  await expect(start).toHaveValue("2026-09-01");
+  await page.getByRole("button", { name: "Un mois plus tard (Début du projet)" }).click();
+  await expect(start).toHaveValue("2026-10-01");
+  await page.getByRole("button", { name: "Un an plus tôt (Début du projet)" }).click();
+  await expect(start).toHaveValue("2025-10-01");
+  await page.getByRole("button", { name: "Un jour plus tôt (Début du projet)" }).click();
+  await expect(start).toHaveValue("2025-09-30");
+
+  await page.getByRole("button", { name: "Couleur" }).first().click();
+  await page.getByRole("button", { name: "#ef4444" }).click();
+  await expect(page.getByTestId("phase-gantt").locator("span[tabindex]").first()).toHaveCSS("background-color", "rgb(239, 68, 68)");
+
+  await page.getByRole("button", { name: "Supprimer la phase" }).first().click();
+  await expect(page.getByRole("alertdialog")).toContainText("Protocol and approvals");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.getByTestId("phase-gantt")).not.toContainText("Protocol and approvals");
+});
+
+test("references open in a dialog to be edited; the citation style changes every line", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.getByRole("button", { name: /Références/ }).first().click();
+  const first = page.getByTestId("reference-item").first();
+  await expect(first).toContainText("doi:10.1038/s41597-022-01899-x");
+
+  await first.getByRole("button", { name: "Modifier la référence" }).click();
+  const dialog = page.getByRole("dialog", { name: "Modifier la référence" });
+  await dialog.getByLabel("Année").fill("2024");
+  await expect(dialog.getByText(/Scientific Data\. 2024/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(first).toContainText("2024");
+
+  await page.getByLabel("Style bibliographique").click();
+  await page.getByRole("option", { name: "Nature" }).click();
+  await expect(first).toContainText("(2024).");
+});
+
+test("sample size: Riley's prediction model criteria, their source, and the justification inserted", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Taille d'échantillon" }).click();
+
+  await page.getByRole("button", { name: "Calculateur" }).click();
+  await page.getByRole("button", { name: "Références des méthodes" }).hover();
+  await expect(page.getByRole("tooltip")).toContainText("BMJ 2020;368:m441");
+
+  // Riley et al. BMJ 2020, example 1: 30 candidate parameters, outcome proportion 0.05, R²cs 0.05.
+  await expect(page.getByRole("combobox", { name: "Méthode" })).toHaveText("Modèle de prédiction — issue binaire");
+  await page.getByLabel("Paramètres prédicteurs candidats (P)").fill("30");
+  await page.getByLabel("Proportion attendue de l'issue (φ)").fill("0.05");
+  await page.getByRole("combobox", { name: "Performance anticipée du modèle" }).click();
+  await page.getByRole("option", { name: "R² de Cox-Snell d'un modèle existant" }).click();
+  await page.getByLabel("R² de Cox-Snell (R²cs)").fill("0.05");
+  await page.getByRole("button", { name: "Calculer" }).click();
+
+  await expect(page.getByText(/Taille minimale : 5 249 participants \(263 événements/)).toBeVisible();
+  await expect(page.getByRole("row", { name: /B3/ })).toContainText("5 249");
+
+  await page.getByRole("button", { name: "Insérer le résultat" }).click();
+  await expect(page.getByRole("textbox", { name: "Justification et calcul de la taille d'échantillon" })).toHaveValue(/Riley RD, et al\. BMJ 2020;368:m441/);
 });

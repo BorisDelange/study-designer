@@ -9,7 +9,7 @@ import type {
   CriterionNode,
   ReferenceItem,
 } from "./types";
-import { generateId, createDefaultSchema, createDefaultTimeline } from "./defaults";
+import { generateId, createDefaultSchema } from "./defaults";
 
 // ── Helpers ──
 
@@ -180,17 +180,39 @@ const exampleConceptSets: ConceptSet[] = [
   lactate, creatinine, glucose, hemoglobin, fio2, pao2,
 ];
 
-// ── Temporal Anchor ──
+// ── Temporal Anchors ──
 
-function createExampleAnchor(): TemporalAnchor {
-  return {
-    id: "anchor-admission",
-    name: "Hospital admission",
-    description: "Start of the hospital visit (visit_start_datetime)",
-    type: "admission",
-    visitConfig: { occurrence: "first" },
-    order: 0,
-  };
+const ADMISSION = "anchor-admission";
+const DISCHARGE = "anchor-discharge";
+const FIRST_LACTATE = "anchor-first-lactate";
+
+function createExampleAnchors(): TemporalAnchor[] {
+  return [
+    {
+      id: ADMISSION,
+      name: "Hospital admission",
+      description: "Start of the hospital visit (visit_start_datetime)",
+      type: "admission",
+      visitConfig: { occurrence: "first" },
+      order: 0,
+    },
+    {
+      id: DISCHARGE,
+      name: "Hospital discharge",
+      description: "End of the hospital visit (visit_end_datetime)",
+      type: "discharge",
+      visitConfig: { occurrence: "first" },
+      order: 1,
+    },
+    {
+      id: FIRST_LACTATE,
+      name: "First arterial lactate",
+      description: "First arterial blood gas lactate measured during the stay",
+      type: "variable_event",
+      variableEventConfig: { conceptSetId: "159", conceptSetName: "ABG lactate", occurrence: "first" },
+      order: 2,
+    },
+  ];
 }
 
 // ── Criteria ──
@@ -239,7 +261,7 @@ function createExampleCriteria(): CriteriaGroupNode {
 // ── Variables ──
 
 function createExampleVariables(): VariableDefinition[] {
-  const anchorId = "anchor-admission";
+  const anchorId = ADMISSION;
   let order = 0;
 
   // Computed demographics
@@ -260,7 +282,7 @@ function createExampleVariables(): VariableDefinition[] {
   const los: VariableDefinition = {
     id: generateId(), name: "Length of stay", sqlId: "length_of_stay", description: "Hospital length of stay", role: "descriptor",
     dataType: "continuous", variableType: "computed",
-    excludedConceptIds: [], computedKind: "visit_duration", temporalAnchor: anchorId,
+    excludedConceptIds: [], computedKind: "visit_duration", temporalAnchor: DISCHARGE,
     timeWindowUnit: "days", aggregateFunction: "", unit: "days", order: order++,
   };
 
@@ -268,7 +290,7 @@ function createExampleVariables(): VariableDefinition[] {
   const death: VariableDefinition = {
     id: generateId(), name: "In-hospital mortality", sqlId: "in_hospital_mortality", description: "Death during hospital stay", role: "primary_outcome",
     dataType: "binary", variableType: "computed",
-    excludedConceptIds: [], temporalAnchor: anchorId,
+    excludedConceptIds: [], temporalAnchor: DISCHARGE,
     timeWindowUnit: "hours", aggregateFunction: "", unit: "", order: order++,
   };
 
@@ -319,6 +341,12 @@ function createExampleVariables(): VariableDefinition[] {
     // Respiratory parameters — first value
     measVar("FiO2 (max)", "Maximum FiO2 in H0–H24", "301", "Fraction of inspired oxygen (FiO2)", "max", "%"),
     measVar("PaO2 (first)", "First arterial PaO2 in H0–H24", "152", "ABG PaO2", "first", "mmHg"),
+    // Lactate in the 6 hours after the first measurement, whenever it was taken
+    {
+      ...measVar("Lactate (max, H0–H6 after first)", "Maximum arterial lactate in the 6 hours after the first lactate measurement", "159", "ABG lactate", "max", "mmol/L"),
+      temporalAnchor: FIRST_LACTATE,
+      timeWindowEnd: 6,
+    },
   ];
 }
 
@@ -381,7 +409,7 @@ function createExampleReferences(): ReferenceItem[] {
 
 export function createExampleProtocol(): StudyProtocol {
   const now = new Date().toISOString();
-  const anchor = createExampleAnchor();
+  const anchors = createExampleAnchors();
   const variables = createExampleVariables();
   const analyses = createExampleAnalyses(variables);
 
@@ -462,7 +490,7 @@ export function createExampleProtocol(): StudyProtocol {
     schema: createDefaultSchema(),
     conceptSets: exampleConceptSets,
     criteria: createExampleCriteria(),
-    anchors: [anchor],
+    anchors,
     variables,
     statisticalUnit: "visit",
     eventDescription: "",
@@ -474,7 +502,16 @@ export function createExampleProtocol(): StudyProtocol {
       analyses,
     },
 
-    timeline: createDefaultTimeline(),
+    timeline: {
+      projectStartDate: "2026-09-01",
+      projectEndDate: "2027-06-30",
+      phases: [
+        { id: "phase-approvals", name: "Protocol and approvals", startDate: "2026-09-01", endDate: "2026-10-31", description: "Protocol finalisation, data protection and ethics committee review.", color: "#8b5cf6", order: 0 },
+        { id: "phase-extraction", name: "Data extraction and quality control", startDate: "2026-11-01", endDate: "2027-01-31", description: "Cohort selection, variable extraction from the warehouse and data quality checks.", color: "#3b82f6", order: 1 },
+        { id: "phase-analysis", name: "Statistical analysis", startDate: "2027-02-01", endDate: "2027-04-30", description: "Descriptive analysis, model development and internal validation.", color: "#10b981", order: 2 },
+        { id: "phase-writing", name: "Writing and dissemination", startDate: "2027-05-01", endDate: "2027-06-30", description: "Manuscript, report to the data warehouse committee and release of the code.", color: "#f59e0b", order: 3 },
+      ],
+    },
 
     regulatory: {
       regulatoryProcedures:

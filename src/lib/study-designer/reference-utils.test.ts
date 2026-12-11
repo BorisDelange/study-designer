@@ -61,6 +61,24 @@ describe("formatReferenceCitation", () => {
     );
   });
 
+  it("formats AMA, IEEE, Chicago, MLA and Nature", () => {
+    expect(formatReferenceCitation(ref, "ama")).toBe(
+      "Hripcsak, George, Duke, Jon D. Observational Health Data Sciences and Informatics (OHDSI). Stud Health Technol Inform. 2015;216(2):574–578. doi:10.1/x",
+    );
+    expect(formatReferenceCitation(ref, "ieee")).toBe(
+      'Hripcsak, George, Duke, Jon D, "Observational Health Data Sciences and Informatics (OHDSI)," Stud Health Technol Inform, vol. 216, no. 2, pp. 574–578, 2015, doi: 10.1/x.',
+    );
+    expect(formatReferenceCitation(ref, "chicago")).toBe(
+      'Hripcsak, George, Duke, Jon D. 2015. "Observational Health Data Sciences and Informatics (OHDSI)." Stud Health Technol Inform 216 (2): 574–578. https://doi.org/10.1/x.',
+    );
+    expect(formatReferenceCitation(ref, "mla")).toBe(
+      'Hripcsak, George, Duke, Jon D. "Observational Health Data Sciences and Informatics (OHDSI)." Stud Health Technol Inform, vol. 216, no. 2, 2015, pp. 574–578. https://doi.org/10.1/x.',
+    );
+    expect(formatReferenceCitation(ref, "nature")).toBe(
+      "Hripcsak, George, Duke, Jon D. Observational Health Data Sciences and Informatics (OHDSI). Stud Health Technol Inform 216, 574–578 (2015).",
+    );
+  });
+
   it("falls back to the raw text of a pasted citation", () => {
     const pasted = createReferenceFromPartial({ text: "Doe J. A paper. 2020." }, 1);
     expect(formatReferenceCitation(pasted)).toBe("Doe J. A paper. 2020.");

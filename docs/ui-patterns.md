@@ -84,8 +84,13 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `Tooltip` | Every tooltip. Never the native `title=` attribute on a control. |
 | `DialogShell` | Every dialog. `kind="form"` (one column of fields), `settings`, `workbench` (pickers, viewers). Omit `onConfirm` for a single Close button. |
 | `ConfirmDialog` (`study-designer/ui/`) | A yes/no question, destructive or not. Built on `AlertDialog`. |
+| `useConfirmDelete` (`study-designer/ui/`) | **Every delete button asks first.** `confirmDelete(name, run)` names the thing in the question; render its `dialog` once. An empty list line goes without asking. |
+| `ColorButton` | Pick a colour: one swatch that opens the palette and a custom colour, Linkr's `BadgeColorButton`. Never a row of every swatch. |
+| `DateStepField` (`study-designer/ui/`) | A date that is often moved (a phase, a project's bounds): the field, then − / + by day, month and year. |
 | `Input`, `Textarea`, `Select`, `Label`, `Separator` | Form controls, as in Linkr. `Select` for a long list of choices. |
-| `Tabs` | Linkr's. Tabs fill the width: `TabsList className="w-full"`, `TabsTrigger className="flex-1"`, an icon at `size={14}`, a count as `Badge variant="secondary"`. The chosen tab lives in the URL: `useUrlTab` (`src/hooks/use-url-tab.ts`), as in Linkr. |
+| `Checkbox` | A yes/no option, tied to a `Label htmlFor`. Linkr's, unchanged. |
+| `FileDropZone` | The dashed "choose a file" area, click or drop. Linkr's, unchanged. |
+| `Tabs` | Linkr's, with one difference: the tab bar is centered over the page (Linkr's sits at the left), and it is as wide as its tabs. An icon at `size={14}` (`TabsTrigger className="gap-1.5 px-3"`), a count as `Badge variant="secondary"`. The chosen tab lives in the URL: `useUrlTab` (`src/hooks/use-url-tab.ts`), as in Linkr. |
 | `StatusPill` (`study-designer/ui/`) | A protocol's status, everywhere it shows (cards, General information). |
 
 ## Section pages
@@ -110,11 +115,15 @@ General information is the model for a section page:
 - **List page** (the dashboard): `PageContainer width="wide"` → `PageHeader` with *Import*
   (outline) then *New …* (primary) → `SearchInput` → `CardGrid` of cards, or an `EmptyState`.
   As in Linkr, the create button says **New protocol**, and a dialog it opens says *Create*.
-- **App-level actions** (back up every protocol, reset) live in the footer's settings menu, not on
-  a page.
-- **Footer**: `StatusBar`, Linkr's layout: product and version, commit, deployment mode badge
-  (Client / Server, with a tooltip), *Source code* (opens the Framagit / GitHub dialog), and on
-  the right the settings menu (app pages only).
+- **App-level actions** (back up every protocol, reset) live in the user menu (the header's
+  avatar), not on a page, as in Linkr.
+- **Header**: the right side is Linkr's: *Docs* (amber `ghost` button), language, theme
+  (`icon-sm`), the avatar. See `HeaderActions.tsx`.
+- **Footer**: `StatusBar`, Linkr's layout: product and version linked to its commit, deployment
+  mode badge (Client / Server, with a tooltip), *Source code* (opens the Framagit / GitHub dialog).
+- **Add buttons**: the main *Add …* of a list is a filled `Button size="sm"` with `Plus size={14}`,
+  above the list when the list is long (criteria); the add at the end of a nested list is
+  `variant="outline"` full width, dashed.
 
 ## Words
 

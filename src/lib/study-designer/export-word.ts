@@ -1,3 +1,4 @@
+import { formatReferenceCitation } from "./reference-utils";
 import type { StudyProtocol, CriteriaGroupNode, CriterionNode, CriteriaTreeNode, ReferenceItem } from "./types";
 import {
   Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType,
@@ -23,22 +24,6 @@ function toSqlId(name: string): string {
     .replace(/^_|_$/g, "");
 }
 
-function formatReferenceCitation(ref: ReferenceItem): string {
-  if (ref.authors || ref.title) {
-    const parts: string[] = [];
-    if (ref.authors) parts.push(ref.authors);
-    if (ref.title) parts.push(ref.title);
-    if (ref.journal) parts.push(ref.journal);
-    const volIssue = [ref.volume, ref.issue ? `(${ref.issue})` : ""].filter(Boolean).join("");
-    if (volIssue) parts.push(volIssue);
-    if (ref.pages) parts.push(ref.pages);
-    if (ref.year) parts.push(`(${ref.year})`);
-    if (ref.doi) parts.push(`doi:${ref.doi}`);
-    if (ref.url) parts.push(ref.url);
-    return parts.join(". ").replace(/\.\./g, ".");
-  }
-  return ref.text || "";
-}
 
 // ── Helpers ──
 
@@ -488,7 +473,7 @@ export async function exportToWord(
   if (references.length > 0) {
     children.push(heading1(t("sd.nav.references")));
     references.forEach((r, i) => {
-      const citation = formatReferenceCitation(r);
+      const citation = formatReferenceCitation(r, protocol.citationStyle);
       children.push(textParagraph(`${i + 1}. ${citation}`));
     });
     children.push(emptyParagraph());

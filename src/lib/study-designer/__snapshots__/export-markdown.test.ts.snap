@@ -24,6 +24,7 @@ exports[`exportToMarkdown > renders the example study stably 1`] = `
 - [Sample Size](#sample-size)
 - [Missing Data](#missing-data)
 - [Statistical Analyses](#statistical-analyses)
+- [Timeline](#timeline)
 - [Regulatory](#regulatory)
 - [References](#references)
 
@@ -180,8 +181,8 @@ Concept sets are sourced from the **INDICATE Data Dictionary**, a standardized I
 |---|---|---|---|---|---|---|
 | age | Age | Continuous | years | Hospital admission |  |  |
 | sex | Sex | Categorical |  | Hospital admission |  |  |
-| length_of_stay | Length of stay | Continuous | days | Hospital admission |  |  |
-| in_hospital_mortality | In-hospital mortality | Binary |  | Hospital admission |  |  |
+| length_of_stay | Length of stay | Continuous | days | Hospital discharge |  |  |
+| in_hospital_mortality | In-hospital mortality | Binary |  | Hospital discharge |  |  |
 | heart_rate_mean | Heart rate (mean) | Continuous | bpm | Hospital admission | 0 → 24 hours | Mean |
 | systolic_bp_mean | Systolic BP (mean) | Continuous | mmHg | Hospital admission | 0 → 24 hours | Mean |
 | mean_arterial_pressure_mean | Mean arterial pressure (mean) | Continuous | mmHg | Hospital admission | 0 → 24 hours | Mean |
@@ -197,6 +198,7 @@ Concept sets are sourced from the **INDICATE Data Dictionary**, a standardized I
 | hemoglobin_first | Hemoglobin (first) | Continuous | g/dL | Hospital admission | 0 → 24 hours | First |
 | fio2_max | FiO2 (max) | Continuous | % | Hospital admission | 0 → 24 hours | Maximum |
 | pao2_first | PaO2 (first) | Continuous | mmHg | Hospital admission | 0 → 24 hours | First |
+| lactate_max_h0_h6_after_first | Lactate (max, H0–H6 after first) | Continuous | mmol/L | First arterial lactate | 0 → 6 hours | Maximum |
 
 ## Sample Size
 
@@ -228,13 +230,22 @@ Summary of demographic and clinical characteristics at admission, stratified by 
 Multivariable logistic regression predicting in-hospital mortality from first 24h physiological measurements
 
 - **Outcome variable**: In-hospital mortality
-- **Covariates**: Age, Sex, Heart rate (mean), Systolic BP (mean), Mean arterial pressure (mean), Temperature (mean), Respiratory rate (mean), Heart rate (min), Systolic BP (min), Heart rate (max), Temperature (max), Lactate (first), Creatinine (first), Glucose (first), Hemoglobin (first), FiO2 (max), PaO2 (first)
+- **Covariates**: Age, Sex, Heart rate (mean), Systolic BP (mean), Mean arterial pressure (mean), Temperature (mean), Respiratory rate (mean), Heart rate (min), Systolic BP (min), Heart rate (max), Temperature (max), Lactate (first), Creatinine (first), Glucose (first), Hemoglobin (first), FiO2 (max), PaO2 (first), Lactate (max, H0–H6 after first)
 
 ### Software and tools
 
 **R** (≥ 4.3) with tidyverse, DuckDB, glm
 
 **Python** (≥ 3.10) with scikit-learn, pandas, matplotlib
+
+## Timeline
+
+| Phase name | Start date | End date | Description |
+|---|---|---|---|
+| Protocol and approvals | 2026-09-01 | 2026-10-31 | Protocol finalisation, data protection and ethics committee review. |
+| Data extraction and quality control | 2026-11-01 | 2027-01-31 | Cohort selection, variable extraction from the warehouse and data quality checks. |
+| Statistical analysis | 2027-02-01 | 2027-04-30 | Descriptive analysis, model development and internal validation. |
+| Writing and dissemination | 2027-05-01 | 2027-06-30 | Manuscript, report to the data warehouse committee and release of the code. |
 
 ## Regulatory
 
@@ -244,8 +255,8 @@ No ethics committee approval is required for research using this de-identified, 
 
 ## References
 
-1. Johnson AEW, Bulgarelli L, Shen L, et al. MIMIC-IV, a freely accessible electronic health record dataset. *Scientific Data*. 10(1). 1. (2023). doi:10.1038/s41597-022-01899-x
-2. Hyland SL, Faltys M, Hüser M, et al. Early prediction of circulatory failure in the intensive care unit using machine learning. *Nature Medicine*. 26(3). 364-373. (2020). doi:10.1038/s41591-020-0789-4
-3. Pirracchio R, Petersen ML, Carone M, et al. Mortality prediction in intensive care units with the Super ICU Learner Algorithm (SICULA): a population-based study. *The Lancet Respiratory Medicine*. 3(1). 42-52. (2015). doi:10.1016/S2213-2600(14)70239-5
+1. Johnson AEW, Bulgarelli L, Shen L, et al. MIMIC-IV, a freely accessible electronic health record dataset. Scientific Data. 2023;10(1):1. doi:10.1038/s41597-022-01899-x.
+2. Hyland SL, Faltys M, Hüser M, et al. Early prediction of circulatory failure in the intensive care unit using machine learning. Nature Medicine. 2020;26(3):364-373. doi:10.1038/s41591-020-0789-4.
+3. Pirracchio R, Petersen ML, Carone M, et al. Mortality prediction in intensive care units with the Super ICU Learner Algorithm (SICULA): a population-based study. The Lancet Respiratory Medicine. 2015;3(1):42-52. doi:10.1016/S2213-2600(14)70239-5.
 "
 `;

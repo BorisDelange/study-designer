@@ -22,8 +22,8 @@ export interface ReportOptions {
   appVersion: string;
 }
 
-export function escapeHtml(s: string): string {
-  return s
+export function escapeHtml(s: string | null | undefined): string {
+  return String(s ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -33,12 +33,12 @@ export function escapeHtml(s: string): string {
 const esc = escapeHtml;
 
 /** A citation as the reference formatter writes it, where `*x*` marks a journal in italics. */
-function citationHtml(text: string): string {
+function citationHtml(text: string | undefined): string {
   return esc(text).replace(/\*([^*]+)\*/g, "<em>$1</em>");
 }
 
-function md(text: string): string {
-  const html = markdownToHtml(text);
+function md(text: string | undefined): string {
+  const html = markdownToHtml(text ?? "");
   return html ? `<div class="md">${html}</div>` : "";
 }
 
@@ -82,16 +82,19 @@ function gantt(protocol: StudyProtocol, locale: string): string {
   const phases = [...protocol.timeline.phases]
     .filter((p) => p.startDate && p.endDate)
     .sort((a, b) => a.order - b.order);
-  if (!phases.length) return "";
   const times = phases.flatMap((p) => [Date.parse(p.startDate), Date.parse(p.endDate)]).filter((x) => !Number.isNaN(x));
+  if (!phases.length || !times.length) return "";
   const min = Math.min(...times);
   const max = Math.max(...times);
   const span = Math.max(max - min, 1);
   const month = (iso: string) => new Date(iso).toLocaleDateString(locale, { month: "short", year: "numeric" });
   const rows = phases
     .map((p) => {
-      const left = ((Date.parse(p.startDate) - min) / span) * 100;
-      const width = Math.max(((Date.parse(p.endDate) - Date.parse(p.startDate)) / span) * 100, 1.5);
+      const start = Date.parse(p.startDate);
+      const end = Date.parse(p.endDate);
+      if (Number.isNaN(start) || Number.isNaN(end)) return "";
+      const left = ((start - min) / span) * 100;
+      const width = Math.max(((end - start) / span) * 100, 1.5);
       const color = /^#[0-9a-f]{3,8}$/i.test(p.color) ? p.color : "var(--blue-600)";
       return `<div class="gantt-row"><div class="gantt-name">${esc(p.name)}</div><div class="gantt-track"><span class="gantt-bar" style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%;background:${color}"></span></div></div>`;
     })

@@ -1,4 +1,3 @@
-import { useState, useRef, useEffect } from "react";
 import {
   Building2,
   Cake,
@@ -12,11 +11,25 @@ import {
   FileText,
 } from "lucide-react";
 import type { CriterionType } from "@/lib/study-designer/types";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface AddCriterionMenuProps {
   onAddCriterion: (type: CriterionType) => void;
   onAddGroup: () => void;
   t: (key: string) => string;
+  /**
+   * `primary`: the panel's main button, filled, at the top of the list. `inline`: the dashed
+   * full-width button at the end of a nested group (Linkr's "add item under a list").
+   */
+  variant?: "primary" | "inline";
 }
 
 const criteriaItems: { type: CriterionType; labelKey: string; icon: typeof User }[] = [
@@ -30,60 +43,41 @@ const criteriaItems: { type: CriterionType; labelKey: string; icon: typeof User 
   { type: "text", labelKey: "sd.criteria.type.text", icon: FileText },
 ];
 
-export function AddCriterionMenu({ onAddCriterion, onAddGroup, t }: AddCriterionMenuProps) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function handleClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, [open]);
-
+export function AddCriterionMenu({ onAddCriterion, onAddGroup, t, variant = "inline" }: AddCriterionMenuProps) {
   return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="w-full flex items-center justify-center gap-1.5 rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:border-foreground/30 hover:bg-accent/50 transition-colors"
-      >
-        <Plus className="h-3 w-3" />
-        {t("sd.criteria.addCriterion")}
-      </button>
-
-      {open && (
-        <div className="absolute left-0 right-0 z-50 mt-1 rounded-md border border-border bg-popover shadow-lg py-1">
-          <div className="px-2 py-1 text-[10px] font-semibold uppercase text-muted-foreground tracking-wide">
-            {t("sd.criteria.sectionCriteria")}
-          </div>
-          {criteriaItems.map(({ type, labelKey, icon: Icon }) => (
-            <button
-              key={type}
-              type="button"
-              onClick={() => { onAddCriterion(type); setOpen(false); }}
-              className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-foreground hover:bg-accent transition-colors"
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {t(labelKey)}
-            </button>
-          ))}
-          <div className="my-1 h-px bg-border" />
-          <div className="px-2 py-1 text-[10px] font-semibold uppercase text-muted-foreground tracking-wide">
-            {t("sd.criteria.sectionLogic")}
-          </div>
-          <button
-            type="button"
-            onClick={() => { onAddGroup(); setOpen(false); }}
-            className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-foreground hover:bg-accent transition-colors"
-          >
-            <FolderTree className="h-3.5 w-3.5" />
-            {t("sd.criteria.addGroup")}
-          </button>
-        </div>
-      )}
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        {variant === "primary" ? (
+          <Button size="sm" className="gap-1 text-xs">
+            <Plus size={14} />
+            {t("sd.criteria.addCriterion")}
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" className="w-full gap-1.5 border-dashed text-xs text-muted-foreground">
+            <Plus size={12} />
+            {t("sd.criteria.addCriterion")}
+          </Button>
+        )}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align={variant === "primary" ? "end" : "start"} className="min-w-56">
+        <DropdownMenuLabel className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          {t("sd.criteria.sectionCriteria")}
+        </DropdownMenuLabel>
+        {criteriaItems.map(({ type, labelKey, icon: Icon }) => (
+          <DropdownMenuItem key={type} onClick={() => onAddCriterion(type)}>
+            <Icon size={14} />
+            {t(labelKey)}
+          </DropdownMenuItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          {t("sd.criteria.sectionLogic")}
+        </DropdownMenuLabel>
+        <DropdownMenuItem onClick={onAddGroup}>
+          <FolderTree size={14} />
+          {t("sd.criteria.addGroup")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

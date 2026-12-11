@@ -83,8 +83,12 @@ function studyDesignerReducer(
       const displayLabel =
         source.generalInfo?.acronym || source.generalInfo?.title || source.name || "Protocol";
       const copy: StudyProtocol = JSON.parse(JSON.stringify(source));
+      // A copy is a new creation: it is signed by whoever made it, as in Linkr.
+      delete copy.createdBy;
+      delete copy.createdByDetails;
       const dup: StudyProtocol = {
         ...copy,
+        ...action.authored,
         id: generateId(),
         lineageId: generateId(),
         parentLineageId: copy.lineageId,

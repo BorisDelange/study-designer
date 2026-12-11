@@ -159,6 +159,12 @@ export default function CriteriaPanel({ tree, onChange, t, readOnly }: CriteriaP
 
   return (
     <div className="space-y-0">
+      {/* The main add button sits above the list, where it is seen without scrolling. */}
+      {!readOnly && (
+        <div className="flex justify-end pb-3">
+          <AddCriterionMenu onAddCriterion={handleAddCriterion} onAddGroup={handleAddGroup} t={t} variant="primary" />
+        </div>
+      )}
       {tree.children.length > 0 ? (
         <DndContext
           sensors={sensors}
@@ -213,15 +219,6 @@ export default function CriteriaPanel({ tree, onChange, t, readOnly }: CriteriaP
         </p>
       )}
 
-      {!readOnly && (
-        <div className="pt-2">
-          <AddCriterionMenu
-            onAddCriterion={handleAddCriterion}
-            onAddGroup={handleAddGroup}
-            t={t}
-          />
-        </div>
-      )}
     </div>
   );
 }

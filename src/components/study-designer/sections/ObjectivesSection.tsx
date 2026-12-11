@@ -37,12 +37,12 @@ export default function ObjectivesSection() {
       {/* Two tabs rather than one long page: the primary objective and its endpoint
           are what a reader looks for first, the secondary ones come after. */}
       <Tabs value={tab} onValueChange={(v) => setTab(v as (typeof OBJECTIVE_TABS)[number])}>
-        <TabsList className="w-full">
-          <TabsTrigger value="primary" className="flex-1 gap-1.5">
+        <TabsList>
+          <TabsTrigger value="primary" className="gap-1.5 px-3">
             <Target size={14} />
             {t("sd.objectives.tabPrimary")}
           </TabsTrigger>
-          <TabsTrigger value="secondary" className="flex-1 gap-1.5">
+          <TabsTrigger value="secondary" className="gap-1.5 px-3">
             <ListChecks size={14} />
             {t("sd.objectives.tabSecondary")}
             {secondaryCount > 0 && <Badge variant="secondary" className="px-1.5">{secondaryCount}</Badge>}

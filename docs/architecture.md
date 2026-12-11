@@ -6,7 +6,7 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 | Concern | Choice |
 |---|---|
-| Site | Astro 5, static output: two app pages (`/`, `/en/`) and two About pages |
+| Site | Astro 5, static output: two app pages (`/`, `/en/`), two templates pages (`/templates`, `/en/templates`) and two About pages |
 | App | React 19, the whole app is one island (`StudyDesignerApp`, `client:load`) |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`), OKLCH tokens in `src/styles/global.css`, dark mode via `.dark` on `<html>` |
 | Components | shadcn/ui pattern: Radix primitives + `class-variance-authority` + `cn()` (`src/lib/utils.ts`) |
@@ -19,10 +19,11 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 ```
 src/
-├── pages/                    # index.astro (FR), en/index.astro, about.astro, en/about.astro
+├── pages/                    # index, about, profile, templates (FR) and the same under en/
 ├── layouts/BaseLayout.astro  # HTML shell, theme bootstrap, navbar, footer
 ├── components/
-│   ├── layout/               # Navbar, NavbarMobile, Footer, ThemeToggle, LanguageSwitcher
+│   ├── layout/               # Navbar, NavbarMobile, HeaderActions, Footer, StatusBar
+│   ├── profile/              # ProfilePage
 │   ├── ui/                   # Shared primitives (tabs), LinkrLogo, SourceCodeButtons
 │   └── study-designer/       # The app
 │       ├── StudyDesignerApp.tsx  # Entry: provider + AppContent
@@ -33,10 +34,12 @@ src/
 │       ├── sections/             # One component per section
 │       ├── criteria/             # Criteria tree + one form per criterion type
 │       ├── variables/            # Variables, concept set picker, dictionaries
+│       ├── templates/            # Templates page (its own island), edit dialog, export dialog
 │       ├── analysis/ schema/ sql/ timeline/ ui/
 └── lib/
     ├── i18n.ts               # Labels (fr, en) and locale helpers
     ├── version.ts            # App version, commit, source URL
+    ├── user-profile.ts       # The user's profile and the authoring it stamps
     └── study-designer/       # Pure logic: types, defaults, persistence, SQL, exports, parsers
 ```
 
@@ -51,10 +54,25 @@ The navbar is an Astro component with inline FR/EN ternaries. The footer (`Foote
 `StatusBar`, a React island fed with `sd.footer.*` labels; the app itself uses the `sd.*` label
 table through its context. UI components follow Linkr's: see [ui-patterns.md](ui-patterns.md).
 
-The header's settings menu (`SettingsMenu.tsx`: back up every protocol, reset) sits outside the
-app's React island, so it sends window events (`lib/study-designer/app-events.ts`) that
-`StudyDesignerContext` answers. It shows only on app pages (`Navbar appActions`), where something
-listens.
+The header follows Linkr's (`Header.tsx`): the site's pages in the middle (Protocols,
+Vocabularies, Templates, About), and on the right, in Linkr's order and styles
+(`HeaderActions.tsx`), *Docs* as an amber button to the tutorials, the language, the theme, then
+the user's avatar. As in Linkr there is no settings button: the avatar's menu holds the Profile
+and, on app pages (`Navbar appActions`), the actions on every protocol (back up all, reset).
+Those sit outside the app's React island, so they send window events
+(`lib/study-designer/app-events.ts`) that `StudyDesignerContext` answers.
+
+## Profile and authoring
+
+After Linkr's front-only mode: the profile (first and last name, email, affiliation, profession,
+ORCID) is edited on `/profile` and kept in this browser (`localStorage` `linkr-sd-profile`,
+`lib/user-profile.ts`). What the user creates is signed with a snapshot of it, Linkr's
+`stampAuthored`: `createdBy` (the name) and `createdByDetails` (the fields filled in). A protocol
+is signed when it is created or duplicated; an import keeps the author it came with, so the
+person who made a protocol stays credited on any computer. As in Linkr there is no `updatedBy`.
+Cards show the author as Linkr's author chip (initials, name, details in the tooltip); a protocol
+made before authoring shows its first listed author. In General information, *Add me* adds the
+profile to the authors.
 
 The protocol sidebar can be dragged from 52 px (an icon rail, labels in tooltips) to 440 px;
 released under 180 px it snaps to the rail (`hooks/use-resizable-sidebar.ts`, adapted from
@@ -119,7 +137,34 @@ JSON import accepts `{ version, projects }` or a bare array of projects. A first
 unreadable data, starts from `createInitialState()`: one example study (`example-study.ts`).
 
 Other keys: `theme`, `linkr-sd-advanced-mode` (sidebar Simple / Advanced),
-`linkr-sd-sidebar-width`.
+`linkr-sd-sidebar-width`, `linkr-sd-profile` (the user's profile), `linkr-sd-last-template` (the template last used for an
+export).
+
+Loading and importing also give a protocol saved by an older version the sections and fields
+added since (`fillMissingFields`): the screens tolerated a missing field, the exports did not.
+
+### Word templates
+
+The user's Word templates (`.docx` with `[[placeholders]]`) are binary, so they live in IndexedDB,
+database `linkr-sd-templates`, store `templates` (`lib/study-designer/template-store.ts`, thin).
+Each record holds the file bytes and its metadata (`template-library.ts`): `id`, `lineageId`
+(identity across browsers, as for protocols; a duplicate records `parentLineageId`), name,
+description, file name, size, dates, and `createdBy` / `createdByDetails`: the profile of whoever
+created, imported or duplicated it (an imported library keeps its authors), as for protocols.
+
+The templates page (`/templates`, `/en/templates`; `components/study-designer/templates/`, its own
+island outside the app's provider) lists them as cards: *New template* stores the starter
+template (`template-starter.ts`, built with `docx`, every placeholder), *Import* takes several
+`.docx` and library files at once (`template-import.ts`), and the card menu edits (name,
+description, replace the file), downloads, duplicates and deletes. Every document is read as the
+export will read it (`template-inspect.ts`, docxtemplater): an unreadable file or a malformed
+placeholder is refused, and placeholders outside `TEMPLATE_PLACEHOLDERS` show as a warning.
+
+*Export all* writes one ZIP, `templates/*.docx` plus `manifest.json`
+(`format: "study-designer-templates"`, `version: 1`, each entry's metadata and path), which
+*Import* reads back on another computer. A template whose lineage is already here is a conflict,
+asked about one at a time in `ImportConflictDialog`: **Replace** (under the local id) or **Keep
+both** (a copy with a new lineage). A plain ZIP of `.docx` files is read too, without metadata.
 
 ## Sections
 
@@ -134,7 +179,7 @@ sidebar's Advanced mode.
 | `data-sources` | Data sources description |
 | `concept-sets` | Concept sets, OHDSI format, from the INDICATE dictionary or hand-made |
 | `criteria` | Inclusion / exclusion tree |
-| `sample-size` | Sample size justification |
+| `sample-size` | Sample size justification, with a calculator (see *Sample size calculator*) |
 | `variables` | Variables, temporal anchors, time windows, aggregates |
 | `missing-data` | Missing data strategy |
 | `analysis` | Statistical analysis plan |
@@ -152,6 +197,25 @@ A tree of groups (`AND` / `OR`, each group or criterion can be excluded or disab
 `criteria/CriteriaGroupNodeComponent.tsx`. Criterion types, one form each in
 `criteria/criteria/`: age, sex, death, period, duration, care site, concept, free text.
 
+## Sample size calculator
+
+Edit mode only, in `sections/sample-size/`. The user picks a method in a select grouped by study
+goal; each option says when it applies. The inputs are not saved: *Insert result* appends a
+Markdown justification (assumptions, each criterion, the final N and its source) to the section's
+text, and that text is what the protocol keeps.
+
+- `lib/study-designer/sample-size.ts`: the formulas, pure and unit tested against the published
+  worked examples. Prediction model development follows Riley et al., BMJ 2020;368:m441 (box 1:
+  criteria B1–B4 binary, T1–T3 time-to-event, C1–C4 continuous), with the details of its
+  supplementary material as the authors' `pmsampsize` package computes them (max(R²_CS),
+  continuous criteria). Group comparisons and the precision of a proportion are the textbook
+  normal-approximation formulas (Fleiss; Cohen).
+- `lib/study-designer/sample-size-methods.ts`: the method list, the inputs of each, the R²_CS
+  sources (Nagelkerke R² × max(R²_CS), an existing model's R²_CS, or its likelihood ratio χ²), and
+  the inserted text.
+
+An info icon beside the calculator's title cites the sources, with a link to the paper's DOI.
+
 ## SQL generation
 
 `lib/study-designer/sql-builder.ts` turns a protocol and its schema mapping into three scripts:
@@ -167,7 +231,7 @@ The page is split in two, and the UI keeps the words apart:
 - **Backup** (*sauvegarde*): the whole protocol as a JSON file (`persistence.ts`,
   `exportSingleProjectJson`; names in `backup.ts`). It is the only file Study Designer imports
   back, so it is also how a protocol moves to another browser or to a colleague. The dashboard
-  card menu and the header's settings menu (every protocol) offer it too.
+  card menu, the dashboard's storage band and the user menu (every protocol) offer it too.
 - **Exports**: documents for people and other software, never read back.
 
 The protocol report (`lib/study-designer/report/`) is one self-contained HTML file: inline CSS
@@ -182,7 +246,9 @@ off-screen A4 frame, waits for `data-ready`, and opens the print dialog, where t
 "Save as PDF" (Linkr's approach).
 
 Other exports, `lib/study-designer/export-*.ts`: Markdown, Word (`docx`), Word from a user template with
-placeholders (`export-template.ts`, loaded on demand), Excel (summary, authors, variables,
+placeholders (`export-template.ts`, loaded on demand; the placeholder list is in
+`template-placeholders.ts` so the export page does not load docxtemplater; the dialog picks a
+stored template, the last used one first, or a one-off file it can keep), Excel (summary, authors, variables,
 timeline, custom sections, data collection sheet), and a Linkr project ZIP (`export-linkr.ts`:
 `project.json`, README, the criteria converted to a Linkr cohort, the generated SQL scripts as IDE
 files).

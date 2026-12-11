@@ -1,7 +1,8 @@
 import { useMemo, useState, useCallback, useEffect, useRef } from "react";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { buildCohortSql, buildFilteredViewsSql, buildWideSql, type SqlMeta } from "@/lib/study-designer/sql-builder";
-import { FileCode, Copy, Check, Download, ClipboardList, X } from "lucide-react";
+import { FileCode, Download, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { linkrDark, linkrLight } from "../sql/monaco-themes";
 import JSZip from "jszip";
@@ -30,21 +31,6 @@ function downloadTextFile(content: string, filename: string) {
   downloadBlob(new Blob([content], { type: "text/plain;charset=utf-8" }), filename);
 }
 
-async function copyToClipboard(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand("copy");
-    document.body.removeChild(ta);
-  }
-}
-
 function useIsDark() {
   const [dark, setDark] = useState(false);
   useEffect(() => {
@@ -61,8 +47,6 @@ export default function ScriptsSection({ locale }: { locale: string }) {
   const { activeProject, t } = useStudyDesigner();
   const [openTabs, setOpenTabs] = useState<ScriptKey[]>(["cohort"]);
   const [activeTab, setActiveTab] = useState<ScriptKey>("cohort");
-  const [copied, setCopied] = useState(false);
-  const [copiedAll, setCopiedAll] = useState(false);
   const [MonacoEditor, setMonacoEditor] = useState<any>(null);
   const isDark = useIsDark();
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; key: ScriptKey } | null>(null);
@@ -138,20 +122,6 @@ export default function ScriptsSection({ locale }: { locale: string }) {
     }
   }
 
-  async function handleCopy() {
-    if (!activeScript) return;
-    await copyToClipboard(activeScript.sql);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
-
-  async function handleCopyAll() {
-    const allSql = scripts.map((s) => s.sql).join("\n\n-- " + "=".repeat(60) + "\n\n");
-    await copyToClipboard(allSql);
-    setCopiedAll(true);
-    setTimeout(() => setCopiedAll(false), 2000);
-  }
-
   async function handleDownload() {
     const zip = new JSZip();
     for (const s of scripts) {
@@ -170,34 +140,12 @@ export default function ScriptsSection({ locale }: { locale: string }) {
     <div className="flex h-full overflow-hidden">
       {/* Explorer sidebar */}
       <div className="w-56 shrink-0 border-r border-border bg-card flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-          <span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-            {t("sd.scripts.explorer")}
-          </span>
-          <div className="flex items-center gap-0.5">
-            <button
-              onClick={handleCopy}
-              title={t("sd.scripts.copy")}
-              className="rounded p-1 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-            >
-              {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
-            </button>
-            <button
-              onClick={handleCopyAll}
-              title={t("sd.scripts.copyAll")}
-              className="rounded p-1 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-            >
-              {copiedAll ? <Check className="h-3.5 w-3.5 text-green-500" /> : <ClipboardList className="h-3.5 w-3.5" />}
-            </button>
-            <button
-              onClick={handleDownload}
-              title={t("sd.scripts.download")}
-              className="rounded p-1 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-            >
-              <Download className="h-3.5 w-3.5" />
-            </button>
-          </div>
+        {/* Header: the one action on the whole set, downloading it */}
+        <div className="flex items-center px-2 py-1.5 border-b border-border">
+          <Button variant="ghost" size="sm" className="h-7 w-full justify-start gap-1.5 text-xs" onClick={handleDownload}>
+            <Download size={14} />
+            {t("sd.scripts.download")}
+          </Button>
         </div>
 
         {/* File list */}

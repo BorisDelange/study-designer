@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import AnalysisDialog from "../analysis/AnalysisDialog";
@@ -7,6 +8,7 @@ import { Plus, Trash2, Pencil } from "lucide-react";
 
 export default function AnalysisSection() {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
+  const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   if (!activeProject) return null;
 
   const data = activeProject.analysis;
@@ -129,7 +131,8 @@ export default function AnalysisSection() {
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
                     <button
-                      onClick={() => removeAnalysis(analysis.id)}
+                      onClick={() => confirmDelete(analysis.name, () => removeAnalysis(analysis.id))}
+                      aria-label={t("sd.confirm.delete")}
                       className="rounded p-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -176,6 +179,7 @@ export default function AnalysisSection() {
         variables={variables}
         existingItem={editingItem}
       />
+      {confirmDialog}
     </div>
   );
 }
