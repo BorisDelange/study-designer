@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareCells, filterRows, nextSorting, parseColumnVisibility, sortRows } from "./data-table";
+import { clampPage, compareCells, filterRows, nextSorting, pageCountOf, pageRows, parseColumnVisibility, sortRows } from "./data-table";
 
 describe("nextSorting", () => {
   it("goes ascending, descending, then off", () => {
@@ -64,5 +64,28 @@ describe("parseColumnVisibility", () => {
 
   it("ignores unknown columns and values that are not booleans", () => {
     expect(parseColumnVisibility('{"gone":false,"name":"no","code":0}', defaults)).toEqual(defaults);
+  });
+});
+
+describe("paging", () => {
+  const rows = Array.from({ length: 23 }, (_, i) => i);
+
+  it("counts the pages, one at least, one when there is no page size", () => {
+    expect(pageCountOf(23, 10)).toBe(3);
+    expect(pageCountOf(20, 10)).toBe(2);
+    expect(pageCountOf(0, 10)).toBe(1);
+    expect(pageCountOf(23)).toBe(1);
+  });
+
+  it("gives a page's rows, the last one short, every row without a page size", () => {
+    expect(pageRows(rows, 0, 10)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(pageRows(rows, 2, 10)).toEqual([20, 21, 22]);
+    expect(pageRows(rows, 0)).toHaveLength(23);
+  });
+
+  it("brings a page past the end back to the last one", () => {
+    expect(clampPage(5, 23, 10)).toBe(2);
+    expect(clampPage(-1, 23, 10)).toBe(0);
+    expect(pageRows(rows, 9, 10)).toEqual([20, 21, 22]);
   });
 });

@@ -1,25 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookMarked, Search } from "lucide-react";
+import { BookMarked } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { SearchInput } from "@/components/ui/search-input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { useColumnVisibility } from "@/hooks/use-column-visibility";
+import { tableLabels } from "../ui/table-labels";
 import { getConceptSetCategory, getConceptSetName, getConceptSetSubcategory } from "@/lib/study-designer/concept-sets";
 import {
   NO_STATUS,
   compareConceptSets,
-  filterConceptSets,
   type DataDictionary,
   type StoredConceptSet,
 } from "@/lib/study-designer/vocabularies/dictionary-content";
 import { listDictionaries, listDictionaryConceptSets } from "@/lib/study-designer/vocabularies/vocab-db";
 import { errorText, useVocabLabels } from "./labels";
 import ConceptSetDetailDialog from "./ConceptSetDetailDialog";
-import ReviewStatusBadge, { REVIEW_STATUSES, reviewStatusLabel } from "./ReviewStatusBadge";
-
-/** Radix Select has no empty value: "all" stands for no filter. */
-const ALL = "all";
+import ReviewStatusBadge, { reviewStatusLabel } from "./ReviewStatusBadge";
 
 interface ConceptSetsBrowserProps {
   onManage: () => void;
@@ -31,10 +28,6 @@ export default function ConceptSetsBrowser({ onManage }: ConceptSetsBrowserProps
   const [sets, setSets] = useState<StoredConceptSet[] | null>(null);
   const [dictionaries, setDictionaries] = useState<DataDictionary[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [dictionaryId, setDictionaryId] = useState(ALL);
-  const [category, setCategory] = useState(ALL);
-  const [status, setStatus] = useState(ALL);
   const [detail, setDetail] = useState<StoredConceptSet | null>(null);
 
   useEffect(() => {
@@ -50,26 +43,47 @@ export default function ConceptSetsBrowser({ onManage }: ConceptSetsBrowserProps
   }, [locale, t]);
 
   const dictionaryNames = useMemo(() => new Map(dictionaries.map((d) => [d.id, d.name])), [dictionaries]);
-  const categories = useMemo(
-    () => [...new Set((sets ?? []).map((s) => getConceptSetCategory(s.set, locale)).filter(Boolean))].sort((a, b) => a.localeCompare(b, locale)),
-    [sets, locale],
-  );
-  // The statuses the sets carry, known ones in workflow order, then any other, then "no status".
-  const statuses = useMemo(() => {
-    const present = new Set((sets ?? []).map((s) => s.set.metadata?.reviewStatus ?? NO_STATUS));
-    const known = REVIEW_STATUSES.filter((s) => present.has(s));
-    const other = [...present].filter((s) => s !== NO_STATUS && !REVIEW_STATUSES.includes(s)).sort();
-    return [...known, ...other, ...(present.has(NO_STATUS) ? [NO_STATUS] : [])];
-  }, [sets]);
-  const filtered = useMemo(
-    () => filterConceptSets(sets ?? [], {
-      query,
-      dictionaryId: dictionaryId === ALL ? undefined : dictionaryId,
-      category: category === ALL ? undefined : category,
-      status: status === ALL ? undefined : status,
-    }, locale),
-    [sets, query, dictionaryId, category, status, locale],
-  );
+  // Searching is the columns' filters; sort, pages and shown columns are the table's, as in Linkr.
+  const [visibility, setVisibility] = useColumnVisibility("linkr-sd-dictionary-set-columns", {
+    category: true,
+    subcategory: true,
+    name: true,
+    items: true,
+    dictionary: true,
+    version: true,
+    status: true,
+  });
+
+  const statusLabel = (s: string) => (s === NO_STATUS ? t("sd.dictionaries.noStatus") : reviewStatusLabel(s, t));
+
+  const columns = useMemo<DataTableColumn<StoredConceptSet>[]>(() => [
+    { id: "category", header: t("sd.conceptSets.category"), accessor: (s) => getConceptSetCategory(s.set, locale), filter: true, width: 150, cellClassName: "text-muted-foreground" },
+    { id: "subcategory", header: t("sd.conceptSets.subcategory"), accessor: (s) => getConceptSetSubcategory(s.set, locale), filter: true, width: 150, cellClassName: "text-muted-foreground" },
+    {
+      id: "name",
+      header: t("sd.conceptSets.name"),
+      accessor: (s) => getConceptSetName(s.set, locale),
+      filter: true,
+      cell: (s) => (
+        <button type="button" className="block max-w-full truncate text-left font-medium text-foreground hover:underline" onClick={(e) => { e.stopPropagation(); setDetail(s); }}>
+          {getConceptSetName(s.set, locale)}
+        </button>
+      ),
+    },
+    { id: "items", header: t("sd.dictionaries.colItems"), accessor: (s) => s.set.expression.items.length, align: "right", width: 96, cellClassName: "tabular-nums" },
+    { id: "dictionary", header: t("sd.dictionaries.colDictionary"), accessor: (s) => dictionaryNames.get(s.dictionaryId) ?? "", filter: true, width: 140, cellClassName: "text-muted-foreground" },
+    { id: "version", header: t("sd.conceptSets.detail.version"), accessor: (s) => s.set.metadata?.version ?? "", filter: true, width: 80, cellClassName: "font-mono text-muted-foreground" },
+    {
+      id: "status",
+      header: t("sd.dictionaries.colStatus"),
+      accessor: (s) => statusLabel(s.set.metadata?.reviewStatus ?? NO_STATUS),
+      filter: true,
+      width: 110,
+      align: "center",
+      cell: (s) => s.set.metadata?.reviewStatus ? <ReviewStatusBadge status={s.set.metadata.reviewStatus} label={statusLabel(s.set.metadata.reviewStatus)} /> : null,
+    },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [t, locale, dictionaryNames]);
 
   if (sets === null) return null;
 
@@ -86,85 +100,19 @@ export default function ConceptSetsBrowser({ onManage }: ConceptSetsBrowserProps
     );
   }
 
-  const statusLabel = (s: string) => (s === NO_STATUS ? t("sd.dictionaries.noStatus") : reviewStatusLabel(s, t));
-
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchInput
-          value={query}
-          onChange={setQuery}
-          placeholder={t("sd.dictionaries.searchSets")}
-          clearLabel={t("sd.common.clear")}
-          className="min-w-60 flex-1"
-        />
-        {dictionaries.length > 1 && (
-          <Select value={dictionaryId} onValueChange={setDictionaryId}>
-            <SelectTrigger className="w-52" aria-label={t("sd.dictionaries.colDictionary")}><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL}>{t("sd.dictionaries.allDictionaries")}</SelectItem>
-              {dictionaries.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        )}
-        <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger className="w-52" aria-label={t("sd.conceptSets.category")}><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>{t("sd.dictionaries.allCategories")}</SelectItem>
-            {categories.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger className="w-52" aria-label={t("sd.dictionaries.colStatus")}><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ALL}>{t("sd.dictionaries.allStatuses")}</SelectItem>
-            {statuses.map((s) => <SelectItem key={s} value={s}>{statusLabel(s)}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <p className="text-xs text-muted-foreground">{t("sd.dictionaries.setsShown", { shown: filtered.length, total: sets.length })}</p>
-
-      {filtered.length === 0 ? (
-        <EmptyState icon={Search} title={t("sd.dictionaries.noMatch")} variant="filtered" />
-      ) : (
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-xs">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th className="px-3 py-2 font-medium">{t("sd.conceptSets.category")}</th>
-                <th className="px-3 py-2 font-medium">{t("sd.conceptSets.subcategory")}</th>
-                <th className="px-3 py-2 font-medium">{t("sd.conceptSets.name")}</th>
-                <th className="px-3 py-2 text-right font-medium">{t("sd.dictionaries.colItems")}</th>
-                {dictionaries.length > 1 && <th className="px-3 py-2 font-medium">{t("sd.dictionaries.colDictionary")}</th>}
-                <th className="px-3 py-2 font-medium">{t("sd.conceptSets.detail.version")}</th>
-                <th className="px-3 py-2 text-center font-medium">{t("sd.dictionaries.colStatus")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((s) => (
-                <tr key={s.id} className="cursor-pointer border-t hover:bg-accent/50" onClick={() => setDetail(s)}>
-                  <td className="px-3 py-1.5 text-muted-foreground">{getConceptSetCategory(s.set, locale)}</td>
-                  <td className="px-3 py-1.5 text-muted-foreground">{getConceptSetSubcategory(s.set, locale)}</td>
-                  <td className="px-3 py-1.5">
-                    <button type="button" className="text-left font-medium text-foreground hover:underline" onClick={(e) => { e.stopPropagation(); setDetail(s); }}>
-                      {getConceptSetName(s.set, locale)}
-                    </button>
-                  </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{s.set.expression.items.length}</td>
-                  {dictionaries.length > 1 && <td className="px-3 py-1.5 text-muted-foreground">{dictionaryNames.get(s.dictionaryId)}</td>}
-                  <td className="px-3 py-1.5 font-mono text-muted-foreground">{s.set.metadata?.version}</td>
-                  <td className="px-3 py-1.5 text-center">
-                    {s.set.metadata?.reviewStatus && (
-                      <ReviewStatusBadge status={s.set.metadata.reviewStatus} label={statusLabel(s.set.metadata.reviewStatus)} />
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        data={sets}
+        columns={columns}
+        rowKey={(s) => s.id}
+        columnVisibility={visibility}
+        onColumnVisibilityChange={setVisibility}
+        onRowClick={setDetail}
+        emptyMessage={t("sd.dictionaries.noMatch")}
+        labels={tableLabels(t)}
+        pageSize={25}
+      />
 
       <ConceptSetDetailDialog
         stored={detail}

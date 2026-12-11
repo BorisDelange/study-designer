@@ -103,7 +103,7 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `FieldInfo` (`study-designer/ui/FormField`) | A field's `InfoTip`, beside a label written by hand. `FormField` and its siblings, `MarkdownEditor`, `DateStepField` and `FactTile` take it as an `info` prop. |
 | `SchemaMappingEditor`, `DataModelSummary` (`study-designer/schema/`) | A data model's mapping, table by table (`onChange` to edit, else read-only), and its tables in a few lines with every column on demand. |
 | `ArchiveSelectionList` (`study-designer/versioning/`) | Pick what goes in or out, by kind then by element, as Linkr's workspace export: a row per kind (icon in its hue, name, count, a checkbox that takes or leaves all, indeterminate when some), a muted line on what the kind holds, a checkbox per element; an empty kind is greyed. An optional pill after a name (*already here*). Used by both tabs of Versioning & export. |
-| `DataTable` + `ColumnVisibilityMenu` | A table of records (the protocol's concept sets, a concept set's concepts). Written after Linkr's (not copies, see below). |
+| `DataTable` + `ColumnVisibilityMenu` | A table of records (the protocol's concept sets, a concept set's concepts, the dictionaries' concept sets, paged). Written after Linkr's (not copies, see below). |
 | `ConceptSearchPanel` (`study-designer/vocabularies/`) + `useConceptSearch` | Search the imported OHDSI concepts (box, vocabulary / domain / standard filters, results). Read-only on the Vocabularies page; with `onPick`, rows become choices (the concept dialog of a set). |
 
 ## Tables
@@ -116,6 +116,10 @@ Linkr's look, rebuilt without TanStack (Linkr's file is AGPL; this one is writte
 - A click on a header sorts: ascending, descending, off (`nextSorting`, `lib/data-table.ts`).
   Empty values stay last.
 - `filter: true` puts a dashed text field under the header (every word, accents aside).
+- `pageSize` pages a long table as Linkr does: previous / the page as a field ("3 / 12", typed to
+  jump) / next, at the right of the footer; a new sort or filter goes back to page 1. Take the
+  labels, paging included, from `tableLabels(t)` (`study-designer/ui/table-labels.ts`). A table
+  with column filters needs no search box above it (the dictionaries' concept sets).
 - `headerHint` puts a tooltip on a header, for a header that is an identifier (`patient_id`) and
   a label that says what it holds (the Data collection preview).
 - **Example data** (a preview filled with made-up values, as the Data collection page): say so

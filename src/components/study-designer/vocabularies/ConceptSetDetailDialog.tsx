@@ -3,6 +3,9 @@ import { Check, FileText, Info, ListChecks, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { DialogShell } from "@/components/ui/dialog-shell";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { useColumnVisibility } from "@/hooks/use-column-visibility";
+import { tableLabels } from "../ui/table-labels";
 import {
   getConceptSetCategory,
   getConceptSetName,
@@ -48,6 +51,21 @@ export default function ConceptSetDetailDialog({ stored, dictionaryName, onClose
   const longDescription = translation?.longDescription ?? meta?.translations?.en?.longDescription;
   const description = translation?.shortDescription ?? meta?.description;
   const items = set?.expression.items ?? [];
+  const [visibility, setVisibility] = useColumnVisibility("linkr-sd-dictionary-concept-columns", {
+    conceptId: true, conceptName: true, conceptCode: true, vocabularyId: true, domainId: true, excluded: true, descendants: true, mapped: true,
+  });
+  type Item = (typeof items)[number];
+  const flag = (on: boolean) => (on ? <Check size={12} className="inline" /> : null);
+  const conceptColumns: DataTableColumn<Item>[] = [
+    { id: "conceptId", header: t("sd.conceptSets.conceptId"), accessor: (i) => i.concept.conceptId, filter: true, width: 110, cellClassName: "font-mono" },
+    { id: "conceptName", header: t("sd.conceptSets.conceptName"), accessor: (i) => i.concept.conceptName, filter: true },
+    { id: "conceptCode", header: t("sd.conceptSets.conceptCode"), accessor: (i) => i.concept.conceptCode, filter: true, width: 110, cellClassName: "font-mono" },
+    { id: "vocabularyId", header: t("sd.conceptSets.vocabularyId"), accessor: (i) => i.concept.vocabularyId, filter: true, width: 110 },
+    { id: "domainId", header: t("sd.conceptSets.domainId"), accessor: (i) => i.concept.domainId, filter: true, width: 110 },
+    { id: "excluded", header: t("sd.conceptSets.excluded"), accessor: (i) => !!i.isExcluded, align: "center", width: 80, cell: (i) => flag(!!i.isExcluded) },
+    { id: "descendants", header: t("sd.dictionaries.descendants"), accessor: (i) => !!i.includeDescendants, align: "center", width: 90, cell: (i) => flag(!!i.includeDescendants) },
+    { id: "mapped", header: t("sd.dictionaries.mapped"), accessor: (i) => !!i.includeMapped, align: "center", width: 80, cell: (i) => flag(!!i.includeMapped) },
+  ];
   const category = set ? [getConceptSetCategory(set, locale), getConceptSetSubcategory(set, locale)].filter(Boolean).join(" › ") : "";
 
   return (
@@ -96,36 +114,16 @@ export default function ConceptSetDetailDialog({ stored, dictionaryName, onClose
           </TabsContent>
 
           <TabsContent value="concepts" className="pt-3">
-            <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full text-xs">
-                <thead className="bg-muted/50 text-left text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">{t("sd.conceptSets.conceptId")}</th>
-                    <th className="px-3 py-2 font-medium">{t("sd.conceptSets.conceptName")}</th>
-                    <th className="px-3 py-2 font-medium">{t("sd.conceptSets.conceptCode")}</th>
-                    <th className="px-3 py-2 font-medium">{t("sd.conceptSets.vocabularyId")}</th>
-                    <th className="px-3 py-2 font-medium">{t("sd.conceptSets.domainId")}</th>
-                    <th className="px-3 py-2 text-center font-medium">{t("sd.conceptSets.excluded")}</th>
-                    <th className="px-3 py-2 text-center font-medium">{t("sd.dictionaries.descendants")}</th>
-                    <th className="px-3 py-2 text-center font-medium">{t("sd.dictionaries.mapped")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((item, i) => (
-                    <tr key={`${item.concept.conceptId}-${i}`} className="border-t">
-                      <td className="px-3 py-1.5 font-mono">{item.concept.conceptId}</td>
-                      <td className="px-3 py-1.5">{item.concept.conceptName}</td>
-                      <td className="px-3 py-1.5 font-mono">{item.concept.conceptCode}</td>
-                      <td className="px-3 py-1.5">{item.concept.vocabularyId}</td>
-                      <td className="px-3 py-1.5">{item.concept.domainId}</td>
-                      <td className="px-3 py-1.5 text-center">{item.isExcluded && <Check size={12} className="inline" />}</td>
-                      <td className="px-3 py-1.5 text-center">{item.includeDescendants && <Check size={12} className="inline" />}</td>
-                      <td className="px-3 py-1.5 text-center">{item.includeMapped && <Check size={12} className="inline" />}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              data={items}
+              columns={conceptColumns}
+              rowKey={(i) => `${i.concept.conceptId}-${items.indexOf(i)}`}
+              columnVisibility={visibility}
+              onColumnVisibilityChange={setVisibility}
+              emptyMessage={t("sd.noResults")}
+              labels={tableLabels(t)}
+              pageSize={25}
+            />
           </TabsContent>
 
           {longDescription && (

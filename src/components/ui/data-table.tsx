@@ -7,13 +7,17 @@
  * Column visibility is held by the caller, so it can be kept between visits
  * (`useColumnVisibility`). Labels come in as props.
  */
-import { useMemo, useState, type ReactNode } from "react"
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { ColumnVisibilityMenu, type ColumnVisibilityMenuLabels } from "@/components/ui/column-visibility-menu"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import {
+  clampPage,
   filterRows,
+  pageCountOf,
+  pageRows,
   nextSorting,
   sortRows,
   type CellValue,
@@ -49,6 +53,11 @@ export interface DataTableLabels extends ColumnVisibilityMenuLabels {
   noResults: string
   /** Placeholder of a filter field. */
   filterPlaceholder: string
+  /** The page buttons, needed with `pageSize`. */
+  previousPage?: string
+  nextPage?: string
+  /** The page field's name, for screen readers. */
+  page?: string
 }
 
 interface DataTableProps<T> {
@@ -69,6 +78,11 @@ interface DataTableProps<T> {
   onRowClick?: (row: T) => void
   /** Below the rows, inside the frame (an "Add" button). */
   footerAction?: ReactNode
+  /**
+   * Rows per page, as Linkr's tables: previous / page / next at the right of the
+   * footer. Without it every row shows.
+   */
+  pageSize?: number
 }
 
 /** A column with no width still needs room when the table scrolls sideways. */
@@ -85,9 +99,11 @@ export function DataTable<T>({
   rowClassName,
   onRowClick,
   footerAction,
+  pageSize,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<TableSorting>(null)
   const [filters, setFilters] = useState<Record<string, string>>({})
+  const [page, setPage] = useState(0)
 
   const hideable = columns.filter((c) => c.header !== "")
   const visible = columns.filter((c) => c.header === "" || columnVisibility[c.id] !== false)
@@ -109,6 +125,12 @@ export function DataTable<T>({
     }
     return rows
   }, [data, columns, filters, sorting, columnVisibility])
+
+  // A new sort or filter starts again from the first page; a page past the end is brought back.
+  useEffect(() => setPage(0), [sorting, filters])
+  const pageCount = pageCountOf(shown.length, pageSize)
+  const safePage = clampPage(page, shown.length, pageSize)
+  const pageOfRows = useMemo(() => pageRows(shown, safePage, pageSize), [shown, safePage, pageSize])
 
   const minWidth = visible.reduce((sum, c) => sum + (c.width ?? FLEX_COLUMN_MIN_WIDTH), 0)
   const alignClass = (c: DataTableColumn<T>) =>
@@ -200,7 +222,7 @@ export function DataTable<T>({
                   </td>
                 </tr>
               ) : (
-                shown.map((row) => (
+                pageOfRows.map((row) => (
                   <tr
                     key={rowKey(row)}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
@@ -234,8 +256,62 @@ export function DataTable<T>({
             onSetAll={setAll}
             labels={labels}
           />
+          {pageSize && pageCount > 1 && (
+            <div className="ml-auto flex items-center gap-1" data-testid="data-table-pagination">
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => setPage(safePage - 1)}
+                disabled={safePage === 0}
+                aria-label={labels.previousPage}
+              >
+                <ChevronLeft />
+              </Button>
+              <PageField page={safePage} pageCount={pageCount} onChange={setPage} label={labels.page} />
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                onClick={() => setPage(safePage + 1)}
+                disabled={safePage >= pageCount - 1}
+                aria-label={labels.nextPage}
+              >
+                <ChevronRight />
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </TooltipProvider>
+  )
+}
+
+/**
+ * The current page, typed to jump ("3 / 12"): the number is a field, applied on Enter or
+ * when the field is left, a value out of range brought within the pages.
+ */
+function PageField({ page, pageCount, onChange, label }: { page: number; pageCount: number; onChange: (page: number) => void; label?: string }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    if (draft === null) return
+    const n = Number.parseInt(draft, 10)
+    if (Number.isFinite(n)) onChange(Math.min(Math.max(1, n), pageCount) - 1)
+    setDraft(null)
+  }
+  return (
+    <span className="flex items-center gap-1 text-[10px] text-muted-foreground tabular-nums">
+      <input
+        value={draft ?? String(page + 1)}
+        onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, ""))}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit()
+          if (e.key === "Escape") setDraft(null)
+        }}
+        inputMode="numeric"
+        aria-label={label}
+        className="h-6 w-8 rounded border border-border bg-transparent px-1 text-center text-[10px] text-foreground outline-none focus:border-primary"
+      />
+      / {pageCount}
+    </span>
   )
 }

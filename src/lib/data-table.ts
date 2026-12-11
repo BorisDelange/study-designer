@@ -77,3 +77,21 @@ export function parseColumnVisibility(raw: string | null | undefined, defaults: 
   }
   return result;
 }
+
+/** How many pages `total` rows fill, at least one; one page when there is no page size. */
+export function pageCountOf(total: number, pageSize?: number): number {
+  if (!pageSize) return 1;
+  return Math.max(1, Math.ceil(total / pageSize));
+}
+
+/** `page` (from 0) brought within the pages there are: a filter can leave fewer. */
+export function clampPage(page: number, total: number, pageSize?: number): number {
+  return Math.min(Math.max(0, page), pageCountOf(total, pageSize) - 1);
+}
+
+/** The rows of one page (from 0); every row when there is no page size. */
+export function pageRows<T>(rows: T[], page: number, pageSize?: number): T[] {
+  if (!pageSize) return rows;
+  const p = clampPage(page, rows.length, pageSize);
+  return rows.slice(p * pageSize, (p + 1) * pageSize);
+}

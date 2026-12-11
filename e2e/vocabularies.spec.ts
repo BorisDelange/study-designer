@@ -9,7 +9,7 @@ async function openVocabularies(page: Page, path = "/vocabularies") {
   await waitForIsland(page, "VocabulariesApp");
 }
 
-function conceptSetFile(id: number, name: string, nameFr: string, version = "1.0.0") {
+function conceptSetFile(id: number, name: string, nameFr: string, version = "1.0.0", category = ["Vital signs", "Signes vitaux"]) {
   return JSON.stringify({
     id,
     name,
@@ -21,8 +21,8 @@ function conceptSetFile(id: number, name: string, nameFr: string, version = "1.0
       uniqueId: `uid-${id}`,
       reviewStatus: "approved",
       translations: {
-        en: { name, category: "Vital signs", subcategory: "Cardiovascular" },
-        fr: { name: nameFr, category: "Signes vitaux", subcategory: "Cardiovasculaire" },
+        en: { name, category: category[0], subcategory: "Cardiovascular" },
+        fr: { name: nameFr, category: category[1], subcategory: "Cardiovasculaire" },
       },
     },
   });
@@ -33,6 +33,10 @@ async function dictionaryZip(): Promise<Buffer> {
   zip.file("my-dictionary-main/config.json", JSON.stringify({ title: "Test dictionary" }));
   zip.file("my-dictionary-main/concept_sets/1.json", conceptSetFile(1, "Heart rate", "Fréquence cardiaque"));
   zip.file("my-dictionary-main/concept_sets/2.json", conceptSetFile(2, "Respiratory rate", "Fréquence respiratoire"));
+  // Enough sets for the table to have two pages.
+  for (let i = 3; i <= 30; i++) {
+    zip.file(`my-dictionary-main/concept_sets/${i}.json`, conceptSetFile(i, `Lab test ${i}`, `Analyse ${i}`, "1.0.0", ["Laboratory", "Biologie"]));
+  }
   zip.file("my-dictionary-main/README.md", "not read");
   return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
 }
@@ -101,16 +105,37 @@ test("a data dictionary from a ZIP: preview, add, browse, pick in a protocol, de
   await dialog.getByRole("button", { name: "Choisir un fichier ZIP" }).click();
   await (await chooser).setFiles({ name: "my-dictionary-main.zip", mimeType: "application/zip", buffer: await dictionaryZip() });
 
-  await expect(dialog.getByText("2 ajouté(s)")).toBeVisible();
+  await expect(dialog.getByText("30 ajouté(s)")).toBeVisible();
   await expect(dialog.getByLabel("Nom")).toHaveValue("Test dictionary");
   await dialog.getByRole("button", { name: "Ajouter", exact: true }).click();
   await expect(page.getByTestId("dictionary-row")).toContainText("Test dictionary");
-  await expect(page.getByTestId("dictionary-row")).toContainText("2 jeux de concepts");
+  await expect(page.getByTestId("dictionary-row")).toContainText("30 jeux de concepts");
 
+  // Linkr's table: 25 rows a page, sort, a filter per column, columns shown or hidden.
   await page.getByRole("tab", { name: "Jeux de concepts" }).click();
-  await expect(page.getByText("2 sur 2 jeux de concepts")).toBeVisible();
-  await page.getByPlaceholder("Rechercher un jeu de concepts…").fill("respir");
-  await expect(page.getByText("1 sur 2 jeux de concepts")).toBeVisible();
+  const count = page.getByTestId("data-table-count");
+  await expect(count).toHaveText("30 / 30 résultats");
+  const rows = page.locator("[data-slot=data-table] tbody tr");
+  await expect(rows).toHaveCount(25);
+  await page.getByRole("button", { name: "Page suivante" }).click();
+  await expect(rows).toHaveCount(5);
+  await expect(page.getByRole("textbox", { name: "Page" })).toHaveValue("2");
+  await page.getByLabel("Filtrer Catégorie").fill("signes");
+  await expect(count).toHaveText("2 / 30 résultats");
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByTestId("data-table-pagination")).toHaveCount(0);
+  await page.getByRole("columnheader", { name: "Nom" }).getByRole("button").click();
+  await page.getByRole("columnheader", { name: "Nom" }).getByRole("button").click();
+  await expect(rows.first()).toContainText("Fréquence respiratoire");
+  await page.getByTestId("column-visibility").click();
+  await page.getByRole("menuitemcheckbox", { name: "Version" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("columnheader", { name: "Version" })).toHaveCount(0);
+  // No search box: the Name column's filter finds a set.
+  await expect(page.getByPlaceholder("Rechercher un jeu de concepts…")).toHaveCount(0);
+  await page.getByLabel("Filtrer Catégorie").fill("");
+  await page.getByLabel("Filtrer Nom").fill("respir");
+  await expect(count).toHaveText("1 / 30 résultats");
   await page.getByRole("button", { name: "Fréquence respiratoire" }).click();
   const detail = page.getByRole("dialog", { name: "Fréquence respiratoire" });
   await detail.getByRole("tab", { name: /Concepts/ }).click();

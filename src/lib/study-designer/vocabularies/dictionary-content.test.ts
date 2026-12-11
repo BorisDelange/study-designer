@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  filterConceptSets,
   githubRepoOf,
   planDictionarySync,
   readDictionaryTree,
@@ -201,21 +200,5 @@ describe("repositories", () => {
       .toBe("https://raw.githubusercontent.com/indicate-eu/data-dictionary/abc");
     expect(resolvedBaseUrl({ sourceRepo: "https://github.com/a/b", branch: "dev" })).toBe("https://raw.githubusercontent.com/a/b/dev");
     expect(resolvedBaseUrl({})).toBeNull();
-  });
-});
-
-describe("filterConceptSets", () => {
-  const sets: StoredConceptSet[] = [1, 2].map((id) => {
-    const path = `concept_sets/${id}.json`;
-    return { id: `l${id}`, dictionaryId: id === 1 ? "d1" : "d2", sourcePath: path, set: toConceptSet(indicateFile(id), path)! };
-  });
-  sets[1].set.metadata!.reviewStatus = undefined;
-
-  it("searches both languages' names and filters by dictionary and status", () => {
-    expect(filterConceptSets(sets, { query: "jeu 2" }, "fr").map((s) => s.id)).toEqual(["l2"]);
-    expect(filterConceptSets(sets, { query: "signes" }, "fr")).toHaveLength(2);
-    expect(filterConceptSets(sets, { query: "", dictionaryId: "d1" }, "en").map((s) => s.id)).toEqual(["l1"]);
-    expect(filterConceptSets(sets, { query: "", status: "none" }, "en").map((s) => s.id)).toEqual(["l2"]);
-    expect(filterConceptSets(sets, { query: "", category: "Vital signs" }, "en")).toHaveLength(2);
   });
 });

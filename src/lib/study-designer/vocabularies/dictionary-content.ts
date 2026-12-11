@@ -365,39 +365,8 @@ export function resolvedBaseUrl(dictionary: Pick<DataDictionary, "sourceRepo" | 
 
 // ── Listing ──
 
-export interface ConceptSetFilters {
-  query: string;
-  dictionaryId?: string;
-  category?: string;
-  status?: string;
-}
-
-/** The value of the status filter for a set with no review status. */
+/** The status a set with no review status is shown with. */
 export const NO_STATUS = "none";
-
-/** The sets matching every filter; the query looks in the name (both languages), category and subcategory. */
-export function filterConceptSets(
-  sets: readonly StoredConceptSet[],
-  filters: ConceptSetFilters,
-  locale: string,
-): StoredConceptSet[] {
-  const words = filters.query.toLowerCase().split(/\s+/).filter(Boolean);
-  return sets.filter((s) => {
-    if (filters.dictionaryId && s.dictionaryId !== filters.dictionaryId) return false;
-    if (filters.category && getConceptSetCategory(s.set, locale) !== filters.category) return false;
-    if (filters.status && (s.set.metadata?.reviewStatus ?? NO_STATUS) !== filters.status) return false;
-    if (words.length === 0) return true;
-    const t = s.set.metadata?.translations;
-    const haystack = [
-      s.set.name,
-      t?.en?.name,
-      t?.fr?.name,
-      getConceptSetCategory(s.set, locale),
-      getConceptSetSubcategory(s.set, locale),
-    ].filter(Boolean).join(" ").toLowerCase();
-    return words.every((w) => haystack.includes(w));
-  });
-}
 
 /** Sort for a concept-set list: category, subcategory, then name, in the reader's language. */
 export function compareConceptSets(a: StoredConceptSet, b: StoredConceptSet, locale: string): number {
