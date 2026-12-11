@@ -3,6 +3,9 @@ import {
   CONCEPT_COLUMN_IDS,
   DEFAULT_CONCEPT_COLUMNS,
   cleanConceptItem,
+  cleanCustomConceptItem,
+  conceptItemFromVocabulary,
+  createCustomConceptItem,
   createEmptyConceptItem,
   domainOptions,
   removeConceptItem,
@@ -84,5 +87,69 @@ describe("cleanConceptItem", () => {
   it("is stable: cleaning twice changes nothing", () => {
     const once = cleanConceptItem(createEmptyConceptItem());
     expect(cleanConceptItem(once)).toEqual(once);
+  });
+});
+
+describe("conceptItemFromVocabulary", () => {
+  const row = {
+    conceptId: 3027018,
+    conceptName: "Heart rate",
+    domainId: "Measurement",
+    vocabularyId: "LOINC",
+    conceptClassId: "Clinical Observation",
+    standardConcept: "S",
+    conceptCode: "8867-4",
+    invalidReason: "",
+  };
+
+  it("keeps the CONCEPT row as stored, with the set's flags", () => {
+    expect(conceptItemFromVocabulary(row, { includeDescendants: true })).toEqual({
+      concept: {
+        conceptId: "3027018",
+        conceptName: "Heart rate",
+        domainId: "Measurement",
+        vocabularyId: "LOINC",
+        conceptClassId: "Clinical Observation",
+        standardConcept: "S",
+        conceptCode: "8867-4",
+      },
+      isExcluded: false,
+      includeDescendants: true,
+      includeMapped: false,
+    });
+  });
+
+  it("leaves the standard flag out for a non-standard concept", () => {
+    expect(conceptItemFromVocabulary({ ...row, standardConcept: "" }).concept.standardConcept).toBeUndefined();
+  });
+});
+
+describe("local concepts", () => {
+  it("start with the proposed id, or none", () => {
+    expect(createCustomConceptItem(2_000_000_004).concept.conceptId).toBe("2000000004");
+    expect(createCustomConceptItem(null).concept.conceptId).toBe("");
+  });
+
+  it("are saved without spaces in the id, flags, class or standard flag", () => {
+    const raw: ConceptSetItem = {
+      concept: {
+        conceptId: " 2 000 000 004 ",
+        conceptName: " Score local ",
+        domainId: "Measurement",
+        vocabularyId: "CHU",
+        conceptCode: "SC1",
+        conceptClassId: "Clinical Observation",
+        standardConcept: "S",
+      },
+      isExcluded: true,
+      includeDescendants: true,
+      includeMapped: true,
+    };
+    expect(cleanCustomConceptItem(raw)).toEqual({
+      concept: { conceptId: "2000000004", conceptName: "Score local", domainId: "Measurement", vocabularyId: "CHU", conceptCode: "SC1" },
+      isExcluded: false,
+      includeDescendants: false,
+      includeMapped: false,
+    });
   });
 });

@@ -1,5 +1,6 @@
 import type { ColumnVisibility } from "@/lib/data-table";
 import type { ConceptSet, ConceptSetItem } from "./types";
+import type { AthenaConcept } from "./vocabularies/athena";
 
 /** Where the concept table remembers which columns are shown, for every set. */
 export const CONCEPT_COLUMNS_STORAGE_KEY = "linkr-sd-concept-columns";
@@ -59,6 +60,54 @@ export const STANDARD_CONCEPT_VALUES = ["S", "C", ""] as const;
 export function createEmptyConceptItem(): ConceptSetItem {
   return {
     concept: { conceptId: "", conceptName: "", domainId: "", vocabularyId: "", conceptCode: "" },
+    isExcluded: false,
+    includeDescendants: false,
+    includeMapped: false,
+  };
+}
+
+/**
+ * A concept found in the imported OHDSI vocabularies, as a set's item: its
+ * CONCEPT row as stored (id, name, domain, vocabulary, class, code, standard
+ * flag), with the set's flags.
+ */
+export function conceptItemFromVocabulary(
+  concept: AthenaConcept,
+  flags: Pick<ConceptSetItem, "isExcluded" | "includeDescendants" | "includeMapped"> = {},
+): ConceptSetItem {
+  return cleanConceptItem({
+    concept: {
+      conceptId: String(concept.conceptId),
+      conceptName: concept.conceptName,
+      domainId: concept.domainId,
+      vocabularyId: concept.vocabularyId,
+      conceptClassId: concept.conceptClassId,
+      standardConcept: concept.standardConcept,
+      conceptCode: concept.conceptCode,
+    },
+    ...flags,
+  });
+}
+
+/** A new local concept, with the id proposed for it (empty when none is free). */
+export function createCustomConceptItem(id: number | null): ConceptSetItem {
+  const item = createEmptyConceptItem();
+  item.concept.conceptId = id === null ? "" : String(id);
+  return item;
+}
+
+/**
+ * A local concept as saved: its id written without spaces, and none of what an
+ * OHDSI concept has and a local one has not. It is in no hierarchy and maps to
+ * nothing, so descendants, mapped concepts and an exclusion would select nothing
+ * more; it carries no standard flag or class (`standard_concept` stays empty, as
+ * for the local codes Linkr writes).
+ */
+export function cleanCustomConceptItem(item: ConceptSetItem): ConceptSetItem {
+  const clean = cleanConceptItem(item);
+  const { conceptClassId: _class, standardConcept: _standard, ...concept } = clean.concept;
+  return {
+    concept: { ...concept, conceptId: concept.conceptId.replace(/[\s\u00a0\u202f\u2009]/g, "") },
     isExcluded: false,
     includeDescendants: false,
     includeMapped: false,

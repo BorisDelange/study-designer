@@ -61,6 +61,12 @@ interface DataTableProps<T> {
   emptyMessage: string
   labels: DataTableLabels
   rowClassName?: (row: T) => string | undefined
+  /**
+   * A click on a row opens it. A mouse convenience only: give the row a
+   * button too (its name), for the keyboard. A button in the row stops the
+   * click from reaching the row.
+   */
+  onRowClick?: (row: T) => void
   /** Below the rows, inside the frame (an "Add" button). */
   footerAction?: ReactNode
 }
@@ -77,6 +83,7 @@ export function DataTable<T>({
   emptyMessage,
   labels,
   rowClassName,
+  onRowClick,
   footerAction,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<TableSorting>(null)
@@ -196,7 +203,12 @@ export function DataTable<T>({
                 shown.map((row) => (
                   <tr
                     key={rowKey(row)}
-                    className={cn("border-b border-border transition-colors last:border-b-0 hover:bg-muted/50", rowClassName?.(row))}
+                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    className={cn(
+                      "border-b border-border transition-colors last:border-b-0 hover:bg-muted/50",
+                      onRowClick && "cursor-pointer",
+                      rowClassName?.(row),
+                    )}
                   >
                     {visible.map((c) => (
                       <td key={c.id} className={cn("overflow-hidden px-2 py-1 align-middle whitespace-nowrap", alignClass(c), c.cellClassName)}>

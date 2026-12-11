@@ -554,6 +554,98 @@ test("concept sets: concepts in a table, edited in a dialog, columns shown or hi
   await expect(page.getByRole("columnheader", { name: "Vocabulaire" })).toHaveCount(0);
 });
 
+test("concept sets: a table with category and subcategory, sorted, filtered, categories edited", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Jeux de concepts" }).click();
+
+  await expect(page.getByRole("columnheader", { name: "Catégorie", exact: true })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Sous-catégorie" })).toBeVisible();
+  const lactate = page.getByRole("row", { name: /Gaz du sang - Lactate/ });
+  await expect(lactate).toContainText("Biologie");
+  await expect(lactate).toContainText("Gaz du sang");
+
+  const total = await page.getByRole("row").count();
+  await page.getByRole("textbox", { name: "Filtrer Catégorie" }).fill("biolo");
+  await expect(page.getByRole("row", { name: /Fréquence cardiaque/ })).toHaveCount(0);
+  await expect(lactate).toBeVisible();
+  await page.getByRole("textbox", { name: "Filtrer Catégorie" }).fill("");
+  await expect(page.getByRole("row")).toHaveCount(total);
+
+  const nameHeader = page.getByRole("columnheader", { name: "Nom", exact: true });
+  await nameHeader.getByRole("button").click();
+  await expect(nameHeader).toHaveAttribute("aria-sort", "ascending");
+
+  // A set created by hand gets its category in its detail view.
+  await page.getByRole("button", { name: "Créer manuellement" }).click();
+  await page.getByRole("textbox", { name: "Créer manuellement" }).fill("Score local de sédation");
+  await page.getByRole("button", { name: "Créer", exact: true }).click();
+  await page.getByLabel("Catégorie", { exact: true }).fill("Neurologie");
+  await page.getByLabel("Sous-catégorie").fill("Sédation");
+  await page.getByRole("button", { name: "Retour à la liste" }).click();
+  const created = page.getByRole("row", { name: /Score local de sédation/ });
+  await expect(created).toContainText("Neurologie");
+  await expect(created).toContainText("Sédation");
+
+  // Deleting asks first, naming the set.
+  await created.getByRole("button", { name: "Supprimer le jeu de concepts" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("Score local de sédation");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(created).toHaveCount(0);
+});
+
+test("concept sets: a local concept takes an id in the OMOP local band", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Jeux de concepts" }).click();
+  await page.getByRole("row", { name: /Fréquence cardiaque/ }).click();
+
+  await page.getByRole("button", { name: "Ajouter un concept" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ajouter un concept" });
+  // No vocabulary imported in this browser: the search says so and links to the Vocabularies page.
+  await expect(dialog.getByText("Aucun vocabulaire OHDSI importé")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: /Ouvrir la page Vocabulaires/ })).toHaveAttribute("href", "/vocabularies?section=ohdsi&tab=manage");
+
+  await dialog.getByRole("tab", { name: "Concept local" }).click();
+  const id = dialog.getByLabel("ID concept");
+  await expect(id).toHaveValue("2000000000");
+  // Only what a local concept has: no standard flag, class, descendants or mapped concepts.
+  await expect(dialog.getByLabel("Inclure les descendants")).toHaveCount(0);
+  await expect(dialog.getByLabel("Inclure les concepts mappés")).toHaveCount(0);
+  await expect(dialog.getByRole("combobox", { name: "Standard" })).toHaveCount(0);
+
+  await id.fill("1999999999");
+  await expect(dialog.getByText("Un concept local a un identifiant d'au moins 2 000 000 000")).toBeVisible();
+  await id.fill("2147483648");
+  await expect(dialog.getByText("ne peut pas dépasser 2 147 483 647")).toBeVisible();
+  await id.fill("2 000 000 005");
+  await expect(dialog.getByText("ne peut pas dépasser")).toHaveCount(0);
+  const add = dialog.getByRole("button", { name: "Ajouter", exact: true });
+  await expect(add).toBeDisabled();
+  await dialog.getByLabel("Nom du concept").fill("Fréquence cardiaque du scope local");
+  await dialog.getByLabel("Vocabulaire", { exact: true }).fill("CHU");
+  await add.click();
+  await expect(dialog).toBeHidden();
+
+  const row = page.getByRole("row", { name: /2000000005/ });
+  await expect(row).toContainText("Fréquence cardiaque du scope local");
+  await expect(row).toContainText("Local");
+
+  // The next local concept is proposed one past the highest of the protocol.
+  await page.getByRole("button", { name: "Ajouter un concept" }).click();
+  await dialog.getByRole("tab", { name: "Concept local" }).click();
+  await expect(dialog.getByLabel("ID concept")).toHaveValue("2000000006");
+  await dialog.getByLabel("ID concept").fill("2000000005");
+  await expect(dialog.getByText("Ce jeu contient déjà un concept avec cet identifiant.")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // An existing local concept opens in the reduced form.
+  await row.getByRole("button", { name: "Modifier le concept" }).click();
+  const edit = page.getByRole("dialog", { name: "Modifier le concept local" });
+  await expect(edit.getByLabel("ID concept")).toHaveValue("2000000005");
+  await expect(edit.getByLabel("Inclure les descendants")).toHaveCount(0);
+});
+
 test("a section's description and a field's help sit behind info icons", async ({ page }) => {
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();

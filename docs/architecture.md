@@ -190,7 +190,11 @@ Vocabularies and data dictionaries live in IndexedDB, not in this state (see *Vo
 
 Other keys: `theme`, `linkr-sd-advanced-mode` (sidebar Simple / Advanced),
 `linkr-sd-sidebar-width`, `linkr-sd-profile` (the user's profile), `linkr-sd-last-template` (the template last used for an
-export), `linkr-sd-concept-columns` (the columns shown in a concept set's table, `useColumnVisibility`), `linkr-sd-authors` (the author directory), `linkr-sd-data-models` (the data models). *Reset* in the user menu clears the protocols and the data models, as it did when the models were in the state.
+export), `linkr-sd-concept-columns` (the columns shown in a concept set's table, `useColumnVisibility`),
+`linkr-sd-concept-set-columns` (the columns shown in the protocol's table of concept sets),
+`linkr-sd-sidebar-closed-groups` (the protocol sidebar's folded section groups), `linkr-sd-authors`
+(the author directory), `linkr-sd-data-models` (the data models). *Reset* in the user menu clears
+the protocols and the data models, as it did when the models were in the state.
 
 Loading and importing also give a protocol saved by an older version the sections and fields
 added since (`fillMissingFields`): the screens tolerated a missing field, the exports did not.
@@ -366,7 +370,7 @@ sidebar's Advanced mode.
 | `context` | Background and rationale (Markdown) |
 | `objectives` | Primary and secondary objectives (Markdown) |
 | `data-sources` | Data sources description |
-| `concept-sets` | Concept sets, OHDSI format, from an installed data dictionary (Vocabularies page) or hand-made; sets are not fetched from a URL here, dictionaries are installed on the Vocabularies page. A set's concepts are a `DataTable`; each is edited in a dialog (name, OMOP domain, vocabulary, code, class, standard, exclude / descendants / mapped). Pure logic in `concept-set-items.ts` |
+| `concept-sets` | Concept sets, OHDSI format, from an installed data dictionary (Vocabularies page) or hand-made; sets are not fetched from a URL here, dictionaries are installed on the Vocabularies page. See *Concept sets* below |
 | `criteria` | Inclusion / exclusion tree |
 | `sample-size` | Sample size justification, with a calculator (see *Sample size calculator*) |
 | `variables` | Variables, temporal anchors, time windows, aggregates |
@@ -380,6 +384,38 @@ sidebar's Advanced mode.
 | `schema` | *Data model*: which data model the protocol uses (built-in or from the data models page), a summary of its tables, the full mapping read-only (advanced) |
 | `scripts` | Generated SQL in Monaco (advanced) |
 | `export` | JSON, ZIP, Word (built-in or from a template), Excel, Markdown, Linkr |
+
+### Concept sets
+
+`sections/ConceptSetsSection.tsx`, its parts in `sections/concept-sets/`.
+
+- **The list** is a `DataTable` (`ConceptSetsTable.tsx`): category, subcategory, name, number of
+  concepts, retained unit and retained values shown; version, review status and organization
+  hidden by default (column menu, kept in `linkr-sd-concept-set-columns`). Text filters under
+  category, subcategory, name and unit. A click on a row (or on the name, for the keyboard) opens
+  the set; the bin deletes it after `useConfirmDelete`.
+- **Category and subcategory** are the data dictionary format's: `metadata.translations.<fr|en>`
+  (`category`, `subcategory`, beside the translated `name`). They are edited in the set's view, in
+  the page's language (`setConceptSetLabel`, `concept-sets.ts`): a set with no translation in
+  that language keeps its name in `name`, and gets a translation the first time it is given a
+  category. No new field, so no migration; the Linkr export carries no concept set metadata.
+- **A set's concepts** are a `DataTable` (`ConceptItemsTable.tsx`); each is edited in a dialog
+  (`ConceptItemDialog.tsx`). Adding one offers three tabs:
+  - *Imported vocabularies*: searches the OHDSI concepts imported on the Vocabularies page
+    (`useConceptSearch`, the hook the Concepts tab uses, over `searchConcepts`). Picking a result
+    copies its CONCEPT row as stored (id, name, domain, vocabulary, class, code, standard flag;
+    `conceptItemFromVocabulary`), plus exclude / descendants / mapped. A concept already in the
+    set is shown, not offered. With no vocabulary imported, it says so and links to the
+    Vocabularies page (new tab).
+  - *Manual entry*: every field of an OHDSI concept, typed.
+  - *Local concept*: a concept the site defines, absent from the OHDSI vocabularies. Id, name,
+    domain, local vocabulary and code only; no standard flag, class, exclusion, descendants or
+    mapped concepts (it is in no hierarchy; `cleanCustomConceptItem`). The id must be a whole
+    number in the OMOP local band, **2 000 000 000 to 2 147 483 647** inclusive (the 32-bit
+    signed maximum, as Linkr's `OMOP_CUSTOM_MIN/MAX`), and not already in the set; digit-group
+    spaces are accepted. The next free id (highest local id of the protocol + 1, else
+    2 000 000 000) is proposed. Logic in `custom-concepts.ts`. A local concept reopens in that
+    form, and carries a *Local* badge in the table.
 
 ## Vocabularies
 
@@ -428,7 +464,9 @@ row). Importing a vocabulary first clears its previous concepts. Only CONCEPT an
 read. The Concepts tab searches by id (key), code (index) and name: the longest query word is
 looked up as a prefix in the `words` index, the other words checked on each candidate; 100
 results at most. Measured in Chromium: ~35,000 concepts imported per second; searches answer in
-tens of milliseconds on 300,000 concepts.
+tens of milliseconds on 300,000 concepts. The search (debounce, filters, late answers dropped) is
+`hooks/use-concept-search.ts`, its box, filters and results `ConceptSearchPanel.tsx`; the
+protocol's concept dialog uses both to add an imported concept to a set (*Concept sets* above).
 
 ## Criteria
 

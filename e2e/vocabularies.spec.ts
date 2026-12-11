@@ -154,7 +154,30 @@ test("an ATHENA download: import, search a concept, remove", async ({ page }) =>
   await page.getByPlaceholder("Rechercher par nom, code ou identifiant…").fill("9279-1");
   await expect(page.getByRole("cell", { name: "Respiratory rate" })).toBeVisible();
 
-  await page.getByRole("tab", { name: "Gérer les vocabulaires" }).click();
+  // A protocol's concept set adds a concept found in the imported vocabularies.
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Jeux de concepts" }).click();
+  await page.getByRole("row", { name: /Fréquence cardiaque/ }).click();
+  await page.getByRole("button", { name: "Ajouter un concept" }).click();
+  const add = page.getByRole("dialog", { name: "Ajouter un concept" });
+  await add.getByPlaceholder("Rechercher par nom, code ou identifiant…").fill("rate");
+  // Heart rate is in the set already: shown, not offered.
+  await expect(add.getByRole("row", { name: /3027018/ })).toContainText("Déjà dans le jeu");
+  await expect(add.getByRole("button", { name: "Heart rate" })).toHaveCount(0);
+  await expect(add.getByRole("button", { name: "Ajouter", exact: true })).toBeDisabled();
+  await add.getByRole("button", { name: "Respiratory rate" }).click();
+  await expect(add.getByTestId("picked-concept")).toContainText("Respiratory rate");
+  await add.getByLabel("Inclure les descendants").check();
+  await add.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(add).toBeHidden();
+  const added = page.getByRole("row", { name: /3024171/ });
+  await expect(added).toContainText("Respiratory rate");
+  await expect(added).toContainText("LOINC");
+  await expect(added).toContainText("9279-1");
+  await expect(added.getByRole("img", { name: "Inclure les descendants" })).toBeVisible();
+
+  await openVocabularies(page, "/vocabularies?section=ohdsi&tab=manage");
   await page.getByRole("button", { name: "Supprimer le vocabulaire" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
   await expect(page.getByText("Aucun vocabulaire")).toBeVisible();

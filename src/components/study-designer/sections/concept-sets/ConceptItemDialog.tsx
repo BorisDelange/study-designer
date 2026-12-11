@@ -1,116 +1,172 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { MapPin, PenLine, Search } from "lucide-react";
 import { DialogShell } from "@/components/ui/dialog-shell";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { cleanConceptItem, domainOptions, STANDARD_CONCEPT_VALUES } from "@/lib/study-designer/concept-set-items";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  cleanConceptItem,
+  cleanCustomConceptItem,
+  conceptItemFromVocabulary,
+  createCustomConceptItem,
+} from "@/lib/study-designer/concept-set-items";
+import { checkCustomConceptId, isCustomConceptId, parseConceptIdInput } from "@/lib/study-designer/custom-concepts";
+import type { AthenaConcept } from "@/lib/study-designer/vocabularies/athena";
 import type { ConceptSetItem } from "@/lib/study-designer/types";
+import { ConceptFields, ConceptFlags, CustomConceptFields, type ConceptFieldValues, type ConceptFlag } from "./ConceptFields";
+import VocabularyConceptPicker from "./VocabularyConceptPicker";
 
-/** Radix Select has no empty value: this one stands for "no domain" / "non-standard". */
-const NONE = "__none__";
+/** How a concept is entered: found in the imported vocabularies, typed by hand, or a local one. */
+type Mode = "search" | "manual" | "custom";
 
-type ConceptFields = ConceptSetItem["concept"];
-type ConceptFlag = "isExcluded" | "includeDescendants" | "includeMapped";
+type Flags = Pick<ConceptSetItem, ConceptFlag>;
+const NO_FLAGS: Flags = { isExcluded: false, includeDescendants: false, includeMapped: false };
 
 interface ConceptItemDialogProps {
   open: boolean;
   /** The concept to edit; a fresh empty one to add. */
   initial: ConceptSetItem | null;
   isNew: boolean;
+  /** The set's other concepts: their ids cannot be taken again. */
+  otherItems: ConceptSetItem[];
+  /** The id proposed for a new local concept (null: the local band is used up). */
+  nextCustomId: number | null;
   onSave: (item: ConceptSetItem) => void;
   onClose: () => void;
+  locale: string;
   t: (key: string) => string;
 }
 
-/** Every field of one concept of a set, which does not fit on a table row. */
-export default function ConceptItemDialog({ open, initial, isNew, onSave, onClose, t }: ConceptItemDialogProps) {
-  const [draft, setDraft] = useState<ConceptSetItem | null>(initial);
+/**
+ * Add or edit one concept of a set. A new one is found in the imported OHDSI
+ * vocabularies, typed by hand, or created as a local concept (id in the OMOP
+ * local band, a reduced form). An existing one opens in the form of its kind.
+ */
+export default function ConceptItemDialog({
+  open,
+  initial,
+  isNew,
+  otherItems,
+  nextCustomId,
+  onSave,
+  onClose,
+  locale,
+  t,
+}: ConceptItemDialogProps) {
+  const initialMode = (item: ConceptSetItem | null): Mode =>
+    isNew ? "search" : item && isCustomConceptId(item.concept.conceptId) ? "custom" : "manual";
+
   const [seen, setSeen] = useState<ConceptSetItem | null>(initial);
-  // Another concept to edit replaces the draft (React's "adjust state on prop change").
+  const [mode, setMode] = useState<Mode>(initialMode(initial));
+  const [draft, setDraft] = useState<ConceptSetItem | null>(initial);
+  const [customDraft, setCustomDraft] = useState<ConceptSetItem>(() => initial ?? createCustomConceptItem(nextCustomId));
+  const [picked, setPicked] = useState<AthenaConcept | null>(null);
+  const [pickFlags, setPickFlags] = useState<Flags>(NO_FLAGS);
+  // Another concept to edit replaces the drafts (React's "adjust state on prop change").
   if (initial !== seen) {
     setSeen(initial);
+    setMode(initialMode(initial));
     setDraft(initial);
+    setCustomDraft(initial && !isNew ? initial : createCustomConceptItem(nextCustomId));
+    setPicked(null);
+    setPickFlags(NO_FLAGS);
   }
+
+  const takenIds = useMemo(
+    () => otherItems.map((i) => parseConceptIdInput(i.concept.conceptId)).filter((n): n is number => n !== null),
+    [otherItems],
+  );
+  const inSet = useMemo(() => new Set(takenIds), [takenIds]);
+
   if (!draft) return null;
 
-  const c = draft.concept;
-  const setConcept = (changes: Partial<ConceptFields>) =>
+  const setFields = (changes: Partial<ConceptFieldValues>) =>
     setDraft((d) => (d ? { ...d, concept: { ...d.concept, ...changes } } : d));
   const setFlag = (flag: ConceptFlag, value: boolean) => setDraft((d) => (d ? { ...d, [flag]: value } : d));
+  const setCustomFields = (changes: Partial<ConceptFieldValues>) =>
+    setCustomDraft((d) => ({ ...d, concept: { ...d.concept, ...changes } }));
 
-  const unchanged = initial !== null && JSON.stringify(cleanConceptItem(draft)) === JSON.stringify(cleanConceptItem(initial));
-  const empty = !c.conceptName.trim() && !c.conceptId.trim();
+  const idCheck = checkCustomConceptId(customDraft.concept.conceptId, takenIds);
+  // An empty field is not an error yet: the button stays disabled until it is filled.
+  const idError = !idCheck.ok && idCheck.error !== "empty" ? idCheck.error : null;
 
-  const textField = (key: "conceptName" | "conceptId" | "vocabularyId" | "conceptClassId" | "conceptCode", label: string, className?: string) => (
-    <div className={className}>
-      <Label htmlFor={`concept-${key}`} className="mb-1.5">{label}</Label>
-      <Input
-        id={`concept-${key}`}
-        value={c[key] ?? ""}
-        onChange={(e) => setConcept({ [key]: e.target.value })}
-        className={key === "conceptId" || key === "conceptCode" ? "font-mono" : undefined}
-      />
+  const same = (a: ConceptSetItem, b: ConceptSetItem) => JSON.stringify(a) === JSON.stringify(b);
+  let confirmDisabled: boolean;
+  let save: () => void;
+  if (mode === "search") {
+    confirmDisabled = picked === null;
+    save = () => { if (picked) onSave(conceptItemFromVocabulary(picked, pickFlags)); };
+  } else if (mode === "custom") {
+    const clean = cleanCustomConceptItem(customDraft);
+    confirmDisabled = !idCheck.ok || !clean.concept.conceptName || (!isNew && initial !== null && same(clean, cleanCustomConceptItem(initial)));
+    save = () => onSave(clean);
+  } else {
+    const c = draft.concept;
+    const empty = !c.conceptName.trim() && !c.conceptId.trim();
+    const unchanged = initial !== null && same(cleanConceptItem(draft), cleanConceptItem(initial));
+    confirmDisabled = (!isNew && unchanged) || empty;
+    save = () => onSave(cleanConceptItem(draft));
+  }
+
+  const manualForm = (
+    <div className="space-y-4">
+      <ConceptFields concept={draft.concept} onChange={setFields} t={t} />
+      <ConceptFlags item={draft} onChange={setFlag} t={t} />
     </div>
   );
-
-  const flag = (key: ConceptFlag, label: string) => (
-    <div className="flex items-center gap-2">
-      <Checkbox id={`concept-${key}`} checked={!!draft[key]} onCheckedChange={(v) => setFlag(key, v === true)} />
-      <Label htmlFor={`concept-${key}`} className="font-normal">{label}</Label>
-    </div>
+  const customForm = (
+    <CustomConceptFields
+      concept={customDraft.concept}
+      onChange={setCustomFields}
+      idError={idError}
+      nextId={nextCustomId}
+      t={t}
+    />
   );
+
+  const title = isNew
+    ? t("sd.conceptSets.addConcept")
+    : mode === "custom" ? t("sd.conceptSets.custom.editTitle") : t("sd.conceptSets.editConcept");
 
   return (
     <DialogShell
       open={open}
       onOpenChange={(o) => { if (!o) onClose(); }}
       kind="form"
-      className="sm:max-w-xl"
-      title={isNew ? t("sd.conceptSets.addConcept") : t("sd.conceptSets.editConcept")}
-      onConfirm={() => onSave(cleanConceptItem(draft))}
+      className={isNew ? "sm:max-w-4xl" : "sm:max-w-xl"}
+      title={title}
+      onConfirm={save}
       confirmLabel={isNew ? t("sd.conceptSets.add") : undefined}
-      confirmDisabled={(!isNew && unchanged) || empty}
-      dirtyTracked
+      confirmDisabled={confirmDisabled}
+      dirtyTracked={!isNew}
     >
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-6">
-        {textField("conceptName", t("sd.conceptSets.conceptName"), "sm:col-span-6")}
-        {textField("conceptId", t("sd.conceptSets.conceptId"), "sm:col-span-2")}
-        <div className="sm:col-span-2">
-          <Label htmlFor="concept-domainId" className="mb-1.5">{t("sd.conceptSets.domainId")}</Label>
-          <Select value={c.domainId || NONE} onValueChange={(v) => setConcept({ domainId: v === NONE ? "" : v })}>
-            <SelectTrigger id="concept-domainId" className="w-full"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>{t("sd.conceptSets.noDomain")}</SelectItem>
-              {domainOptions(c.domainId).map((d) => (
-                <SelectItem key={d} value={d}>{d}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="sm:col-span-2">
-          <Label htmlFor="concept-standardConcept" className="mb-1.5">{t("sd.conceptSets.standardConcept")}</Label>
-          <Select
-            value={c.standardConcept || NONE}
-            onValueChange={(v) => setConcept({ standardConcept: v === NONE ? "" : v })}
-          >
-            <SelectTrigger id="concept-standardConcept" className="w-full"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {STANDARD_CONCEPT_VALUES.map((s) => (
-                <SelectItem key={s || NONE} value={s || NONE}>{t(`sd.conceptSets.standard.${s || "none"}`)}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        {textField("vocabularyId", t("sd.conceptSets.vocabularyId"), "sm:col-span-2")}
-        {textField("conceptCode", t("sd.conceptSets.conceptCode"), "sm:col-span-2")}
-        {textField("conceptClassId", t("sd.conceptSets.conceptClassId"), "sm:col-span-2")}
-      </div>
-      <div className="space-y-2 rounded-md border border-border px-3 py-2.5">
-        {flag("isExcluded", t("sd.conceptSets.flag.isExcluded"))}
-        {flag("includeDescendants", t("sd.conceptSets.flag.includeDescendants"))}
-        {flag("includeMapped", t("sd.conceptSets.flag.includeMapped"))}
-      </div>
+      {!isNew ? (
+        mode === "custom" ? customForm : manualForm
+      ) : (
+        <Tabs value={mode} onValueChange={(v) => setMode(v as Mode)}>
+          <TabsList>
+            <TabsTrigger value="search" className="gap-1.5 px-3"><Search size={14} />{t("sd.conceptSets.tab.search")}</TabsTrigger>
+            <TabsTrigger value="manual" className="gap-1.5 px-3"><PenLine size={14} />{t("sd.conceptSets.tab.manual")}</TabsTrigger>
+            <TabsTrigger value="custom" className="gap-1.5 px-3"><MapPin size={14} />{t("sd.conceptSets.tab.custom")}</TabsTrigger>
+          </TabsList>
+          {/* Kept mounted, so a search survives a look at another tab. */}
+          <TabsContent value="search" forceMount className="space-y-3 data-[state=inactive]:hidden">
+            <VocabularyConceptPicker picked={picked} onPick={setPicked} inSet={inSet} locale={locale} t={t} />
+            {picked && (
+              <div className="space-y-2" data-testid="picked-concept">
+                <p className="text-sm">
+                  <span className="text-muted-foreground">{t("sd.conceptSets.search.picked")}</span>{" "}
+                  <span className="font-medium">{picked.conceptName}</span>{" "}
+                  <span className="font-mono text-xs text-muted-foreground">
+                    ({picked.vocabularyId} {picked.conceptCode} · {picked.conceptId})
+                  </span>
+                </p>
+                <ConceptFlags idPrefix="picked" item={pickFlags} onChange={(flag, value) => setPickFlags((f) => ({ ...f, [flag]: value }))} t={t} />
+              </div>
+            )}
+          </TabsContent>
+          <TabsContent value="manual">{manualForm}</TabsContent>
+          <TabsContent value="custom">{customForm}</TabsContent>
+        </Tabs>
+      )}
     </DialogShell>
   );
 }
