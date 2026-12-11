@@ -24,6 +24,8 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
   // Where the hovered bar sits on screen. The tooltip is drawn above the page in a portal: inside
   // the SVG it was painted under the rows that follow it, and clipped by the scrolling column.
   const [hoverRect, setHoverRect] = useState<DOMRect | null>(null);
+  // The full text of a hovered label (variable or anchor), shown in a dark tooltip beside it.
+  const [labelTip, setLabelTip] = useState<{ text: string; rect: DOMRect } | null>(null);
   const portalTarget = usePortalTarget();
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -53,11 +55,13 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
 
   // ── Layout constants ──
   const rowHeight = 28;
-  const labelWidth = 140;
-  const minAnchorSpacing = 160; // minimum px between anchors
+  const labelWidth = 220;
+  const minAnchorSpacing = 200; // minimum px between anchors
   const baseChartWidth = 500;
   const topPadding = 24; // room for anchor labels at top
   const bottomPadding = 8;
+  // Characters that fit at 11px (variable labels) and 10px bold (anchor names).
+  const labelMaxChars = 34;
 
   // Dynamic chart width: grow when many anchors need space
   const chartWidth = Math.max(
@@ -94,6 +98,8 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
     anchorCount > 1 ? usableWidth / (anchorCount - 1) : usableWidth;
   const maxBarHalfWidth = gapBetweenAnchors * 0.3;
   const baseUnit = maxRank > 0 ? maxBarHalfWidth / maxRank : maxBarHalfWidth;
+  const anchorMaxChars = anchorCount > 1 ? Math.max(12, Math.floor((gapBetweenAnchors - 12) / 6.2)) : 48;
+  const clip = (text: string, max: number) => (text.length > max ? text.slice(0, max - 1) + "…" : text);
 
   function rankScale(value: number): number {
     const absVal = Math.abs(value);
@@ -131,20 +137,20 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
                   x={labelWidth - 8}
                   y={y + rowHeight / 2 + 1}
                   textAnchor="end"
+                  data-testid="timeline-variable-label"
                   onMouseEnter={(e) => {
                     setHoveredId(v.id);
-                    setHoverRect(e.currentTarget.querySelector("[data-bar]")?.getBoundingClientRect() ?? null);
+                    setLabelTip({ text: v.name, rect: e.currentTarget.getBoundingClientRect() });
                   }}
-                  onMouseLeave={() => { setHoveredId(null); setHoverRect(null); }}
+                  onMouseLeave={() => { setHoveredId(null); setLabelTip(null); }}
                   className={cn(
-                    "text-[11px] cursor-pointer",
+                    "text-[11px] cursor-default",
                     isHovered
                       ? "fill-foreground font-medium"
                       : "fill-muted-foreground",
                   )}
                 >
-                  {v.name.length > 18 ? v.name.slice(0, 18) + "…" : v.name}
-                  {v.name.length > 18 && <title>{v.name}</title>}
+                  {clip(v.name, labelMaxChars)}
                 </text>
               );
             })}
@@ -152,7 +158,8 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
         </div>
 
         {/* Scrollable right column: chart area */}
-        <div className="flex-1 overflow-x-auto" ref={scrollRef}>
+        {/* pb-4: room for the horizontal scrollbar, which would otherwise sit over the last row. */}
+        <div className="flex-1 overflow-x-auto pb-4" ref={scrollRef}>
           <svg
             width={chartWidth + 20}
             height={svgHeight}
@@ -164,8 +171,7 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
               const x = anchorXPositions.get(anchorId)!;
               const colors = ANCHOR_COLORS[anchorColorMap.get(anchorId)!];
               const name = anchorMap.get(anchorId)?.name || anchorId;
-              const displayName =
-                name.length > 20 ? name.slice(0, 20) + "…" : name;
+              const anchor = anchorMap.get(anchorId);
 
               return (
                 <g key={anchorId}>
@@ -173,10 +179,15 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
                     x={x}
                     y={topPadding - 10}
                     textAnchor="middle"
-                    className={cn("text-[10px] font-semibold", colors.label)}
+                    data-testid="timeline-anchor-label"
+                    onMouseEnter={(e) => setLabelTip({
+                      text: anchor?.description ? `${name} — ${anchor.description}` : name,
+                      rect: e.currentTarget.getBoundingClientRect(),
+                    })}
+                    onMouseLeave={() => setLabelTip(null)}
+                    className={cn("text-[10px] font-semibold cursor-default", colors.label)}
                   >
-                    {displayName}
-                    {name.length > 20 && <title>{name}</title>}
+                    {clip(name, anchorMaxChars)}
                   </text>
                   <line
                     x1={x}
@@ -290,6 +301,18 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
           </svg>
         </div>
       </div>
+      {labelTip && createPortal(
+        <div
+          role="tooltip"
+          data-testid="timeline-label-tooltip"
+          className="pointer-events-none fixed z-50 max-w-xs rounded-md bg-foreground px-2.5 py-1.5 text-xs text-background shadow-md"
+          // Above the label, centred on it.
+          style={{ left: labelTip.rect.left + labelTip.rect.width / 2, top: labelTip.rect.top - 6, transform: "translate(-50%, -100%)" }}
+        >
+          {labelTip.text}
+        </div>,
+        portalTarget,
+      )}
     </div>
   );
 }

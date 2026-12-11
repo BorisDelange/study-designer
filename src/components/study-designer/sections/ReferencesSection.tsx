@@ -436,10 +436,12 @@ export default function ReferencesSection() {
         </DndContext>
 
         {!readOnly && (
-          <Button size="sm" className="gap-1 text-xs" onClick={addRef}>
-            <Plus size={14} />
-            {t("sd.references.addManual")}
-          </Button>
+          <div className="flex justify-end">
+            <Button size="sm" className="gap-1 text-xs" onClick={addRef}>
+              <Plus size={14} />
+              {t("sd.references.addManual")}
+            </Button>
+          </div>
         )}
       </div>
 

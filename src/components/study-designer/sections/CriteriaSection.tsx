@@ -36,42 +36,45 @@ export default function CriteriaSection() {
     { value: "event", label: t("sd.criteria.statisticalUnit.event") },
   ];
 
-  return (
-    <div className="space-y-6">
-      <SectionHeader title={t("sd.criteria.title")} description={t("sd.criteria.desc")} />
-
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div>
-          <FormSelect
-            inline
-            label={t("sd.criteria.statisticalUnit")}
-            value={activeProject.statisticalUnit}
-            onChange={updateStatisticalUnit}
-            options={statisticalUnitOptions}
-            info={t("sd.criteria.statisticalUnitTooltip")}
+  // On the add button's row, at its left.
+  const toolbarStart = (
+    <>
+      <div>
+        <FormSelect
+          inline
+          label={t("sd.criteria.statisticalUnit")}
+          value={activeProject.statisticalUnit}
+          onChange={updateStatisticalUnit}
+          options={statisticalUnitOptions}
+          info={t("sd.criteria.statisticalUnitTooltip")}
+          readOnly={readOnly}
+        />
+      </div>
+      {activeProject.statisticalUnit === "event" && (
+        <div className="min-w-64 flex-1 max-w-md">
+          <FormField
+            label={t("sd.criteria.eventDescription")}
+            info={t("sd.criteria.eventDescriptionInfo")}
+            value={activeProject.eventDescription || ""}
+            onChange={(v) =>
+              dispatch({
+                type: "UPDATE_SECTION",
+                projectId: activeProject!.id,
+                section: "eventDescription",
+                data: v,
+              })
+            }
+            placeholder={t("sd.criteria.eventDescriptionPlaceholder")}
             readOnly={readOnly}
           />
         </div>
-        {activeProject.statisticalUnit === "event" && (
-          <div className="min-w-64 flex-1 max-w-md">
-            <FormField
-              label={t("sd.criteria.eventDescription")}
-              info={t("sd.criteria.eventDescriptionInfo")}
-              value={activeProject.eventDescription || ""}
-              onChange={(v) =>
-                dispatch({
-                  type: "UPDATE_SECTION",
-                  projectId: activeProject!.id,
-                  section: "eventDescription",
-                  data: v,
-                })
-              }
-              placeholder={t("sd.criteria.eventDescriptionPlaceholder")}
-              readOnly={readOnly}
-            />
-          </div>
-        )}
-      </div>
+      )}
+    </>
+  );
+
+  return (
+    <div className="space-y-6">
+      <SectionHeader title={t("sd.criteria.title")} description={t("sd.criteria.desc")} />
 
       <div className="rounded-lg border border-border bg-card p-6">
         <CriteriaPanel
@@ -79,6 +82,7 @@ export default function CriteriaSection() {
           onChange={updateTree}
           t={t}
           readOnly={readOnly}
+          toolbarStart={toolbarStart}
         />
       </div>
     </div>

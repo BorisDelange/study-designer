@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { FlaskConical, Plus } from "lucide-react";
+import { ArrowRight, FileSpreadsheet, FlaskConical, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -89,6 +89,17 @@ export default function DataCollectionSection() {
               <FlaskConical size={12} />
               {t("sd.dataCollection.exampleBadge")}
             </Badge>
+            {/* The workbook is written on the export page, with the rest of the protocol. */}
+            <Button
+              variant="outline"
+              size="sm"
+              className="ml-auto"
+              onClick={() => dispatch({ type: "SET_ACTIVE_SECTION", sectionId: "export" })}
+            >
+              <FileSpreadsheet size={14} />
+              {t("sd.dataCollection.goToExport")}
+              <ArrowRight size={14} />
+            </Button>
           </div>
           <p className="text-xs text-muted-foreground">
             {t("sd.dataCollection.exampleNote").replace("{count}", String(EXAMPLE_ROW_COUNT))}

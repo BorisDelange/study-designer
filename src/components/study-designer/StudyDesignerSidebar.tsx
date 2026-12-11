@@ -1,15 +1,27 @@
 import { useState, useEffect } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 import { SECTION_GROUPS, SECTIONS } from "@/lib/study-designer/sections-config";
 import { LUCIDE_ICONS } from "./icons";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { SidebarGroupLabel, SidebarMenuList, sidebarItemClass } from "@/components/layout/sidebar-parts";
+import { SidebarMenuList, sidebarItemClass } from "@/components/layout/sidebar-parts";
 import type { SectionNavItem } from "@/lib/study-designer/types";
 import { projectDisplayName } from "@/lib/study-designer/project-names";
 
 const ADVANCED_MODE_KEY = "linkr-sd-advanced-mode";
+/** The section groups the user folded, as a JSON array of group ids. */
+const CLOSED_GROUPS_KEY = "linkr-sd-sidebar-closed-groups";
+
+function readClosedGroups(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CLOSED_GROUPS_KEY) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * The open protocol's navigation, laid out as Linkr's project sidebar: back to the
@@ -17,7 +29,9 @@ const ADVANCED_MODE_KEY = "linkr-sd-advanced-mode";
  * title), as Linkr heads a project's menu with the project, then the sections in the
  * same rows as the site's pages, grouped by stage (`SECTION_GROUPS`: study, population
  * and data, analysis, conduct, outputs). Each group has a hue, on its label's dot and
- * its sections' icons. Its actions are in the header's chip (`StudyDesignerHeader`).
+ * its sections' icons. As Linkr's collapsible menu entries, a group's label folds and
+ * unfolds it (a chevron turned down when open); all are open by default, and the folded
+ * ones are remembered in the browser. Its actions are in the header's chip (`StudyDesignerHeader`).
  * The switch sits halfway between the back link and the name.
  *
  * `collapsed` is the icon-only rail the desktop sidebar becomes when dragged narrow:
@@ -44,6 +58,14 @@ export default function StudyDesignerSidebar({
   useEffect(() => {
     localStorage.setItem(ADVANCED_MODE_KEY, String(advancedMode));
   }, [advancedMode]);
+
+  const [closedGroups, setClosedGroups] = useState<string[]>(readClosedGroups);
+  const toggleGroup = (id: string) =>
+    setClosedGroups((prev) => {
+      const next = prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id];
+      localStorage.setItem(CLOSED_GROUPS_KEY, JSON.stringify(next));
+      return next;
+    });
 
   const visibleSections = advancedMode
     ? SECTIONS
@@ -135,21 +157,35 @@ export default function StudyDesignerSidebar({
               <span className="truncate">{projectName || t("sd.nav.menu")}</span>
             </div>
           )}
-          {groups.map((group, gi) => (
-            <div key={group.id} role="group" aria-label={t(group.labelKey)} className={cn(gi > 0 && (collapsed ? "mt-2 border-t border-sidebar-border pt-2" : "mt-2"))}>
-              {!collapsed && (
-                <SidebarGroupLabel>
-                  <span className="inline-flex items-center gap-2">
-                    <span aria-hidden className={cn("size-1.5 rounded-full", group.dot)} />
-                    {t(group.labelKey)}
-                  </span>
-                </SidebarGroupLabel>
-              )}
-              <SidebarMenuList rail={collapsed}>
-                {group.sections.map((section) => sectionItem(section, group.color))}
-              </SidebarMenuList>
-            </div>
-          ))}
+          {groups.map((group, gi) => {
+            // The rail has no labels to fold with: every section shows there.
+            const open = collapsed || !closedGroups.includes(group.id);
+            const listId = `sd-nav-group-${group.id}`;
+            return (
+              <div key={group.id} role="group" aria-label={t(group.labelKey)} className={cn(gi > 0 && (collapsed ? "mt-2 border-t border-sidebar-border pt-2" : "mt-2"))}>
+                {!collapsed && (
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={listId}
+                    onClick={() => toggleGroup(group.id)}
+                    className="flex h-8 w-full shrink-0 items-center gap-2 rounded-md px-2 text-left text-xs font-medium text-sidebar-foreground/70 outline-hidden ring-sidebar-ring transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2"
+                  >
+                    <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", group.dot)} />
+                    <span className="truncate">{t(group.labelKey)}</span>
+                    <ChevronRight aria-hidden size={14} className={cn("ml-auto shrink-0 transition-transform", open && "rotate-90")} />
+                  </button>
+                )}
+                {open && (
+                  <div id={listId}>
+                    <SidebarMenuList rail={collapsed}>
+                      {group.sections.map((section) => sectionItem(section, group.color))}
+                    </SidebarMenuList>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </nav>
       </div>
     </TooltipProvider>

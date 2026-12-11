@@ -82,7 +82,9 @@ test("data collection: edit the columns, preview the table with example ids, exp
 
   // The Excel export writes the same table: the protocol's columns, then the variables.
   const previewHeaders = await page.getByRole("columnheader").allTextContents();
-  await sidebar.getByRole("button", { name: "Sauvegarde et export" }).click();
+  // The preview's button leads to the export page, where the workbook is written.
+  await page.getByRole("button", { name: "Exporter en Excel" }).click();
+  await expect(page).toHaveURL(/\/protocols\/[^/]+\/export$/);
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: /Excel \(\.xlsx\)/ }).click(),

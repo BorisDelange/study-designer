@@ -7,6 +7,7 @@ import type { ObjectivesSection as ObjectivesData } from "@/lib/study-designer/t
 import { Target, ListChecks } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 
 const OBJECTIVE_TABS = ["primary", "secondary"] as const;
 
@@ -29,12 +30,16 @@ export default function ObjectivesSection() {
     });
   }
 
+  // Editing, the primary objective and endpoint share the rest of the page's height
+  // (see FILL_SECTIONS). The secondary tab is two lists, which grow with their items.
+  const fill = !readOnly && tab === "primary";
+
   return (
-    <div className="space-y-6">
+    <div className={cn("space-y-6", fill && "flex flex-1 flex-col")}>
       <SectionHeader title={t("sd.objectives.title")} description={t("sd.objectives.desc")} />
       {/* Two tabs rather than one long page: the primary objective and its endpoint
           are what a reader looks for first, the secondary ones come after. */}
-      <Tabs value={tab} onValueChange={(v) => setTab(v as (typeof OBJECTIVE_TABS)[number])}>
+      <Tabs className={cn(fill && "flex-1")} value={tab} onValueChange={(v) => setTab(v as (typeof OBJECTIVE_TABS)[number])}>
         <TabsList>
           <TabsTrigger value="primary" className="gap-1.5 px-3">
             <Target size={14} />
@@ -47,10 +52,10 @@ export default function ObjectivesSection() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="primary">
-          <div className="rounded-lg border border-border bg-card p-6 space-y-6">
-            <MarkdownEditor label={t("sd.objectives.primaryObjective")} info={t("sd.objectives.primaryObjectiveInfo")} value={data.primaryObjective} onChange={(v) => update({ primaryObjective: v })} readOnly={readOnly} references={refs} minRows={5} />
-            <MarkdownEditor label={t("sd.objectives.primaryEndpoint")} info={t("sd.objectives.primaryEndpointInfo")} value={data.primaryEndpoint} onChange={(v) => update({ primaryEndpoint: v })} readOnly={readOnly} references={refs} minRows={5} />
+        <TabsContent value="primary" className={cn(fill && "flex flex-1 flex-col")}>
+          <div className={cn("rounded-lg border border-border bg-card p-6 space-y-6", fill && "flex flex-1 flex-col")}>
+            <MarkdownEditor label={t("sd.objectives.primaryObjective")} info={t("sd.objectives.primaryObjectiveInfo")} value={data.primaryObjective} onChange={(v) => update({ primaryObjective: v })} readOnly={readOnly} references={refs} fill={fill} minRows={5} />
+            <MarkdownEditor label={t("sd.objectives.primaryEndpoint")} info={t("sd.objectives.primaryEndpointInfo")} value={data.primaryEndpoint} onChange={(v) => update({ primaryEndpoint: v })} readOnly={readOnly} references={refs} fill={fill} minRows={5} />
           </div>
         </TabsContent>
 

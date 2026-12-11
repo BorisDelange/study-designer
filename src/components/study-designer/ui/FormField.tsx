@@ -348,7 +348,7 @@ export function FormDynamicList({
       <button
         type="button"
         onClick={() => onChange([...items, ""])}
-        className="mt-1 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+        className="mt-1 ml-auto flex w-fit items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
       >
         <Plus className="h-3 w-3" />
         {addLabel}
@@ -513,7 +513,7 @@ export function FormDynamicListSortable({
           ids.push(crypto.randomUUID());
           onChange([...items, ""]);
         }}
-        className="mt-1 inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+        className="mt-1 ml-auto flex w-fit items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
       >
         <Plus className="h-3 w-3" />
         {addLabel}

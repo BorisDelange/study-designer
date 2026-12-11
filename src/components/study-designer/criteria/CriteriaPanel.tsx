@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, type ReactNode } from "react";
 import { arrayMove } from "@dnd-kit/sortable";
 import {
   DndContext,
@@ -28,6 +28,8 @@ interface CriteriaPanelProps {
   onChange: (tree: CriteriaGroupNode) => void;
   t: (key: string) => string;
   readOnly?: boolean;
+  /** Shown at the left of the add button's row (the section's statistical unit). */
+  toolbarStart?: ReactNode;
 }
 
 // --- Immutable tree helpers ---
@@ -86,7 +88,7 @@ function getDefaultConfig(type: CriterionType): CriteriaConfig {
   }
 }
 
-export default function CriteriaPanel({ tree, onChange, t, readOnly }: CriteriaPanelProps) {
+export default function CriteriaPanel({ tree, onChange, t, readOnly, toolbarStart }: CriteriaPanelProps) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor),
@@ -159,10 +161,16 @@ export default function CriteriaPanel({ tree, onChange, t, readOnly }: CriteriaP
 
   return (
     <div className="space-y-0">
-      {/* The main add button sits above the list, where it is seen without scrolling. */}
-      {!readOnly && (
-        <div className="flex justify-end pb-3">
-          <AddCriterionMenu onAddCriterion={handleAddCriterion} onAddGroup={handleAddGroup} t={t} variant="primary" />
+      {/* The main add button sits above the list, where it is seen without scrolling,
+          at the right of the row; what the section puts in `toolbarStart` is at its left. */}
+      {(!readOnly || toolbarStart) && (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pb-3">
+          {toolbarStart}
+          {!readOnly && (
+            <div className="ml-auto">
+              <AddCriterionMenu onAddCriterion={handleAddCriterion} onAddGroup={handleAddGroup} t={t} variant="primary" />
+            </div>
+          )}
         </div>
       )}
       {tree.children.length > 0 ? (

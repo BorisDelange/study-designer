@@ -289,8 +289,16 @@ export default function TimelineSection({ locale }: { locale: string }) {
         </div>
       </div>
 
-      {/* Phase title */}
-      <h3 className="text-sm font-semibold text-foreground">{t("sd.timeline.phases")}</h3>
+      {/* Phase title, the add button at the right of its row */}
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold text-foreground">{t("sd.timeline.phases")}</h3>
+        {!readOnly && (
+          <Button size="sm" className="gap-1 text-xs" onClick={addPhase}>
+            <Plus size={14} />
+            {t("sd.timeline.addPhase")}
+          </Button>
+        )}
+      </div>
 
       {/* Gantt chart, once a phase has its dates */}
       {phases.some((p) => p.startDate && p.endDate) && (
@@ -321,13 +329,6 @@ export default function TimelineSection({ locale }: { locale: string }) {
             ))}
           </SortableContext>
         </DndContext>
-
-        {!readOnly && (
-          <Button size="sm" className="gap-1 text-xs" onClick={addPhase}>
-            <Plus size={14} />
-            {t("sd.timeline.addPhase")}
-          </Button>
-        )}
       </div>
       {confirmDialog}
     </div>

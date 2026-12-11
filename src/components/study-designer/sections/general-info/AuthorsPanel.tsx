@@ -219,22 +219,8 @@ export default function AuthorsPanel({ authors, onChange, readOnly, locale, t }:
       <div className="space-y-3">
         {!readOnly && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" className="gap-1.5" onClick={addAuthor}>
-              <Plus size={14} />
-              {t("sd.generalInfo.addAuthor")}
-            </Button>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setPicking(true)}>
-              <BookUser size={14} />
-              {t("sd.authors.addFromLibrary")}
-            </Button>
-            {profileName && !profileListed && (
-              <Button variant="outline" size="sm" className="gap-1.5" onClick={addMe}>
-                <UserRoundPlus size={14} />
-                {t("sd.generalInfo.addMe")}
-              </Button>
-            )}
             {authors.length > 0 && (
-              <div className="ml-auto flex gap-1">
+              <div className="flex gap-1">
                 <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => setExpanded(new Set())}>
                   <ChevronsDownUp size={14} />
                   {t("sd.authors.collapseAll")}
@@ -245,6 +231,23 @@ export default function AuthorsPanel({ authors, onChange, readOnly, locale, t }:
                 </Button>
               </div>
             )}
+            {/* The add buttons at the right of the row, as elsewhere in the app. */}
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setPicking(true)}>
+                <BookUser size={14} />
+                {t("sd.authors.addFromLibrary")}
+              </Button>
+              {profileName && !profileListed && (
+                <Button variant="outline" size="sm" className="gap-1.5" onClick={addMe}>
+                  <UserRoundPlus size={14} />
+                  {t("sd.generalInfo.addMe")}
+                </Button>
+              )}
+              <Button size="sm" className="gap-1.5" onClick={addAuthor}>
+                <Plus size={14} />
+                {t("sd.generalInfo.addAuthor")}
+              </Button>
+            </div>
           </div>
         )}
 

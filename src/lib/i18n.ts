@@ -1366,6 +1366,7 @@ export const ui = {
     "sd.report.type": "Type",
     "sd.report.unit": "Unité",
     "sd.report.aggregation": "Agrégation",
+    "sd.dataCollection.goToExport": "Exporter en Excel",
 },
   en: {
     "sd.nav.generalInfo": "General Information",
@@ -2726,6 +2727,7 @@ export const ui = {
     "sd.report.type": "Type",
     "sd.report.unit": "Unit",
     "sd.report.aggregation": "Aggregation",
+    "sd.dataCollection.goToExport": "Export to Excel",
 },
 } as const;
 
