@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { FieldInfo } from "../../ui/FormField";
 export { STATUS_STYLE, StatusPill } from "../../ui/StatusPill";
 
 /**
@@ -40,6 +41,7 @@ export function FactTile({
   hue,
   label,
   htmlFor,
+  info,
   children,
   className,
 }: {
@@ -47,6 +49,8 @@ export function FactTile({
   hue: Hue;
   label: string;
   htmlFor?: string;
+  /** What the field expects, in a tooltip beside its name. */
+  info?: string;
   children: ReactNode;
   className?: string;
 }) {
@@ -55,9 +59,12 @@ export function FactTile({
     <div className={cn("flex items-start gap-3 rounded-xl border bg-card p-4 shadow-sm", className)}>
       <IconSquare icon={icon} hue={hue} />
       <div className="min-w-0 flex-1 space-y-1.5">
-        <Name {...(htmlFor ? { htmlFor } : {})} className="block text-sm font-medium text-foreground/80">
-          {label}
-        </Name>
+        <div className="flex items-center gap-1">
+          <Name {...(htmlFor ? { htmlFor } : {})} className="block text-sm font-medium text-foreground/80">
+            {label}
+          </Name>
+          {info && <FieldInfo text={info} />}
+        </div>
         <div className="min-w-0 text-sm text-foreground">{children}</div>
       </div>
     </div>

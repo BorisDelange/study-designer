@@ -201,36 +201,42 @@ export default function SchemaMappingEditor({ onManagePresets }: SchemaMappingEd
           <div className="px-4 pb-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField
               label={t("sd.schema.tableName")}
+              info={t("sd.schema.tableNameInfo")}
               value={schema.patientTable.table}
               onChange={(v) => updatePatientField("table", v)}
               readOnly={readOnly}
             />
             <FormField
               label={t("sd.schema.idColumn")}
+              info={t("sd.schema.patientIdInfo")}
               value={schema.patientTable.idColumn}
               onChange={(v) => updatePatientField("idColumn", v)}
               readOnly={readOnly}
             />
             <FormField
               label={t("sd.schema.birthDateColumn")}
+              info={t("sd.schema.birthDateInfo")}
               value={schema.patientTable.birthDateColumn}
               onChange={(v) => updatePatientField("birthDateColumn", v)}
               readOnly={readOnly}
             />
             <FormField
               label={t("sd.schema.birthYearColumn")}
+              info={t("sd.schema.birthYearInfo")}
               value={schema.patientTable.birthYearColumn}
               onChange={(v) => updatePatientField("birthYearColumn", v)}
               readOnly={readOnly}
             />
             <FormField
               label={t("sd.schema.genderColumn")}
+              info={t("sd.schema.genderInfo")}
               value={schema.patientTable.genderColumn}
               onChange={(v) => updatePatientField("genderColumn", v)}
               readOnly={readOnly}
             />
             <FormField
               label={t("sd.schema.deathDateColumn")}
+              info={t("sd.schema.deathDateInfo")}
               value={schema.patientTable.deathDateColumn}
               onChange={(v) => updatePatientField("deathDateColumn", v)}
               readOnly={readOnly}
@@ -248,36 +254,42 @@ export default function SchemaMappingEditor({ onManagePresets }: SchemaMappingEd
           <div className="px-4 pb-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField
               label={t("sd.schema.tableName")}
+              info={t("sd.schema.tableNameInfo")}
               value={schema.visitTable.table}
               onChange={(v) => updateVisitField("table", v)}
               readOnly={readOnly}
             />
             <FormField
               label={t("sd.schema.idColumn")}
+              info={t("sd.schema.visitIdInfo")}
               value={schema.visitTable.idColumn}
               onChange={(v) => updateVisitField("idColumn", v)}
               readOnly={readOnly}
             />
             <FormField
               label={t("sd.schema.patientIdColumn")}
+              info={t("sd.schema.patientIdColumnInfo")}
               value={schema.visitTable.patientIdColumn}
               onChange={(v) => updateVisitField("patientIdColumn", v)}
               readOnly={readOnly}
             />
             <FormField
               label={t("sd.schema.startDateColumn")}
+              info={t("sd.schema.startDateInfo")}
               value={schema.visitTable.startDateColumn}
               onChange={(v) => updateVisitField("startDateColumn", v)}
               readOnly={readOnly}
             />
             <FormField
               label={t("sd.schema.endDateColumn")}
+              info={t("sd.schema.endDateInfo")}
               value={schema.visitTable.endDateColumn}
               onChange={(v) => updateVisitField("endDateColumn", v)}
               readOnly={readOnly}
             />
             <FormField
               label={t("sd.schema.careSiteColumn")}
+              info={t("sd.schema.careSiteInfo")}
               value={schema.visitTable.careSiteColumn}
               onChange={(v) => updateVisitField("careSiteColumn", v)}
               readOnly={readOnly}
@@ -309,12 +321,14 @@ export default function SchemaMappingEditor({ onManagePresets }: SchemaMappingEd
                   <div className="px-3 pb-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <FormField
                       label={t("sd.schema.tableName")}
+                      info={t("sd.schema.tableNameInfo")}
                       value={et.table}
                       onChange={(v) => updateEventTable(key, "table", v)}
                       readOnly={readOnly}
                     />
                     <FormField
                       label={t("sd.schema.conceptIdColumn")}
+                      info={t("sd.schema.conceptIdInfo")}
                       value={et.conceptIdColumn}
                       onChange={(v) =>
                         updateEventTable(key, "conceptIdColumn", v)
@@ -323,6 +337,7 @@ export default function SchemaMappingEditor({ onManagePresets }: SchemaMappingEd
                     />
                     <FormField
                       label={t("sd.schema.valueColumn")}
+                      info={t("sd.schema.valueInfo")}
                       value={et.valueColumn}
                       onChange={(v) =>
                         updateEventTable(key, "valueColumn", v)
@@ -331,6 +346,7 @@ export default function SchemaMappingEditor({ onManagePresets }: SchemaMappingEd
                     />
                     <FormField
                       label={t("sd.schema.dateColumn")}
+                      info={t("sd.schema.dateInfo")}
                       value={et.dateColumn}
                       onChange={(v) =>
                         updateEventTable(key, "dateColumn", v)
@@ -339,6 +355,7 @@ export default function SchemaMappingEditor({ onManagePresets }: SchemaMappingEd
                     />
                     <FormField
                       label={t("sd.schema.patientIdColumn")}
+                      info={t("sd.schema.patientIdColumnInfo")}
                       value={et.patientIdColumn}
                       onChange={(v) =>
                         updateEventTable(key, "patientIdColumn", v)
@@ -347,6 +364,7 @@ export default function SchemaMappingEditor({ onManagePresets }: SchemaMappingEd
                     />
                     <FormField
                       label={t("sd.schema.visitIdColumn")}
+                      info={t("sd.schema.visitIdColumnInfo")}
                       value={et.visitIdColumn}
                       onChange={(v) =>
                         updateEventTable(key, "visitIdColumn", v)
@@ -382,6 +400,7 @@ export default function SchemaMappingEditor({ onManagePresets }: SchemaMappingEd
           <div className="px-4 pb-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
             <FormField
               label={t("sd.schema.genderMale")}
+              info={t("sd.schema.genderMaleInfo")}
               value={schema.genderValues.male}
               onChange={(v) =>
                 updateSchema({
@@ -394,6 +413,7 @@ export default function SchemaMappingEditor({ onManagePresets }: SchemaMappingEd
             />
             <FormField
               label={t("sd.schema.genderFemale")}
+              info={t("sd.schema.genderFemaleInfo")}
               value={schema.genderValues.female}
               onChange={(v) =>
                 updateSchema({
@@ -406,6 +426,7 @@ export default function SchemaMappingEditor({ onManagePresets }: SchemaMappingEd
             />
             <FormField
               label={t("sd.schema.genderUnknown")}
+              info={t("sd.schema.genderUnknownInfo")}
               value={schema.genderValues.unknown}
               onChange={(v) =>
                 updateSchema({

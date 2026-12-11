@@ -93,6 +93,9 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `FileDropZone` | The dashed "choose a file" area, click or drop. Linkr's, unchanged. |
 | `Tabs` | Linkr's, with one difference: the tab bar is centered over the page (Linkr's sits at the left), and it is as wide as its tabs. An icon at `size={14}` (`TabsTrigger className="gap-1.5 px-3"`), a count as `Badge variant="secondary"`. The chosen tab lives in the URL: `useUrlTab` (`src/hooks/use-url-tab.ts`), as in Linkr. |
 | `StatusPill` (`study-designer/ui/`) | A protocol's status, everywhere it shows (cards, General information). |
+| `InfoTip` (`study-designer/ui/`) | An `Info` icon (14 px, muted, ghost `icon-xs` button) that explains what sits beside it, in a `Tooltip` on hover and keyboard focus. `variant="card"` for rich content (links, several paragraphs, as the sample-size calculator's sources). |
+| `SectionHeader`, `SubsectionHeader` (`study-designer/ui/`) | A section page's title (`h2`), or a card's or group's title inside it (`h3`), with its description in an `InfoTip`. |
+| `FieldInfo` (`study-designer/ui/FormField`) | A field's `InfoTip`, beside a label written by hand. `FormField` and its siblings, `MarkdownEditor`, `DateStepField` and `FactTile` take it as an `info` prop. |
 | `DataTable` + `ColumnVisibilityMenu` | A table of records (a concept set's concepts). Written after Linkr's (not copies, see below). |
 
 ## Tables
@@ -136,6 +139,15 @@ General information is the model for a section page:
   a `SearchInput size="dense"` sits above the list. An item just added opens unfolded.
 - Every control has a name: a `<label htmlFor>` (`FormField` and its siblings do it), or an
   `aria-label` where no visible label fits.
+- **Help goes in an info tooltip, not as visible text.** A section's description sits behind an
+  `InfoTip` beside its title (`SectionHeader`), never as a line under it. A field says what it
+  expects (1–2 sentences, an example where it helps) through its `info` prop, keyed
+  `sd.<area>.<field>Info`. Warnings and validation messages stay visible under the field.
+- The info button's name is generic (`sd.info.section`, `sd.info.field`): never the field's own
+  name, or `getByLabel` and screen readers take the button for the field.
+- **A section that holds a single field** (Context, Missing data, Regulatory, Sample size) does not
+  repeat its label: the section's title names it. `MarkdownEditor hideLabel` keeps the label as
+  the editor's `aria-label`.
 
 ## Pages
 

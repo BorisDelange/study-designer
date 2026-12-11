@@ -2,6 +2,8 @@ import { useUrlTab } from "@/hooks/use-url-tab";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { SectionHeader } from "../ui/SectionHeader";
+import { FieldInfo } from "../ui/FormField";
 import VariableTable from "../variables/VariableTable";
 import VariableDialog from "../variables/VariableDialog";
 import VariableTimeline from "../variables/VariableTimeline";
@@ -182,7 +184,10 @@ function SortableAnchorRow({
         <div className="flex-1 space-y-2">
           {/* Row 1: Name */}
           <div className="space-y-1">
-            <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorName")}</label>
+            <div className="flex items-center gap-1">
+              <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorName")}</label>
+              <FieldInfo text={t("sd.variables.anchorNameInfo")} />
+            </div>
             <input
               value={anchor.name}
               onChange={(e) => onUpdate(anchor.id, { name: e.target.value })}
@@ -194,7 +199,10 @@ function SortableAnchorRow({
           {/* Row 2: Type + Occurrence */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="space-y-1">
-              <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorType")}</label>
+              <div className="flex items-center gap-1">
+                <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorType")}</label>
+                <FieldInfo text={t("sd.variables.anchorTypeInfo")} />
+              </div>
               <select
                 value={anchor.type}
                 onChange={(e) => onUpdate(anchor.id, { type: e.target.value as TemporalAnchorType })}
@@ -208,7 +216,10 @@ function SortableAnchorRow({
             </div>
             {isVisitBased && (
               <div className="space-y-1">
-                <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorOccurrence")}</label>
+                <div className="flex items-center gap-1">
+                  <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorOccurrence")}</label>
+                  <FieldInfo text={t("sd.variables.anchorOccurrenceInfo")} />
+                </div>
                 <select
                   value={anchor.visitConfig?.occurrence || "first"}
                   onChange={(e) => {
@@ -236,7 +247,10 @@ function SortableAnchorRow({
       {isVisitBased && (
         <div className="pl-7">
           <div className="space-y-1">
-            <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorCareSiteNames")}</label>
+            <div className="flex items-center gap-1">
+              <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorCareSiteNames")}</label>
+              <FieldInfo text={t("sd.variables.anchorCareSiteNamesInfo")} />
+            </div>
             <CareSiteNamesList
               names={anchor.visitConfig?.careSiteNames || []}
               onChange={(careSiteNames) => {
@@ -258,7 +272,10 @@ function SortableAnchorRow({
       {anchor.type === "variable_event" && (
         <div className="pl-7 grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div className="space-y-1">
-            <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorConceptSet")}</label>
+            <div className="flex items-center gap-1">
+              <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorConceptSet")}</label>
+              <FieldInfo text={t("sd.variables.anchorConceptSetInfo")} />
+            </div>
             <select
               value={anchor.variableEventConfig?.conceptSetId || ""}
               onChange={(e) => {
@@ -282,7 +299,10 @@ function SortableAnchorRow({
             </select>
           </div>
           <div className="space-y-1">
-            <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorOccurrence")}</label>
+            <div className="flex items-center gap-1">
+              <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorOccurrence")}</label>
+              <FieldInfo text={t("sd.variables.anchorOccurrenceInfo")} />
+            </div>
             <select
               value={anchor.variableEventConfig?.occurrence || "first"}
               onChange={(e) => {
@@ -308,7 +328,10 @@ function SortableAnchorRow({
       {/* Précisions — for all anchor types */}
       <div className="pl-7">
         <div className="space-y-1">
-          <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorDetails")}</label>
+          <div className="flex items-center gap-1">
+            <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.anchorDetails")}</label>
+            <FieldInfo text={t("sd.variables.anchorDetailsInfo")} />
+          </div>
           <input
             value={anchor.description}
             onChange={(e) => onUpdate(anchor.id, { description: e.target.value })}
@@ -430,10 +453,7 @@ export default function VariablesSection({ locale = "fr" }: { locale?: string })
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-foreground">{t("sd.variables.title")}</h2>
-        <p className="text-sm text-muted-foreground mt-1">{t("sd.variables.desc")}</p>
-      </div>
+      <SectionHeader title={t("sd.variables.title")} description={t("sd.variables.desc")} />
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as (typeof VARIABLE_TABS)[number])}>
         <TabsList>

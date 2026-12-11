@@ -2,6 +2,8 @@ import { useUrlTab } from "@/hooks/use-url-tab";
 import { isAcronymTaken } from "@/lib/study-designer/project-names";
 import { Textarea } from "@/components/ui/textarea";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { SectionHeader } from "../ui/SectionHeader";
+import { FieldInfo } from "../ui/FormField";
 import type { GeneralInfo, StudyType, StudyObjective, StudyStatus } from "@/lib/study-designer/types";
 import { ClipboardList, FlaskConical, Compass, CircleDot, Tag, FileText, Users } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -90,10 +92,7 @@ export default function GeneralInfoSection({ locale }: { locale: string }) {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-xl font-bold text-foreground">{t("sd.generalInfo.title")}</h2>
-        <p className="text-sm text-muted-foreground mt-1">{t("sd.generalInfo.desc")}</p>
-      </div>
+      <SectionHeader title={t("sd.generalInfo.title")} description={t("sd.generalInfo.desc")} />
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as (typeof GENERAL_INFO_TABS)[number])}>
         <TabsList>
@@ -128,16 +127,25 @@ export default function GeneralInfoSection({ locale }: { locale: string }) {
                 <IconSquare icon={ClipboardList} hue="violet" />
                 <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[minmax(0,14rem)_1fr]">
                   <div className="space-y-1.5">
-                    <label htmlFor="sd-acronym" className="block text-sm font-medium text-foreground/80">{t("sd.generalInfo.acronym")}</label>
+                    <div className="flex items-center gap-1">
+                      <label htmlFor="sd-acronym" className="block text-sm font-medium text-foreground/80">{t("sd.generalInfo.acronym")}</label>
+                      <FieldInfo text={t("sd.generalInfo.acronymInfo")} />
+                    </div>
                     <Input id="sd-acronym" value={info.acronym} onChange={(e) => update({ acronym: e.target.value })} aria-invalid={acronymDuplicate || undefined} />
                     {acronymDuplicate && <p className="text-xs text-destructive">{t("sd.project.duplicateAcronym")}</p>}
                   </div>
                   <div className="space-y-1.5">
-                    <label htmlFor="sd-title" className="block text-sm font-medium text-foreground/80">{t("sd.generalInfo.studyTitle")}</label>
+                    <div className="flex items-center gap-1">
+                      <label htmlFor="sd-title" className="block text-sm font-medium text-foreground/80">{t("sd.generalInfo.studyTitle")}</label>
+                      <FieldInfo text={t("sd.generalInfo.studyTitleInfo")} />
+                    </div>
                     <Input id="sd-title" value={info.title} onChange={(e) => update({ title: e.target.value })} />
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
-                    <label htmlFor="sd-description" className="block text-sm font-medium text-foreground/80">{t("sd.generalInfo.description")}</label>
+                    <div className="flex items-center gap-1">
+                      <label htmlFor="sd-description" className="block text-sm font-medium text-foreground/80">{t("sd.generalInfo.description")}</label>
+                      <FieldInfo text={t("sd.generalInfo.descriptionInfo")} />
+                    </div>
                     <Textarea
                       id="sd-description"
                       value={info.description ?? ""}
@@ -152,7 +160,7 @@ export default function GeneralInfoSection({ locale }: { locale: string }) {
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <FactTile icon={FlaskConical} hue="blue" label={t("sd.generalInfo.studyType")} htmlFor={readOnly ? undefined : "sd-study-type"}>
+            <FactTile icon={FlaskConical} hue="blue" label={t("sd.generalInfo.studyType")} info={t("sd.generalInfo.studyTypeInfo")} htmlFor={readOnly ? undefined : "sd-study-type"}>
               {readOnly ? (
                 typeLabel ? <ValueChip hue="blue">{typeLabel}</ValueChip> : <EmptyValue />
               ) : (
@@ -179,7 +187,7 @@ export default function GeneralInfoSection({ locale }: { locale: string }) {
               )}
             </FactTile>
 
-            <FactTile icon={Compass} hue="amber" label={t("sd.generalInfo.studyObjective")}>
+            <FactTile icon={Compass} hue="amber" label={t("sd.generalInfo.studyObjective")} info={t("sd.generalInfo.studyObjectiveInfo")}>
               {readOnly ? (
                 objectiveLabel ? <ValueChip hue="amber">{objectiveLabel}</ValueChip> : <EmptyValue />
               ) : (
@@ -203,7 +211,7 @@ export default function GeneralInfoSection({ locale }: { locale: string }) {
               )}
             </FactTile>
 
-            <FactTile icon={CircleDot} hue="rose" label={t("sd.generalInfo.status")}>
+            <FactTile icon={CircleDot} hue="rose" label={t("sd.generalInfo.status")} info={t("sd.generalInfo.statusInfo")}>
               {readOnly ? (
                 info.status ? <StatusPill status={info.status} label={t(`sd.status.${info.status}`)} /> : <EmptyValue />
               ) : (
@@ -217,7 +225,7 @@ export default function GeneralInfoSection({ locale }: { locale: string }) {
               )}
             </FactTile>
 
-            <FactTile icon={Tag} hue="slate" label={t("sd.generalInfo.version")} htmlFor={readOnly ? undefined : "sd-version"}>
+            <FactTile icon={Tag} hue="slate" label={t("sd.generalInfo.version")} info={t("sd.generalInfo.versionInfo")} htmlFor={readOnly ? undefined : "sd-version"}>
               {readOnly ? (
                 info.version ? <span className="font-mono">{info.version}</span> : <EmptyValue />
               ) : (

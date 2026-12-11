@@ -1,4 +1,5 @@
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { SectionHeader } from "../ui/SectionHeader";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import type { SampleSizeSection as SampleSizeData } from "@/lib/study-designer/types";
 import { SampleSizeCalculator } from "./sample-size/SampleSizeCalculator";
@@ -26,13 +27,10 @@ export default function SampleSizeSection() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-foreground">{t("sd.sampleSize.title")}</h2>
-        <p className="text-sm text-muted-foreground mt-1">{t("sd.sampleSize.desc")}</p>
-      </div>
+      <SectionHeader title={t("sd.sampleSize.title")} description={t("sd.sampleSize.desc")} />
 
       <div className="rounded-lg border border-border bg-card p-6">
-        <MarkdownEditor label={t("sd.sampleSize.contentLabel")} value={data.content} onChange={(v) => update({ content: v })} readOnly={readOnly} references={refs} minRows={8} />
+        <MarkdownEditor hideLabel label={t("sd.sampleSize.contentLabel")} value={data.content} onChange={(v) => update({ content: v })} readOnly={readOnly} references={refs} minRows={8} />
       </div>
 
       {!readOnly && <SampleSizeCalculator t={t} onInsert={handleInsert} />}

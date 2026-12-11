@@ -143,9 +143,9 @@ export default function DictionarySyncDialog({ target, onClose, onDone }: Dictio
         <div className="space-y-4">
           {!dictionary && (
             <Tabs value={kind} onValueChange={(v) => setKind(v as "repo" | "zip")}>
-              <TabsList className="w-full">
-                <TabsTrigger value="repo" className="flex-1"><GitBranch size={14} />{t("sd.dictionaries.sourceRepo")}</TabsTrigger>
-                <TabsTrigger value="zip" className="flex-1"><FileArchive size={14} />{t("sd.dictionaries.sourceZip")}</TabsTrigger>
+              <TabsList>
+                <TabsTrigger value="repo" className="gap-1.5 px-3"><GitBranch size={14} />{t("sd.dictionaries.sourceRepo")}</TabsTrigger>
+                <TabsTrigger value="zip" className="gap-1.5 px-3"><FileArchive size={14} />{t("sd.dictionaries.sourceZip")}</TabsTrigger>
               </TabsList>
             </Tabs>
           )}

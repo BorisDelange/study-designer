@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { formatDuration, studyPeriod } from "@/lib/study-designer/study-period";
 import { IconSquare } from "./parts";
+import { FieldInfo } from "../../ui/FormField";
 
 type T = (key: string) => string;
 
@@ -57,9 +58,12 @@ export function StudyPeriodCard({
     const id = `sd-period-${which}`;
     return (
       <div className={cn("min-w-0 space-y-1", which === "end" && "text-right")}>
-        <label htmlFor={readOnly ? undefined : id} className="block text-sm font-medium text-foreground/80">
-          {label}
-        </label>
+        <div className={cn("flex items-center gap-1", which === "end" && "justify-end")}>
+          <label htmlFor={readOnly ? undefined : id} className="block text-sm font-medium text-foreground/80">
+            {label}
+          </label>
+          <FieldInfo text={t(which === "start" ? "sd.generalInfo.startDateInfo" : "sd.generalInfo.endDateInfo")} />
+        </div>
         {readOnly ? (
           <p className="text-sm font-medium text-foreground">{longDate(value, locale) || <span className="font-normal text-muted-foreground/50 italic">—</span>}</p>
         ) : (

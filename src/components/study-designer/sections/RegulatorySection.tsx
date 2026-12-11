@@ -1,4 +1,5 @@
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { SectionHeader } from "../ui/SectionHeader";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import { cn } from "@/lib/utils";
 import type { RegulatorySection as RegulatoryData } from "@/lib/study-designer/types";
@@ -25,12 +26,9 @@ export default function RegulatorySection() {
 
   return (
     <div className={cn("space-y-6", fill && "flex flex-1 flex-col")}>
-      <div>
-        <h2 className="text-xl font-bold text-foreground">{t("sd.regulatory.title")}</h2>
-        <p className="text-sm text-muted-foreground mt-1">{t("sd.regulatory.desc")}</p>
-      </div>
+      <SectionHeader title={t("sd.regulatory.title")} description={t("sd.regulatory.desc")} />
       <div className={cn("rounded-lg border border-border bg-card p-6", fill && "flex flex-1 flex-col")}>
-        <MarkdownEditor label={t("sd.regulatory.regulatoryProcedures")} value={data.regulatoryProcedures} onChange={(v) => update({ regulatoryProcedures: v })} readOnly={readOnly} references={refs} fill={fill} />
+        <MarkdownEditor hideLabel label={t("sd.regulatory.regulatoryProcedures")} value={data.regulatoryProcedures} onChange={(v) => update({ regulatoryProcedures: v })} readOnly={readOnly} references={refs} fill={fill} />
       </div>
     </div>
   );

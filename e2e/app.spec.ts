@@ -500,3 +500,18 @@ test("concept sets: concepts in a table, edited in a dialog, columns shown or hi
   await expect(page.getByRole("columnheader", { name: "Domaine" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Vocabulaire" })).toHaveCount(0);
 });
+
+test("a section's description and a field's help sit behind info icons", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Source de données" }).click();
+
+  const description = "Décrivez la source de données utilisée pour l'étude.";
+  await expect(page.getByText(description)).toHaveCount(0);
+  await page.getByRole("button", { name: "À propos de cette section" }).hover();
+  await expect(page.getByRole("tooltip")).toContainText(description);
+
+  // Keyboard focus opens a field's help too.
+  await page.getByRole("button", { name: "À propos de ce champ" }).first().focus();
+  await expect(page.getByRole("tooltip").filter({ hasText: "Monocentrique" })).toBeVisible();
+});

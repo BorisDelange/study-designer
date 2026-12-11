@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { SectionHeader, SubsectionHeader } from "../ui/SectionHeader";
 import { exportToMarkdown } from "@/lib/study-designer/export-markdown";
 import { exportToWord } from "@/lib/study-designer/export-word";
 import { exportToExcel } from "@/lib/study-designer/export-excel";
@@ -255,10 +256,7 @@ export default function ExportSection() {
 
   return (
     <div className="space-y-8">
-      <div>
-        <h2 className="text-xl font-bold text-foreground">{t("sd.export.title")}</h2>
-        <p className="text-sm text-muted-foreground mt-1">{t("sd.export.desc")}</p>
-      </div>
+      <SectionHeader title={t("sd.export.title")} description={t("sd.export.desc")} />
 
       {/* Backup: the one file Study Designer reads back. Kept apart from the
           exports, which are documents for people and other software. */}
@@ -280,10 +278,7 @@ export default function ExportSection() {
       </section>
 
       <section className="space-y-3" aria-labelledby="sd-export-title">
-        <div>
-          <h3 id="sd-export-title" className="text-sm font-semibold text-foreground">{t("sd.export.documentsTitle")}</h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">{t("sd.export.documentsDesc")}</p>
-        </div>
+        <SubsectionHeader id="sd-export-title" title={t("sd.export.documentsTitle")} description={t("sd.export.documentsDesc")} />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <ExportCard icon={Printer} hue="red" label={t("sd.export.pdf")} description={t("sd.export.pdfDesc")} onClick={exportPdf} />
           <ExportCard icon={Globe} hue="sky" label={t("sd.export.html")} description={t("sd.export.htmlDesc")} onClick={exportHtml} />

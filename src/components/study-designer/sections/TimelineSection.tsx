@@ -1,4 +1,5 @@
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { SectionHeader } from "../ui/SectionHeader";
 import { FormField } from "../ui/FormField";
 import { DateStepField } from "../ui/DateStepField";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
@@ -68,7 +69,7 @@ function SortablePhase({ phase, readOnly, locale, t, refs, onUpdate, onRemove }:
           </button>
         )}
         <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-          <FormField label={t("sd.timeline.phaseName")} value={phase.name} onChange={(v) => onUpdate(phase.id, { name: v })} readOnly={readOnly} />
+          <FormField label={t("sd.timeline.phaseName")} info={t("sd.timeline.phaseNameInfo")} value={phase.name} onChange={(v) => onUpdate(phase.id, { name: v })} readOnly={readOnly} />
           <DateStepField label={t("sd.timeline.phaseStart")} value={phase.startDate} onChange={(v) => onUpdate(phase.id, { startDate: v })} readOnly={readOnly} t={t} locale={locale} />
           <DateStepField label={t("sd.timeline.phaseEnd")} value={phase.endDate} onChange={(v) => onUpdate(phase.id, { endDate: v })} readOnly={readOnly} t={t} locale={locale} />
           {!readOnly && (
@@ -99,6 +100,7 @@ function SortablePhase({ phase, readOnly, locale, t, refs, onUpdate, onRemove }:
       </div>
       <MarkdownEditor
         label={t("sd.timeline.phaseDescription")}
+        info={t("sd.timeline.phaseDescriptionInfo")}
         value={phase.description}
         onChange={(v) => onUpdate(phase.id, { description: v })}
         readOnly={readOnly}
@@ -277,16 +279,13 @@ export default function TimelineSection({ locale }: { locale: string }) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-foreground">{t("sd.timeline.title")}</h2>
-        <p className="text-sm text-muted-foreground mt-1">{t("sd.timeline.desc")}</p>
-      </div>
+      <SectionHeader title={t("sd.timeline.title")} description={t("sd.timeline.desc")} />
 
       {/* Project duration */}
       <div className="rounded-lg border border-border bg-card p-6">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <DateStepField label={t("sd.timeline.projectStart")} value={tl.projectStartDate} onChange={(v) => updateTimeline({ projectStartDate: v })} readOnly={readOnly} t={t} locale={locale} />
-          <DateStepField label={t("sd.timeline.projectEnd")} value={tl.projectEndDate} onChange={(v) => updateTimeline({ projectEndDate: v })} readOnly={readOnly} t={t} locale={locale} />
+          <DateStepField label={t("sd.timeline.projectStart")} info={t("sd.timeline.projectStartInfo")} value={tl.projectStartDate} onChange={(v) => updateTimeline({ projectStartDate: v })} readOnly={readOnly} t={t} locale={locale} />
+          <DateStepField label={t("sd.timeline.projectEnd")} info={t("sd.timeline.projectEndInfo")} value={tl.projectEndDate} onChange={(v) => updateTimeline({ projectEndDate: v })} readOnly={readOnly} t={t} locale={locale} />
         </div>
       </div>
 

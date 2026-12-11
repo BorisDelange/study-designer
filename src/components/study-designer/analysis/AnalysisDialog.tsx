@@ -3,6 +3,7 @@ import { useStudyDesigner } from "../context/StudyDesignerContext";
 import type { AnalysisType, AnalysisItem, VariableDefinition } from "@/lib/study-designer/types";
 import { generateId } from "@/lib/study-designer/defaults";
 import { X } from "lucide-react";
+import { FieldInfo } from "../ui/FormField";
 
 const ANALYSIS_TYPES: AnalysisType[] = [
   "table_1",
@@ -122,10 +123,13 @@ export default function AnalysisDialog({
   }
 
   /** Render a single-select dropdown for a variable */
-  function renderSingleSelect(label: string, value: string, onChange: (v: string) => void) {
+  function renderSingleSelect(label: string, value: string, onChange: (v: string) => void, info?: string) {
     return (
       <div className="space-y-1.5">
-        <label className="text-sm font-medium text-foreground/80">{label}</label>
+        <div className="flex items-center gap-1">
+          <label className="text-sm font-medium text-foreground/80">{label}</label>
+          {info && <FieldInfo text={info} />}
+        </div>
         {variables.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">{t("sd.analysis.noVariables")}</p>
         ) : (
@@ -145,12 +149,15 @@ export default function AnalysisDialog({
   }
 
   /** Render a multi-select chip list for variables with select/deselect all */
-  function renderMultiSelect(label: string, selected: string[], setSelected: (v: string[]) => void) {
+  function renderMultiSelect(label: string, selected: string[], setSelected: (v: string[]) => void, info?: string) {
     const allSelected = variables.length > 0 && variables.every((v) => selected.includes(v.id));
     return (
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <label className="text-sm font-medium text-foreground/80">{label}</label>
+          <div className="flex items-center gap-1">
+            <label className="text-sm font-medium text-foreground/80">{label}</label>
+            {info && <FieldInfo text={info} />}
+          </div>
           {variables.length > 0 && (
             <button
               onClick={() => {
@@ -204,7 +211,10 @@ export default function AnalysisDialog({
         <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
           {/* Type */}
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.analysisType")}</label>
+            <div className="flex items-center gap-1">
+              <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.analysisType")}</label>
+              <FieldInfo text={t("sd.analysis.analysisTypeInfo")} />
+            </div>
             <select
               value={type}
               onChange={(e) => setType(e.target.value as AnalysisType)}
@@ -229,7 +239,10 @@ export default function AnalysisDialog({
 
           {/* Endpoint type */}
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.endpointType")}</label>
+            <div className="flex items-center gap-1">
+              <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.endpointType")}</label>
+              <FieldInfo text={t("sd.analysis.endpointTypeInfo")} />
+            </div>
             <select
               value={endpointType}
               onChange={(e) => setEndpointType(e.target.value as typeof endpointType)}
@@ -254,10 +267,10 @@ export default function AnalysisDialog({
           </div>
 
           {/* Dynamic variable fields based on analysis type */}
-          {fields.includes("outcome") && renderSingleSelect(t("sd.analysis.outcome"), outcomeVariableId, setOutcomeVariableId)}
-          {fields.includes("covariates") && renderMultiSelect(t("sd.analysis.covariates"), covariateVariableIds, setCovariateVariableIds)}
-          {fields.includes("groupVariable") && renderSingleSelect(t("sd.analysis.groupVariable"), groupVariableId, setGroupVariableId)}
-          {fields.includes("timeVariable") && renderSingleSelect(t("sd.analysis.timeVariable"), timeVariableId, setTimeVariableId)}
+          {fields.includes("outcome") && renderSingleSelect(t("sd.analysis.outcome"), outcomeVariableId, setOutcomeVariableId, t("sd.analysis.outcomeInfo"))}
+          {fields.includes("covariates") && renderMultiSelect(t("sd.analysis.covariates"), covariateVariableIds, setCovariateVariableIds, t("sd.analysis.covariatesInfo"))}
+          {fields.includes("groupVariable") && renderSingleSelect(t("sd.analysis.groupVariable"), groupVariableId, setGroupVariableId, t("sd.analysis.groupVariableInfo"))}
+          {fields.includes("timeVariable") && renderSingleSelect(t("sd.analysis.timeVariable"), timeVariableId, setTimeVariableId, t("sd.analysis.timeVariableInfo"))}
           {fields.includes("variableIds") && renderMultiSelect(t("sd.analysis.variablesToShow"), variableIds, setVariableIds)}
           {fields.includes("variable1") && renderSingleSelect(t("sd.analysis.variable1"), variable1Id, setVariable1Id)}
           {fields.includes("variable2") && renderSingleSelect(t("sd.analysis.variable2"), variable2Id, setVariable2Id)}

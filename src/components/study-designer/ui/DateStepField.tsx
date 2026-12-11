@@ -19,6 +19,7 @@ export function DateStepField({
   t,
   locale,
   className,
+  info,
 }: {
   label: string;
   value: string;
@@ -27,6 +28,8 @@ export function DateStepField({
   t: (key: string) => string;
   locale: string;
   className?: string;
+  /** What the date marks, in a tooltip beside its label. */
+  info?: string;
 }) {
   const id = useId();
 
@@ -35,7 +38,7 @@ export function DateStepField({
     const text = d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }) : "—";
     return (
       <div className={cn("space-y-1.5", className)}>
-        <FieldLabel label={label} />
+        <FieldLabel label={label} info={info} />
         <p className="text-sm text-foreground">{text}</p>
       </div>
     );
@@ -43,7 +46,7 @@ export function DateStepField({
 
   return (
     <div className={cn("space-y-1.5", className)}>
-      <FieldLabel label={label} htmlFor={id} />
+      <FieldLabel label={label} info={info} htmlFor={id} />
       <Input id={id} type="date" value={value} onChange={(e) => onChange(e.target.value)} />
       <div className="flex flex-wrap gap-1" role="group" aria-label={label}>
         {UNITS.map((unit) => (

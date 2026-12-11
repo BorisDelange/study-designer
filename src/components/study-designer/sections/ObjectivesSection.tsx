@@ -1,5 +1,6 @@
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { SectionHeader } from "../ui/SectionHeader";
 import { FormDynamicListSortable } from "../ui/FormField";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import type { ObjectivesSection as ObjectivesData } from "@/lib/study-designer/types";
@@ -30,10 +31,7 @@ export default function ObjectivesSection() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-foreground">{t("sd.objectives.title")}</h2>
-        <p className="text-sm text-muted-foreground mt-1">{t("sd.objectives.desc")}</p>
-      </div>
+      <SectionHeader title={t("sd.objectives.title")} description={t("sd.objectives.desc")} />
       {/* Two tabs rather than one long page: the primary objective and its endpoint
           are what a reader looks for first, the secondary ones come after. */}
       <Tabs value={tab} onValueChange={(v) => setTab(v as (typeof OBJECTIVE_TABS)[number])}>
@@ -51,15 +49,15 @@ export default function ObjectivesSection() {
 
         <TabsContent value="primary">
           <div className="rounded-lg border border-border bg-card p-6 space-y-6">
-            <MarkdownEditor label={t("sd.objectives.primaryObjective")} value={data.primaryObjective} onChange={(v) => update({ primaryObjective: v })} readOnly={readOnly} references={refs} minRows={5} />
-            <MarkdownEditor label={t("sd.objectives.primaryEndpoint")} value={data.primaryEndpoint} onChange={(v) => update({ primaryEndpoint: v })} readOnly={readOnly} references={refs} minRows={5} />
+            <MarkdownEditor label={t("sd.objectives.primaryObjective")} info={t("sd.objectives.primaryObjectiveInfo")} value={data.primaryObjective} onChange={(v) => update({ primaryObjective: v })} readOnly={readOnly} references={refs} minRows={5} />
+            <MarkdownEditor label={t("sd.objectives.primaryEndpoint")} info={t("sd.objectives.primaryEndpointInfo")} value={data.primaryEndpoint} onChange={(v) => update({ primaryEndpoint: v })} readOnly={readOnly} references={refs} minRows={5} />
           </div>
         </TabsContent>
 
         <TabsContent value="secondary">
           <div className="rounded-lg border border-border bg-card p-6 space-y-6">
-            <FormDynamicListSortable label={t("sd.objectives.secondaryObjectives")} items={data.secondaryObjectives} onChange={(v) => update({ secondaryObjectives: v })} addLabel={t("sd.objectives.addObjective")} readOnly={readOnly} />
-            <FormDynamicListSortable label={t("sd.objectives.secondaryEndpoints")} items={data.secondaryEndpoints} onChange={(v) => update({ secondaryEndpoints: v })} addLabel={t("sd.objectives.addEndpoint")} readOnly={readOnly} />
+            <FormDynamicListSortable label={t("sd.objectives.secondaryObjectives")} info={t("sd.objectives.secondaryObjectivesInfo")} items={data.secondaryObjectives} onChange={(v) => update({ secondaryObjectives: v })} addLabel={t("sd.objectives.addObjective")} readOnly={readOnly} />
+            <FormDynamicListSortable label={t("sd.objectives.secondaryEndpoints")} info={t("sd.objectives.secondaryEndpointsInfo")} items={data.secondaryEndpoints} onChange={(v) => update({ secondaryEndpoints: v })} addLabel={t("sd.objectives.addEndpoint")} readOnly={readOnly} />
           </div>
         </TabsContent>
       </Tabs>

@@ -1,4 +1,5 @@
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { SectionHeader } from "../ui/SectionHeader";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import { FormSelect } from "../ui/FormField";
 import type { DataSourcesSection as DataSourcesData } from "@/lib/study-designer/types";
@@ -27,20 +28,18 @@ export default function DataSourcesSection() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-foreground">{t("sd.dataSources.title")}</h2>
-        <p className="text-sm text-muted-foreground mt-1">{t("sd.dataSources.desc")}</p>
-      </div>
+      <SectionHeader title={t("sd.dataSources.title")} description={t("sd.dataSources.desc")} />
       <div className="rounded-lg border border-border bg-card p-6 space-y-4">
         <FormSelect
           label={t("sd.dataSources.studyDesign")}
+          info={t("sd.dataSources.studyDesignInfo")}
           value={data.studyDesign}
           onChange={(v) => update({ studyDesign: v as DataSourcesData["studyDesign"] })}
           options={studyDesignOptions}
           placeholder="—"
           readOnly={readOnly}
         />
-        <MarkdownEditor label={t("sd.dataSources.description")} value={data.description} onChange={(v) => update({ description: v })} readOnly={readOnly} references={refs} minRows={8} />
+        <MarkdownEditor label={t("sd.dataSources.description")} info={t("sd.dataSources.descriptionInfo")} value={data.description} onChange={(v) => update({ description: v })} readOnly={readOnly} references={refs} minRows={8} />
       </div>
     </div>
   );

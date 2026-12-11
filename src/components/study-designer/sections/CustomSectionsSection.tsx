@@ -1,4 +1,5 @@
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { SectionHeader } from "../ui/SectionHeader";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { FormField } from "../ui/FormField";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
@@ -60,14 +61,7 @@ export default function CustomSectionsSection() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-foreground">
-          {t("sd.customSections.title")}
-        </h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          {t("sd.customSections.desc")}
-        </p>
-      </div>
+      <SectionHeader title={t("sd.customSections.title")} description={t("sd.customSections.desc")} />
       <div className="rounded-lg border border-border bg-card p-6 space-y-3">
         {sections.length === 0 && (
           <p className="text-sm text-muted-foreground italic">
@@ -107,12 +101,14 @@ export default function CustomSectionsSection() {
               <div className="p-3 space-y-3">
                 <FormField
                   label={t("sd.customSections.sectionTitle")}
+                  info={t("sd.customSections.sectionTitleInfo")}
                   value={section.title}
                   onChange={(v) => updateSection(section.id, { title: v })}
                   readOnly={readOnly}
                 />
                 <MarkdownEditor
                   label={t("sd.customSections.sectionContent")}
+                  info={t("sd.customSections.sectionContentInfo")}
                   value={section.content}
                   onChange={(v) => updateSection(section.id, { content: v })}
                   readOnly={readOnly}

@@ -60,15 +60,15 @@ export default function ConceptSetDetailDialog({ stored, dictionaryName, onClose
     >
       {set && stored && (
         <Tabs value={tab} onValueChange={(v) => setTab(v as DetailTab)} className="h-full">
-          <TabsList className="w-full shrink-0">
-            <TabsTrigger value="details" className="flex-1"><Info size={14} />{t("sd.conceptSets.detail.tabDetails")}</TabsTrigger>
-            <TabsTrigger value="concepts" className="flex-1">
+          <TabsList className="shrink-0">
+            <TabsTrigger value="details" className="gap-1.5 px-3"><Info size={14} />{t("sd.conceptSets.detail.tabDetails")}</TabsTrigger>
+            <TabsTrigger value="concepts" className="gap-1.5 px-3">
               <ListChecks size={14} />
               {t("sd.conceptSets.detail.tabConcepts")}
               <Badge variant="secondary">{items.length}</Badge>
             </TabsTrigger>
             {longDescription && (
-              <TabsTrigger value="description" className="flex-1"><FileText size={14} />{t("sd.conceptSets.detail.tabDescription")}</TabsTrigger>
+              <TabsTrigger value="description" className="gap-1.5 px-3"><FileText size={14} />{t("sd.conceptSets.detail.tabDescription")}</TabsTrigger>
             )}
           </TabsList>
 

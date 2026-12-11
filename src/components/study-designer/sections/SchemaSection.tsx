@@ -1,5 +1,6 @@
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { SectionHeader } from "../ui/SectionHeader";
 import SchemaMappingEditor from "../schema/SchemaMappingEditor";
 import SchemaLibrary from "../schema/SchemaLibrary";
 import SchemaCatalog from "../schema/SchemaCatalog";
@@ -21,29 +22,22 @@ export default function SchemaSection() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-foreground">
-          {t("sd.schema.title")}
-        </h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          {t("sd.schema.desc")}
-        </p>
-      </div>
+      <SectionHeader title={t("sd.schema.title")} description={t("sd.schema.desc")} />
 
       {/* The protocol's mapping, the schemas saved in this browser (shared with
           Linkr through its export format), and Linkr's catalog of schemas. */}
       <Tabs value={tab} onValueChange={(v) => setTab(v as SchemaTab)}>
-        <TabsList className="w-full">
-          <TabsTrigger value="mapping" className="flex-1 gap-1.5">
+        <TabsList>
+          <TabsTrigger value="mapping" className="gap-1.5 px-3">
             <Table2 size={14} />
             {t("sd.schema.tabMapping")}
           </TabsTrigger>
-          <TabsTrigger value="saved" className="flex-1 gap-1.5">
+          <TabsTrigger value="saved" className="gap-1.5 px-3">
             <Bookmark size={14} />
             {t("sd.schema.tabSaved")}
             {savedCount > 0 && <Badge variant="secondary" className="px-1.5">{savedCount}</Badge>}
           </TabsTrigger>
-          <TabsTrigger value="catalog" className="flex-1 gap-1.5">
+          <TabsTrigger value="catalog" className="gap-1.5 px-3">
             <Library size={14} />
             {t("sd.schema.tabCatalog")}
           </TabsTrigger>

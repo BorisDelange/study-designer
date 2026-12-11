@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { SectionHeader } from "../ui/SectionHeader";
 import ConceptSetPicker from "../variables/ConceptSetPicker";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
@@ -111,10 +112,7 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-foreground">{t("sd.conceptSets.title")}</h2>
-        <p className="text-sm text-muted-foreground mt-1">{t("sd.conceptSets.desc")}</p>
-      </div>
+      <SectionHeader title={t("sd.conceptSets.title")} description={t("sd.conceptSets.desc")} />
 
       {/* Action buttons at TOP */}
       {!readOnly && (

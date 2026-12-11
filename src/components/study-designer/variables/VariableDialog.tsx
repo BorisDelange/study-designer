@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
-import { FormField, FormSelect, FormTextarea, FormNumber } from "../ui/FormField";
+import { FieldInfo, FormField, FormSelect, FormTextarea, FormNumber } from "../ui/FormField";
 import { getConceptSetName } from "@/lib/study-designer/concept-sets";
 import type {
   VariableDefinition,
@@ -9,7 +9,7 @@ import type {
   ComputedVariableKind,
 } from "@/lib/study-designer/types";
 import { generateId } from "@/lib/study-designer/defaults";
-import { X, ChevronDown, Search, HelpCircle } from "lucide-react";
+import { X, ChevronDown, Search } from "lucide-react";
 
 interface VariableDialogProps {
   open: boolean;
@@ -240,16 +240,11 @@ export default function VariableDialog({
 
         <div className="p-4 space-y-4">
           <div className="grid grid-cols-2 gap-3">
-            <FormField label={t("sd.variables.name")} value={name} onChange={setName} />
+            <FormField label={t("sd.variables.name")} info={t("sd.variables.nameInfo")} value={name} onChange={setName} />
             <div className="space-y-1">
               <div className="flex items-center gap-1">
                 <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.identifier")}</label>
-                <div className="group relative">
-                  <HelpCircle className="h-3 w-3 text-muted-foreground cursor-help" />
-                  <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block w-56 rounded-md bg-popover border border-border p-2 text-xs text-popover-foreground shadow-md z-50">
-                    {t("sd.variables.identifierTooltip")}
-                  </div>
-                </div>
+                <FieldInfo text={t("sd.variables.identifierTooltip")} />
               </div>
               <input
                 type="text"
@@ -260,15 +255,18 @@ export default function VariableDialog({
               />
             </div>
           </div>
-          <FormTextarea label={t("sd.variables.description")} value={description} onChange={setDescription} rows={2} />
+          <FormTextarea label={t("sd.variables.description")} info={t("sd.variables.descriptionInfo")} value={description} onChange={setDescription} rows={2} />
 
-          <FormSelect label={t("sd.variables.dataType")} value={dataType} onChange={(v) => setDataType(v as VariableDataType)} options={dataTypeOptions} placeholder="—" />
+          <FormSelect label={t("sd.variables.dataType")} info={t("sd.variables.dataTypeInfo")} value={dataType} onChange={(v) => setDataType(v as VariableDataType)} options={dataTypeOptions} placeholder="—" />
 
           {/* Variable type: concept_set or computed */}
           <div className="space-y-2">
-            <label className="block text-sm font-medium text-foreground/80">
-              {t("sd.variables.variableType")}
-            </label>
+            <div className="flex items-center gap-1">
+              <label className="block text-sm font-medium text-foreground/80">
+                {t("sd.variables.variableType")}
+              </label>
+              <FieldInfo text={t("sd.variables.variableTypeInfo")} />
+            </div>
             <div className="flex gap-2">
               <button
                 onClick={() => setVariableType("concept_set")}
@@ -297,9 +295,12 @@ export default function VariableDialog({
             <>
               {/* Searchable dropdown for project concept sets */}
               <div className="space-y-1">
-                <label className="block text-sm font-medium text-foreground/80">
-                  {t("sd.variables.conceptSet")}
-                </label>
+                <div className="flex items-center gap-1">
+                  <label className="block text-sm font-medium text-foreground/80">
+                    {t("sd.variables.conceptSet")}
+                  </label>
+                  <FieldInfo text={t("sd.variables.conceptSetInfo")} />
+                </div>
                 <ConceptSetDropdown
                   value={conceptSetId}
                   options={conceptSetOptions}
@@ -316,6 +317,7 @@ export default function VariableDialog({
               {/* Temporal anchor */}
               <FormSelect
                 label={t("sd.variables.temporalAnchor")}
+                info={t("sd.variables.temporalAnchorInfo")}
                 value={temporalAnchor}
                 onChange={setTemporalAnchor}
                 options={anchorOptions}
@@ -324,7 +326,10 @@ export default function VariableDialog({
 
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.timeWindowStart")}</label>
+                  <div className="flex items-center gap-1">
+                    <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.timeWindowStart")}</label>
+                    <FieldInfo text={t("sd.variables.timeWindowStartInfo")} />
+                  </div>
                   <input
                     type="number"
                     value={twStart ?? ""}
@@ -334,7 +339,10 @@ export default function VariableDialog({
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.timeWindowEnd")}</label>
+                  <div className="flex items-center gap-1">
+                    <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.timeWindowEnd")}</label>
+                    <FieldInfo text={t("sd.variables.timeWindowEndInfo")} />
+                  </div>
                   <input
                     type="number"
                     value={twEnd ?? ""}
@@ -346,13 +354,14 @@ export default function VariableDialog({
                 <FormSelect label={t("sd.variables.timeWindow")} value={twUnit} onChange={(v) => setTwUnit(v as typeof twUnit)} options={timeUnitOptions} />
               </div>
 
-              <FormSelect label={t("sd.variables.aggregateFunction")} value={aggFn} onChange={(v) => setAggFn(v as AggregateFunction)} options={aggOptions} placeholder="—" />
+              <FormSelect label={t("sd.variables.aggregateFunction")} info={t("sd.variables.aggregateFunctionInfo")} value={aggFn} onChange={(v) => setAggFn(v as AggregateFunction)} options={aggOptions} placeholder="—" />
             </>
           )}
 
           {variableType === "computed" && (
             <FormSelect
               label={t("sd.variables.computedKind")}
+              info={t("sd.variables.computedKindInfo")}
               value={computedKind}
               onChange={(v) => {
                 setComputedKind(v as ComputedVariableKind);

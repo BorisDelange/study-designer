@@ -1,3 +1,4 @@
+import { uiLabel } from "@/lib/ui-labels";
 import {
   createContext,
   useContext,
@@ -288,6 +289,15 @@ export function StudyDesignerProvider({
       {children}
     </StudyDesignerContext.Provider>
   );
+}
+
+/**
+ * The label function, inside the protocol app or out of it: shared components
+ * (fields, info icons) also serve the templates and author pages, which have no
+ * StudyDesignerProvider. Outside the app they read the page's language.
+ */
+export function useLabels(): (key: string) => string {
+  return useContext(StudyDesignerContext)?.t ?? uiLabel;
 }
 
 export function useStudyDesigner() {

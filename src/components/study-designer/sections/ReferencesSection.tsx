@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { SectionHeader } from "../ui/SectionHeader";
+import { FieldInfo } from "../ui/FormField";
 import { createDefaultReference } from "@/lib/study-designer/defaults";
 import type { ReferenceItem, ReferenceType, CitationStyle } from "@/lib/study-designer/types";
 import {
@@ -309,12 +311,12 @@ export default function ReferencesSection() {
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-foreground">{t("sd.references.title")}</h2>
-          <p className="text-sm text-muted-foreground mt-1">{t("sd.references.desc")}</p>
-        </div>
+        <SectionHeader title={t("sd.references.title")} description={t("sd.references.desc")} />
         <div className="w-56 shrink-0 space-y-1.5">
-          <Label htmlFor="citation-style">{t("sd.references.citationStyle")}</Label>
+          <div className="flex items-center gap-1">
+            <Label htmlFor="citation-style">{t("sd.references.citationStyle")}</Label>
+            <FieldInfo text={t("sd.references.citationStyleInfo")} />
+          </div>
           <Select value={citationStyle} onValueChange={(v) => setCitationStyle(v as CitationStyle)}>
             <SelectTrigger id="citation-style" className="w-full">
               <SelectValue />
@@ -342,6 +344,7 @@ export default function ReferencesSection() {
               className="flex-1"
               onKeyDown={(e) => e.key === "Enter" && handleDoiLookup()}
             />
+            <FieldInfo text={t("sd.references.doiInfo")} />
             <Button size="sm" className="gap-1 text-xs" onClick={handleDoiLookup} disabled={doiLoading || !doiInput.trim()}>
               {doiLoading ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
               {t("sd.references.doiImport")}

@@ -1,4 +1,5 @@
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { SectionHeader } from "../ui/SectionHeader";
 import CriteriaPanel from "../criteria/CriteriaPanel";
 import { FormSelect, FormField } from "../ui/FormField";
 import type { CriteriaGroupNode, StatisticalUnit } from "@/lib/study-designer/types";
@@ -37,14 +38,7 @@ export default function CriteriaSection() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-foreground">
-          {t("sd.criteria.title")}
-        </h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          {t("sd.criteria.desc")}
-        </p>
-      </div>
+      <SectionHeader title={t("sd.criteria.title")} description={t("sd.criteria.desc")} />
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div>
@@ -54,7 +48,7 @@ export default function CriteriaSection() {
             value={activeProject.statisticalUnit}
             onChange={updateStatisticalUnit}
             options={statisticalUnitOptions}
-            tooltip={t("sd.criteria.statisticalUnitTooltip")}
+            info={t("sd.criteria.statisticalUnitTooltip")}
             readOnly={readOnly}
           />
         </div>
@@ -62,6 +56,7 @@ export default function CriteriaSection() {
           <div className="min-w-64 flex-1 max-w-md">
             <FormField
               label={t("sd.criteria.eventDescription")}
+              info={t("sd.criteria.eventDescriptionInfo")}
               value={activeProject.eventDescription || ""}
               onChange={(v) =>
                 dispatch({

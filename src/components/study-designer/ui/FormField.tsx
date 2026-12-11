@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useId } from "react";
 import { cn } from "@/lib/utils";
-import { Plus, X, HelpCircle, GripVertical } from "lucide-react";
+import { Plus, X, GripVertical } from "lucide-react";
 import {
   DndContext,
   closestCenter,
@@ -18,8 +18,9 @@ import {
 } from "@dnd-kit/sortable";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
-import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { useLabels } from "../context/StudyDesignerContext";
 import { useConfirmDelete } from "./useConfirmDelete";
+import { InfoTip } from "./InfoTip";
 
 /** A list item as the delete dialog names it: its first words. */
 function itemName(text: string): string {
@@ -34,58 +35,32 @@ export function autoResize(el: HTMLTextAreaElement) {
 
 /**
  * A field's name, tied to its control by `htmlFor` (clicking it focuses the
- * control, and screen readers announce it). The help button sits beside the
+ * control, and screen readers announce it). The info button sits beside the
  * label, not inside it, so it does not become part of the field's name.
  */
-export function FieldLabel({ label, tooltip, htmlFor }: { label: string; tooltip?: string; htmlFor?: string }) {
-  const [show, setShow] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-
-  useEffect(() => {
-    if (!show) return;
-    function handleClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setShow(false);
-    }
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, [show]);
-
-  useEffect(() => {
-    if (show && ref.current) {
-      const rect = ref.current.getBoundingClientRect();
-      setPos({ top: rect.top, left: rect.left + rect.width / 2 });
-    }
-  }, [show]);
-
+export function FieldLabel({ label, info, htmlFor }: { label: string; info?: string; htmlFor?: string }) {
   return (
     <div className="flex items-center gap-1 text-sm font-medium text-foreground/80">
       <label htmlFor={htmlFor}>{label}</label>
-      {tooltip && (
-        <span ref={ref} className="relative inline-flex">
-          <button
-            type="button"
-            onMouseEnter={() => setShow(true)}
-            onMouseLeave={() => setShow(false)}
-            onClick={() => setShow((v) => !v)}
-            className="text-muted-foreground/50 hover:text-muted-foreground transition-colors"
-            aria-label="Aide"
-          >
-            <HelpCircle className="h-3 w-3" />
-          </button>
-          {show && pos && (
-            <span
-              style={{ position: "fixed", top: pos.top, left: pos.left, transform: "translate(-50%, -100%)" }}
-              className="z-[100] mb-1.5 rounded-md bg-gray-900 px-2.5 py-1.5 text-xs text-white shadow-lg max-w-[280px] w-max dark:bg-gray-800 pointer-events-none whitespace-pre-line"
-            >
-              {tooltip}
-              <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-gray-800" />
-            </span>
-          )}
-        </span>
-      )}
+      {info && <FieldInfo text={info} />}
     </div>
   );
+}
+
+/** A field's info icon: what the field expects. Put it beside a label written by hand. */
+export function FieldInfo({ text }: { text: string }) {
+  const t = useLabels();
+  return <InfoTip label={t("sd.info.field")}>{text}</InfoTip>;
+}
+
+/**
+ * What every field wrapper accepts besides its value: `info` explains what the
+ * field expects, in a tooltip beside its label. `tooltip` is its former name.
+ */
+interface FieldHelpProps {
+  info?: string;
+  /** @deprecated use `info` */
+  tooltip?: string;
 }
 
 function ReadOnlyValue({ value, empty }: { value: string; empty?: string }) {
@@ -95,13 +70,12 @@ function ReadOnlyValue({ value, empty }: { value: string; empty?: string }) {
   return <span className="text-sm text-foreground whitespace-pre-wrap">{value}</span>;
 }
 
-interface FormFieldProps {
+interface FormFieldProps extends FieldHelpProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   type?: string;
-  tooltip?: string;
   className?: string;
   readOnly?: boolean;
   error?: string;
@@ -113,6 +87,7 @@ export function FormField({
   onChange,
   placeholder,
   type = "text",
+  info,
   tooltip,
   className,
   readOnly,
@@ -122,7 +97,7 @@ export function FormField({
   if (readOnly) {
     return (
       <div className={cn("space-y-1.5", className)}>
-        <FieldLabel label={label} tooltip={tooltip} />
+        <FieldLabel label={label} info={info ?? tooltip} />
         <ReadOnlyValue value={value} />
       </div>
     );
@@ -130,7 +105,7 @@ export function FormField({
 
   return (
     <div className={cn("space-y-2", className)}>
-      <FieldLabel label={label} tooltip={tooltip} htmlFor={id} />
+      <FieldLabel label={label} info={info ?? tooltip} htmlFor={id} />
       <input
         id={id}
         type={type}
@@ -149,13 +124,12 @@ export function FormField({
   );
 }
 
-interface FormTextareaProps {
+interface FormTextareaProps extends FieldHelpProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
   rows?: number;
-  tooltip?: string;
   className?: string;
   readOnly?: boolean;
 }
@@ -166,6 +140,7 @@ export function FormTextarea({
   onChange,
   placeholder,
   rows = 4,
+  info,
   tooltip,
   className,
   readOnly,
@@ -180,7 +155,7 @@ export function FormTextarea({
   if (readOnly) {
     return (
       <div className={cn("space-y-1.5", className)}>
-        <FieldLabel label={label} tooltip={tooltip} />
+        <FieldLabel label={label} info={info ?? tooltip} />
         <ReadOnlyValue value={value} />
       </div>
     );
@@ -188,7 +163,7 @@ export function FormTextarea({
 
   return (
     <div className={cn("space-y-2", className)}>
-      <FieldLabel label={label} tooltip={tooltip} htmlFor={id} />
+      <FieldLabel label={label} info={info ?? tooltip} htmlFor={id} />
       <textarea
         id={id}
         ref={textareaRef}
@@ -202,13 +177,12 @@ export function FormTextarea({
   );
 }
 
-interface FormSelectProps {
+interface FormSelectProps extends FieldHelpProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
   options: { value: string; label: string }[];
   placeholder?: string;
-  tooltip?: string;
   className?: string;
   readOnly?: boolean;
   /** The label and the list on one line, for a short choice that does not need a row of its own. */
@@ -221,6 +195,7 @@ export function FormSelect({
   onChange,
   options,
   placeholder,
+  info,
   tooltip,
   className,
   readOnly,
@@ -232,7 +207,7 @@ export function FormSelect({
     const selected = options.find((o) => o.value === value);
     return (
       <div className={cn(inline ? layout : "space-y-1.5", className)}>
-        <FieldLabel label={label} tooltip={tooltip} />
+        <FieldLabel label={label} info={info ?? tooltip} />
         <ReadOnlyValue value={selected?.label || ""} />
       </div>
     );
@@ -240,7 +215,7 @@ export function FormSelect({
 
   return (
     <div className={cn(layout, className)}>
-      <FieldLabel label={label} tooltip={tooltip} htmlFor={id} />
+      <FieldLabel label={label} info={info ?? tooltip} htmlFor={id} />
       <select
         id={id}
         value={value}
@@ -262,36 +237,34 @@ export function FormSelect({
   );
 }
 
-interface FormDateProps {
+interface FormDateProps extends FieldHelpProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  tooltip?: string;
   className?: string;
   readOnly?: boolean;
 }
 
-export function FormDate({ label, value, onChange, tooltip, className, readOnly }: FormDateProps) {
+export function FormDate({ label, value, onChange, info, tooltip, className, readOnly }: FormDateProps) {
   return (
     <FormField
       label={label}
       value={value}
       onChange={onChange}
       type="date"
-      tooltip={tooltip}
+      info={info ?? tooltip}
       className={className}
       readOnly={readOnly}
     />
   );
 }
 
-interface FormDynamicListProps {
+interface FormDynamicListProps extends FieldHelpProps {
   label: string;
   items: string[];
   onChange: (items: string[]) => void;
   addLabel: string;
   placeholder?: string;
-  tooltip?: string;
   className?: string;
   readOnly?: boolean;
 }
@@ -302,16 +275,17 @@ export function FormDynamicList({
   onChange,
   addLabel,
   placeholder,
+  info,
   tooltip,
   className,
   readOnly,
 }: FormDynamicListProps) {
-  const { t } = useStudyDesigner();
+  const t = useLabels();
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   if (readOnly) {
     return (
       <div className={cn("space-y-1.5", className)}>
-        <FieldLabel label={label} tooltip={tooltip} />
+        <FieldLabel label={label} info={info ?? tooltip} />
         {items.length === 0 ? (
           <ReadOnlyValue value="" />
         ) : (
@@ -330,7 +304,7 @@ export function FormDynamicList({
 
   return (
     <div className={cn("space-y-2", className)}>
-      <FieldLabel label={label} tooltip={tooltip} />
+      <FieldLabel label={label} info={info ?? tooltip} />
       <div className="space-y-2">
         {items.map((item, i) => (
           <div key={i} className="flex items-start gap-2">
@@ -442,11 +416,12 @@ export function FormDynamicListSortable({
   onChange,
   addLabel,
   placeholder,
+  info,
   tooltip,
   className,
   readOnly,
 }: FormDynamicListProps) {
-  const { t } = useStudyDesigner();
+  const t = useLabels();
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -474,7 +449,7 @@ export function FormDynamicListSortable({
   if (readOnly) {
     return (
       <div className={cn("space-y-1.5", className)}>
-        <FieldLabel label={label} tooltip={tooltip} />
+        <FieldLabel label={label} info={info ?? tooltip} />
         {items.length === 0 ? (
           <span className="text-sm text-muted-foreground/50 italic">—</span>
         ) : (
@@ -493,7 +468,7 @@ export function FormDynamicListSortable({
 
   return (
     <div className={cn("space-y-2", className)}>
-      <FieldLabel label={label} tooltip={tooltip} />
+      <FieldLabel label={label} info={info ?? tooltip} />
       <DndContext
         sensors={sensors}
         collisionDetection={closestCenter}
@@ -543,14 +518,13 @@ export function FormDynamicListSortable({
   );
 }
 
-interface FormNumberProps {
+interface FormNumberProps extends FieldHelpProps {
   label: string;
   value: number;
   onChange: (value: number) => void;
   min?: number;
   max?: number;
   step?: number;
-  tooltip?: string;
   className?: string;
   readOnly?: boolean;
 }
@@ -562,6 +536,7 @@ export function FormNumber({
   min,
   max,
   step = 1,
+  info,
   tooltip,
   className,
   readOnly,
@@ -576,7 +551,7 @@ export function FormNumber({
   if (readOnly) {
     return (
       <div className={cn("space-y-1.5", className)}>
-        <FieldLabel label={label} tooltip={tooltip} />
+        <FieldLabel label={label} info={info ?? tooltip} />
         <ReadOnlyValue value={String(value)} />
       </div>
     );
@@ -584,7 +559,7 @@ export function FormNumber({
 
   return (
     <div className={cn("space-y-2", className)}>
-      <FieldLabel label={label} tooltip={tooltip} />
+      <FieldLabel label={label} info={info ?? tooltip} />
       <input
         type="number"
         value={raw}

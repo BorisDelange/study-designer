@@ -46,12 +46,12 @@ export default function VocabularySection({ section }: VocabularySectionProps) {
       />
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as SectionTab)} className="mt-6">
-        <TabsList className="w-full">
-          <TabsTrigger value="browse" className="flex-1">
+        <TabsList>
+          <TabsTrigger value="browse" className="gap-1.5 px-3">
             {ohdsi ? <Search size={14} /> : <ListTree size={14} />}
             {ohdsi ? t("sd.vocabularies.tabConcepts") : t("sd.vocabularies.tabConceptSets")}
           </TabsTrigger>
-          <TabsTrigger value="manage" className="flex-1">
+          <TabsTrigger value="manage" className="gap-1.5 px-3">
             {ohdsi ? <Database size={14} /> : <Settings2 size={14} />}
             {ohdsi ? t("sd.vocabularies.tabManageVocabularies") : t("sd.vocabularies.tabManageDictionaries")}
           </TabsTrigger>

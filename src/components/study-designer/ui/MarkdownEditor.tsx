@@ -214,7 +214,15 @@ interface MarkdownEditorProps {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  /** What the field expects, in a tooltip beside its label. */
+  info?: string;
+  /** @deprecated use `info` */
   tooltip?: string;
+  /**
+   * No visible label: the section's title already names the field (a section
+   * that holds this one field). The text area keeps `label` as its accessible name.
+   */
+  hideLabel?: boolean;
   className?: string;
   readOnly?: boolean;
   references?: ReferenceItem[];
@@ -231,7 +239,9 @@ export function MarkdownEditor({
   value,
   onChange,
   placeholder,
+  info,
   tooltip,
+  hideLabel = false,
   className,
   readOnly,
   references,
@@ -283,19 +293,21 @@ export function MarkdownEditor({
     [value, onChange],
   );
 
+  const fieldLabel = hideLabel ? null : <FieldLabel label={label} info={info ?? tooltip} />;
+
   // Read-only: render markdown directly
   if (readOnly) {
     if (!value) {
       return (
         <div className={cn("space-y-1.5", className)}>
-          <FieldLabel label={label} tooltip={tooltip} />
+          {fieldLabel}
           <span className="text-sm text-muted-foreground/50 italic">—</span>
         </div>
       );
     }
     return (
       <div className={cn("space-y-1.5", className)}>
-        <FieldLabel label={label} tooltip={tooltip} />
+        {fieldLabel}
         {/* Aligned with its label: no inner padding when read. */}
         <MarkdownPreview content={value} className="px-0 py-1" />
       </div>
@@ -304,7 +316,7 @@ export function MarkdownEditor({
 
   return (
     <div className={cn("space-y-2", fill && "flex flex-1 flex-col", className)}>
-      <FieldLabel label={label} tooltip={tooltip} />
+      {fieldLabel}
       <div className={cn(
         "rounded-md border border-border overflow-hidden bg-background focus-within:border-violet-500 focus-within:ring-1 focus-within:ring-violet-500 dark:focus-within:border-violet-400 dark:focus-within:ring-violet-400",
         fill && "flex min-h-[16rem] flex-1 flex-col",

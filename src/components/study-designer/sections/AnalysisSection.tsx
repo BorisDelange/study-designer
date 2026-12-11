@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { SectionHeader, SubsectionHeader } from "../ui/SectionHeader";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import AnalysisDialog from "../analysis/AnalysisDialog";
 import type { AnalysisSection as AnalysisData, AnalysisItem } from "@/lib/study-designer/types";
@@ -85,17 +86,11 @@ export default function AnalysisSection() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-foreground">{t("sd.analysis.title")}</h2>
-        <p className="text-sm text-muted-foreground mt-1">{t("sd.analysis.desc")}</p>
-      </div>
+      <SectionHeader title={t("sd.analysis.title")} description={t("sd.analysis.desc")} />
 
       {/* Structured analyses — first */}
       <div className="rounded-lg border border-border bg-card p-6 space-y-4">
-        <div>
-          <h3 className="text-base font-semibold text-foreground">{t("sd.analysis.structuredTitle")}</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">{t("sd.analysis.structuredDesc")}</p>
-        </div>
+        <SubsectionHeader title={t("sd.analysis.structuredTitle")} description={t("sd.analysis.structuredDesc")} />
 
         {sortedAnalyses.length === 0 && !readOnly && (
           <p className="text-sm text-muted-foreground italic">—</p>
@@ -168,7 +163,7 @@ export default function AnalysisSection() {
 
       {/* Software — second */}
       <div className="rounded-lg border border-border bg-card p-6">
-        <MarkdownEditor label={t("sd.analysis.software")} value={data.software} onChange={(v) => update({ software: v })} readOnly={readOnly} references={refs} />
+        <MarkdownEditor label={t("sd.analysis.software")} info={t("sd.analysis.softwareInfo")} value={data.software} onChange={(v) => update({ software: v })} readOnly={readOnly} references={refs} />
       </div>
 
       <AnalysisDialog

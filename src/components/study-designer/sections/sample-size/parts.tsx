@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
-import { Info } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { InfoTip } from "../../ui/InfoTip";
 import type { FieldKey } from "@/lib/study-designer/sample-size-methods";
 import { cn } from "@/lib/utils";
 
@@ -46,25 +44,16 @@ interface ReferencesInfoProps {
 /** The info icon beside the calculator's title: the sources of its methods. */
 export function ReferencesInfo({ t }: ReferencesInfoProps) {
   return (
-    <TooltipProvider delayDuration={150}>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button variant="ghost" size="icon-xs" aria-label={t("sd.sampleSize.references")} className="text-muted-foreground">
-            <Info />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent variant="card" side="bottom" align="start" className="max-w-md space-y-2 text-left text-pretty">
-          <p className="font-medium">{t("sd.sampleSize.references")}</p>
-          <p>
-            {t("sd.sampleSize.ref.riley")}{" "}
-            <a href="https://doi.org/10.1136/bmj.m441" target="_blank" rel="noopener noreferrer" className="text-violet-600 underline underline-offset-2 dark:text-violet-400">
-              doi:10.1136/bmj.m441
-            </a>
-          </p>
-          <p className="text-muted-foreground">{t("sd.sampleSize.ref.rileyNote")}</p>
-          <p className="text-muted-foreground">{t("sd.sampleSize.ref.classic")}</p>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <InfoTip label={t("sd.sampleSize.references")} variant="card" side="bottom" align="start" contentClassName="max-w-md space-y-2 whitespace-normal">
+      <p className="font-medium">{t("sd.sampleSize.references")}</p>
+      <p>
+        {t("sd.sampleSize.ref.riley")}{" "}
+        <a href="https://doi.org/10.1136/bmj.m441" target="_blank" rel="noopener noreferrer" className="text-violet-600 underline underline-offset-2 dark:text-violet-400">
+          doi:10.1136/bmj.m441
+        </a>
+      </p>
+      <p className="text-muted-foreground">{t("sd.sampleSize.ref.rileyNote")}</p>
+      <p className="text-muted-foreground">{t("sd.sampleSize.ref.classic")}</p>
+    </InfoTip>
   );
 }
