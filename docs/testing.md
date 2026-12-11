@@ -44,10 +44,14 @@ source link, the editor filling the window with the sidebar down to the footer (
 kept across a reload, the English site, a file of the previous Study Designer imported from the
 dashboard (the synthetic fixture above). `e2e/data-models.spec.ts`: the Data models page (empty at first, pointing
 to the catalog and to Linkr for editing, no way to create one; a Linkr preset ZIP built in the
-test imported, read in the viewer (overview, mapping, DDL, nothing editable), exported back with
-the parts Study Designer does not show, imported again as a copy, installed from a mocked
-catalog, deleted after asking, kept after a reload), a model edited in an older Study Designer
-still opening and exporting, a new protocol on the default OMOP CDM v5.4 (every column on
+test imported, opened on its own page (`?model=`, no dialog, the mapping only, nothing
+editable; focus on its title; the browser's Back, Forward, the back link, Enter on the card, a
+reload of its address), exported back with the parts Study Designer does not show, imported
+again as a copy, installed from a mocked catalog, deleted after asking from a card's menu and
+from its page, kept after a reload), a model edited in an older Study Designer still opening
+and exporting, an address naming a model this browser does not hold, the Linkr catalog kept
+after a reload with no new fetch, its refresh date, *Refresh* fetching it again, a failed
+refresh keeping it shown, an unreadable stored catalog offering to load it again, a new protocol on the default OMOP CDM v5.4 (every column on
 demand), then picking a model (the summary, the downloaded SQL reading its tables) and taking a
 later version of it imported with *Replace* (*Update*), a protocol saved
 on a removed built-in model (OMOP CDM v5.3) keeping its mapping and saving it to the user's
@@ -74,9 +78,12 @@ Unit tests of the data models (`data-model-library.test.ts`): storage and the mo
 older app state (also in `persistence.test.ts`, including a browser that refuses to store),
 saving a protocol's mapping as a model, search, comparing mappings, and which model a protocol uses (the untouched default, saved, changed since, its own,
 missing, including the built-in models Study Designer no longer ships). Those older mappings
-come from `testing/legacy-mappings.ts` (MIMIC-IV, as protocols saved it). The viewer's logic
-(`data-model-view.test.ts`): a mapping as Linkr's relations under the names an export writes,
-the tables it uses, the tables a DDL creates, the documentation link.
+come from `testing/legacy-mappings.ts` (MIMIC-IV, as protocols saved it). The mapping view's
+logic (`data-model-view.test.ts`): a mapping as Linkr's relations under the names an export
+writes, the documentation link. A model page's address (`data-model-routes.test.ts`): read from
+`?model=`, the shortest unique prefix, resolved back. The stored Linkr catalog
+(`linkr-catalog-store.test.ts`): round trip, what is ignored, a browser that refuses, the date
+in each language.
 
 Unit tests of the archive (`archive.test.ts`, `archive-import.test.ts`): the round trip of every
 kind, each element readable by its own page's parser, the manifest checks (other format, malformed

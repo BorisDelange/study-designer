@@ -86,24 +86,6 @@ export function mappingRelations(m: SchemaMapping): MappingRelations {
   };
 }
 
-/** The distinct tables the mapping reads (case aside), as Linkr's "Mapped tables" counts them. */
-export function mappedTables(m: SchemaMapping): string[] {
-  const seen = new Map<string, string>();
-  const tables = [m.patientTable.table, m.visitTable.table, ...m.conceptTables.map((c) => c.table), ...Object.values(m.eventTables).map((e) => e.table)];
-  for (const raw of tables) {
-    const t = raw?.trim();
-    if (t && !seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t);
-  }
-  return [...seen.values()];
-}
-
-/** How many tables a DDL creates (`CREATE TABLE`, comments aside). */
-export function ddlTableCount(ddl: string | undefined): number {
-  if (!ddl) return 0;
-  const code = ddl.replace(/\/\*[\s\S]*?\*\//g, "").replace(/--[^\n]*/g, "");
-  return code.match(/\bcreate\s+(?:(?:global\s+|local\s+)?(?:temporary|temp)\s+|unlogged\s+)?table\b/gi)?.length ?? 0;
-}
-
 /** Linkr's documentation on schemas (Study Designer's data models): where they are made and edited. */
 export function linkrDataModelDocsUrl(lang: string): string {
   return lang === "en"

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Database, Library, Search, Upload, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,15 +10,17 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { SearchInput } from "@/components/ui/search-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDataModelLibrary } from "@/hooks/use-data-model-library";
+import { navigate, useLocation } from "@/hooks/use-location";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { matchesDataModelSearch } from "@/lib/study-designer/data-model-library";
+import { dataModelHref, modelParamOf, resolveDataModel } from "@/lib/study-designer/data-model-routes";
 import { buildLinkrPresetZip, parsePresetFile } from "@/lib/study-designer/linkr-preset-io";
 import { downloadBlob } from "@/lib/study-designer/persistence";
 import type { SchemaPresetSaved } from "@/lib/study-designer/types";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { pickFiles } from "../templates/pick-files";
 import DataModelCard from "./DataModelCard";
-import DataModelViewer from "./DataModelViewer";
+import DataModelPage from "./DataModelPage";
 import LinkrEditingNote from "./LinkrEditingNote";
 import SchemaCatalog from "./SchemaCatalog";
 import { usePresetImport } from "./use-preset-import";
@@ -34,7 +36,7 @@ interface DataModelsPageProps {
 /**
  * The user's data models (Linkr's schema presets), outside any protocol: installed
  * from Linkr's catalog (the second tab) or imported from a Linkr export, read as
- * Linkr shows them, exported back for Linkr, and deleted. They are made and edited in
+ * Linkr shows them (each on its own page, `?model=`), exported back for Linkr, and deleted. They are made and edited in
  * Linkr only, so the two apps do not each keep a mapping editor. Each protocol picks
  * one in its Data model section, or keeps the default OMOP CDM v5.4 mapping it starts
  * on. On the list-page model of the templates and authors pages.
@@ -43,13 +45,34 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
   const { models, save } = useDataModelLibrary();
   const [tab, setTab] = useUrlTab<DataModelsTab>({ key: "data-models", tabs: TABS, defaultTab: "models" });
   const [search, setSearch] = useState("");
-  const [viewing, setViewing] = useState<SchemaPresetSaved | null>(null);
+  const location = useLocation();
+  const modelParam = modelParamOf(location);
+  const opened = modelParam ? resolveDataModel(models, modelParam) : undefined;
+  const lastOpenedId = useRef<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SchemaPresetSaved | null>(null);
   const [storageError, setStorageError] = useState(false);
   const presetImport = usePresetImport({ models, save, onStorageError: () => setStorageError(true), t });
   const notice = presetImport.notice;
 
   const mine = models.filter((m) => matchesDataModelSearch(m, search));
+
+  // Back on the list from a model's page, the keyboard resumes on that model's card.
+  useEffect(() => {
+    if (opened) {
+      lastOpenedId.current = opened.id;
+      return;
+    }
+    if (modelParam || !lastOpenedId.current) return;
+    const id = lastOpenedId.current;
+    lastOpenedId.current = null;
+    document.querySelector<HTMLElement>(`[data-model-id="${CSS.escape(id)}"]`)?.focus();
+  }, [opened?.id, modelParam]);
+
+  const listHref = () => window.location.pathname;
+
+  function openModel(model: SchemaPresetSaved) {
+    navigate(dataModelHref(window.location.pathname, model, models));
+  }
 
   function store(next: SchemaPresetSaved[]): boolean {
     try {
@@ -79,6 +102,54 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
     } catch (err) {
       console.error("Data model export failed:", err);
     }
+  }
+
+  const dialogs = (
+    <>
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget && store(models.filter((m) => m.id !== deleteTarget.id)) && opened?.id === deleteTarget.id) {
+            lastOpenedId.current = null;
+            navigate(listHref(), { replace: true });
+          }
+          setDeleteTarget(null);
+        }}
+        title={t("sd.dataModels.deleteTitle")}
+        message={t("sd.dataModels.deleteMessage").replace("{name}", deleteTarget?.label ?? "")}
+        confirmLabel={t("sd.confirm.delete")}
+        cancelLabel={t("sd.dialog.cancel")}
+        variant="destructive"
+      />
+
+      {presetImport.dialogs}
+
+      <ErrorDialog
+        open={storageError}
+        onClose={() => setStorageError(false)}
+        title={t("sd.dataModels.errorTitle")}
+        message={t("sd.dataModels.storageError")}
+      />
+    </>
+  );
+
+  if (modelParam) {
+    return (
+      <>
+        <DataModelPage
+          key={modelParam}
+          model={opened}
+          listHref={listHref()}
+          onBack={() => navigate(listHref())}
+          onExport={handleExport}
+          onDelete={setDeleteTarget}
+          t={t}
+          locale={locale}
+        />
+        {dialogs}
+      </>
+    );
   }
 
   return (
@@ -156,7 +227,7 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
                       model={m}
                       t={t}
                       locale={locale}
-                      onOpen={() => setViewing(m)}
+                      onOpen={() => openModel(m)}
                       onExport={() => handleExport(m)}
                       onDelete={() => setDeleteTarget(m)}
                     />
@@ -172,30 +243,7 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
         </TabsContent>
       </Tabs>
 
-      <DataModelViewer model={viewing} onClose={() => setViewing(null)} onExport={handleExport} t={t} locale={locale} />
-
-      <ConfirmDialog
-        open={deleteTarget !== null}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() => {
-          if (deleteTarget) store(models.filter((m) => m.id !== deleteTarget.id));
-          setDeleteTarget(null);
-        }}
-        title={t("sd.dataModels.deleteTitle")}
-        message={t("sd.dataModels.deleteMessage").replace("{name}", deleteTarget?.label ?? "")}
-        confirmLabel={t("sd.confirm.delete")}
-        cancelLabel={t("sd.dialog.cancel")}
-        variant="destructive"
-      />
-
-      {presetImport.dialogs}
-
-      <ErrorDialog
-        open={storageError}
-        onClose={() => setStorageError(false)}
-        title={t("sd.dataModels.errorTitle")}
-        message={t("sd.dataModels.storageError")}
-      />
+      {dialogs}
     </PageContainer>
   );
 }

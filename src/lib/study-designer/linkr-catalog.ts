@@ -115,16 +115,18 @@ export async function fetchSchemaCatalog(fetchFn: Fetch = (u) => fetch(u)): Prom
     throw new CatalogError("malformed");
   }
   if (catalog.schemaVersion > CATALOG_SCHEMA_VERSION) throw new CatalogError("unsupported-version");
-  return catalog.entries.filter(
-    (e): e is CatalogEntry =>
-      isObj(e)
-      && typeof e.id === "string"
-      && e.type === "schema-preset"
-      && isObj(e.git)
-      && typeof e.git.url === "string"
-      && /^https:\/\//i.test(e.git.url)
-      && (e.badges === undefined || Array.isArray(e.badges)),
-  );
+  return catalog.entries.filter(isSchemaEntry);
+}
+
+/** A schema entry this code can list and install: an id, the schema type, an https repository. */
+export function isSchemaEntry(e: unknown): e is CatalogEntry {
+  return isObj(e)
+    && typeof e.id === "string"
+    && e.type === "schema-preset"
+    && isObj(e.git)
+    && typeof e.git.url === "string"
+    && /^https:\/\//i.test(e.git.url)
+    && (e.badges === undefined || Array.isArray(e.badges));
 }
 
 /**

@@ -36,7 +36,7 @@ src/
 │       ├── criteria/             # Criteria tree + one form per criterion type
 │       ├── variables/            # Variables, concept set picker, dictionaries
 │       ├── templates/            # Templates page (its own island), edit dialog, export dialog
-│       ├── data-models/          # Data models page (its own island): cards, viewer, Linkr catalog, import
+│       ├── data-models/          # Data models page (its own island): cards, a model's page, Linkr catalog, import
 │       ├── vocabularies/         # The Vocabularies page (its own island)
 │       ├── authors/              # Author directory page (its own island), picker, edit dialog
 │       ├── versioning/           # Versioning & export page (its own island): the archive's export and import
@@ -193,7 +193,8 @@ Other keys: `theme`, `linkr-sd-advanced-mode` (sidebar Simple / Advanced),
 export), `linkr-sd-concept-columns` (the columns shown in a concept set's table, `useColumnVisibility`),
 `linkr-sd-concept-set-columns` (the columns shown in the protocol's table of concept sets),
 `linkr-sd-sidebar-closed-groups` (the protocol sidebar's folded section groups), `linkr-sd-authors`
-(the author directory), `linkr-sd-data-models` (the data models), `linkr-sd-report-options` (the
+(the author directory), `linkr-sd-data-models` (the data models), `linkr-sd-linkr-catalog` (the
+Linkr catalog last loaded and when, see *Data models*), `linkr-sd-report-options` (the
 report export's options, per protocol, see *Exports*). *Reset* in the user menu clears the
 protocols and the data models, as it did when the models were in the state.
 
@@ -532,7 +533,7 @@ are managed outside protocols, on their own page; each protocol picks one.
 
 **Read-only here: made and edited in Linkr.** Study Designer installs, imports, shows, exports
 and deletes data models, but does not create, edit or duplicate them, so that one mapping editor
-is maintained, Linkr's. The page and the viewer say so (`LinkrEditingNote`), with a link to
+is maintained, Linkr's. The list and a model's page say so (`LinkrEditingNote`), with a link to
 Linkr's documentation on schemas (`linkrDataModelDocsUrl`, `data-model-view.ts`). Models created
 or edited in an earlier Study Designer stay as they are and read like the others.
 
@@ -557,14 +558,20 @@ presets). Two tabs in `?tab=`:
 
 - **Data models**: the user's models (imported, installed from the catalog, saved from a
   protocol): a search, then their cards. With none, an empty state points to the catalog tab
-  (*Browse the Linkr catalog*) and to *Import*. A card opens its viewer (`DataModelViewer`, a
-  workbench). Its menu: open, export for Linkr, delete (asks first; protocols keep their copy).
+  (*Browse the Linkr catalog*) and to *Import*. A card (click, Enter or Space) opens the model's
+  page. Its menu: open, export for Linkr, delete (asks first; protocols keep their copy).
   *Import* takes a Linkr preset ZIP, or the JSON file an older Study Designer exported.
-- **The viewer** shows a model as Linkr's schema page does, read-only, in tabs: *Overview*
-  (figure cards: tables used, event tables, concept tables, the DDL's tables; *About*: description,
-  version, author and date; a warning when the model holds parts Study Designer does not show;
-  the note on Linkr), *Mapping* (`schema/DataModelMappingView.tsx`), *DDL* (the `schema.ddl` the
-  model came with, as text; absent when it has none). Its footer exports for Linkr. The mapping
+- **A model's page** (`DataModelPage.tsx`) is the same island at `?model=<short id>`
+  (`lib/study-designer/data-model-routes.ts`: the first 8 characters of the id, longer only if
+  two models share them, as protocols are named; a readable id such as an older model's stays
+  whole). Opening it is a Back step (`navigate`, `use-location.ts`); the browser's Back and the
+  header's back link (*Data models*) return to the list, with the keyboard on the model's card.
+  The page moves focus to its title and puts the model's name in the window title. Its header: the
+  back link, the name, *Export for Linkr* and *Delete* (asks first, then returns to the list);
+  then the note on Linkr, a warning when the model holds parts Study Designer does not show, and
+  its mapping (`schema/DataModelMappingView.tsx`), nothing else. An address naming a model this
+  browser does not hold says so, with the back link. The DDL a model came with is not shown, but
+  is kept and exported back. The mapping
   view is Linkr's read-only mapping, rebuilt here (Linkr's is AGPL): tabs *All* / *Patients* /
   *Stays* / *Concepts* / *Events* with a dot of the subject's colour, one block per relation with
   a tinted header, its table, and its mapped columns under Linkr's contract names (`patient_id`,
@@ -575,11 +582,18 @@ presets). Two tabs in `?tab=`:
   event table's dictionary.
 - **Linkr catalog** (`SchemaCatalog.tsx`): the schema presets of Linkr's community catalog.
   Nothing is fetched until *Load catalog*; *Install* reads the model's files from its repository.
+  The catalog loaded is kept in this browser (`lib/study-designer/linkr-catalog-store.ts`,
+  `localStorage` `linkr-sd-linkr-catalog`, `{ version: 1, fetchedAt, entries }`) and shown on the
+  next visit without a fetch, with *Last refreshed: <date and time>* beside *Refresh*, which
+  fetches it again. A refresh that fails keeps the catalog shown and says so under the bar. A
+  stored catalog that cannot be read (not JSON, another version, no date) is ignored: the tab
+  offers *Load catalog* again. A browser that refuses to store it shows it until the page is left.
+  *Reset* does not clear it: it is public data, not the user's.
 
 **In a protocol** (`sections/SchemaSection.tsx`, *Data model*, advanced): a select of the
 user's models (`useApplySchema`; the current mapping first when it is not one of them), a link to
 the page, and the full mapping its SQL reads, every column shown as Linkr shows it
-(`schema/DataModelMappingView.tsx`, the viewer's mapping view). The protocol
+(`schema/DataModelMappingView.tsx`, the view of a model's page). The protocol
 keeps a copy of its model's mapping in `schema` (`presetId` names the model), which the SQL
 builder, the exports and its backups read: a protocol stays complete on another computer, and
 the data model of `StudyProtocol` is unchanged. `protocolDataModel` tells which model that is:
@@ -764,7 +778,9 @@ None at load. Only on a user's action:
   when the user adds or opens a set in the protocol's picker (`concept-sets.ts`);
 - DOI metadata: `doi.org`, `api.crossref.org` (`reference-utils.ts`);
 - Linkr's catalog and the schemas it lists: `framagit.org/api/v4/projects/…` (`linkr-catalog.ts`),
-  on *Load catalog*, *Refresh* and *Install* on the Data models page.
+  on *Load catalog*, *Refresh* and *Install* on the Data models page. The catalog loaded is
+  kept in the browser (`linkr-sd-linkr-catalog`), so a later visit shows it without a call
+  until *Refresh*.
 
 The SQL editor is not one of them: Monaco is part of the site's bundle (`sql/load-monaco.ts`),
 where `@monaco-editor/react` would otherwise fetch it from `cdn.jsdelivr.net`.
