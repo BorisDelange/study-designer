@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { cn } from "@/lib/utils";
+import { loadMonacoEditor } from "./load-monaco";
 import { linkrDark, linkrLight } from "./monaco-themes";
 
 export interface SqlTab {
@@ -30,7 +31,7 @@ export default function SqlPreview({ tabs, fullHeight }: SqlPreviewProps) {
   const isDark = useIsDark();
 
   useEffect(() => {
-    import("@monaco-editor/react").then((mod) => setMonacoEditor(() => mod.default));
+    loadMonacoEditor().then((Editor) => setMonacoEditor(() => Editor));
   }, []);
 
   const handleBeforeMount = useCallback((monaco: any) => {

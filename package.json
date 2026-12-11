@@ -42,6 +42,7 @@
     "exceljs": "^4.4.0",
     "jszip": "^3.10.1",
     "lucide-react": "^0.575.0",
+    "monaco-editor": "^0.55.1",
     "pizzip": "^3.2.0",
     "radix-ui": "^1.8.4",
     "react": "^19.2.4",

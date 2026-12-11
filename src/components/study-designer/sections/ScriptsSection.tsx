@@ -4,6 +4,7 @@ import { buildCohortSql, buildFilteredViewsSql, buildWideSql, type SqlMeta } fro
 import { FileCode, Download, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { loadMonacoEditor } from "../sql/load-monaco";
 import { linkrDark, linkrLight } from "../sql/monaco-themes";
 import JSZip from "jszip";
 
@@ -53,7 +54,7 @@ export default function ScriptsSection({ locale }: { locale: string }) {
   const contextMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    import("@monaco-editor/react").then((mod) => setMonacoEditor(() => mod.default));
+    loadMonacoEditor().then((Editor) => setMonacoEditor(() => Editor));
   }, []);
 
   useEffect(() => {

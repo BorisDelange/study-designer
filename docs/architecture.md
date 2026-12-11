@@ -10,7 +10,7 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 | App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); the Vocabularies (`VocabulariesApp`), templates, author directory and versioning pages are islands of their own |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`), OKLCH tokens in `src/styles/global.css`, dark mode via `.dark` on `<html>` |
 | Components | shadcn/ui pattern: Radix primitives + `class-variance-authority` + `cn()` (`src/lib/utils.ts`) |
-| Editors | `@monaco-editor/react` (SQL, loaded on demand), react-markdown + remark-gfm + rehype-raw |
+| Editors | `@monaco-editor/react` with Monaco bundled, not fetched from its CDN (editor core + SQL only, loaded on demand: `sql/load-monaco.ts`), react-markdown + remark-gfm + rehype-raw |
 | Drag and drop | `@dnd-kit` |
 | Exports | `docx`, `docxtemplater` + `pizzip` (Word templates), ExcelJS, JSZip |
 | Tests | Vitest (unit), Playwright (end-to-end), see [testing.md](testing.md) |
@@ -621,6 +621,9 @@ None at load. Only on a user's action:
 - DOI metadata: `doi.org`, `api.crossref.org` (`reference-utils.ts`);
 - Linkr's catalog and the schemas it lists: `framagit.org/api/v4/projects/…` (`linkr-catalog.ts`),
   on *Load catalog*, *Refresh* and *Install* in the Schemas section.
+
+The SQL editor is not one of them: Monaco is part of the site's bundle (`sql/load-monaco.ts`),
+where `@monaco-editor/react` would otherwise fetch it from `cdn.jsdelivr.net`.
 
 ## Deployment
 
