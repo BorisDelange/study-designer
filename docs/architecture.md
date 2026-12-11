@@ -578,8 +578,8 @@ presets). Two tabs in `?tab=`:
 
 **In a protocol** (`sections/SchemaSection.tsx`, *Data model*, advanced): a select of the
 user's models (`useApplySchema`; the current mapping first when it is not one of them), a link to
-the page, and a summary of the tables the
-SQL reads (`schema/DataModelSummary.tsx`), every column on demand (the viewer's mapping view). The protocol
+the page, and the full mapping its SQL reads, every column shown as Linkr shows it
+(`schema/DataModelMappingView.tsx`, the viewer's mapping view). The protocol
 keeps a copy of its model's mapping in `schema` (`presetId` names the model), which the SQL
 builder, the exports and its backups read: a protocol stays complete on another computer, and
 the data model of `StudyProtocol` is unchanged. `protocolDataModel` tells which model that is:

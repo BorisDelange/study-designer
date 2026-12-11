@@ -14,7 +14,7 @@ import { mappingOfPreset } from "@/lib/study-designer/schema-presets";
 import { stampAuthored } from "@/lib/user-profile";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { SectionHeader, SubsectionHeader } from "../ui/SectionHeader";
-import DataModelSummary from "../schema/DataModelSummary";
+import DataModelMappingView from "../schema/DataModelMappingView";
 import { useApplySchema } from "../schema/use-apply-schema";
 
 /** The value the select shows for a mapping that is not one of the user's models. */
@@ -159,7 +159,8 @@ export default function SchemaSection() {
 
       <Card className="gap-4 p-4">
         <SubsectionHeader title={t("sd.dataModels.summaryTitle")} description={t("sd.dataModels.summaryDesc")} />
-        <DataModelSummary mapping={schema} t={t} />
+        {/* Every column, always shown, as Linkr shows a mapping. */}
+        <DataModelMappingView mapping={schema} t={t} />
       </Card>
 
       <DialogShell

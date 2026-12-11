@@ -198,9 +198,8 @@ test("data models: a protocol picks one, shows its tables, its SQL follows, and 
   await expect(page.getByRole("status")).toContainText("modèle de données par défaut");
   await expect(page.getByRole("link", { name: "Parcourir le catalogue Linkr" })).toHaveAttribute("href", "/data-models?tab=catalog");
   await expect(page.getByRole("link", { name: "Gérer les modèles de données" })).toHaveAttribute("href", "/data-models");
-  await expect(page.getByTestId("data-model-summary")).toContainText("person");
-  // Every column on demand, as Linkr shows a mapping.
-  await page.getByRole("button", { name: "Voir toutes les colonnes" }).click();
+  // Every column, always shown, as Linkr shows a mapping.
+  await expect(page.getByRole("button", { name: "Voir toutes les colonnes" })).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Table visite" })).toContainText("visit_start_date");
 
   await openDataModels(page);
@@ -211,7 +210,7 @@ test("data models: a protocol picks one, shows its tables, its SQL follows, and 
   await select.click();
   await page.getByRole("option", { name: "Entrepôt du CHU" }).click();
   await expect(select).toHaveText("Entrepôt du CHU");
-  await expect(page.getByTestId("data-model-summary")).toContainText("cdm.person");
+  await expect(page.getByTestId("data-model-mapping")).toContainText("cdm.person");
 
   // The SQL reads the chosen model's tables.
   await page.locator("aside").getByRole("button", { name: "Scripts" }).click();
@@ -229,9 +228,9 @@ test("data models: a protocol picks one, shows its tables, its SQL follows, and 
 
   await openDataModelSection(page);
   await expect(page.getByRole("status")).toContainText("« Entrepôt du CHU » a changé");
-  await expect(page.getByTestId("data-model-summary")).toContainText("cdm.person");
+  await expect(page.getByTestId("data-model-mapping")).toContainText("cdm.person");
   await page.getByRole("button", { name: "Mettre à jour" }).click();
-  await expect(page.getByTestId("data-model-summary")).toContainText("warehouse.person");
+  await expect(page.getByTestId("data-model-mapping")).toContainText("warehouse.person");
   await expect(page.getByRole("status")).toHaveCount(0);
 
   // The default is not offered once left: other models come from the catalog or an import.
@@ -256,7 +255,7 @@ test("data models: a protocol on a model Study Designer no longer ships keeps it
   const select = page.getByRole("combobox", { name: "Modèle de données utilisé" });
   await expect(select).toHaveText("OMOP CDM v5.3");
   await expect(page.getByRole("status")).toContainText("n'est pas dans ce navigateur");
-  await expect(page.getByTestId("data-model-summary")).toContainText("visit_occurrence");
+  await expect(page.getByTestId("data-model-mapping")).toContainText("visit_occurrence");
 
   await page.getByRole("button", { name: "Enregistrer dans mes modèles de données" }).click();
   const dialog = page.getByRole("dialog", { name: "Enregistrer dans mes modèles de données" });
