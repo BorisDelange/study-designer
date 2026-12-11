@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { labelInLanguage, localizedLabel, withLabel } from "./localized-labels";
+import { labelInLanguage, localizedLabel, protocolInLanguage, withLabel } from "./localized-labels";
+import { createExampleProtocol } from "./example-study";
 
 type Item = { name: string; description: string; translations?: Partial<Record<"fr" | "en", Partial<Record<"name" | "description", string>>>> };
 const blank: Item = { name: "", description: "" };
@@ -29,5 +30,18 @@ describe("localized labels", () => {
     item = withLabel(item, "name", "en", "");
     expect(item.name).toBe("Fréquence");
     expect(localizedLabel(item, "name", "en")).toBe("Fréquence");
+  });
+
+  it("puts a protocol's labels in one language, leaving those without translations as they are", () => {
+    const p = createExampleProtocol();
+    p.timeline.phases[1] = { ...p.timeline.phases[1], name: "Only one name", translations: undefined };
+    const fr = protocolInLanguage(p, "fr");
+    expect(fr.variables.find((v) => v.sqlId === "age")?.name).toBe("Âge");
+    expect(fr.anchors[0].name).toBe("Admission à l'hôpital");
+    expect(fr.analysis.analyses[1].description).toMatch(/^Régression logistique multivariée/);
+    expect(fr.timeline.phases.map((ph) => ph.name)).toEqual(["Protocole et autorisations", "Only one name", "Analyse statistique", "Rédaction et diffusion"]);
+    expect(protocolInLanguage(p, "en").anchors[0].name).toBe("Hospital admission");
+    // The protocol itself is left untouched.
+    expect(p.anchors[0].name).toBe("Hospital admission");
   });
 });

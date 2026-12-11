@@ -33,6 +33,8 @@ import {
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
 import { INPUT_CLASS } from "@/components/ui/input";
+import { LanguageSwitch } from "../ui/LanguageSwitch";
+import { asLabelLanguage, labelInLanguage, localizedLabel, withLabel, type LabelLanguage } from "@/lib/study-designer/localized-labels";
 
 const ANCHOR_TYPES: TemporalAnchorType[] = ["admission", "discharge", "unit_admission", "unit_discharge", "variable_event", "text"];
 const ANCHOR_OCCURRENCES: AnchorOccurrence[] = ["first", "last", "each"];
@@ -141,6 +143,7 @@ function SortableAnchorRow({
   t,
   conceptSets,
   locale,
+  lang,
 }: {
   anchor: TemporalAnchor;
   readOnly: boolean;
@@ -152,6 +155,8 @@ function SortableAnchorRow({
   t: (key: string) => string;
   conceptSets: ConceptSet[];
   locale: string;
+  /** The language its name and description are written in. */
+  lang: LabelLanguage;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: anchor.id });
   const style = { transform: CSS.Transform.toString(transform), transition };
@@ -164,7 +169,9 @@ function SortableAnchorRow({
   const careSitePlaceholder = isUnitType
     ? t("sd.variables.anchorCareSitePlaceholderUnit")
     : t("sd.variables.anchorCareSitePlaceholderVisit");
-  const title = anchor.name || t("sd.variables.anchorUntitled");
+  const name = localizedLabel(anchor, "name", lang);
+  const description = localizedLabel(anchor, "description", lang);
+  const title = name || t("sd.variables.anchorUntitled");
   const bodyId = `${ids}-body`;
 
   return (
@@ -196,9 +203,9 @@ function SortableAnchorRow({
         >
           <ChevronRight className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")} />
           <AnchorIcon className={cn("h-4 w-4 shrink-0", meta.color)} />
-          <span className={cn("min-w-0 truncate text-sm font-medium", anchor.name ? "text-foreground" : "italic text-muted-foreground")}>{title}</span>
+          <span className={cn("min-w-0 truncate text-sm font-medium", name ? "text-foreground" : "italic text-muted-foreground")}>{title}</span>
           <span className="shrink-0 text-xs text-muted-foreground">· {t(`sd.variables.anchorType.${anchor.type}`)}</span>
-          {!open && anchor.description && <span className="min-w-0 truncate text-xs text-muted-foreground">— {anchor.description}</span>}
+          {!open && description && <span className="min-w-0 truncate text-xs text-muted-foreground">— {description}</span>}
         </button>
         {!readOnly && (
           <Button
@@ -221,10 +228,10 @@ function SortableAnchorRow({
               <FieldLabel label={t("sd.variables.anchorName")} info={t("sd.variables.anchorNameInfo")} htmlFor={`${ids}-name`} />
               <input
                 id={`${ids}-name`}
-                value={anchor.name}
-                onChange={(e) => onUpdate(anchor.id, { name: e.target.value })}
+                value={labelInLanguage(anchor, "name", lang)}
+                onChange={(e) => onUpdate(anchor.id, withLabel(anchor, "name", lang, e.target.value))}
                 readOnly={readOnly}
-                placeholder={t("sd.variables.anchorName")}
+                placeholder={localizedLabel(anchor, "name", lang) || t("sd.variables.anchorName")}
                 className={INPUT_CLASS}
               />
             </div>
@@ -321,8 +328,8 @@ function SortableAnchorRow({
             <FieldLabel label={t("sd.variables.anchorDetails")} info={t("sd.variables.anchorDetailsInfo")} htmlFor={`${ids}-details`} />
             <input
               id={`${ids}-details`}
-              value={anchor.description}
-              onChange={(e) => onUpdate(anchor.id, { description: e.target.value })}
+              value={labelInLanguage(anchor, "description", lang)}
+              onChange={(e) => onUpdate(anchor.id, withLabel(anchor, "description", lang, e.target.value))}
               readOnly={readOnly}
               placeholder={t("sd.variables.anchorDetailsPlaceholder")}
               className={INPUT_CLASS}
@@ -347,6 +354,8 @@ export default function VariablesSection({ locale = "fr" }: { locale?: string })
   const [deleteVarId, setDeleteVarId] = useState<string | null>(null);
   // The anchors whose fields show; all folded at first, the list then reads as an overview.
   const [openAnchors, setOpenAnchors] = useState<Set<string>>(() => new Set());
+  // The language the anchors' names and descriptions are read and written in.
+  const [anchorLang, setAnchorLang] = useState<LabelLanguage>(() => asLabelLanguage(locale));
 
   const [tab, setTab] = useUrlTab({ key: `variables:${activeProject?.id}`, tabs: VARIABLE_TABS, defaultTab: "overview" });
   const sensors = useSensors(
@@ -475,6 +484,13 @@ export default function VariablesSection({ locale = "fr" }: { locale?: string })
             <div className="flex flex-wrap items-center justify-end gap-2">
               {anchors.length > 0 && (
                 <>
+                  <LanguageSwitch
+                    className="mr-auto"
+                    value={anchorLang}
+                    onChange={setAnchorLang}
+                    missing={(l) => anchors.some((a) => !labelInLanguage(a, "name", l).trim())}
+                    t={t}
+                  />
                   <Button variant="ghost" size="sm" onClick={() => setOpenAnchors(new Set(anchors.map((a) => a.id)))}>
                     <ChevronsUpDown size={14} />
                     {t("sd.variables.expandAll")}
@@ -517,6 +533,7 @@ export default function VariablesSection({ locale = "fr" }: { locale?: string })
                       t={t}
                       conceptSets={conceptSets}
                       locale={locale}
+                      lang={anchorLang}
                     />
                   ))}
                 </div>

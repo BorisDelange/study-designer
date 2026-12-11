@@ -140,7 +140,7 @@ export default function ExportSection() {
     let ok = false;
     await run(async () => {
       const { exportFromTemplate } = await import("@/lib/study-designer/export-template");
-      downloadBlob(await exportFromTemplate(project, t, template), `${stem}.docx`);
+      downloadBlob(await exportFromTemplate(project, t, template, pageLang()), `${stem}.docx`);
       ok = true;
     }, t("sd.export.templateError"));
     return ok;

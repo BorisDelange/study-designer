@@ -27,7 +27,10 @@ export default function VariableTable({
     return set ? getConceptSetName(set, locale) : v.conceptSetName;
   };
   const anchors = activeProject?.anchors ?? [];
-  const anchorName = (id: string) => anchors.find((a) => a.id === id)?.name || id;
+  const anchorName = (id: string) => {
+    const a = anchors.find((x) => x.id === id);
+    return (a && localizedLabel(a, "name", locale)) || id;
+  };
 
   if (variables.length === 0) {
     return (

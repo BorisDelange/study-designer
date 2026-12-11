@@ -203,7 +203,7 @@ export default function VariableDialog({
     { value: "unit_duration", label: t("sd.variables.computedKind.unit_duration") },
   ];
 
-  const anchorOptions = anchors.map((a) => ({ value: a.id, label: a.name }));
+  const anchorOptions = anchors.map((a) => ({ value: a.id, label: localizedLabel(a, "name", locale) }));
 
   const conceptSetOptions = projectConceptSets.map((set) => ({
     value: String(set.id),

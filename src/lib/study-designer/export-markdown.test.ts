@@ -23,6 +23,14 @@ describe("exportToMarkdown", () => {
     expect(md).toContain("Fréquence cardiaque (moyenne)");
   });
 
+  it("writes the anchors, analyses and phases in the language asked", () => {
+    const md = exportToMarkdown(createExampleProtocol(), t, "fr");
+    expect(md).toContain("Admission à l'hôpital");
+    expect(md).toContain("### Modèle de prédiction de la mortalité");
+    expect(md).toContain("| Protocole et autorisations | 2026-09-01 | 2026-10-31 |");
+    expect(md).not.toContain("Mortality prediction model");
+  });
+
   it("renders the example study stably", () => {
     expect(exportToMarkdown(createExampleProtocol(), t, "en")).toMatchSnapshot();
   });

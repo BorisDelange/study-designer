@@ -187,7 +187,10 @@ export async function exportToWord(
   const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, customSections, anchors, conceptSets } = protocol;
 
   const children: (Paragraph | Table | TableOfContents)[] = [];
-  const anchorName = (id: string) => anchors.find((a) => a.id === id)?.name || id;
+  const anchorName = (id: string) => {
+    const a = anchors.find((x) => x.id === id);
+    return (a && localizedLabel(a, "name", locale)) || id;
+  };
 
   // ── Title page ──
   const heading = gi.acronym ? `${gi.acronym} — ${gi.title}` : gi.title;
@@ -409,13 +412,14 @@ export async function exportToWord(
     if (analysis.analyses.length > 0) {
       const sorted = [...analysis.analyses].sort((a, b) => a.order - b.order);
       sorted.forEach((item) => {
-        children.push(heading2(item.name));
+        children.push(heading2(localizedLabel(item, "name", locale)));
         children.push(fieldValueParagraph(t("sd.analysis.analysisType"), t(`sd.analysis.type.${item.type}`)));
         if (item.endpointType) {
           children.push(fieldValueParagraph(t("sd.analysis.endpointType"), t(`sd.analysis.endpointType.${item.endpointType}`)));
         }
-        if (item.description) {
-          addTextContent(item.description, children);
+        const description = localizedLabel(item, "description", locale);
+        if (description) {
+          addTextContent(description, children);
         }
         // Variable references
         if (item.outcomeVariableId) {
@@ -445,10 +449,10 @@ export async function exportToWord(
     const phaseRows = sorted.map((p) =>
       new TableRow({
         children: [
-          dataCell(p.name),
+          dataCell(localizedLabel(p, "name", locale)),
           dataCell(p.startDate),
           dataCell(p.endDate),
-          dataCell(p.description),
+          dataCell(localizedLabel(p, "description", locale)),
         ],
       }),
     );

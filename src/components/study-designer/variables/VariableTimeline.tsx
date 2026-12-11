@@ -38,6 +38,10 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
 
   // Build anchor lookup
   const anchorMap = new Map(projectAnchors.map((a) => [a.id, a]));
+  const anchorName = (id: string) => {
+    const a = anchorMap.get(id);
+    return (a && localizedLabel(a, "name", locale)) || id;
+  };
 
   // Show ALL project anchors (in definition order), not just those used by variables
   const orderedAnchorIds = projectAnchors.map((a) => a.id);
@@ -171,8 +175,9 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
             {orderedAnchorIds.map((anchorId) => {
               const x = anchorXPositions.get(anchorId)!;
               const colors = ANCHOR_COLORS[anchorColorMap.get(anchorId)!];
-              const name = anchorMap.get(anchorId)?.name || anchorId;
               const anchor = anchorMap.get(anchorId);
+              const name = (anchor && localizedLabel(anchor, "name", locale)) || anchorId;
+              const anchorDescription = anchor ? localizedLabel(anchor, "description", locale) : "";
 
               return (
                 <g key={anchorId}>
@@ -182,7 +187,7 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
                     textAnchor="middle"
                     data-testid="timeline-anchor-label"
                     onMouseEnter={(e) => setLabelTip({
-                      text: anchor?.description ? `${name} — ${anchor.description}` : name,
+                      text: anchorDescription ? `${name} — ${anchorDescription}` : name,
                       rect: e.currentTarget.getBoundingClientRect(),
                     })}
                     onMouseLeave={() => setLabelTip(null)}
@@ -261,7 +266,7 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
                       rows.push([t("sd.variables.computedKind"), t(`sd.variables.computedKind.${v.computedKind}` as any)]);
                     if (v.dataType)
                       rows.push([t("sd.variables.dataType"), t(`sd.dataType.${v.dataType}` as any)]);
-                    rows.push([t("sd.variables.temporalAnchor"), anchorMap.get(anchorId)?.name || anchorId]);
+                    rows.push([t("sd.variables.temporalAnchor"), anchorName(anchorId)]);
                     rows.push([t("sd.variables.timeWindow"), `${v.timeWindowStart ?? "∞"} → ${v.timeWindowEnd ?? "∞"} ${t(`sd.timeUnit.${v.timeWindowUnit}` as any)}`]);
                     if (v.aggregateFunction)
                       rows.push([t("sd.variables.aggregateFunction"), t(`sd.agg.${v.aggregateFunction}` as any)]);

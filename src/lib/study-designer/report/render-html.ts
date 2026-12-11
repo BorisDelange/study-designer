@@ -25,7 +25,7 @@ import { markdownToHtml } from "./markdown-html";
 import { GROUP_HEX, icon, type ReportIcon } from "./report-icons";
 import { LINKR_LOGO_SVG, PAGINATE_SCRIPT, REPORT_STYLE, TOOLTIP_SCRIPT } from "./report-template";
 import { ganttPhases, type LandscapeElementKey, type ReportLayout } from "./report-options";
-import { localizedLabel } from "../localized-labels";
+import { localizedLabel, protocolInLanguage } from "../localized-labels";
 
 type T = (key: string) => string;
 
@@ -183,7 +183,9 @@ interface Section {
   newPage?: boolean;
 }
 
-export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOptions): string {
+export function renderProtocolHtml(source: StudyProtocol, t: T, opts: ReportOptions): string {
+  // The labels written in each language (variables, anchors, analyses, phases) in the report's.
+  const protocol = protocolInLanguage(source, opts.locale);
   const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, customSections, anchors, conceptSets } = protocol;
   const { locale } = opts;
   const landscapeKeys = new Set(opts.layout?.landscape ?? []);

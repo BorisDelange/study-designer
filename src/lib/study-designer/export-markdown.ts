@@ -20,7 +20,10 @@ export function exportToMarkdown(
 ): string {
   const lines: string[] = [];
   const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, customSections, anchors, conceptSets } = protocol;
-  const anchorName = (id: string) => anchors.find((a) => a.id === id)?.name || id;
+  const anchorName = (id: string) => {
+    const a = anchors.find((x) => x.id === id);
+    return (a && localizedLabel(a, "name", locale)) || id;
+  };
 
   // Title
   const heading = gi.acronym ? `${gi.acronym} — ${gi.title}` : gi.title;
@@ -194,12 +197,13 @@ export function exportToMarkdown(
     if (analysis.analyses.length > 0) {
       const sorted = [...analysis.analyses].sort((a, b) => a.order - b.order);
       sorted.forEach((item) => {
-        lines.push(`### ${item.name}`);
+        lines.push(`### ${localizedLabel(item, "name", locale)}`);
         lines.push("");
         const endpointSuffix = item.endpointType ? ` — **${t("sd.analysis.endpointType")}**: ${t(`sd.analysis.endpointType.${item.endpointType}`)}` : "";
         lines.push(`**${t("sd.analysis.analysisType")}**: ${t(`sd.analysis.type.${item.type}`)}${endpointSuffix}`);
         lines.push("");
-        if (item.description) { lines.push(item.description); lines.push(""); }
+        const description = localizedLabel(item, "description", locale);
+        if (description) { lines.push(description); lines.push(""); }
         const varRefs: string[] = [];
         if (item.outcomeVariableId) {
           const v = variables.find((vr) => vr.id === item.outcomeVariableId);
@@ -225,7 +229,7 @@ export function exportToMarkdown(
     lines.push(`| ${t("sd.timeline.phaseName")} | ${t("sd.general.startDate")} | ${t("sd.general.endDate")} | ${t("sd.variables.description")} |`);
     lines.push("|---|---|---|---|");
     [...timeline.phases].sort((a, b) => a.order - b.order).forEach((p) => {
-      lines.push(`| ${p.name || ""} | ${p.startDate || ""} | ${p.endDate || ""} | ${p.description || ""} |`);
+      lines.push(`| ${localizedLabel(p, "name", locale)} | ${p.startDate || ""} | ${p.endDate || ""} | ${localizedLabel(p, "description", locale)} |`);
     });
     lines.push("");
   }

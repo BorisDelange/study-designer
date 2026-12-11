@@ -297,6 +297,8 @@ export interface AnalysisItem {
   type: AnalysisType;
   name: string;
   description: string;
+  /** Labels written in French and English; `name` and `description` are shown where a language has none (localized-labels.ts). */
+  translations?: LabelTranslations<"name" | "description">;
   outcomeVariableId: string;
   exposureVariableIds: string[];
   covariateVariableIds: string[];
@@ -322,6 +324,8 @@ export interface TimelinePhase {
   startDate: string;
   endDate: string;
   description: string;
+  /** Labels written in French and English; `name` and `description` are shown where a language has none (localized-labels.ts). */
+  translations?: LabelTranslations<"name" | "description">;
   color: string;
   order: number;
 }
@@ -591,6 +595,8 @@ export interface TemporalAnchor {
   id: string;
   name: string;
   description: string;
+  /** Labels written in French and English; `name` and `description` are shown where a language has none (localized-labels.ts). */
+  translations?: LabelTranslations<"name" | "description">;
   type: TemporalAnchorType;
   visitConfig?: AnchorVisitConfig;
   variableEventConfig?: AnchorVariableEventConfig;

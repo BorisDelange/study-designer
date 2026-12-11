@@ -335,6 +335,37 @@ test("anchors: folding cards, expand or collapse all, added from the top", async
   await expect(cards.last().locator("button[aria-expanded]")).toHaveAttribute("aria-expanded", "true");
 });
 
+test("anchors, phases and analyses: names and descriptions in French and English", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  const nav = page.locator("aside").first();
+
+  // Anchors: in the page's language, one switch for every card.
+  await nav.getByRole("button", { name: "Variables et ancrages" }).click();
+  await page.getByRole("tab", { name: "Ancrages" }).click();
+  const cards = page.getByTestId("anchor-card");
+  await expect(cards.first()).toContainText("Admission à l'hôpital");
+  const languages = page.getByRole("group", { name: "Langue des libellés" });
+  await languages.getByRole("button", { name: "Anglais" }).click();
+  await expect(cards.first()).toContainText("Hospital admission");
+  await cards.first().locator("button[aria-expanded]").click();
+  await cards.first().getByLabel("Nom de l'ancrage").fill("Hospital admission (first)");
+  await languages.getByRole("button", { name: "Français" }).click();
+  await expect(cards.first().getByLabel("Nom de l'ancrage")).toHaveValue("Admission à l'hôpital");
+
+  // Phases: the same switch above the list.
+  await nav.getByRole("button", { name: "Chronologie" }).click();
+  await page.getByRole("tab", { name: /Phases de l'étude/ }).click();
+  const phaseNames = page.getByLabel("Nom de la phase");
+  await expect(phaseNames.first()).toHaveValue("Protocole et autorisations");
+  await page.getByRole("group", { name: "Langue des libellés" }).getByRole("button", { name: "Anglais" }).click();
+  await expect(phaseNames.first()).toHaveValue("Protocol and approvals");
+
+  // Analyses: listed in the page's language, the dialog with its own switch.
+  await nav.getByRole("button", { name: "Analyses statistiques" }).click();
+  await expect(page.getByText("Modèle de prédiction de la mortalité")).toBeVisible();
+});
+
 test("the Markdown editor: Linkr's toolbar, undoable, its syntax help, formulas, checklists and footnotes", async ({ page }) => {
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
@@ -646,10 +677,11 @@ test("phases: dates move by day, month and year; a colour from one swatch; delet
 
   await phasesTab.click();
   await page.getByRole("button", { name: "Supprimer la phase" }).first().click();
-  await expect(page.getByRole("alertdialog")).toContainText("Protocol and approvals");
+  await expect(page.getByRole("alertdialog")).toContainText("Protocole et autorisations");
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
   await calendarTab.click();
-  await expect(page.getByTestId("phase-gantt")).not.toContainText("Protocol and approvals");
+  await expect(page.getByTestId("phase-gantt")).toContainText("Analyse statistique");
+  await expect(page.getByTestId("phase-gantt")).not.toContainText("Protocole et autorisations");
 });
 
 test("references open in a dialog to be edited; the citation style changes every line", async ({ page }) => {

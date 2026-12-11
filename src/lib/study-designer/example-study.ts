@@ -9,6 +9,7 @@ import type {
   CriterionNode,
   ReferenceItem,
 } from "./types";
+import type { LabelTranslations } from "./localized-labels";
 import { generateId, createDefaultSchema, createDefaultDataCollection } from "./defaults";
 
 // ── Helpers ──
@@ -182,6 +183,18 @@ const exampleConceptSets: ConceptSet[] = [
 
 // ── Temporal Anchors ──
 
+/**
+ * A name and description in both languages (a variable's, an anchor's, an analysis's, a
+ * phase's); the item's own fields keep the English.
+ */
+function bilingual(en: [string, string], fr: [string, string]): { name: string; description: string; translations: LabelTranslations<"name" | "description"> } {
+  return {
+    name: en[0],
+    description: en[1],
+    translations: { en: { name: en[0], description: en[1] }, fr: { name: fr[0], description: fr[1] } },
+  };
+}
+
 const ADMISSION = "anchor-admission";
 const DISCHARGE = "anchor-discharge";
 const FIRST_LACTATE = "anchor-first-lactate";
@@ -190,24 +203,30 @@ function createExampleAnchors(): TemporalAnchor[] {
   return [
     {
       id: ADMISSION,
-      name: "Hospital admission",
-      description: "Start of the hospital visit (visit_start_datetime)",
+      ...bilingual(
+        ["Hospital admission", "Start of the hospital visit (visit_start_datetime)"],
+        ["Admission à l'hôpital", "Début du séjour hospitalier (visit_start_datetime)"],
+      ),
       type: "admission",
       visitConfig: { occurrence: "first" },
       order: 0,
     },
     {
       id: DISCHARGE,
-      name: "Hospital discharge",
-      description: "End of the hospital visit (visit_end_datetime)",
+      ...bilingual(
+        ["Hospital discharge", "End of the hospital visit (visit_end_datetime)"],
+        ["Sortie de l'hôpital", "Fin du séjour hospitalier (visit_end_datetime)"],
+      ),
       type: "discharge",
       visitConfig: { occurrence: "first" },
       order: 1,
     },
     {
       id: FIRST_LACTATE,
-      name: "First arterial lactate",
-      description: "First arterial blood gas lactate measured during the stay",
+      ...bilingual(
+        ["First arterial lactate", "First arterial blood gas lactate measured during the stay"],
+        ["Premier lactate artériel", "Premier lactate mesuré aux gaz du sang artériels pendant le séjour"],
+      ),
       type: "variable_event",
       variableEventConfig: { conceptSetId: "159", conceptSetName: "ABG lactate", occurrence: "first" },
       order: 2,
@@ -259,15 +278,6 @@ function createExampleCriteria(): CriteriaGroupNode {
 }
 
 // ── Variables ──
-
-/** A variable's name and description in both languages; its own fields keep the English. */
-function bilingual(en: [string, string], fr: [string, string]): Pick<VariableDefinition, "name" | "description" | "translations"> {
-  return {
-    name: en[0],
-    description: en[1],
-    translations: { en: { name: en[0], description: en[1] }, fr: { name: fr[0], description: fr[1] } },
-  };
-}
 
 function createExampleVariables(): VariableDefinition[] {
   const anchorId = ADMISSION;
@@ -369,16 +379,22 @@ function createExampleAnalyses(variables: VariableDefinition[]): AnalysisItem[] 
 
   return [
     {
-      id: generateId(), type: "table_1", name: "Baseline characteristics",
-      description: "Summary of demographic and clinical characteristics at admission, stratified by in-hospital mortality",
+      id: generateId(), type: "table_1",
+      ...bilingual(
+        ["Baseline characteristics", "Summary of demographic and clinical characteristics at admission, stratified by in-hospital mortality"],
+        ["Caractéristiques à l'inclusion", "Synthèse des caractéristiques démographiques et cliniques à l'admission, stratifiée selon la mortalité hospitalière"],
+      ),
       outcomeVariableId: "", exposureVariableIds: [], covariateVariableIds: [],
       groupVariableId: findVar("In-hospital mortality"),
       variableIds: allVarIds,
       endpointType: "primary", order: 0,
     },
     {
-      id: generateId(), type: "logistic_regression", name: "Mortality prediction model",
-      description: "Multivariable logistic regression predicting in-hospital mortality from first 24h physiological measurements",
+      id: generateId(), type: "logistic_regression",
+      ...bilingual(
+        ["Mortality prediction model", "Multivariable logistic regression predicting in-hospital mortality from first 24h physiological measurements"],
+        ["Modèle de prédiction de la mortalité", "Régression logistique multivariée prédisant la mortalité hospitalière à partir des mesures physiologiques des 24 premières heures"],
+      ),
       outcomeVariableId: findVar("In-hospital mortality"),
       exposureVariableIds: [],
       covariateVariableIds: covariateIds,
@@ -527,10 +543,10 @@ export function createExampleProtocol(): StudyProtocol {
       projectStartDate: "2026-09-01",
       projectEndDate: "2027-06-30",
       phases: [
-        { id: "phase-approvals", name: "Protocol and approvals", startDate: "2026-09-01", endDate: "2026-10-31", description: "Protocol finalisation, data protection and ethics committee review.", color: "#3b82f6", order: 0 },
-        { id: "phase-extraction", name: "Data extraction and quality control", startDate: "2026-11-01", endDate: "2027-01-31", description: "Cohort selection, variable extraction from the warehouse and data quality checks.", color: "#06b6d4", order: 1 },
-        { id: "phase-analysis", name: "Statistical analysis", startDate: "2027-02-01", endDate: "2027-04-30", description: "Descriptive analysis, model development and internal validation.", color: "#10b981", order: 2 },
-        { id: "phase-writing", name: "Writing and dissemination", startDate: "2027-05-01", endDate: "2027-06-30", description: "Manuscript, report to the data warehouse committee and release of the code.", color: "#f59e0b", order: 3 },
+        { id: "phase-approvals", ...bilingual(["Protocol and approvals", "Protocol finalisation, data protection and ethics committee review."], ["Protocole et autorisations", "Finalisation du protocole, protection des données et avis du comité d'éthique."]), startDate: "2026-09-01", endDate: "2026-10-31", color: "#3b82f6", order: 0 },
+        { id: "phase-extraction", ...bilingual(["Data extraction and quality control", "Cohort selection, variable extraction from the warehouse and data quality checks."], ["Extraction des données et contrôle qualité", "Sélection de la cohorte, extraction des variables depuis l'entrepôt et contrôles de qualité des données."]), startDate: "2026-11-01", endDate: "2027-01-31", color: "#06b6d4", order: 1 },
+        { id: "phase-analysis", ...bilingual(["Statistical analysis", "Descriptive analysis, model development and internal validation."], ["Analyse statistique", "Analyse descriptive, développement du modèle et validation interne."]), startDate: "2027-02-01", endDate: "2027-04-30", color: "#10b981", order: 2 },
+        { id: "phase-writing", ...bilingual(["Writing and dissemination", "Manuscript, report to the data warehouse committee and release of the code."], ["Rédaction et diffusion", "Manuscrit, rapport au comité de l'entrepôt de données et publication du code."]), startDate: "2027-05-01", endDate: "2027-06-30", color: "#f59e0b", order: 3 },
       ],
     },
 

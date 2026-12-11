@@ -493,6 +493,14 @@ sidebar's Advanced mode.
   migration: a variable without `translations` shows its `name` in both languages. The example
   protocol's variables are written in both.
 
+**Anchors, analyses and phases** carry the same `translations` on their name and description. The
+anchors' and the phases' lists have one FR / EN switch above them for all their cards (it starts
+on the page's language); the analysis dialog has its own beside the name. An analysis left
+unnamed takes its type's name in the language being written. The exports show the page's
+language; the report puts the whole protocol in its language first (`protocolInLanguage`), so
+the anchor timeline and the Gantt chart read `name` as they did. SQL comments keep `name`, the
+labels' fallback. The example protocol's anchors, analyses and phases are written in both.
+
 ## Vocabularies
 
 `/vocabularies` (`/en/vocabularies`) holds the reference terminologies a protocol draws on, on

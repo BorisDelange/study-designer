@@ -6,7 +6,8 @@ import { X } from "lucide-react";
 import { FieldInfo } from "../ui/FormField";
 import { INPUT_CLASS } from "@/components/ui/input";
 import { TEXTAREA_CLASS } from "@/components/ui/textarea";
-import { localizedLabel } from "@/lib/study-designer/localized-labels";
+import { asLabelLanguage, labelInLanguage, localizedLabel, withLabel, type LabelLanguage } from "@/lib/study-designer/localized-labels";
+import { LanguageSwitch } from "../ui/LanguageSwitch";
 
 const ANALYSIS_TYPES: AnalysisType[] = [
   "table_1",
@@ -84,9 +85,14 @@ export default function AnalysisDialog({
   ];
 
   const [type, setType] = useState<AnalysisType>(existingItem?.type || "table_1");
-  const [name, setName] = useState(existingItem?.name || "");
+  // The name and description, in each language (localized-labels.ts).
+  const [labels, setLabels] = useState<Pick<AnalysisItem, "name" | "description" | "translations">>({
+    name: existingItem?.name || "",
+    description: existingItem?.description || "",
+    ...(existingItem?.translations ? { translations: existingItem.translations } : {}),
+  });
+  const [lang, setLang] = useState<LabelLanguage>(() => asLabelLanguage(locale));
   const [endpointType, setEndpointType] = useState<"primary" | "secondary" | "other" | "">(existingItem?.endpointType || "");
-  const [description, setDescription] = useState(existingItem?.description || "");
   const [outcomeVariableId, setOutcomeVariableId] = useState(existingItem?.outcomeVariableId || "");
   const [covariateVariableIds, setCovariateVariableIds] = useState<string[]>(mergedCovariates);
   const [groupVariableId, setGroupVariableId] = useState(existingItem?.groupVariableId || "");
@@ -99,13 +105,18 @@ export default function AnalysisDialog({
 
   const fields = FIELDS_BY_TYPE[type];
 
+  const setLabel = (field: "name" | "description", value: string) => setLabels((prev) => withLabel(prev, field, lang, value));
+
   function handleSave() {
+    // An analysis left unnamed takes its type's name, in the language being written.
+    const named = labels.name.trim() ? labels : withLabel(labels, "name", lang, t(`sd.analysis.type.${type}`));
     const item: AnalysisItem = {
       id: existingItem?.id || generateId(),
       type,
-      name: name || t(`sd.analysis.type.${type}`),
+      name: named.name,
+      ...(named.translations ? { translations: named.translations } : {}),
       endpointType,
-      description,
+      description: named.description,
       outcomeVariableId: fields.includes("outcome") ? outcomeVariableId : "",
       exposureVariableIds: [],
       covariateVariableIds: fields.includes("covariates") ? covariateVariableIds : [],
@@ -229,13 +240,16 @@ export default function AnalysisDialog({
             </select>
           </div>
 
-          {/* Name */}
+          {/* Name, in the language picked at its right */}
           <div className="space-y-1.5">
-            <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.analysisName")}</label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.analysisName")}</label>
+              <LanguageSwitch value={lang} onChange={setLang} missing={(l) => !labelInLanguage(labels, "name", l).trim()} t={t} />
+            </div>
             <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t(`sd.analysis.type.${type}`)}
+              value={labelInLanguage(labels, "name", lang)}
+              onChange={(e) => setLabel("name", e.target.value)}
+              placeholder={localizedLabel(labels, "name", lang) || t(`sd.analysis.type.${type}`)}
               className={INPUT_CLASS}
             />
           </div>
@@ -262,8 +276,8 @@ export default function AnalysisDialog({
           <div className="space-y-1.5">
             <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.analysisDescription")}</label>
             <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
+              value={labelInLanguage(labels, "description", lang)}
+              onChange={(e) => setLabel("description", e.target.value)}
               rows={2}
               className={TEXTAREA_CLASS}
             />

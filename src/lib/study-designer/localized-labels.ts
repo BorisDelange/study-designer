@@ -5,6 +5,8 @@
  * (SQL, exports without a language): the English label, else the French one.
  */
 
+import type { StudyProtocol } from "./types";
+
 export const LABEL_LANGUAGES = ["fr", "en"] as const;
 export type LabelLanguage = (typeof LABEL_LANGUAGES)[number];
 
@@ -45,4 +47,25 @@ export function withLabel<F extends string, T extends Labelled<F>>(item: T, fiel
   const follows = !own || LABEL_LANGUAGES.some((l) => before[l]?.[field] === own);
   const next = translations.en?.[field] || (follows ? translations.fr?.[field] ?? "" : own);
   return { ...item, translations, [field]: next };
+}
+
+type WithLabels = { name: string; description: string; translations?: LabelTranslations<"name" | "description"> };
+
+function inLanguage<T extends WithLabels>(item: T, locale: string): T {
+  return { ...item, name: localizedLabel(item, "name", locale), description: localizedLabel(item, "description", locale) };
+}
+
+/**
+ * The protocol with its variables', anchors', analyses' and phases' names and descriptions
+ * in one language, for a document written in it (the report): code that reads `name` reads
+ * the label of that language.
+ */
+export function protocolInLanguage(protocol: StudyProtocol, locale: string): StudyProtocol {
+  return {
+    ...protocol,
+    variables: protocol.variables.map((v) => inLanguage(v, locale)),
+    anchors: (protocol.anchors ?? []).map((a) => inLanguage(a, locale)),
+    analysis: { ...protocol.analysis, analyses: protocol.analysis.analyses.map((a) => inLanguage(a, locale)) },
+    timeline: { ...protocol.timeline, phases: protocol.timeline.phases.map((p) => inLanguage(p, locale)) },
+  };
 }

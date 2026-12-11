@@ -18,6 +18,7 @@ import { formatReferenceCitation } from "./reference-utils";
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 import { TEMPLATE_DELIMITERS } from "./template-placeholders";
+import { localizedLabel } from "./localized-labels";
 
 export { TEMPLATE_PLACEHOLDERS } from "./template-placeholders";
 
@@ -151,12 +152,16 @@ function variablesToText(
   variables: VariableDefinition[],
   anchors: TemporalAnchor[],
   t: (key: string) => string,
+  locale: string,
 ): string {
-  const anchorName = (id: string) => anchors.find((a) => a.id === id)?.name || id;
+  const anchorName = (id: string) => {
+    const a = anchors.find((x) => x.id === id);
+    return (a && localizedLabel(a, "name", locale)) || id;
+  };
   const sorted = [...variables].sort((a, b) => a.order - b.order);
   return sorted
     .map((v) => {
-      const parts = [v.name];
+      const parts = [localizedLabel(v, "name", locale)];
       if (v.dataType) parts.push(t(`sd.dataType.${v.dataType}`));
       if (v.unit) parts.push(`[${v.unit}]`);
       if (v.temporalAnchor) parts.push(anchorName(v.temporalAnchor));
@@ -171,11 +176,14 @@ function variablesToText(
     .join("\n");
 }
 
-function anchorsToText(anchors: TemporalAnchor[]): string {
+function anchorsToText(anchors: TemporalAnchor[], locale: string): string {
   if (anchors.length === 0) return "";
   return [...anchors]
     .sort((a, b) => a.order - b.order)
-    .map((a) => `- ${a.name}${a.description ? ": " + a.description : ""}`)
+    .map((a) => {
+      const description = localizedLabel(a, "description", locale);
+      return `- ${localizedLabel(a, "name", locale)}${description ? ": " + description : ""}`;
+    })
     .join("\n");
 }
 
@@ -184,6 +192,7 @@ function anchorsToText(anchors: TemporalAnchor[]): string {
 function buildTemplateData(
   protocol: StudyProtocol,
   t: (key: string) => string,
+  locale: string,
 ): Record<string, string> {
   const {
     generalInfo: gi,
@@ -262,8 +271,8 @@ function buildTemplateData(
     // Complex structures
     inclusion_criteria: getInclusionCriteriaText(criteria, t),
     non_inclusion_criteria: getExclusionCriteriaText(criteria, t),
-    anchors: anchorsToText(anchors),
-    variables: variablesToText(variables, anchors, t),
+    anchors: anchorsToText(anchors, locale),
+    variables: variablesToText(variables, anchors, t, locale),
 
     // Other markdown sections
     software: stripMarkdown(analysis.software || ""),
@@ -282,6 +291,8 @@ export async function exportFromTemplate(
   protocol: StudyProtocol,
   t: (key: string) => string,
   templateArrayBuffer: ArrayBuffer,
+  /** The language of the labels written in each (variables, anchors). */
+  locale = "fr",
 ): Promise<Blob> {
   const zip = new PizZip(templateArrayBuffer);
   const doc = new Docxtemplater(zip, {
@@ -290,7 +301,7 @@ export async function exportFromTemplate(
     delimiters: TEMPLATE_DELIMITERS,
   });
 
-  const data = buildTemplateData(protocol, t);
+  const data = buildTemplateData(protocol, t, locale);
   doc.render(data);
 
   return doc.getZip().generate({

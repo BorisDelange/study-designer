@@ -12,11 +12,12 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { cn } from "@/lib/utils";
+import { localizedLabel } from "@/lib/study-designer/localized-labels";
 
 const ANALYSIS_TABS = ["analyses", "software"] as const;
 
 export default function AnalysisSection() {
-  const { activeProject, dispatch, state, t } = useStudyDesigner();
+  const { activeProject, dispatch, state, t, locale } = useStudyDesigner();
   const [tab, setTab] = useUrlTab({ key: `analysis:${activeProject?.id}`, tabs: ANALYSIS_TABS, defaultTab: "analyses" });
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   if (!activeProject) return null;
@@ -58,7 +59,7 @@ export default function AnalysisSection() {
 
   function getVariableName(id: string): string {
     const v = variables.find((v) => v.id === id);
-    return v?.name || id;
+    return (v && localizedLabel(v, "name", locale)) || id;
   }
 
   const sortedAnalyses = [...data.analyses].sort((a, b) => a.order - b.order);
@@ -132,6 +133,8 @@ export default function AnalysisSection() {
 
         {sortedAnalyses.map((analysis) => {
           const chips = renderVariableChips(analysis);
+          const name = localizedLabel(analysis, "name", locale);
+          const description = localizedLabel(analysis, "description", locale);
           return (
             <div key={analysis.id} className="rounded-md border border-border p-3 space-y-2">
               <div className="flex items-start justify-between gap-2">
@@ -145,10 +148,10 @@ export default function AnalysisSection() {
                         {t(`sd.analysis.endpointType.${analysis.endpointType}`)}
                       </span>
                     )}
-                    <TruncatedText text={analysis.name} className="text-sm font-medium text-foreground" />
+                    <TruncatedText text={name} className="text-sm font-medium text-foreground" />
                   </div>
-                  {analysis.description && (
-                    <p className="text-xs text-muted-foreground mt-1">{analysis.description}</p>
+                  {description && (
+                    <p className="text-xs text-muted-foreground mt-1">{description}</p>
                   )}
                 </div>
                 {!readOnly && (
@@ -160,7 +163,7 @@ export default function AnalysisSection() {
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
                     <button
-                      onClick={() => confirmDelete(analysis.name, () => removeAnalysis(analysis.id))}
+                      onClick={() => confirmDelete(name, () => removeAnalysis(analysis.id))}
                       aria-label={t("sd.confirm.delete")}
                       className="rounded p-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                     >

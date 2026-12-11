@@ -7,6 +7,7 @@ import { newBadgeCategory } from "../badge-categories";
 import type { CriterionNode } from "../types";
 import { describeCriterion } from "./describe-criteria";
 import { renderProtocolHtml } from "./render-html";
+import { protocolInLanguage } from "../localized-labels";
 import { anchorTimelineFigures, anchorTimelineSvgs, ROWS_PER_FIGURE, ROWS_PER_FIGURE_LANDSCAPE, TIMELINE_WIDTH_LANDSCAPE, windowText } from "./anchor-timeline";
 import { LANDSCAPE_ELEMENTS, landscapeCandidates } from "./report-options";
 import { longReportProtocol } from "../testing/report-fixtures";
@@ -102,7 +103,7 @@ describe("renderProtocolHtml", () => {
     expect(html).toContain("<strong>R</strong>");
     expect(html).not.toContain("**R**");
     const p = createExampleProtocol();
-    p.timeline.phases[0].description = "**Ethics** first";
+    p.timeline.phases[0] = { ...p.timeline.phases[0], description: "**Ethics** first", translations: undefined };
     expect(renderProtocolHtml(p, t, opts)).toContain("<strong>Ethics</strong> first");
   });
 
@@ -165,6 +166,20 @@ describe("renderProtocolHtml", () => {
     expect(renderProtocolHtml(noDescription, t, opts)).not.toMatch(/<tr class="detail"><td colspan="7">/);
   });
 
+  it("writes the anchors, analyses and phases in the report's language", () => {
+    const p = createExampleProtocol();
+    const fr = renderProtocolHtml(p, t, opts);
+    for (const label of ["Admission à l&#39;hôpital", "Premier lactate artériel", "Modèle de prédiction de la mortalité", "Analyse statistique", "Rédaction et diffusion"]) {
+      expect(fr).toContain(label);
+    }
+    expect(fr).not.toContain("Mortality prediction model");
+    const en = renderProtocolHtml(p, t, { ...opts, locale: "en" });
+    for (const label of ["Hospital admission", "First arterial lactate", "Mortality prediction model", "Statistical analysis"]) {
+      expect(en).toContain(label);
+    }
+    expect(en).not.toContain("Analyse statistique");
+  });
+
   it("puts a concept set's description on a full-width row under it", () => {
     const p = createExampleProtocol();
     p.conceptSets[0].metadata = { ...p.conceptSets[0].metadata, description: "A long description of the set" };
@@ -199,7 +214,8 @@ describe("renderProtocolHtml", () => {
   });
 
   it("gives the anchor timeline a hover tooltip, kept out of print", () => {
-    const p = createExampleProtocol();
+    // The labels the French report shows.
+    const p = protocolInLanguage(createExampleProtocol(), "fr");
     const out = renderProtocolHtml(p, t, opts);
     const tips = [...out.matchAll(/<g class="tl-(row|anchor)" data-tip="([^"]*)"/g)].map((m) => ({
       kind: m[1],
@@ -234,8 +250,8 @@ describe("renderProtocolHtml", () => {
     // A figure whose names all fit has no notes.
     const example = createExampleProtocol();
     expect(anchorTimelineFigures(example.anchors, example.variables, t).flatMap((f) => f.notes)).toEqual(["Lactate (max, H0–H6 after first)"]);
-    example.variables = example.variables.map((v) => ({ ...v, name: v.name.slice(0, 20) }));
+    example.variables = example.variables.map((v) => ({ ...v, name: v.name.slice(0, 20), translations: undefined }));
     expect(anchorTimelineFigures(example.anchors, example.variables, t).every((f) => f.notes.length === 0)).toBe(true);
-    expect(renderProtocolHtml(example, t, opts)).not.toContain('<ol class="tl-notes">');
+    expect(renderProtocolHtml(example, t, { ...opts, locale: "en" })).not.toContain('<ol class="tl-notes">');
   });
 });

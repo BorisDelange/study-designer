@@ -33,6 +33,9 @@ import {
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "@/lib/utils";
+import { useState } from "react";
+import { LanguageSwitch } from "../ui/LanguageSwitch";
+import { asLabelLanguage, labelInLanguage, localizedLabel, withLabel, type LabelLanguage } from "@/lib/study-designer/localized-labels";
 
 const PHASE_COLORS = [
   "#3b82f6", // blue
@@ -49,13 +52,15 @@ interface SortablePhaseProps {
   phase: TimelinePhase;
   readOnly: boolean;
   locale: string;
+  /** The language its name and description are written in. */
+  lang: LabelLanguage;
   t: (key: string) => string;
   refs: ReferenceItem[];
   onUpdate: (id: string, changes: Partial<TimelinePhase>) => void;
   onRemove: (id: string) => void;
 }
 
-function SortablePhase({ phase, readOnly, locale, t, refs, onUpdate, onRemove }: SortablePhaseProps) {
+function SortablePhase({ phase, readOnly, locale, lang, t, refs, onUpdate, onRemove }: SortablePhaseProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: phase.id });
 
   const style = {
@@ -73,7 +78,7 @@ function SortablePhase({ phase, readOnly, locale, t, refs, onUpdate, onRemove }:
           </button>
         )}
         <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-          <FormField label={t("sd.timeline.phaseName")} info={t("sd.timeline.phaseNameInfo")} value={phase.name} onChange={(v) => onUpdate(phase.id, { name: v })} readOnly={readOnly} />
+          <FormField label={t("sd.timeline.phaseName")} info={t("sd.timeline.phaseNameInfo")} value={labelInLanguage(phase, "name", lang)} onChange={(v) => onUpdate(phase.id, withLabel(phase, "name", lang, v))} readOnly={readOnly} placeholder={localizedLabel(phase, "name", lang) || undefined} />
           <DateStepField label={t("sd.timeline.phaseStart")} value={phase.startDate} onChange={(v) => onUpdate(phase.id, { startDate: v })} readOnly={readOnly} t={t} locale={locale} />
           <DateStepField label={t("sd.timeline.phaseEnd")} value={phase.endDate} onChange={(v) => onUpdate(phase.id, { endDate: v })} readOnly={readOnly} t={t} locale={locale} />
           {!readOnly && (
@@ -106,8 +111,8 @@ function SortablePhase({ phase, readOnly, locale, t, refs, onUpdate, onRemove }:
       <MarkdownEditor
         label={t("sd.timeline.phaseDescription")}
         info={t("sd.timeline.phaseDescriptionInfo")}
-        value={phase.description}
-        onChange={(v) => onUpdate(phase.id, { description: v })}
+        value={labelInLanguage(phase, "description", lang)}
+        onChange={(v) => onUpdate(phase.id, withLabel(phase, "description", lang, v))}
         readOnly={readOnly}
         references={refs}
       />
@@ -184,9 +189,10 @@ function GanttChart({ phases, projectStart, projectEnd, locale, t }: {
             const end = time(phase.endDate);
             const left = pct(Math.min(start, end));
             const width = Math.max(Math.abs(pct(end) - pct(start)), 0.8);
+            const name = localizedLabel(phase, "name", locale);
             return (
               <div key={phase.id} className={cn("grid items-center rounded-md", i % 2 === 0 && "bg-muted/40")} style={{ gridTemplateColumns: `${LABEL_COL} 1fr` }}>
-                <span className="truncate px-3 py-2 text-xs font-medium text-foreground" title={phase.name}>{phase.name || "—"}</span>
+                <span className="truncate px-3 py-2 text-xs font-medium text-foreground" title={name}>{name || "—"}</span>
                 <div className="relative h-9">
                   <Tooltip>
                     <TooltipTrigger asChild>
@@ -195,11 +201,11 @@ function GanttChart({ phases, projectStart, projectEnd, locale, t }: {
                         className="absolute top-1.5 bottom-1.5 flex items-center overflow-hidden rounded-md px-2 text-[11px] font-medium text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         style={{ left: `${left}%`, width: `${width}%`, backgroundColor: phase.color || PHASE_COLORS[0] }}
                       >
-                        <span className="truncate">{phase.name}</span>
+                        <span className="truncate">{name}</span>
                       </span>
                     </TooltipTrigger>
                     <TooltipContent side="top">
-                      <p className="font-medium">{phase.name || "—"}</p>
+                      <p className="font-medium">{name || "—"}</p>
                       <p className="opacity-80">{fmt(phase.startDate)} → {fmt(phase.endDate)}</p>
                     </TooltipContent>
                   </Tooltip>
@@ -231,6 +237,8 @@ export default function TimelineSection({ locale }: { locale: string }) {
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const [tab, setTab] = useUrlTab({ key: `timeline:${activeProject?.id}`, tabs: TIMELINE_TABS, defaultTab: "calendar" });
+  // The language the phases' names and descriptions are read and written in.
+  const [lang, setLang] = useState<LabelLanguage>(() => asLabelLanguage(locale));
   if (!activeProject) return null;
 
   const readOnly = !state.editMode;
@@ -318,13 +326,24 @@ export default function TimelineSection({ locale }: { locale: string }) {
         </TabsContent>
 
         <TabsContent value="phases" className="space-y-4">
-          {/* The add button at the right, above the list. */}
-          {!readOnly && (
-            <div className="flex justify-end">
-              <Button size="sm" className="gap-1 text-xs" onClick={addPhase}>
-                <Plus size={14} />
-                {t("sd.timeline.addPhase")}
-              </Button>
+          {/* The labels' language at the left, the add button at the right, above the list. */}
+          {(phases.length > 0 || !readOnly) && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {phases.length > 0 && (
+                <LanguageSwitch
+                  className="mr-auto"
+                  value={lang}
+                  onChange={setLang}
+                  missing={(l) => phases.some((p) => !labelInLanguage(p, "name", l).trim())}
+                  t={t}
+                />
+              )}
+              {!readOnly && (
+                <Button size="sm" className="gap-1 text-xs" onClick={addPhase}>
+                  <Plus size={14} />
+                  {t("sd.timeline.addPhase")}
+                </Button>
+              )}
             </div>
           )}
           <div className="rounded-lg border border-border bg-card p-6 space-y-4">
@@ -340,10 +359,11 @@ export default function TimelineSection({ locale }: { locale: string }) {
                     phase={phase}
                     readOnly={readOnly}
                     locale={locale}
+                    lang={lang}
                     t={t}
                     refs={refs}
                     onUpdate={updatePhase}
-                    onRemove={(id) => confirmDelete(phase.name, () => removePhase(id))}
+                    onRemove={(id) => confirmDelete(localizedLabel(phase, "name", lang), () => removePhase(id))}
                   />
                 ))}
               </SortableContext>

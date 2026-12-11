@@ -141,11 +141,13 @@ export function variableDimensions(
   v: VariableDefinition,
   anchors: TemporalAnchor[],
   t: (key: string) => string,
+  locale = "fr",
 ): { label: string; value: string }[] {
   const what = v.variableType === "computed"
     ? { label: t("sd.variables.computedKind"), value: v.computedKind ? t(`sd.variables.computedKind.${v.computedKind}`) : "—" }
     : { label: t("sd.variables.conceptSet"), value: v.conceptSetName || "—" };
-  const anchor = v.temporalAnchor ? anchors.find((a) => a.id === v.temporalAnchor)?.name || v.temporalAnchor : "";
+  const found = anchors.find((a) => a.id === v.temporalAnchor);
+  const anchor = v.temporalAnchor ? (found && localizedLabel(found, "name", locale)) || v.temporalAnchor : "";
   return [
     what,
     { label: t("sd.variables.temporalAnchor"), value: anchor || "—" },
@@ -174,7 +176,7 @@ export function dataCollectionTableColumns(protocol: StudyProtocol, t: (key: str
       name: (v.sqlId || toSqlId(v.name)).trim(),
       label: localizedLabel(v, "name", locale),
       kind: "variable",
-      details: variableDimensions(v, protocol.anchors ?? [], t),
+      details: variableDimensions(v, protocol.anchors ?? [], t, locale),
     }))
     .filter((c) => c.name);
   return [...own, ...vars];

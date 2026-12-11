@@ -27,7 +27,10 @@ export async function exportToExcel(
   const { generalInfo: gi, objectives, variables, analysis, timeline, conceptSets, anchors, criteria, customSections } = protocol;
 
   // Helper: resolve anchor name from anchor ID
-  const anchorName = (id: string) => anchors.find((a) => a.id === id)?.name || id;
+  const anchorName = (id: string) => {
+    const a = anchors.find((x) => x.id === id);
+    return (a && localizedLabel(a, "name", locale)) || id;
+  };
 
   // ── Summary sheet ──
   const summary = wb.addWorksheet(t("sd.export.summary"));
@@ -113,7 +116,7 @@ export async function exportToExcel(
       { header: t("sd.variables.description"), key: "description", width: 50 },
     ];
     [...timeline.phases].sort((a, b) => a.order - b.order).forEach((p) => {
-      tlSheet.addRow({ name: p.name, startDate: p.startDate, endDate: p.endDate, description: p.description });
+      tlSheet.addRow({ name: localizedLabel(p, "name", locale), startDate: p.startDate, endDate: p.endDate, description: localizedLabel(p, "description", locale) });
     });
     styleHeader(tlSheet);
   }
