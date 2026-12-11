@@ -9,7 +9,7 @@ import type {
   CriterionNode,
   ReferenceItem,
 } from "./types";
-import { generateId, createDefaultSchema } from "./defaults";
+import { generateId, createDefaultSchema, createDefaultDataCollection } from "./defaults";
 
 // ── Helpers ──
 
@@ -546,5 +546,6 @@ export function createExampleProtocol(): StudyProtocol {
     references: createExampleReferences(),
     citationStyle: "vancouver",
     customSections: [],
+    dataCollection: createDefaultDataCollection(),
   };
 }

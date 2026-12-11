@@ -42,7 +42,10 @@ export page filling a stored template (the dialog sends to the templates page wh
 the placeholder list copied from the templates page. `e2e/vocabularies.spec.ts`: the Vocabularies page's
 sections and tabs in the URL, a data dictionary from a ZIP (preview, add, browse, picked in a
 protocol, delete) and an ATHENA download (import in the worker, search, remove), all from files
-built in the test, with no network.
+built in the test, with no network. `e2e/data-collection.spec.ts`: the Data collection page (add
+a column, a taken name refused, drag to reorder, example ids in the preview, the column menu,
+delete after confirming, read mode), the Excel export's data collection header read back with
+ExcelJS, and the columns kept after a reload.
 
 Writing a journey:
 

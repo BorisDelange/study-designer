@@ -18,6 +18,7 @@ export type SectionId =
   | "missing-data"
   | "references"
   | "custom-sections"
+  | "data-collection"
   | "export";
 
 // ── Section navigation config ──
@@ -579,6 +580,41 @@ export interface TemporalAnchor {
   order: number;
 }
 
+// ── Data collection ──
+
+/**
+ * What a data collection column holds. The three identifiers follow OMOP's levels:
+ * the patient (`person`), the hospitalization (`visit_occurrence`) and the unit stay
+ * (`visit_detail`).
+ */
+export type DataCollectionColumnKind = "patient_id" | "visit_id" | "visit_detail_id" | "date" | "datetime" | "other";
+
+/** The columns Study Designer proposes by default; their label is translated until the user changes it. */
+export type DataCollectionBuiltIn =
+  | "patientId"
+  | "visitId"
+  | "visitDetailId"
+  | "birthDate"
+  | "admissionDatetime"
+  | "dischargeDatetime"
+  | "unitAdmissionDatetime"
+  | "unitDischargeDatetime";
+
+/** A column of the data collection table, before the variables' columns. */
+export interface DataCollectionColumn {
+  id: string;
+  /** SQL-style identifier: the column's header in the Excel sheet. */
+  name: string;
+  /** The user's label. Empty: a built-in column shows its translated default label. */
+  label: string;
+  kind: DataCollectionColumnKind;
+  builtIn?: DataCollectionBuiltIn;
+}
+
+export interface DataCollectionSection {
+  columns: DataCollectionColumn[];
+}
+
 // ── Statistical Unit ──
 
 export type StatisticalUnit = "patient" | "visit" | "visit_detail" | "event";
@@ -627,6 +663,8 @@ export interface StudyProtocol {
   references: ReferenceItem[];
   citationStyle: CitationStyle;
   customSections: CustomSection[];
+  /** The data collection table's own columns (identifiers, dates), in order. */
+  dataCollection: DataCollectionSection;
 }
 
 // ── App State ──

@@ -61,6 +61,36 @@ describe("import / export", () => {
     expect(p.objectives.primaryObjective).toBe(createExampleProtocol().objectives.primaryObjective);
   });
 
+  it("gives protocols saved before the Data collection page the default columns", () => {
+    const old = createExampleProtocol() as unknown as Record<string, unknown>;
+    delete old.dataCollection;
+    const [p] = importProjectsJson(JSON.stringify({ version: 2, projects: [old] }));
+    expect(p.dataCollection.columns.map((c) => c.name)).toEqual([
+      "patient_id",
+      "hospitalization_id",
+      "unit_stay_id",
+      "birth_date",
+      "hosp_admission_dt",
+      "hosp_discharge_dt",
+      "unit_admission_dt",
+      "unit_discharge_dt",
+    ]);
+    expect(p.dataCollection.columns[0]).toMatchObject({ kind: "patient_id", label: "", builtIn: "patientId" });
+  });
+
+  it("keeps a protocol's own data collection columns, and repairs a malformed one", () => {
+    const protocol = createExampleProtocol();
+    const columns = [
+      { id: "c1", name: "person_id", label: "Patient", kind: "patient_id" },
+      { id: "c2", name: "care_site", kind: "unknown" },
+    ];
+    const [p] = importProjectsJson(JSON.stringify({ projects: [{ ...protocol, dataCollection: { columns } }] }));
+    expect(p.dataCollection.columns).toEqual([
+      { id: "c1", name: "person_id", label: "Patient", kind: "patient_id" },
+      { id: "c2", name: "care_site", label: "", kind: "other" },
+    ]);
+  });
+
   it("rejects a file that holds no project list", () => {
     expect(() => importProjectsJson(JSON.stringify({ foo: 1 }))).toThrow("Invalid import format");
     expect(() => importProjectsJson("not json")).toThrow();
@@ -90,6 +120,13 @@ describe("local storage", () => {
     const reloaded = loadState();
     expect(reloaded.view).toBe("dashboard");
     expect(reloaded.projects).toHaveLength(2);
+  });
+
+  it("gives a protocol stored before the Data collection page the default columns on load", () => {
+    const state = loadState();
+    const { dataCollection: _, ...old } = state.projects[0];
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, projects: [old] }));
+    expect(loadState().projects[0].dataCollection.columns).toHaveLength(8);
   });
 
   it("gives schemas saved before lineages a lineage and a readable id", () => {

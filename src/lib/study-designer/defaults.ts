@@ -15,6 +15,8 @@ import type {
   SampleSizeSection,
   MissingDataSection,
   ReferenceItem,
+  DataCollectionColumn,
+  DataCollectionSection,
 } from "./types";
 import { createExampleProtocol } from "./example-study";
 
@@ -210,6 +212,32 @@ export function createDefaultReference(): ReferenceItem {
   };
 }
 
+/**
+ * The columns a data collection table usually starts with: the three identifiers, then the
+ * dates that place each row. Labels are left empty so they follow the interface's language.
+ */
+export function createDefaultDataCollectionColumns(): DataCollectionColumn[] {
+  const col = (
+    name: string,
+    kind: DataCollectionColumn["kind"],
+    builtIn: DataCollectionColumn["builtIn"],
+  ): DataCollectionColumn => ({ id: generateId(), name, label: "", kind, builtIn });
+  return [
+    col("patient_id", "patient_id", "patientId"),
+    col("hospitalization_id", "visit_id", "visitId"),
+    col("unit_stay_id", "visit_detail_id", "visitDetailId"),
+    col("birth_date", "date", "birthDate"),
+    col("hosp_admission_dt", "datetime", "admissionDatetime"),
+    col("hosp_discharge_dt", "datetime", "dischargeDatetime"),
+    col("unit_admission_dt", "datetime", "unitAdmissionDatetime"),
+    col("unit_discharge_dt", "datetime", "unitDischargeDatetime"),
+  ];
+}
+
+export function createDefaultDataCollection(): DataCollectionSection {
+  return { columns: createDefaultDataCollectionColumns() };
+}
+
 export function createDefaultProtocol(name?: string): StudyProtocol {
   const now = new Date().toISOString();
   return {
@@ -237,6 +265,7 @@ export function createDefaultProtocol(name?: string): StudyProtocol {
     references: [],
     citationStyle: "vancouver",
     customSections: [],
+    dataCollection: createDefaultDataCollection(),
   };
 }
 

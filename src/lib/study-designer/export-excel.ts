@@ -1,5 +1,6 @@
 import type { StudyProtocol } from "./types";
 import ExcelJS from "exceljs";
+import { dataCollectionTableColumns, toSqlId } from "./data-collection";
 
 const HEADER_FILL = {
   type: "pattern" as const,
@@ -12,25 +13,9 @@ function styleHeader(sheet: any) {
   sheet.getRow(1).fill = HEADER_FILL;
 }
 
-/** Convert a variable name to a safe column identifier */
-function toSqlId(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_|_$/g, "");
-}
-
-export interface DataCollectionColumn {
-  label: string;
-  name: string;
-}
-
 export async function exportToExcel(
   protocol: StudyProtocol,
   t: (key: string) => string,
-  dataCollectionColumns?: DataCollectionColumn[],
 ): Promise<Blob> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Linkr Study Designer";
@@ -144,26 +129,21 @@ export async function exportToExcel(
   }
 
   // ── Data Collection sheet ──
-  if (dataCollectionColumns && dataCollectionColumns.length > 0) {
+  // The protocol's own columns, then one per variable: the table the Data collection page
+  // previews. Headers are identifiers; a header's note says what its column holds.
+  const dcColumns = dataCollectionTableColumns(protocol, t);
+  if (dcColumns.length > 0) {
     const dcSheet = wb.addWorksheet(t("sd.export.dataCollection"));
-
-    // User-configured columns
-    const fixedCols = dataCollectionColumns.map((col) => ({
+    dcSheet.columns = dcColumns.map((col) => ({
       header: col.name,
-      key: col.name,
+      key: col.key,
       width: Math.max(14, col.name.length + 4),
     }));
-
-    // Variable columns
-    const sortedVars = [...variables].sort((a, b) => a.order - b.order);
-    const varCols = sortedVars.map((v) => ({
-      header: v.sqlId || toSqlId(v.name),
-      key: v.sqlId || toSqlId(v.name),
-      width: Math.max(14, (v.sqlId || toSqlId(v.name)).length + 4),
-    }));
-
-    dcSheet.columns = [...fixedCols, ...varCols];
+    dcColumns.forEach((col, i) => {
+      if (col.label && col.label !== col.name) dcSheet.getRow(1).getCell(i + 1).note = col.label;
+    });
     styleHeader(dcSheet);
+    dcSheet.views = [{ state: "frozen", ySplit: 1 }];
   }
 
   const buffer = await wb.xlsx.writeBuffer();

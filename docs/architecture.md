@@ -185,6 +185,9 @@ export), `linkr-sd-concept-columns` (the columns shown in a concept set's table,
 
 Loading and importing also give a protocol saved by an older version the sections and fields
 added since (`fillMissingFields`): the screens tolerated a missing field, the exports did not.
+A protocol saved before the Data collection page gets the default columns, and a malformed
+column list is repaired (`normalizeDataCollection`, `data-collection.ts`; no version bump: an
+added field).
 
 ### Word templates
 
@@ -250,6 +253,7 @@ sidebar's Advanced mode.
 | `criteria` | Inclusion / exclusion tree |
 | `sample-size` | Sample size justification, with a calculator (see *Sample size calculator*) |
 | `variables` | Variables, temporal anchors, time windows, aggregates |
+| `data-collection` | The data collection table: its own columns (edited, reordered), and a preview with example ids (see *Data collection*) |
 | `missing-data` | Missing data strategy |
 | `analysis` | Statistical analysis plan |
 | `timeline` | Study phases and their visualization |
@@ -314,6 +318,35 @@ tens of milliseconds on 300,000 concepts.
 A tree of groups (`AND` / `OR`, each group or criterion can be excluded or disabled) rendered by
 `criteria/CriteriaGroupNodeComponent.tsx`. Criterion types, one form each in
 `criteria/criteria/`: age, sex, death, period, duration, care site, concept, free text.
+
+## Data collection
+
+The table a study fills in while collecting its data, one row per patient, hospitalization or
+unit stay. A protocol keeps its own columns in `dataCollection.columns`
+(`DataCollectionColumn`, `types.ts`): an `id`, a `name` (an SQL-style identifier, the header in the
+file), a `label`, and a `kind`: one of the three identifiers on OMOP's levels (`patient_id` for
+`person`, `visit_id` for `visit_occurrence`, `visit_detail_id` for `visit_detail`), `date`,
+`datetime` or `other`. New protocols start with eight columns (`createDefaultDataCollectionColumns`,
+`defaults.ts`): the three ids, the birth date, and the admission and discharge date-times of the
+hospitalization and the unit stay. Those carry a `builtIn` key and an empty `label`: their label is
+translated (`sd.dataCollection.col.*`) until the user writes another, so a protocol reads in the
+interface's language. Changing it back to the proposed label, or clearing it, returns to the
+translation.
+
+The page (`sections/DataCollectionSection.tsx`, `sections/data-collection/`) lists the columns:
+drag to reorder, edit in a dialog (label, name, content; the name follows the label while it has
+not been typed, and must be a plain identifier not used by another column or a variable,
+`validateColumnName`), delete after confirming. Below, a `DataTable` previews the table: the
+protocol's columns, then one per variable (its `sqlId`, else its name as an identifier),
+`dataCollectionTableColumns`; a header's tooltip gives its label. The 15 rows are made up
+(`buildExampleRows`): sequential ids, 4, 5 and 6 digits for patients, hospitalizations and unit
+stays, where a patient has one to three hospitalizations and a hospitalization one to three
+stays; one row per item of the finest identifier the table has; every other cell empty. The page
+says they are example data. Column visibility in the preview lasts for the visit.
+
+The Excel export writes the same `dataCollectionTableColumns` (see *Backup and exports*), so the
+preview and the file agree. The reports, the Markdown and the Linkr project do not include the
+table.
 
 ## Sample size calculator
 
@@ -410,8 +443,10 @@ off-screen A4 frame, waits for `data-ready`, and opens the print dialog, where t
 
 The export page has two groups. **Protocol report**, the protocol laid out for people: PDF, HTML,
 Word (`docx`), Word from a template and Markdown. **Other exports**, its content for other
-software: Excel (summary, authors, variables, timeline, custom sections, data collection sheet) and
-a Linkr project ZIP. The code is in `lib/study-designer/export-*.ts`.
+software: Excel (summary, authors, variables, timeline, custom sections, and the data collection
+sheet: the headers set on the Data collection page, each with its label as a note, the first row
+frozen) and a Linkr project ZIP. The Excel card exports at once: its columns are set on the
+Data collection page. The code is in `lib/study-designer/export-*.ts`.
 
 Word from a template (`export-template.ts`, loaded on demand) fills one of the user's stored
 templates; the dialog only chooses among them, the last used one first, and links to the templates

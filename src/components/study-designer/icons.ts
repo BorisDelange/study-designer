@@ -16,6 +16,7 @@ import {
   LayoutList,
   Download,
   Library,
+  Sheet,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -37,4 +38,5 @@ export const LUCIDE_ICONS: Record<string, LucideIcon> = {
   LayoutList,
   Download,
   Library,
+  Sheet,
 };

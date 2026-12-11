@@ -1,0 +1,69 @@
+import { useMemo, useState } from "react";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import {
+  buildExampleRows,
+  isIdentifierKind,
+  type DataCollectionTableColumn,
+  type ExampleRow,
+} from "@/lib/study-designer/data-collection";
+import type { ColumnVisibility } from "@/lib/data-table";
+
+interface DataCollectionPreviewProps {
+  columns: DataCollectionTableColumn[];
+  t: (key: string) => string;
+}
+
+/** Wide enough for the header and its sort arrow, so identifiers are not cut. */
+function columnWidth(name: string): number {
+  return Math.min(260, Math.max(110, name.length * 7 + 36));
+}
+
+/**
+ * The data collection table as the Excel export writes it, filled with made-up identifiers
+ * so its shape (one row per unit stay, hospitalization or patient) can be read.
+ */
+export default function DataCollectionPreview({ columns, t }: DataCollectionPreviewProps) {
+  // Held for this visit only: the columns are the protocol's own, and change with it.
+  const [visibility, setVisibility] = useState<ColumnVisibility>({});
+  const rows = useMemo(() => buildExampleRows(columns), [columns]);
+
+  const tableColumns = useMemo<DataTableColumn<ExampleRow>[]>(
+    () =>
+      columns.map((c) => ({
+        id: c.key,
+        header: c.name,
+        headerHint: c.label !== c.name ? c.label : undefined,
+        accessor: (r) => r.values[c.key],
+        width: columnWidth(c.name),
+        cellClassName: isIdentifierKind(c.kind) ? "font-mono text-muted-foreground" : undefined,
+      })),
+    [columns],
+  );
+
+  if (columns.length === 0) {
+    return (
+      <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+        {t("sd.dataCollection.emptyTable")}
+      </p>
+    );
+  }
+
+  return (
+    <DataTable
+      data={rows}
+      columns={tableColumns}
+      rowKey={(r) => r.index}
+      columnVisibility={visibility}
+      onColumnVisibilityChange={setVisibility}
+      emptyMessage={t("sd.dataCollection.emptyTable")}
+      labels={{
+        columns: t("sd.table.columns"),
+        all: t("sd.table.showAll"),
+        none: t("sd.table.showNone"),
+        results: t("sd.table.results"),
+        noResults: t("sd.noResults"),
+        filterPlaceholder: t("sd.table.filter"),
+      }}
+    />
+  );
+}

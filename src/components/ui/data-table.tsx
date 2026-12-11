@@ -10,7 +10,7 @@
 import { useMemo, useState, type ReactNode } from "react"
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 import { ColumnVisibilityMenu, type ColumnVisibilityMenuLabels } from "@/components/ui/column-visibility-menu"
-import { TooltipProvider } from "@/components/ui/tooltip"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import {
   filterRows,
@@ -26,6 +26,8 @@ export interface DataTableColumn<T> {
   id: string
   /** Plain-text name, shown in the header and the column menu. Empty for a control column (row actions): never hidden, never sorted. */
   header: string
+  /** What the column holds, in a tooltip on its header (a header that is an identifier). */
+  headerHint?: string
   /** Value used for sorting, filtering, and the default cell. */
   accessor?: (row: T) => CellValue
   /** Custom cell; defaults to the accessor's value, truncated with a tooltip. */
@@ -123,6 +125,29 @@ export function DataTable<T>({
                 {visible.map((c) => {
                   const canSort = c.header !== "" && !!c.accessor && c.sortable !== false
                   const active = sorting?.columnId === c.id
+                  const content = canSort ? (
+                    <button
+                      type="button"
+                      onClick={() => setSorting((s) => nextSorting(s, c.id))}
+                      className={cn(
+                        "inline-flex max-w-full min-w-0 items-center gap-1 hover:text-foreground",
+                        c.align === "center" && "justify-center",
+                      )}
+                    >
+                      <span className="truncate">{c.header}</span>
+                      {active ? (
+                        sorting!.desc ? (
+                          <ArrowDown size={10} className="shrink-0 text-primary" />
+                        ) : (
+                          <ArrowUp size={10} className="shrink-0 text-primary" />
+                        )
+                      ) : (
+                        <ArrowUpDown size={10} className="shrink-0 text-muted-foreground/40" />
+                      )}
+                    </button>
+                  ) : (
+                    <span className="block truncate">{c.header}</span>
+                  )
                   return (
                     <th
                       key={c.id}
@@ -130,28 +155,13 @@ export function DataTable<T>({
                       aria-sort={active ? (sorting!.desc ? "descending" : "ascending") : undefined}
                       className={cn("h-9 overflow-hidden px-2 align-middle font-medium whitespace-nowrap text-foreground", alignClass(c))}
                     >
-                      {canSort ? (
-                        <button
-                          type="button"
-                          onClick={() => setSorting((s) => nextSorting(s, c.id))}
-                          className={cn(
-                            "inline-flex max-w-full min-w-0 items-center gap-1 hover:text-foreground",
-                            c.align === "center" && "justify-center",
-                          )}
-                        >
-                          <span className="truncate">{c.header}</span>
-                          {active ? (
-                            sorting!.desc ? (
-                              <ArrowDown size={10} className="shrink-0 text-primary" />
-                            ) : (
-                              <ArrowUp size={10} className="shrink-0 text-primary" />
-                            )
-                          ) : (
-                            <ArrowUpDown size={10} className="shrink-0 text-muted-foreground/40" />
-                          )}
-                        </button>
+                      {c.headerHint ? (
+                        <Tooltip>
+                          <TooltipTrigger asChild>{content}</TooltipTrigger>
+                          <TooltipContent side="top">{c.headerHint}</TooltipContent>
+                        </Tooltip>
                       ) : (
-                        <span className="block truncate">{c.header}</span>
+                        content
                       )}
                     </th>
                   )

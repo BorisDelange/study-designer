@@ -1,6 +1,7 @@
 import type { StudyDesignerState, StudyProtocol } from "./types";
 import { createDefaultProtocol, createInitialState } from "./defaults";
 import { migrateSchemaPresets } from "./schema-presets";
+import { normalizeDataCollection } from "./data-collection";
 
 const STORAGE_KEY = "linkr-study-designer";
 const CURRENT_VERSION = 2;
@@ -22,6 +23,9 @@ function migrateProject(p: any): void {
   if (p.generalInfo && typeof p.generalInfo.description !== "string") {
     p.generalInfo.description = "";
   }
+  // Protocols saved before the Data collection page get the default columns, which the
+  // export page used to propose; a malformed column list is repaired.
+  if (isPlainObject(p)) p.dataCollection = normalizeDataCollection(p.dataCollection);
   fillMissingFields(p);
 }
 

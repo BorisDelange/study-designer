@@ -9,6 +9,7 @@ export const SECTIONS: SectionNavItem[] = [
   { id: "criteria", labelKey: "sd.nav.criteria", icon: "Filter" },
   { id: "sample-size", labelKey: "sd.nav.sampleSize", icon: "Calculator" },
   { id: "variables", labelKey: "sd.nav.variables", icon: "Variable" },
+  { id: "data-collection", labelKey: "sd.nav.dataCollection", icon: "Sheet" },
   { id: "missing-data", labelKey: "sd.nav.missingData", icon: "AlertTriangle" },
   { id: "analysis", labelKey: "sd.nav.analysis", icon: "BarChart3" },
   { id: "timeline", labelKey: "sd.nav.timeline", icon: "Calendar" },

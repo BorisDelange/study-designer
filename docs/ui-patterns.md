@@ -113,6 +113,11 @@ Linkr's look, rebuilt without TanStack (Linkr's file is AGPL; this one is writte
 - A click on a header sorts: ascending, descending, off (`nextSorting`, `lib/data-table.ts`).
   Empty values stay last.
 - `filter: true` puts a dashed text field under the header (every word, accents aside).
+- `headerHint` puts a tooltip on a header, for a header that is an identifier (`patient_id`) and
+  a label that says what it holds (the Data collection preview).
+- **Example data** (a preview filled with made-up values, as the Data collection page): say so
+  next to the table's title with an amber outline `Badge` (`border-warning/40 text-warning`,
+  `FlaskConical`) and a one-line note under it; ids in `font-mono text-muted-foreground`.
 - The footer reads `shown / total résultats`, then the gear (`ColumnVisibilityMenu`): one checkbox
   per column, *Toutes / Aucune*. The caller holds visibility; `useColumnVisibility(key, defaults)`
   keeps it in `localStorage` under a `linkr-sd-` key (list in architecture.md).

@@ -33,7 +33,8 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Generated SQL: a free-text criterion breaks the cohort query (`AND /* … */` with no condition); death, duration and care-site criteria produce nothing; period dates and text descriptions go in unescaped; an event anchor (`variable_event`) leaves its concept list empty (`IN (/* concept_set: … */)`) instead of reading the concept set's filtered view, and a care-unit anchor reads `vd.` without joining `visit_detail`. Pinned as is in `__snapshots__/sql-builder.test.ts.snap` | M |
 | Accessibility: `FormField`, `FormTextarea` and `FormSelect` now tie their label to the control; `MarkdownEditor` and the list fields (`FormList`) do not yet | S |
 | `astro check` in `typecheck` (`.astro` files are not checked today); ESLint | S |
-| Unit tests for the Excel export; a journey for editing criteria | M |
+| Unit tests for the Excel export's other sheets (the data collection sheet has its own); a journey for editing criteria | M |
+| Data collection: the table is not in the reports, the Markdown or the Linkr project; a column's kind could type the Excel column (date formats, data validation) | S |
 | Linkr exchange: a protocol's own schema is not in its Linkr project (Linkr keeps the mapping on the database); concept criteria with non-numeric ids (MIMIC drug names) are dropped from the Linkr cohort; a Linkr schema's notes, unit stays, joins and SQL expressions are kept for export but cannot be shown or edited here | M |
 | Word templates: a single downloaded `.docx` carries no lineage, so importing it back makes a new template; write the lineage into the document's custom properties to recognize it, as the library file does | S |
 | Word templates: drop files onto the templates page to import them; the built-in report as a read-only "Default" entry | S |
