@@ -28,15 +28,18 @@ const read = () => {
     return "";
   }
 };
-const readOnServer = () => "";
+// The server cannot read the browser's storage: null says "not read yet", so a page
+// shows nothing rather than an empty state that the stored list then replaces.
+const readOnServer = (): string | null => null;
 
 /**
  * The author directory, sorted, following its changes in this tab and the others.
+ * `loaded` is false until the browser's storage is read (the server render and hydration).
  * `save` replaces the whole directory and throws when the browser refuses to store.
  */
-export function useAuthorLibrary(): { authors: LibraryAuthor[]; save: (authors: LibraryAuthor[]) => void } {
-  const raw = useSyncExternalStore(subscribe, read, readOnServer);
+export function useAuthorLibrary(): { authors: LibraryAuthor[]; loaded: boolean; save: (authors: LibraryAuthor[]) => void } {
+  const raw = useSyncExternalStore<string | null>(subscribe, read, readOnServer);
   const authors = useMemo(() => sortLibraryAuthors(parseAuthorLibrary(raw || null)), [raw]);
   const save = useCallback((list: LibraryAuthor[]) => saveAuthorLibrary(list), []);
-  return { authors, save };
+  return { authors, loaded: raw !== null, save };
 }

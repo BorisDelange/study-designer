@@ -226,6 +226,10 @@ General information is the model for a section page:
   *Versioning & export* page (Linkr's versioning page, Export and Import tabs).
 - **Where the data lives** is said once, on *Versioning & export*, in a quiet muted band
   (`bg-muted/40`, a `HardDrive` icon): nothing is wrong, so not Linkr's `NoticeBanner`.
+- **Nothing before the stored data is read**: pages are server-rendered, and the server cannot read
+  the browser's storage. A list that comes from it renders nothing until it is read (a store's
+  `loaded`, or `null` state for IndexedDB), never its empty state first: that would flash
+  "nothing here" before the cards.
 - **Header**: the right side is Linkr's: *Docs* (amber `ghost` button), language, theme
   (`icon-sm`), the avatar. See `HeaderActions.tsx`.
 - **Footer**: `StatusBar`, Linkr's layout: product and version linked to its commit, deployment

@@ -42,7 +42,7 @@ interface AuthorLibraryPageProps {
  * another computer, identity (lineage) included.
  */
 export default function AuthorLibraryPage({ t, locale }: AuthorLibraryPageProps) {
-  const { authors, save } = useAuthorLibrary();
+  const { authors, loaded, save } = useAuthorLibrary();
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   const [search, setSearch] = useState("");
   // undefined: closed; null: a new entry; else the entry edited.
@@ -122,7 +122,8 @@ export default function AuthorLibraryPage({ t, locale }: AuthorLibraryPageProps)
         <SearchInput value={search} onChange={setSearch} placeholder={t("sd.authors.search")} clearLabel={t("sd.common.clear")} className="mt-6" />
       )}
 
-      {authors.length === 0 ? (
+      {/* Nothing until the directory is read: the server render would show it empty. */}
+      {!loaded ? null : authors.length === 0 ? (
         <Card className="mt-6">
           <EmptyState icon={BookUser} title={t("sd.authors.empty")} description={t("sd.authors.emptyDesc")} />
         </Card>

@@ -165,3 +165,22 @@ test("author directory: edit, delete after asking, export all and import back wi
   await openAuthors(page);
   await expect(page.getByTestId("library-author-card")).toHaveCount(3);
 });
+
+test("pages read from the browser's storage do not flash an empty state before their content", async ({ browser, page }) => {
+  // The server render, shown until the page's script runs, cannot know what is stored:
+  // it must not say the list is empty.
+  const serverOnly = await browser.newPage({ javaScriptEnabled: false });
+  for (const [path, empty] of [
+    ["/authors", "Aucun auteur dans l'annuaire"],
+    ["/data-models", "Aucun modèle de données enregistré"],
+  ]) {
+    await serverOnly.goto(path);
+    await expect(serverOnly.getByText(empty), path).toHaveCount(0);
+  }
+  await serverOnly.close();
+  // Once read, an empty store still says so.
+  await page.goto("/authors");
+  await expect(page.getByText("Aucun auteur dans l'annuaire")).toBeVisible();
+  await page.goto("/data-models");
+  await expect(page.getByText("Aucun modèle de données enregistré")).toBeVisible();
+});

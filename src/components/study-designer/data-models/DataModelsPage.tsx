@@ -42,7 +42,7 @@ interface DataModelsPageProps {
  * on. On the list-page model of the templates and authors pages.
  */
 export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
-  const { models, save } = useDataModelLibrary();
+  const { models, loaded, save } = useDataModelLibrary();
   const [tab, setTab] = useUrlTab<DataModelsTab>({ key: "data-models", tabs: TABS, defaultTab: "models" });
   const [search, setSearch] = useState("");
   const location = useLocation();
@@ -133,6 +133,10 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
       />
     </>
   );
+
+  // Nothing until the library is read: the server render knows neither the stored models nor
+  // the address, and would show the empty list before a model's page.
+  if (!loaded) return null;
 
   if (modelParam) {
     return (

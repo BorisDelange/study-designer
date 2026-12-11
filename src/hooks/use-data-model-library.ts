@@ -31,16 +31,19 @@ const read = () => {
     return "";
   }
 };
-const readOnServer = () => "";
+// The server cannot read the browser's storage: null says "not read yet", so a page
+// shows nothing rather than an empty state that the stored list then replaces.
+const readOnServer = (): string | null => null;
 
 /**
  * The data models of the library, sorted by name, following its changes in this tab
  * and the others: the data models page and the protocol app read the same store.
+ * `loaded` is false until the browser's storage is read (the server render and hydration).
  * `save` replaces the whole library and throws when the browser refuses to store.
  */
-export function useDataModelLibrary(): { models: SchemaPresetSaved[]; save: (models: SchemaPresetSaved[]) => void } {
-  const raw = useSyncExternalStore(subscribe, read, readOnServer);
+export function useDataModelLibrary(): { models: SchemaPresetSaved[]; loaded: boolean; save: (models: SchemaPresetSaved[]) => void } {
+  const raw = useSyncExternalStore<string | null>(subscribe, read, readOnServer);
   const models = useMemo(() => sortDataModels(parseDataModelLibrary(raw || null)), [raw]);
   const save = useCallback((list: SchemaPresetSaved[]) => saveDataModelLibrary(list), []);
-  return { models, save };
+  return { models, loaded: raw !== null, save };
 }
