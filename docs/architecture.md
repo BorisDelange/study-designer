@@ -381,7 +381,9 @@ there (reload that tab).
 manifest.json                { format: "study-designer-archive", version: 1, createdAt,
                                appVersion, contents: { protocols | authors | templates | schemas
                                | badgeCategories: [{ name, lineageId, path }] } }
-protocols/<acronym>.json     one protocol backup each (exportSingleProjectJson)
+protocols/<acronym>/         one protocol backup each, unzipped (protocol-backup.ts):
+  protocol.json                the protocol, and its attached files in attachments/.
+  attachments/<fileName>       Version 1 had protocols/<acronym>.json alone, still read
 authors/<first-last>.json    one author directory file each, a single entry (exportAuthorLibrary)
 templates/manifest.json      a template library (writeTemplateLibrary, root "templates/"),
 templates/<file>.docx          paths relative to the folder
@@ -404,7 +406,50 @@ partition and Replace / Keep both: `partitionImport`, `partitionAuthorImport`,
 `partitionTemplateImport`, `partitionPresetImport` (same lineage, else same `entityId`),
 `partitionCategoryImport` (same id, else a name shared in either language; *Keep both* names
 the copy `Phase (copy)`). An archive written before badge categories reads as having none:
-the kind is additive, so the format version stays 1.
+the kind is additive. Version 2 put each protocol in a folder with its attachments: a version 1
+reader would have imported the protocols without their files, unawares, so it refuses them.
+The import writes the attachments' bytes (`ImportedFile.attachmentFiles`) of the protocols it
+takes, and deletes those a replaced protocol no longer holds.
+
+### Attachments
+
+Files attached to a protocol, on the model of Linkr's README attachments (`use-attachments.ts`,
+`AttachmentsDialog`, read for their behaviour): a Markdown text names one
+`attachments/<fileName>`, an image with `![…](…)`, any other file with a link, and the app shows
+it from this browser's copy.
+
+- **Where**: the protocol holds each file's details, `protocol.attachments` (`ProtocolAttachment`:
+  `id`, `fileName`, `mimeType`, `size`, `description` and its FR / EN `translations`,
+  `createdAt`; absent on an older protocol, no migration). The bytes are in IndexedDB, database
+  `linkr-sd-attachments`, store `files`, one record per attachment id
+  (`attachment-store.ts`, thin): localStorage cannot hold files. Pure logic in `attachments.ts`
+  (unit tested).
+- **Names**: a file's name is kept as typed but made safe for a Markdown link and a ZIP path
+  (spaces become dashes, punctuation dropped, `-2` when taken; `attachmentFileName`). The Markdown
+  parser percent-encodes accents; `attachmentNameFromUrl` decodes them.
+- **Shared bytes**: an id is kept by duplicates, backups and imports, so a duplicate shares its
+  source's bytes, which never change. The app deletes the bytes of the ids no protocol holds any
+  more after a change of the state (`releasedAttachmentIds`, in `StudyDesignerContext`): an
+  attachment or a protocol deleted, a protocol replaced by an import. Only ids the state held
+  before are considered, so bytes another tab has just written are never touched. *Reset* of the
+  protocols deletes the database.
+- **Screens**: `AttachmentsProvider` (`context/AttachmentsContext.tsx`) gives the open protocol's
+  attachments, a `blob:` address per file (made when the protocol opens, revoked when it changes),
+  and add / update / remove. The *Attachments* section (`AttachmentsSection.tsx`, group *Conduct*)
+  lists them: a drop zone in edit mode, a thumbnail or an icon, the name (opens a PDF, an image or
+  a text in a new tab, downloads the rest), size and date, the sections whose text uses it
+  (`attachmentUsage`, each a link to the section), the description with an FR / EN switch, copy
+  the Markdown, download, delete (asks first, and says when the file is still cited). The Markdown
+  editor's paperclip opens `AttachmentPickerDialog`: a file dropped or chosen there joins the
+  protocol and goes in at the cursor, or one already attached is inserted. A file pasted or
+  dropped on the text does the same. Its preview and read view resolve `attachments/…` images
+  and links (`MarkdownImage`, `MarkdownLink`); one not found shows its text.
+- **Exports**: the backup and the archive carry the files (see *Backup and exports*). The HTML and
+  PDF report embed the attached images a text shows (`ReportOptions.attachmentUrls`, `data:`
+  addresses, through `markdownToHtml`'s `urlTransform`) and list every attachment in an
+  *Attachments* section. The Markdown export lists them with links and, when there are any, is a
+  ZIP with the text and its `attachments/` folder. The Word export, the Word template export and
+  the Linkr project do not carry them yet.
 
 ## Sections
 
@@ -428,9 +473,10 @@ sidebar's Advanced mode.
 | `regulatory` | Regulatory information |
 | `references` | Bibliography: DOI lookup, BibTeX / RIS / pasted citations, Vancouver / APA / Harvard |
 | `custom-sections` | User-defined sections (advanced) |
+| `attachments` | The protocol's attached files: added, described (FR / EN), opened, deleted; where each is used. See *Attachments* below |
 | `schema` | *Data model*: which data model the protocol uses (the default OMOP CDM v5.4 or one from the data models page), a summary of its tables, the full mapping as Linkr shows it (advanced) |
 | `scripts` | The protocol's SQL files in Monaco (advanced): the three generated ones follow the protocol until edited; files can be added, renamed, deleted, and *Regenerate* goes back to the generated three (`scripts.ts`, stored in `protocol.scripts` once changed). The Linkr export writes them as they are |
-| `export` | JSON, ZIP, Word (built-in or from a template), Excel, Markdown, Linkr |
+| `export` | Backup (ZIP), reports (PDF, HTML, Word, Word template, Markdown), Excel, Linkr |
 
 ### Concept sets
 
@@ -741,12 +787,21 @@ criterion type reaches the SQL yet (see the planning).
 
 The page is split in two, and the UI keeps the words apart:
 
-- **Backup** (*sauvegarde*): the whole protocol as a JSON file (`persistence.ts`,
-  `exportSingleProjectJson`; names in `backup.ts`). It is the only protocol file Study Designer
-  imports back (besides the files of the previous version, see *Persistence*), so it is also how
-  a protocol moves to another browser or to a colleague. The
-  dashboard card menu offers it too, and the archive of
-  everything (*Versioning & export*, below) holds one per protocol.
+- **Backup** (*sauvegarde*): the whole protocol and its attachments as one ZIP,
+  `study-designer-<acronym>.zip` (`protocol-backup.ts`; names in `backup.ts`), the same with or
+  without attachments:
+
+  ```
+  protocol.json              { version, projects: [protocol] } (exportSingleProjectJson)
+  attachments/<fileName>     each attached file, as the protocol's Markdown names it
+  ```
+
+  It is the only protocol file Study Designer imports back, so it is also how a protocol moves
+  to another browser or to a colleague. The dashboard's *Import* also reads a JSON backup (written
+  before backups were ZIPs, or of several protocols) and the files of the previous version (see
+  *Persistence*). An attachment whose bytes are no longer in this browser is left out of the
+  backup, from the protocol too, and the user is told which. The dashboard card menu offers it
+  too, and the archive of everything (*Versioning & export*, below) holds one per protocol.
 - **Exports**: documents for people and other software, never read back.
 
 The protocol report (`lib/study-designer/report/`) is one self-contained HTML file: inline CSS

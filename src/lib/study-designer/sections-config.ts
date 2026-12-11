@@ -20,6 +20,7 @@ export const SECTIONS: SectionNavItem[] = [
   { id: "timeline", labelKey: "sd.nav.timeline", icon: "Calendar", group: "conduct" },
   { id: "regulatory", labelKey: "sd.nav.regulatory", icon: "Shield", group: "conduct" },
   { id: "references", labelKey: "sd.nav.references", icon: "BookMarked", group: "conduct" },
+  { id: "attachments", labelKey: "sd.nav.attachments", icon: "Paperclip", group: "conduct" },
   { id: "custom-sections", labelKey: "sd.nav.customSections", icon: "LayoutList", mode: "advanced", group: "conduct" },
   { id: "scripts", labelKey: "sd.nav.scripts", icon: "Code", mode: "advanced", group: "outputs" },
   { id: "export", labelKey: "sd.nav.export", icon: "Download", group: "outputs" },

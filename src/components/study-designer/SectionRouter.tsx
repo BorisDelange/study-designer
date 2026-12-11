@@ -17,6 +17,7 @@ import ReferencesSection from "./sections/ReferencesSection";
 import CustomSectionsSection from "./sections/CustomSectionsSection";
 import ExportSection from "./sections/ExportSection";
 import DataCollectionSection from "./sections/DataCollectionSection";
+import AttachmentsSection from "./sections/AttachmentsSection";
 
 export default function SectionRouter({ locale }: { locale: string }) {
   const { state } = useStudyDesigner();
@@ -56,6 +57,8 @@ export default function SectionRouter({ locale }: { locale: string }) {
       return <CustomSectionsSection />;
     case "data-collection":
       return <DataCollectionSection />;
+    case "attachments":
+      return <AttachmentsSection />;
     case "export":
       return <ExportSection />;
     default:

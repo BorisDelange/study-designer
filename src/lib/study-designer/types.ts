@@ -19,6 +19,7 @@ export type SectionId =
   | "missing-data"
   | "references"
   | "custom-sections"
+  | "attachments"
   | "data-collection"
   | "export";
 
@@ -693,6 +694,29 @@ export interface StudyProtocol {
    * one; absent while they are the three the protocol generates (`scripts.ts`).
    */
   scripts?: ProtocolScript[];
+  /**
+   * Files attached to the protocol (figures, PDFs…): their details here, their bytes in
+   * IndexedDB (`attachment-store.ts`). A Markdown text names one `attachments/<fileName>`.
+   * Absent on a protocol saved before attachments: none.
+   */
+  attachments?: ProtocolAttachment[];
+}
+
+/** A file attached to a protocol. */
+export interface ProtocolAttachment {
+  /**
+   * Key of the file's bytes in IndexedDB. Kept by duplicates, backups and imports: two
+   * protocols that hold the same id share the bytes, which are never changed.
+   */
+  id: string;
+  /** Unique in the protocol, written as typed but safe in a link and a ZIP (`attachmentFileName`). */
+  fileName: string;
+  mimeType: string;
+  /** In bytes. */
+  size: number;
+  description: string;
+  translations?: LabelTranslations<"description">;
+  createdAt: string;
 }
 
 /** One of the SQL files the protocol generates. */

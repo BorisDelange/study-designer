@@ -26,10 +26,14 @@ import {
   CircleHelp,
   Eye,
   Pencil,
+  Paperclip,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useLabels } from "../context/StudyDesignerContext";
 import { applyMarkdownFormat, MARKDOWN_FORMAT_GROUPS, MARKDOWN_FORMATS, type MarkdownFormat } from "@/lib/study-designer/markdown-format";
+import { attachmentMarkdown, attachmentNameFromUrl, opensInBrowser } from "@/lib/study-designer/attachments";
+import { useAttachments } from "../context/AttachmentsContext";
+import { AttachmentPickerDialog } from "../attachments/AttachmentParts";
 
 // ── Toolbar ──
 
@@ -167,6 +171,32 @@ function ReferenceDropdown({
 
 // ── Preview ──
 
+const LINK_CLASS = "text-[13px] text-violet-600 dark:text-violet-400 underline";
+
+/** A link: to an attached file, the file itself (opened, or downloaded under its name). */
+function MarkdownLink({ children, href }: { children?: React.ReactNode; href?: string }) {
+  const store = useAttachments();
+  const name = attachmentNameFromUrl(href);
+  if (name === null || !store) return <a href={href} className={LINK_CLASS}>{children}</a>;
+  const attachment = store.attachments.find((a) => a.fileName === name);
+  const url = store.urlFor(name);
+  if (!attachment || !url) return <span className={cn(LINK_CLASS, "no-underline opacity-60")}>{children}</span>;
+  return opensInBrowser(attachment) ? (
+    <a href={url} target="_blank" rel="noopener noreferrer" className={LINK_CLASS}>{children}</a>
+  ) : (
+    <a href={url} download={attachment.fileName} className={LINK_CLASS}>{children}</a>
+  );
+}
+
+/** An image: an attached one shows from this browser's copy; one not found shows its text. */
+function MarkdownImage({ src, alt }: { src?: string; alt?: string }) {
+  const store = useAttachments();
+  const name = attachmentNameFromUrl(src);
+  const url = name === null ? src : store?.urlFor(name);
+  if (!url) return <span className="text-[13px] italic text-muted-foreground">[{alt || name}]</span>;
+  return <img src={url} alt={alt ?? ""} className="my-2 max-w-full rounded-md" />;
+}
+
 // Long-form text: justified, with a generous line height and a clear gap between
 // paragraphs, so a page of context reads like a document rather than a form value.
 const markdownComponents = {
@@ -183,7 +213,7 @@ const markdownComponents = {
   ),
   ol: ({ children }: { children?: React.ReactNode }) => <ol className="text-[13px] leading-relaxed list-decimal pl-5 my-3 first:mt-0 last:mb-0 space-y-1">{children}</ol>,
   li: ({ children }: { children?: React.ReactNode }) => <li className="text-[13px] leading-relaxed text-foreground">{children}</li>,
-  a: ({ children, href }: { children?: React.ReactNode; href?: string }) => <a href={href} className="text-[13px] text-violet-600 dark:text-violet-400 underline">{children}</a>,
+  a: MarkdownLink,
   code: ({ children }: { children?: React.ReactNode }) => <code className="text-xs bg-muted px-1 py-0.5 rounded font-mono">{children}</code>,
   pre: ({ children }: { children?: React.ReactNode }) => <pre className="text-xs bg-muted p-2 rounded-md overflow-x-auto my-1">{children}</pre>,
   blockquote: ({ children }: { children?: React.ReactNode }) => <blockquote className="border-l-2 border-violet-300 dark:border-violet-700 pl-3 my-3 text-[13px] text-muted-foreground italic">{children}</blockquote>,
@@ -192,7 +222,7 @@ const markdownComponents = {
   th: ({ children }: { children?: React.ReactNode }) => <th className="border border-border px-2 py-1 bg-muted/50 text-left text-xs font-medium">{children}</th>,
   td: ({ children }: { children?: React.ReactNode }) => <td className="border border-border px-2 py-1 text-xs">{children}</td>,
   hr: () => <hr className="my-4 border-border" />,
-  img: ({ src, alt }: { src?: string; alt?: string }) => <img src={src} alt={alt ?? ""} className="my-2 max-w-full rounded-md" />,
+  img: MarkdownImage,
   // A checklist item (GFM `- [ ]`): its box, read only.
   input: ({ type, checked }: { type?: string; checked?: boolean }) =>
     type === "checkbox" ? <input type="checkbox" checked={!!checked} readOnly disabled className="mr-1.5 align-middle accent-primary" /> : null,
@@ -293,6 +323,10 @@ export function MarkdownEditor({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [preview, setPreview] = useState(false);
   const [refMenuOpen, setRefMenuOpen] = useState(false);
+  const attachments = useAttachments();
+  const [attachOpen, setAttachOpen] = useState(false);
+  // Where the attachment goes: the selection when the dialog opened.
+  const insertAt = useRef<[number, number] | null>(null);
 
   useEffect(() => {
     if (textareaRef.current && !preview && !fill) autoResize(textareaRef.current);
@@ -345,6 +379,36 @@ export function MarkdownEditor({
       writeEdit(ta.value.slice(0, pos) + insert + ta.value.slice(pos), pos + insert.length, pos + insert.length);
     },
     [writeEdit],
+  );
+
+  /** Puts the Markdown naming attachments at the cursor (the selection kept when the dialog opened). */
+  const insertMarkdown = useCallback(
+    (markdown: string) => {
+      const ta = textareaRef.current;
+      if (!ta) {
+        onChange(value ? `${value}\n\n${markdown}` : markdown);
+        return;
+      }
+      const [start, end] = insertAt.current ?? [ta.selectionStart, ta.selectionEnd];
+      insertAt.current = null;
+      const before = ta.value.slice(0, start);
+      const lead = before && !before.endsWith("\n") ? "\n" : "";
+      const insert = `${lead}${markdown}`;
+      writeEdit(before + insert + ta.value.slice(end), start + insert.length, start + insert.length);
+    },
+    [onChange, value, writeEdit],
+  );
+
+  /** Files pasted or dropped on the text: attached, and named where the cursor is. */
+  const attachFiles = useCallback(
+    async (files: File[]) => {
+      if (!attachments || !files.length) return;
+      const ta = textareaRef.current;
+      if (ta) insertAt.current = [ta.selectionStart, ta.selectionEnd];
+      const added = await attachments.add(files);
+      if (added.length) insertMarkdown(added.map(attachmentMarkdown).join("\n\n"));
+    },
+    [attachments, insertMarkdown],
   );
 
   const fieldLabel = hideLabel ? null : <FieldLabel label={label} info={info ?? tooltip} icon={icon} />;
@@ -409,6 +473,22 @@ export function MarkdownEditor({
             </>
           )}
 
+          {/* Attachments: files kept with the protocol */}
+          {attachments && (
+            <>
+              <span className="mx-0.5 h-4 w-px bg-border" />
+              <ToolbarButton
+                icon={<Paperclip className="h-3.5 w-3.5" />}
+                label={t("sd.md.attach")}
+                onClick={() => {
+                  const ta = textareaRef.current;
+                  insertAt.current = ta ? [ta.selectionStart, ta.selectionEnd] : null;
+                  setAttachOpen(true);
+                }}
+              />
+            </>
+          )}
+
           {/* Preview toggle */}
           <span className="mx-0.5 h-4 w-px bg-border" />
           <ToolbarButton
@@ -433,6 +513,21 @@ export function MarkdownEditor({
               onChange(e.target.value);
               if (e.target && !fill) autoResize(e.target);
             }}
+            onPaste={(e) => {
+              const files = Array.from(e.clipboardData.files);
+              if (!attachments || !files.length) return;
+              e.preventDefault();
+              void attachFiles(files);
+            }}
+            onDragOver={(e) => {
+              if (attachments && e.dataTransfer.types.includes("Files")) e.preventDefault();
+            }}
+            onDrop={(e) => {
+              const files = Array.from(e.dataTransfer.files);
+              if (!attachments || !files.length) return;
+              e.preventDefault();
+              void attachFiles(files);
+            }}
             placeholder={placeholder}
             rows={minRows}
             aria-label={label}
@@ -443,6 +538,7 @@ export function MarkdownEditor({
           />
         )}
       </div>
+      {attachments && <AttachmentPickerDialog open={attachOpen} onOpenChange={setAttachOpen} onInsert={insertMarkdown} />}
     </div>
   );
 }

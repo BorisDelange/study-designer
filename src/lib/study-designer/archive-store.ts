@@ -3,14 +3,17 @@ import { upsertContents } from "./archive-import";
 import { loadAuthorLibrary, saveAuthorLibrary } from "./author-library";
 import { loadBadgeCategories, saveBadgeCategories } from "./badge-categories";
 import { loadDataModelLibrary, saveDataModelLibrary } from "./data-model-library";
+import { attachmentIds, protocolAttachments, releasedAttachmentIds } from "./attachments";
+import { deleteAttachmentFiles, getAttachmentFiles, putAttachmentFiles } from "./attachment-store";
 import { loadState, storeState } from "./persistence";
+import type { StudyProtocol } from "./types";
 import { listTemplates, saveTemplates } from "./template-store";
 
 /**
  * Where each kind lives in this browser, for the versioning page (its own island,
  * outside the protocol app): protocols in the app's state (`persistence.ts`), the
  * author directory, the data models and the badge categories in their own keys,
- * templates in IndexedDB.
+ * templates and the protocols' attached files in IndexedDB.
  * Thin on purpose: the logic is in `archive.ts` and `archive-import.ts`.
  */
 
@@ -26,11 +29,38 @@ export async function loadLocalContents(): Promise<ArchiveContents> {
   };
 }
 
-/** Writes the elements (same id: replaced, else added). Throws when the browser refuses to store. */
-export async function writeLocalChanges(changes: ArchiveContents): Promise<void> {
+/** The bytes of these protocols' attachments, for a backup or the archive. */
+export async function loadAttachmentBytes(protocols: readonly StudyProtocol[]): Promise<Map<string, ArrayBuffer>> {
+  const blobs = await getAttachmentFiles(attachmentIds(protocols));
+  const out = new Map<string, ArrayBuffer>();
+  for (const [id, blob] of blobs) out.set(id, await blob.arrayBuffer());
+  return out;
+}
+
+/** Stores the bytes of these protocols' attachments, from a file just read; others are ignored. */
+export async function storeAttachmentBytes(protocols: readonly StudyProtocol[], files: Map<string, Uint8Array>): Promise<void> {
+  const wanted = new Map<string, Blob>();
+  for (const p of protocols) {
+    for (const a of protocolAttachments(p)) {
+      const data = files.get(a.id);
+      if (data) wanted.set(a.id, new Blob([data as BlobPart], { type: a.mimeType }));
+    }
+  }
+  await putAttachmentFiles(wanted);
+}
+
+/**
+ * Writes the elements (same id: replaced, else added), and the bytes of the protocols'
+ * attachments from `attachmentFiles`. Files a replaced protocol no longer holds are
+ * deleted. Throws when the browser refuses to store.
+ */
+export async function writeLocalChanges(changes: ArchiveContents, attachmentFiles: Map<string, Uint8Array> = new Map()): Promise<void> {
   if (changes.protocols.length) {
+    await storeAttachmentBytes(changes.protocols, attachmentFiles);
     const state = loadState();
-    storeState({ ...state, projects: upsertContents({ ...emptyContents(), protocols: state.projects }, changes).protocols });
+    const projects = upsertContents({ ...emptyContents(), protocols: state.projects }, changes).protocols;
+    storeState({ ...state, projects });
+    await deleteAttachmentFiles(releasedAttachmentIds(state.projects, projects));
   }
   if (changes.schemas.length) {
     saveDataModelLibrary(upsertContents({ ...emptyContents(), schemas: loadDataModelLibrary() }, changes).schemas);

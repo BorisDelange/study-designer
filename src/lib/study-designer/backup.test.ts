@@ -9,6 +9,6 @@ describe("backup file names", () => {
     expect(fileSlug("—")).toBe("protocol");
   });
   it("names a single-protocol backup", () => {
-    expect(backupFileName("IMPACT")).toBe("study-designer-impact.json");
+    expect(backupFileName("IMPACT")).toBe("study-designer-impact.zip");
   });
 });

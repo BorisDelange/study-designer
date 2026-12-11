@@ -255,3 +255,28 @@ describe("renderProtocolHtml", () => {
     expect(renderProtocolHtml(example, t, { ...opts, locale: "en" })).not.toContain('<ol class="tl-notes">');
   });
 });
+
+describe("report: attachments", () => {
+  const png = "data:image/png;base64,iVBORw0KGgo=";
+
+  it("embeds an attached image a text shows, and leaves other addresses checked", () => {
+    expect(markdownToHtml("![Flow](attachments/flow.png)", (name) => (name === "flow.png" ? png : undefined))).toContain(`src="${png}"`);
+    // Without the file, the address stays as written; a data: address typed by hand is dropped.
+    expect(markdownToHtml("![Flow](attachments/flow.png)")).toContain('src="attachments/flow.png"');
+    expect(markdownToHtml(`![x](${png})`)).not.toContain("data:image");
+  });
+
+  it("lists the attachments with their description in the report's language", () => {
+    const p = createExampleProtocol();
+    p.context = { ...p.context, content: "![Flow](attachments/flow.png)" };
+    p.attachments = [
+      { id: "a", fileName: "flow.png", mimeType: "image/png", size: 2048, description: "Flow chart", translations: { fr: { description: "Diagramme de flux" }, en: { description: "Flow chart" } }, createdAt: "2026-01-01T00:00:00Z" },
+    ];
+    const html = renderProtocolHtml(p, t, { ...opts, attachmentUrls: { "flow.png": png } });
+    expect(html).toContain(`src="${png}"`);
+    expect(html).toContain(labels["sd.nav.attachments"]);
+    expect(html).toContain("<strong>flow.png</strong> (2 Ko) : Diagramme de flux");
+    // The next report, without images, does not keep this one's.
+    expect(renderProtocolHtml(p, t, opts)).not.toContain(png);
+  });
+});

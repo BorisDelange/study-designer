@@ -1,6 +1,7 @@
 import { formatReferenceCitation } from "./reference-utils";
 import type { StudyProtocol, ReferenceItem } from "./types";
 import { localizedLabel } from "./localized-labels";
+import { attachmentMarkdown, formatFileSize, protocolAttachments } from "./attachments";
 
 function toSqlId(name: string): string {
   return name
@@ -68,6 +69,8 @@ export function exportToMarkdown(
   if (regulatory.regulatoryProcedures) tocSections.push([t("sd.nav.regulatory"), true]);
   if (references.length > 0) tocSections.push([t("sd.nav.references"), true]);
   customSections.forEach((s) => { if (s.title || s.content) tocSections.push([s.title || t("sd.customSections.sectionTitle"), true]); });
+  const attachments = protocolAttachments(protocol);
+  if (attachments.length > 0) tocSections.push([t("sd.nav.attachments"), true]);
 
   tocSections.forEach(([title]) => {
     const anchor = title.toLowerCase().replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, "-");
@@ -262,6 +265,18 @@ export function exportToMarkdown(
       lines.push("");
     }
   });
+
+  // Attachments: links to the files, which the export puts beside the text (attachments/).
+  if (attachments.length > 0) {
+    lines.push(`## ${t("sd.nav.attachments")}`);
+    lines.push("");
+    for (const a of attachments) {
+      const description = localizedLabel(a, "description", locale);
+      const link = attachmentMarkdown({ ...a, mimeType: "" });
+      lines.push(`- ${link} (${formatFileSize(a.size, locale)})${description ? ` ${locale === "fr" ? ":" : "—"} ${description}` : ""}`);
+    }
+    lines.push("");
+  }
 
   return lines.join("\n");
 }

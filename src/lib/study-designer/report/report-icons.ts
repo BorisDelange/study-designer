@@ -63,6 +63,7 @@ const ICONS = {
   references: BookMarked,
   custom: LayoutList,
   annex: Paperclip,
+  attachments: Paperclip,
   studyType: FlaskConical,
   studyObjective: Compass,
   period: CalendarRange,

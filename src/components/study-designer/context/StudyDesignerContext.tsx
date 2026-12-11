@@ -15,6 +15,8 @@ import type {
   StudyProtocol,
 } from "@/lib/study-designer/types";
 import { loadState, saveState } from "@/lib/study-designer/persistence";
+import { releasedAttachmentIds } from "@/lib/study-designer/attachments";
+import { deleteAttachmentFiles } from "@/lib/study-designer/attachment-store";
 import { clearDataModelLibrary } from "@/lib/study-designer/data-model-library";
 import { copyAcronym } from "@/lib/study-designer/project-names";
 import { applyRoute, localeBase, parseRoute, pathForState, takeRedirectedPath } from "@/lib/study-designer/routes";
@@ -232,6 +234,18 @@ export function StudyDesignerProvider({
       window.removeEventListener("pagehide", flush);
     };
   }, [state, hydrated]);
+
+  // An attachment's bytes go once no protocol holds it: the attachment or its protocol
+  // deleted, a protocol replaced by an import. A duplicate shares its source's.
+  const heldProjects = useRef<StudyProtocol[] | null>(null);
+  useEffect(() => {
+    if (!hydrated) return;
+    const before = heldProjects.current;
+    heldProjects.current = state.projects;
+    if (!before) return;
+    const released = releasedAttachmentIds(before, state.projects);
+    if (released.length) deleteAttachmentFiles(released).catch(() => {});
+  }, [hydrated, state.projects]);
 
   const t = useCallback((key: string) => labels[key] || key, [labels]);
 

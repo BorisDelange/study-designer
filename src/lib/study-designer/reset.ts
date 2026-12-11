@@ -2,6 +2,7 @@ import { AUTHOR_LIBRARY_CHANGED_EVENT, AUTHOR_LIBRARY_KEY } from "./author-libra
 import { DATA_MODEL_LIBRARY_CHANGED_EVENT, DATA_MODEL_LIBRARY_KEY } from "./data-model-library";
 import { LINKR_CATALOG_KEY } from "./linkr-catalog-store";
 import { STORAGE_KEY as PROTOCOLS_KEY } from "./persistence";
+import { ATTACHMENTS_DB_NAME } from "./attachment-store";
 import { TEMPLATES_DB_NAME } from "./template-store";
 import { VOCAB_DB_NAME } from "./vocabularies/vocab-db";
 import { PROFILE_STORAGE_KEY } from "../user-profile";
@@ -21,9 +22,11 @@ const KEYS: Partial<Record<ResetScope, string[]>> = {
   profile: [PROFILE_STORAGE_KEY],
 };
 
-const DATABASES: Partial<Record<ResetScope, string>> = {
-  templates: TEMPLATES_DB_NAME,
-  vocabularies: VOCAB_DB_NAME,
+const DATABASES: Partial<Record<ResetScope, string[]>> = {
+  // The protocols' attached files go with them.
+  protocols: [ATTACHMENTS_DB_NAME],
+  templates: [TEMPLATES_DB_NAME],
+  vocabularies: [VOCAB_DB_NAME],
 };
 
 /** Kept by every reset: the Linkr catalog is public data, loaded again only on demand. */
@@ -47,7 +50,7 @@ export function keysToReset(scopes: readonly ResetScope[], storedKeys: readonly 
 
 /** The IndexedDB databases to delete for these kinds. */
 export function databasesToReset(scopes: readonly ResetScope[]): string[] {
-  return scopes.map((s) => DATABASES[s]).filter((name): name is string => !!name);
+  return scopes.flatMap((s) => DATABASES[s] ?? []);
 }
 
 /** Thrown when another tab keeps a database open: it is deleted once that tab closes. */

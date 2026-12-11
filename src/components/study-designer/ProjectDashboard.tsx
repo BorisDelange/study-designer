@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import type { AuthorDetails } from "@/lib/user-profile";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 import ProjectMenu from "./ProjectMenu";
 import ProjectEditDialog from "./ProjectEditDialog";
 import { StatusPill } from "./ui/StatusPill";
-import { importProjectsJson } from "@/lib/study-designer/persistence";
+import { readBackupFile } from "@/lib/study-designer/protocol-backup";
+import { storeAttachmentBytes } from "@/lib/study-designer/archive-store";
 import type { StudyProtocol } from "@/lib/study-designer/types";
 import { ClipboardList, MoreHorizontal, Plus, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,8 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
   // Imported protocols already here, asked about one at a time.
   const [conflicts, setConflicts] = useState<{ incoming: StudyProtocol; existing: StudyProtocol }[]>([]);
   const conflict = conflicts[0];
+  // The attachments' bytes of the file being imported, written as each protocol is taken.
+  const importedFiles = useRef<Map<string, Uint8Array>>(new Map());
 
   const filtered = filterProjects(state.projects, query, locale);
   // Only the values some protocol has are offered as filters.
@@ -66,13 +69,18 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
   function handleImport() {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = ".json";
+    input.accept = ".zip,.json";
     input.onchange = async (e) => {
       const file = (e.target as HTMLInputElement).files?.[0];
       if (!file) return;
       try {
-        const { fresh, conflicts } = partitionImport(state.projects, importProjectsJson(await file.text(), t));
-        if (fresh.length) dispatch({ type: "IMPORT_PROJECTS", projects: fresh, replace: false });
+        const { projects, files } = await readBackupFile(await file.arrayBuffer(), t);
+        importedFiles.current = files;
+        const { fresh, conflicts } = partitionImport(state.projects, projects);
+        if (fresh.length) {
+          await storeAttachmentBytes(fresh, files);
+          dispatch({ type: "IMPORT_PROJECTS", projects: fresh, replace: false });
+        }
         setConflicts(conflicts);
       } catch {
         setImportError(true);
@@ -248,10 +256,18 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
         duplicateLabel={t("sd.import.keepBoth")}
         overwriteLabel={t("sd.import.overwrite")}
         onDuplicate={() => {
-          if (conflict) dispatch({ type: "IMPORT_PROJECTS", projects: [asCopy(conflict.incoming, state.projects, t("sd.project.copyLabel"))], replace: false });
+          if (!conflict) return;
+          const copy = asCopy(conflict.incoming, state.projects, t("sd.project.copyLabel"));
+          void storeAttachmentBytes([copy], importedFiles.current)
+            .then(() => dispatch({ type: "IMPORT_PROJECTS", projects: [copy], replace: false }))
+            .catch(() => setImportError(true));
         }}
         onOverwrite={() => {
-          if (conflict) dispatch({ type: "REPLACE_PROJECT", project: asReplacement(conflict.incoming, conflict.existing) });
+          if (!conflict) return;
+          const replacement = asReplacement(conflict.incoming, conflict.existing);
+          void storeAttachmentBytes([replacement], importedFiles.current)
+            .then(() => dispatch({ type: "REPLACE_PROJECT", project: replacement }))
+            .catch(() => setImportError(true));
         }}
       />
 

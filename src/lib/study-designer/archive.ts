@@ -15,7 +15,8 @@ import { generateId } from "./defaults";
 import { linkrPresetFiles, parseLinkrPresetFiles, parsePresetJson, PresetImportError, readZipTextFiles } from "./linkr-preset-io";
 import { ENTITY_MANIFEST, LEGACY_MANIFEST } from "./linkr-format";
 import { isLegacyStudyFile } from "./legacy-import";
-import { exportSingleProjectJson, importProjectsJson } from "./persistence";
+import { importProjectsJson } from "./persistence";
+import { PROTOCOL_FILE, readProtocolFolder, writeProtocolFolder, type AttachmentBytes } from "./protocol-backup";
 import { projectDisplayName } from "./project-names";
 import { inspectDocx } from "./template-inspect";
 import { newTemplate, readTemplateLibrary, TEMPLATE_LIBRARY_FORMAT, writeTemplateLibrary, type DocxTemplate } from "./template-library";
@@ -26,7 +27,10 @@ import type { SchemaPresetSaved, StudyProtocol } from "./types";
  *
  *   manifest.json                 format, version, createdAt, appVersion, and what the
  *                                 archive holds (kind → name, lineage, path)
- *   protocols/<acronym>.json      one protocol backup each, the dashboard's Import reads it
+ *   protocols/<acronym>/          one protocol backup each, as the dashboard's Import reads
+ *     protocol.json                 it zipped: the protocol, and its attached files in
+ *     attachments/<file>            `attachments/` (`protocol-backup.ts`). Version 1 had
+ *                                   `protocols/<acronym>.json` alone, still read
  *   authors/<name>.json           one author directory file each (a single entry), the
  *                                 authors page reads it
  *   templates/manifest.json       a template library (`template-library.ts`), the
@@ -45,7 +49,7 @@ import type { SchemaPresetSaved, StudyProtocol } from "./types";
 
 export const ARCHIVE_FORMAT = "study-designer-archive";
 /** Bump when an older Study Designer would misread an archive; it then refuses it. */
-export const ARCHIVE_VERSION = 1;
+export const ARCHIVE_VERSION = 2;
 export const ARCHIVE_MANIFEST = "manifest.json";
 
 export const ARCHIVE_KINDS = ["protocols", "authors", "templates", "schemas", "badgeCategories"] as const;
@@ -198,9 +202,9 @@ const slugOr = (name: string, fallback: string) => (name.trim() ? fileSlug(name)
 /** The archive of `contents`, as the bytes of a ZIP. */
 export async function buildArchive(
   contents: ArchiveContents,
-  options: { now?: Date; appVersion?: string } = {},
+  options: { now?: Date; appVersion?: string; attachmentFiles?: AttachmentBytes } = {},
 ): Promise<ArrayBuffer> {
-  const { now = new Date(), appVersion = APP_VERSION } = options;
+  const { now = new Date(), appVersion = APP_VERSION, attachmentFiles = new Map() } = options;
   const zip = new JSZip();
   const used = new Set<string>();
   const manifest: ArchiveManifest = {
@@ -213,9 +217,9 @@ export async function buildArchive(
 
   for (const p of contents.protocols) {
     const name = projectDisplayName(p, "");
-    const path = uniquePath(used, "protocols/", slugOr(name, "protocol"), ".json");
-    zip.file(path, exportSingleProjectJson(p));
-    manifest.contents.protocols.push({ name, lineageId: p.lineageId, path });
+    const folder = uniquePath(used, "protocols/", slugOr(name, "protocol"), "/");
+    writeProtocolFolder(zip, folder, p, attachmentFiles);
+    manifest.contents.protocols.push({ name, lineageId: p.lineageId, path: `${folder}${PROTOCOL_FILE}` });
   }
 
   for (const a of contents.authors) {
@@ -289,10 +293,23 @@ export function parseArchiveManifest(raw: unknown): ArchiveManifest {
  * A file of the previous Study Designer is converted too, its added labels in `lang`.
  */
 function readProtocols(text: string, lang: string): StudyProtocol[] {
+  return protocolParser(lang)(text);
+}
+
+function protocolParser(lang: string): (text: string) => StudyProtocol[] {
   const labels = getStudyDesignerLabels(lang === "en" ? "en" : "fr");
-  return importProjectsJson(text, (key) => labels[key] ?? key)
-    .filter((p) => isObj(p))
-    .map((p) => (typeof p.id === "string" && p.id ? p : { ...p, id: generateId() }));
+  return (text) =>
+    importProjectsJson(text, (key) => labels[key] ?? key)
+      .filter((p) => isObj(p))
+      .map((p) => (typeof p.id === "string" && p.id ? p : { ...p, id: generateId() }));
+}
+
+/** The protocols of a backup in the ZIP, with their attachments; a file it lacks is a problem. */
+async function readZippedProtocols(zip: JSZip, path: string, lang: string, into: ImportedFile): Promise<void> {
+  const read = await readProtocolFolder(zip, path, protocolParser(lang));
+  into.contents.protocols.push(...read.projects);
+  for (const [id, data] of read.files) into.attachmentFiles.set(id, data);
+  for (const name of read.missing) into.problems.push({ kind: "protocols", name, problem: "missing" });
 }
 
 /** Templates that the export can fill; the others are reported. */
@@ -306,17 +323,16 @@ function checkTemplates(templates: DocxTemplate[], problems: ArchiveProblem[]): 
 }
 
 async function readArchive(zip: JSZip, manifest: ArchiveManifest, now: Date, lang: string): Promise<ImportedFile> {
-  const contents = emptyContents();
-  const problems: ArchiveProblem[] = [];
+  const result: ImportedFile = { source: "archive", contents: emptyContents(), problems: [], attachmentFiles: new Map(), createdAt: manifest.createdAt, appVersion: manifest.appVersion };
+  const { contents, problems } = result;
 
   for (const entry of manifest.contents.protocols) {
-    const file = zip.file(entry.path);
-    if (!file) {
+    if (!zip.file(entry.path)) {
       problems.push({ kind: "protocols", name: entry.name || entry.path, problem: "missing" });
       continue;
     }
     try {
-      contents.protocols.push(...readProtocols(await file.async("string"), lang));
+      await readZippedProtocols(zip, entry.path, lang, result);
     } catch {
       problems.push({ kind: "protocols", name: entry.name || entry.path, problem: "unreadable" });
     }
@@ -377,7 +393,7 @@ async function readArchive(zip: JSZip, manifest: ArchiveManifest, now: Date, lan
     contents.badgeCategories.push(...categories);
   }
 
-  return { source: "archive", contents, problems, createdAt: manifest.createdAt, appVersion: manifest.appVersion };
+  return result;
 }
 
 /** Which kind of file was read. */
@@ -387,6 +403,8 @@ export interface ImportedFile {
   source: ImportSource;
   contents: ArchiveContents;
   problems: ArchiveProblem[];
+  /** The bytes of the protocols' attachments, by attachment id. */
+  attachmentFiles: Map<string, Uint8Array>;
   /** For an archive: when, and by which Study Designer version, it was written. */
   createdAt?: string;
   appVersion?: string;
@@ -406,11 +424,11 @@ async function readJsonFile(text: string, name: string, now: Date, lang: string)
   const contents = emptyContents();
   if (isObj(parsed) && parsed.format === AUTHOR_LIBRARY_FORMAT) {
     contents.authors = parseAuthorLibraryFile(text, now);
-    return { source: "authors", contents, problems: [] };
+    return { source: "authors", contents, problems: [], attachmentFiles: new Map() };
   }
   if (Array.isArray(parsed) || (isObj(parsed) && Array.isArray(parsed.projects)) || isLegacyStudyFile(parsed)) {
     contents.protocols = readProtocols(text, lang);
-    return { source: "protocols", contents, problems: [] };
+    return { source: "protocols", contents, problems: [], attachmentFiles: new Map() };
   }
   if (isObj(parsed) && parsed.format === ARCHIVE_FORMAT) {
     // The manifest alone, taken out of its archive: its files are not here.
@@ -423,7 +441,7 @@ async function readJsonFile(text: string, name: string, now: Date, lang: string)
     if (err instanceof PresetImportError && err.code === "too-new") throw new ArchiveError("too-new", err.detail);
     throw new ArchiveError("unrecognized");
   }
-  return { source: "schema", contents, problems: [] };
+  return { source: "schema", contents, problems: [], attachmentFiles: new Map() };
 }
 
 async function readZipFile(data: ArrayBuffer, name: string, now: Date, lang: string, authored?: Authored): Promise<ImportedFile> {
@@ -439,7 +457,18 @@ async function readZipFile(data: ArrayBuffer, name: string, now: Date, lang: str
   // A Word document is itself a ZIP: one template.
   if (zip.file("word/document.xml")) {
     contents.templates = checkTemplates([newTemplate(data, name, { now, authored })], problems);
-    return { source: "templates", contents, problems };
+    return { source: "templates", contents, problems, attachmentFiles: new Map() };
+  }
+
+  // A protocol's backup: the protocol and its attachments.
+  if (zip.file(PROTOCOL_FILE)) {
+    const result: ImportedFile = { source: "protocols", contents, problems, attachmentFiles: new Map() };
+    try {
+      await readZippedProtocols(zip, PROTOCOL_FILE, lang, result);
+    } catch {
+      throw new ArchiveError("unrecognized");
+    }
+    return result;
   }
 
   const manifestFile = zip.file(ARCHIVE_MANIFEST);
@@ -469,7 +498,7 @@ async function readZipFile(data: ArrayBuffer, name: string, now: Date, lang: str
       if (err instanceof PresetImportError && err.code === "too-new") throw new ArchiveError("too-new", err.detail);
       throw new ArchiveError("unrecognized");
     }
-    return { source: "schema", contents, problems };
+    return { source: "schema", contents, problems, attachmentFiles: new Map() };
   }
 
   // The templates page's library, or a plain ZIP of Word documents.
@@ -478,7 +507,7 @@ async function readZipFile(data: ArrayBuffer, name: string, now: Date, lang: str
   if (!isLibrary && templates.length === 0) throw new ArchiveError("unrecognized");
   for (const m of missing) problems.push({ kind: "templates", name: m, problem: "missing" });
   contents.templates = checkTemplates(templates, problems);
-  return { source: "templates", contents, problems };
+  return { source: "templates", contents, problems, attachmentFiles: new Map() };
 }
 
 /**

@@ -34,4 +34,12 @@ describe("exportToMarkdown", () => {
   it("renders the example study stably", () => {
     expect(exportToMarkdown(createExampleProtocol(), t, "en")).toMatchSnapshot();
   });
+
+  it("links the attachments, which the export puts beside the text", () => {
+    const p = createExampleProtocol();
+    p.attachments = [{ id: "a", fileName: "avis-cpp.pdf", mimeType: "application/pdf", size: 1024, description: "Avis favorable", createdAt: "2026-01-01T00:00:00Z" }];
+    const md = exportToMarkdown(p, t, "fr");
+    expect(md).toContain(`## ${labels["sd.nav.attachments"]}`);
+    expect(md).toContain("- [avis-cpp.pdf](attachments/avis-cpp.pdf) (1 Ko) : Avis favorable");
+  });
 });

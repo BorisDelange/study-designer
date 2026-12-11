@@ -22,6 +22,7 @@ import type { SectionGroupId, SectionId } from "../types";
 import { anchorTimelineFigures, ANCHOR_PALETTE, orderedAnchors, TIMELINE_WIDTH_LANDSCAPE, windowText } from "./anchor-timeline";
 import { describeCriterion } from "./describe-criteria";
 import { markdownToHtml } from "./markdown-html";
+import { formatFileSize } from "../attachments";
 import { GROUP_HEX, icon, type ReportIcon } from "./report-icons";
 import { LINKR_LOGO_SVG, PAGINATE_SCRIPT, REPORT_STYLE, TOOLTIP_SCRIPT } from "./report-template";
 import { ganttPhases, type LandscapeElementKey, type ReportLayout } from "./report-options";
@@ -38,7 +39,16 @@ export interface ReportOptions {
   layout?: ReportLayout;
   /** The declared badge categories (Settings > Badges): a badge of one prints in two tones, as in the app. */
   badgeCategories?: BadgeCategory[];
+  /**
+   * The attached images, by file name, as `data:` addresses: the report is one file, so an
+   * image a text shows is embedded in it. Other attachments are listed, not embedded.
+   */
+  attachmentUrls?: Record<string, string>;
 }
+
+/** The attached images of the report being written (`ReportOptions.attachmentUrls`). */
+let reportAttachmentUrls: Record<string, string> = {};
+const attachmentUrl = (fileName: string) => reportAttachmentUrls[fileName];
 
 /** A cover badge: its category filled and its value outlined when it has one (`Phase::III`), else its label. */
 function badgeHtml(badge: ProtocolBadge, categories: BadgeCategory[], locale: string): string {
@@ -67,13 +77,13 @@ function citationHtml(text: string | undefined): string {
  * container's children, which the pagination script places one by one (`.md`).
  */
 function md(text: string | undefined, cls = ""): string {
-  const html = markdownToHtml(text ?? "");
+  const html = markdownToHtml(text ?? "", attachmentUrl);
   return html ? `<div class="md${cls ? ` ${cls}` : ""}">${html}</div>` : "";
 }
 
 /** A short rich-text field inside a table cell or a card: its paragraphs without the page's margins. */
 function mdCompact(text: string | undefined): string {
-  const html = markdownToHtml(text ?? "");
+  const html = markdownToHtml(text ?? "", attachmentUrl);
   return html ? `<div class="md-compact">${html}</div>` : "";
 }
 
@@ -184,6 +194,15 @@ interface Section {
 }
 
 export function renderProtocolHtml(source: StudyProtocol, t: T, opts: ReportOptions): string {
+  reportAttachmentUrls = opts.attachmentUrls ?? {};
+  try {
+    return renderReport(source, t, opts);
+  } finally {
+    reportAttachmentUrls = {};
+  }
+}
+
+function renderReport(source: StudyProtocol, t: T, opts: ReportOptions): string {
   // The labels written in each language (variables, anchors, analyses, phases) in the report's.
   const protocol = protocolInLanguage(source, opts.locale);
   const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, customSections, anchors, conceptSets } = protocol;
@@ -401,6 +420,21 @@ export function renderProtocolHtml(source: StudyProtocol, t: T, opts: ReportOpti
         .sort((a, b) => a.order - b.order)
         .map((r, i) => `<li>${i + 1}. ${citationHtml(formatReferenceCitation(r, protocol.citationStyle))}</li>`)
         .join("")}</ol>`,
+    });
+  }
+
+  const attachments = protocol.attachments ?? [];
+  if (attachments.length) {
+    sections.push({
+      id: "attachments",
+      title: t("sd.nav.attachments"),
+      icon: "attachments",
+      body: `<ul class="refs">${attachments
+        .map((a) => {
+          const description = localizedLabel(a, "description", lang);
+          return `<li><strong>${esc(a.fileName)}</strong> (${esc(formatFileSize(a.size, lang))})${description ? `${lang === "fr" ? " : " : ": "}${esc(description)}` : ""}</li>`;
+        })
+        .join("")}</ul>`,
     });
   }
 

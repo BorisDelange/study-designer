@@ -33,8 +33,9 @@ describe("keysToReset", () => {
 });
 
 describe("databasesToReset", () => {
-  it("deletes the templates' and the vocabularies' databases only when asked", () => {
-    expect(databasesToReset(["protocols", "authors"])).toEqual([]);
+  it("deletes the attachments', templates' and vocabularies' databases only when asked", () => {
+    expect(databasesToReset(["authors", "profile"])).toEqual([]);
+    expect(databasesToReset(["protocols", "authors"])).toEqual(["linkr-sd-attachments"]);
     expect(databasesToReset(["templates", "vocabularies"])).toEqual(["linkr-sd-templates", "linkr-study-designer-vocabularies"]);
   });
 });

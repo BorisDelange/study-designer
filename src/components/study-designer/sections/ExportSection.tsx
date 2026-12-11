@@ -5,12 +5,11 @@ import { SectionHeader, SubsectionHeader } from "../ui/SectionHeader";
 import { exportToMarkdown } from "@/lib/study-designer/export-markdown";
 import { exportToWord } from "@/lib/study-designer/export-word";
 import { exportToExcel } from "@/lib/study-designer/export-excel";
-import {
-  exportSingleProjectJson,
-  downloadFile,
-  downloadBlob,
-} from "@/lib/study-designer/persistence";
-import { backupFileName, fileSlug } from "@/lib/study-designer/backup";
+import { downloadFile, downloadBlob } from "@/lib/study-designer/persistence";
+import { fileSlug } from "@/lib/study-designer/backup";
+import { downloadProtocolBackup } from "@/lib/study-designer/backup-download";
+import { loadAttachmentBytes } from "@/lib/study-designer/archive-store";
+import { ATTACHMENTS_FOLDER, isImageAttachment, protocolAttachments } from "@/lib/study-designer/attachments";
 import { APP_VERSION } from "@/lib/version";
 import { Button } from "@/components/ui/button";
 import TemplateExportDialog from "../templates/TemplateExportDialog";
@@ -100,10 +99,32 @@ export default function ExportSection() {
     const { renderProtocolHtml } = await import("@/lib/study-designer/report/render-html");
     const locale = document.documentElement.lang || "fr";
     const { loadBadgeCategories } = await import("@/lib/study-designer/badge-categories");
-    return renderProtocolHtml(project, t, { locale, generatedAt: now, appVersion: APP_VERSION, layout: options, badgeCategories: loadBadgeCategories() });
+    return renderProtocolHtml(project, t, { locale, generatedAt: now, appVersion: APP_VERSION, layout: options, badgeCategories: loadBadgeCategories(), attachmentUrls: await imageDataUrls() });
   }
 
-  const backup = () => downloadFile(exportSingleProjectJson(project), backupFileName(displayName), "application/json");
+  /** The attached images as `data:` addresses, by file name, for the report (one file). */
+  async function imageDataUrls(): Promise<Record<string, string>> {
+    const images = protocolAttachments(project).filter(isImageAttachment);
+    const bytes = await loadAttachmentBytes([{ ...project, attachments: images }]);
+    const out: Record<string, string> = {};
+    for (const a of images) {
+      const data = bytes.get(a.id);
+      if (!data) continue;
+      out[a.fileName] = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(new Blob([data], { type: a.mimeType }));
+      });
+    }
+    return out;
+  }
+
+  const backup = () =>
+    run(async () => {
+      const missing = await downloadProtocolBackup(project);
+      if (missing.length) setError({ message: t("sd.backup.missingAttachments"), detail: missing.join(", ") });
+    });
 
   /** The PDF (printed) or HTML report, with the options of the dialog that asked for it. */
   async function exportReport(format: ReportFormat, options: ReportExportOptions): Promise<boolean> {
@@ -126,7 +147,21 @@ export default function ExportSection() {
 
   const exportWord = () => run(async () => downloadBlob(await exportToWord(project, t, pageLang()), `${stem}.docx`));
 
-  const exportMarkdown = () => run(() => downloadFile(exportToMarkdown(project, t, pageLang()), `${stem}.md`, "text/markdown"));
+  // With attachments, a ZIP: the text and its attachments/ folder, so its links and images work.
+  const exportMarkdown = () =>
+    run(async () => {
+      const text = exportToMarkdown(project, t, pageLang());
+      const attachments = protocolAttachments(project);
+      if (!attachments.length) return downloadFile(text, `${stem}.md`, "text/markdown");
+      const [{ default: JSZip }, bytes] = await Promise.all([import("jszip"), loadAttachmentBytes([project])]);
+      const zip = new JSZip();
+      zip.file(`${stem}.md`, text);
+      for (const a of attachments) {
+        const data = bytes.get(a.id);
+        if (data) zip.file(`${ATTACHMENTS_FOLDER}${a.fileName}`, data);
+      }
+      downloadBlob(await zip.generateAsync({ type: "blob" }), `${stem}-markdown.zip`);
+    });
 
   const exportLinkr = () =>
     run(async () => {

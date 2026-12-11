@@ -11,9 +11,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { backupFileName } from "@/lib/study-designer/backup";
-import { downloadFile, exportSingleProjectJson } from "@/lib/study-designer/persistence";
-import { projectDisplayName } from "@/lib/study-designer/project-names";
+import { ErrorDialog } from "@/components/ui/error-dialog";
+import { downloadProtocolBackup } from "@/lib/study-designer/backup-download";
 import type { StudyProtocol } from "@/lib/study-designer/types";
 
 interface ProjectMenuProps {
@@ -38,9 +37,14 @@ export default function ProjectMenu({ project, trigger, align = "end", isOpen = 
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [backupError, setBackupError] = useState<{ message: string; detail: string } | null>(null);
 
   function handleBackup() {
-    downloadFile(exportSingleProjectJson(project), backupFileName(projectDisplayName(project, "protocol")), "application/json");
+    downloadProtocolBackup(project)
+      .then((missing) => {
+        if (missing.length) setBackupError({ message: t("sd.backup.missingAttachments"), detail: missing.join(", ") });
+      })
+      .catch((err) => setBackupError({ message: t("sd.export.error"), detail: err instanceof Error ? err.message : String(err) }));
   }
 
   return (
@@ -88,6 +92,13 @@ export default function ProjectMenu({ project, trigger, align = "end", isOpen = 
       </DropdownMenu>
 
       <ProjectEditDialog project={project} open={editOpen} onOpenChange={setEditOpen} />
+      <ErrorDialog
+        open={backupError !== null}
+        onClose={() => setBackupError(null)}
+        title={t("sd.backup.missingTitle")}
+        message={backupError?.message}
+        detail={backupError?.detail}
+      />
       <ConfirmDialog
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}

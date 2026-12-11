@@ -18,6 +18,7 @@ import {
   Download,
   Library,
   Sheet,
+  Paperclip,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -41,4 +42,5 @@ export const LUCIDE_ICONS: Record<string, LucideIcon> = {
   Download,
   Library,
   Sheet,
+  Paperclip,
 };

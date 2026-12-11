@@ -18,6 +18,7 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Version source once a server exists: keep `package.json`, or a root `VERSION` file both sides read, as Linkr does? | S |
 | Server mode: the open questions of [dual-mode-plan.md](dual-mode-plan.md) §4 | M |
 | Published versions of a protocol (snapshots, history, diff): the proposal below (*Versions*). The archive of everything is built | L |
+| Protocol templates (sections, groups and fields chosen per template, for calls for projects and each hospital's format; the Templates page split into protocol and report templates): [protocol-templates-plan.md](protocol-templates-plan.md) and its open questions | L |
 
 ## Build
 
@@ -39,6 +40,7 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Data models: a protocol takes a changed model only on request (*Update* in its Data model section; the Scripts section does not say it is behind); a model's page has no diagram (Linkr's ERD) and does not show a model's README or licence, which the import does not keep; no *Export all* on the page (the archive holds them) | S |
 | Word templates: a single downloaded `.docx` carries no lineage, so importing it back makes a new template; write the lineage into the document's custom properties to recognize it, as the library file does | S |
 | Word templates: drop files onto the templates page to import them; the built-in report as a read-only "Default" entry | S |
+| Attachments: the Word export and the Word template export do not show attached images (the docx would need an `ImageRun` with the image's size), nor the Linkr project (Linkr keeps README attachments of its own); no rename of an attachment (its name is in the texts that cite it) | M |
 | Vocabularies: a concept set's units (`dictionaryUnits` is stored, unused) as the protocol's recommended unit; resolve a set's descendants against the imported CONCEPT_ANCESTOR when the dictionary publishes no resolved list | M |
 | Vocabularies: a dictionary's ZIP import ignores `concept_sets_resolved/`, so its sets join a protocol with their expression's items only; GitLab/Framagit repositories need their ZIP (their API refuses a page from another site) | S |
 | Vocabularies: add an imported OHDSI concept to a concept set from the Vocabularies page's Concepts tab (the protocol's concept dialog already searches them); CONCEPT_RELATIONSHIP / CONCEPT_ANCESTOR / CONCEPT_SYNONYM are not imported (size: a full ATHENA release is several GB once indexed) | M |

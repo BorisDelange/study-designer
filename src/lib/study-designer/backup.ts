@@ -1,7 +1,8 @@
 /**
- * The backup file: what the UI calls "save" or "backup" (never "JSON", which
- * means nothing to most users). It is the one format Study Designer reads back,
- * so it is also how a protocol is moved to another browser or shared.
+ * The backup file: what the UI calls "save" or "backup" (never "JSON" or "ZIP", which
+ * mean nothing to most users). It is the one format Study Designer reads back, so it is
+ * also how a protocol is moved to another browser or shared: a ZIP holding the protocol
+ * and its attachments (`protocol-backup.ts`).
  */
 
 /** File-name stem from a protocol name: lowercase ASCII, dashes, no accents. */
@@ -18,5 +19,5 @@ export function fileSlug(name: string): string {
 
 /** Backup of one protocol. */
 export function backupFileName(protocolName: string): string {
-  return `study-designer-${fileSlug(protocolName)}.json`;
+  return `study-designer-${fileSlug(protocolName)}.zip`;
 }

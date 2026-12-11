@@ -23,6 +23,7 @@ import { exportAuthorLibrary, newLibraryAuthor, parseAuthorLibraryFile } from ".
 import { createExampleProtocol } from "./example-study";
 import { buildLinkrPresetZip, parseLinkrPresetFiles } from "./linkr-preset-io";
 import { exportProjectsJson, importProjectsJson } from "./persistence";
+import { buildProtocolBackup } from "./protocol-backup";
 import legacyStudyFile from "./testing/legacy-study-file.json";
 import { createSchemaPreset } from "./schema-presets";
 import { newTemplate, packTemplateLibrary, unpackTemplateLibrary } from "./template-library";
@@ -67,8 +68,8 @@ describe("archive: writing and reading back", () => {
     const manifest = JSON.parse(await zip.file(ARCHIVE_MANIFEST)!.async("string"));
     expect(manifest).toMatchObject({ format: ARCHIVE_FORMAT, version: ARCHIVE_VERSION, createdAt: NOW.toISOString(), appVersion: "9.9.9" });
     expect(manifest.contents.protocols).toEqual([
-      { name: "IMPACT", lineageId: contents.protocols[0].lineageId, path: "protocols/impact.json" },
-      { name: "Étude B", lineageId: contents.protocols[1].lineageId, path: "protocols/etude-b.json" },
+      { name: "IMPACT", lineageId: contents.protocols[0].lineageId, path: "protocols/impact/protocol.json" },
+      { name: "Étude B", lineageId: contents.protocols[1].lineageId, path: "protocols/etude-b/protocol.json" },
     ]);
     expect(manifest.contents.authors.map((e: { path: string }) => e.path)).toEqual(["authors/ada-lovelace.json", "authors/marie-curie.json"]);
     expect(manifest.contents.templates).toEqual([{ name: "CDC Rennes", lineageId: contents.templates[0].lineageId, path: "templates/CDC Rennes.docx" }]);
@@ -78,8 +79,8 @@ describe("archive: writing and reading back", () => {
       "authors/ada-lovelace.json",
       "authors/marie-curie.json",
       "manifest.json",
-      "protocols/etude-b.json",
-      "protocols/impact.json",
+      "protocols/etude-b/protocol.json",
+      "protocols/impact/protocol.json",
       "schemas/local-omop/entity.json",
       "schemas/local-omop/mapping.json",
       "settings/badge-categories.json",
@@ -116,7 +117,7 @@ describe("archive: writing and reading back", () => {
     const data = await buildArchive(contents, { now: NOW });
     const zip = await JSZip.loadAsync(data);
     // The dashboard's Import.
-    expect(importProjectsJson(await zip.file("protocols/impact.json")!.async("string"))[0].lineageId).toBe(contents.protocols[0].lineageId);
+    expect(importProjectsJson(await zip.file("protocols/impact/protocol.json")!.async("string"))[0].lineageId).toBe(contents.protocols[0].lineageId);
     // The authors page's Import.
     expect(parseAuthorLibraryFile(await zip.file("authors/ada-lovelace.json")!.async("string"))[0].lineageId).toBe(contents.authors[0].lineageId);
     // The templates page's Import, given the whole archive: its templates/ folder is a library.
@@ -132,10 +133,10 @@ describe("archive: writing and reading back", () => {
     const zip = await JSZip.loadAsync(await buildArchive({ ...emptyContents(), protocols: [protocol("IMPACT"), protocol("impact"), protocol("")] }));
     const manifest = JSON.parse(await zip.file(ARCHIVE_MANIFEST)!.async("string"));
     expect(manifest.contents.protocols.map((e: { path: string }) => e.path)).toEqual([
-      "protocols/impact.json",
-      "protocols/impact-2.json",
+      "protocols/impact/protocol.json",
+      "protocols/impact-2/protocol.json",
       // No acronym: the example's title names it.
-      expect.stringMatching(/^protocols\/[a-z0-9-]+\.json$/),
+      expect.stringMatching(/^protocols\/[a-z0-9-]+\/protocol\.json$/),
     ]);
   });
 });
@@ -196,21 +197,50 @@ describe("archive: manifest", () => {
 
   it("refuses an archive from a later Study Designer as a whole", async () => {
     const zip = new JSZip();
-    zip.file(ARCHIVE_MANIFEST, JSON.stringify({ ...valid, version: 2 }));
-    await expect(read(await zip.generateAsync({ type: "arraybuffer" }))).rejects.toMatchObject({ code: "too-new", detail: "2" });
+    zip.file(ARCHIVE_MANIFEST, JSON.stringify({ ...valid, version: ARCHIVE_VERSION + 1 }));
+    await expect(read(await zip.generateAsync({ type: "arraybuffer" }))).rejects.toMatchObject({ code: "too-new", detail: String(ARCHIVE_VERSION + 1) });
   });
 
   it("reports what it cannot read and keeps the rest", async () => {
     const contents = await sample();
     const zip = await JSZip.loadAsync(await buildArchive(contents, { now: NOW }));
     zip.remove("authors/marie-curie.json");
-    zip.file("protocols/etude-b.json", "{ broken");
+    zip.file("protocols/etude-b/protocol.json", "{ broken");
     const imported = await read(await zip.generateAsync({ type: "arraybuffer" }));
     expect(imported.problems).toEqual([
       { kind: "protocols", name: "Étude B", problem: "unreadable" },
       { kind: "authors", name: "Marie Curie", problem: "missing" },
     ]);
     expect(countContents(imported.contents)).toEqual({ protocols: 1, authors: 1, templates: 1, schemas: 1, badgeCategories: 1 });
+  });
+
+  it("carries each protocol's attachments in its folder", async () => {
+    const p = protocol("IMPACT");
+    p.attachments = [
+      { id: "att-1", fileName: "flow-chart.png", mimeType: "image/png", size: 3, description: "", createdAt: NOW.toISOString() },
+      { id: "att-2", fileName: "lost.pdf", mimeType: "application/pdf", size: 1, description: "", createdAt: NOW.toISOString() },
+    ];
+    // The second file's bytes are not in this browser: it is left out, from the protocol too.
+    const data = await buildArchive({ ...emptyContents(), protocols: [p] }, { attachmentFiles: new Map([["att-1", new Uint8Array([1, 2, 3])]]) });
+    const zip = await JSZip.loadAsync(data);
+    expect(Object.keys(zip.files).filter((f) => f.startsWith("protocols/") && !zip.files[f].dir).sort()).toEqual([
+      "protocols/impact/attachments/flow-chart.png",
+      "protocols/impact/protocol.json",
+    ]);
+    const imported = await read(data);
+    expect(imported.problems).toEqual([]);
+    expect(imported.contents.protocols[0].attachments?.map((a) => a.fileName)).toEqual(["flow-chart.png"]);
+    expect([...imported.attachmentFiles.get("att-1")!]).toEqual([1, 2, 3]);
+  });
+
+  it("reads an archive of the first version, its protocols as JSON files side by side", async () => {
+    const p = protocol("OLD");
+    const zip = new JSZip();
+    zip.file("protocols/old.json", exportProjectsJson([p]));
+    zip.file(ARCHIVE_MANIFEST, JSON.stringify({ ...valid, version: 1, contents: { protocols: [{ name: "OLD", lineageId: p.lineageId, path: "protocols/old.json" }] } }));
+    const imported = await read(await zip.generateAsync({ type: "arraybuffer" }));
+    expect(imported.contents.protocols.map((x) => x.lineageId)).toEqual([p.lineageId]);
+    expect(imported.attachmentFiles.size).toBe(0);
   });
 
   it("says so when an archive holds nothing", async () => {
@@ -227,6 +257,16 @@ describe("archive: the files other pages write", () => {
     expect(one.contents.protocols.map((p) => p.lineageId)).toEqual([a.lineageId]);
     const bare = await read(text(JSON.stringify([a, b])), "list.json");
     expect(bare.contents.protocols).toHaveLength(2);
+  });
+
+  it("reads a protocol's ZIP backup, with its attachments", async () => {
+    const p = protocol("ZIP");
+    p.attachments = [{ id: "att-z", fileName: "letter.pdf", mimeType: "application/pdf", size: 2, description: "Approval", createdAt: NOW.toISOString() }];
+    const { data } = await buildProtocolBackup(p, new Map([["att-z", new Uint8Array([7, 8])]]));
+    const imported = await read(data, "study-designer-zip.zip");
+    expect(imported.source).toBe("protocols");
+    expect(imported.contents.protocols.map((x) => x.lineageId)).toEqual([p.lineageId]);
+    expect([...imported.attachmentFiles.get("att-z")!]).toEqual([7, 8]);
   });
 
   it("migrates an older protocol backup", async () => {

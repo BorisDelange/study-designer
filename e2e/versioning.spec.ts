@@ -82,7 +82,7 @@ test("versioning: export an archive with a section left out, restore it in anoth
 
   const zip = await JSZip.loadAsync(archive.bytes);
   const manifest = JSON.parse(await zip.file("manifest.json")!.async("string"));
-  expect(manifest).toMatchObject({ format: "study-designer-archive", version: 1 });
+  expect(manifest).toMatchObject({ format: "study-designer-archive", version: 2 });
   expect(manifest.contents.protocols).toEqual([]);
   expect(manifest.contents.authors.map((e: { name: string }) => e.name)).toEqual(["Ada Lovelace"]);
   expect(manifest.contents.templates.map((e: { name: string }) => e.name)).toEqual(["Template de départ"]);
@@ -161,7 +161,7 @@ test("versioning: elements already here are listed with the file, each needing a
   await expect(summary).toContainText("1 élément déjà présent a été laissé tel quel.");
 
   // A protocol backup from the dashboard is read too.
-  await importFile(page, { name: "impact.json", mimeType: "application/json", buffer: Buffer.from(await JSZip.loadAsync(archive.bytes).then((z) => z.file("protocols/impact.json")!.async("string"))) });
+  await importFile(page, { name: "impact.json", mimeType: "application/json", buffer: Buffer.from(await JSZip.loadAsync(archive.bytes).then((z) => z.file("protocols/impact/protocol.json")!.async("string"))) });
   await expect(page.getByText("Sauvegarde de protocoles")).toBeVisible();
   await page.getByRole("button", { name: "Choisir un autre fichier" }).click();
 

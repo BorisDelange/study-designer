@@ -1,4 +1,5 @@
 import { StudyDesignerProvider } from "./context/StudyDesignerContext";
+import { AttachmentsProvider } from "./context/AttachmentsContext";
 import AppContent from "./AppContent";
 
 interface StudyDesignerAppProps {
@@ -12,7 +13,9 @@ export default function StudyDesignerApp({
 }: StudyDesignerAppProps) {
   return (
     <StudyDesignerProvider labels={labels} locale={locale}>
-      <AppContent locale={locale} />
+      <AttachmentsProvider>
+        <AppContent locale={locale} />
+      </AttachmentsProvider>
     </StudyDesignerProvider>
   );
 }

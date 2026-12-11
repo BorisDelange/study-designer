@@ -202,7 +202,7 @@ test("export page: a backup that imports back, and a self-contained HTML report"
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Télécharger une sauvegarde" }).click(),
   ]);
-  expect(backup.suggestedFilename()).toBe("study-designer-impact.json");
+  expect(backup.suggestedFilename()).toBe("study-designer-impact.zip");
 
   // The report's options are asked first (see report-export.spec.ts).
   await page.getByRole("button", { name: /Rapport HTML/ }).click();
@@ -508,7 +508,7 @@ test("the protocol's chip in the header edits, duplicates, backs up and deletes 
     page.waitForEvent("download"),
     chip("IMPACT-2").click().then(() => page.getByRole("menuitem", { name: "Télécharger une sauvegarde" }).click()),
   ]);
-  expect(backup.suggestedFilename()).toBe("study-designer-impact-2.json");
+  expect(backup.suggestedFilename()).toBe("study-designer-impact-2.zip");
 
   // The copy opens, under a name of its own.
   await chip("IMPACT-2").click();
