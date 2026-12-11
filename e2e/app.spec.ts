@@ -761,6 +761,67 @@ test("badges: added in the edit dialog, suggested on another protocol, filtered 
   await expect(impact).toHaveCount(0);
 });
 
+test("badge categories: a category then a value, one value of an exclusive one, two-tone chips, grouped filter", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "linkr-sd-badge-categories",
+      JSON.stringify({
+        version: 1,
+        categories: [
+          { id: "c-phase", name: { fr: "Phase", en: "Phase" }, color: "violet", exclusive: true },
+          { id: "c-specialty", name: { fr: "Spécialité", en: "Specialty" }, color: "green", exclusive: false },
+        ],
+      }),
+    );
+  });
+  await openApp(page);
+  const impact = page.getByRole("button", { name: "IMPACT", exact: true });
+  await impact.getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("menuitem", { name: "Modifier" }).click();
+  const dialog = page.getByRole("dialog", { name: "Modifier le protocole" });
+
+  // Pick the category, type the value: the badge takes the category's prefix.
+  await dialog.getByRole("combobox", { name: "Catégorie du badge" }).click();
+  await page.getByRole("option", { name: "Phase" }).click();
+  await expect(dialog.getByRole("button", { name: "Couleur du badge" })).toHaveCount(0);
+  await dialog.getByLabel("Badges").fill("II");
+  await dialog.getByLabel("Badges").press("Enter");
+  const attached = dialog.getByTestId("badge-attached");
+  await expect(attached.locator('[data-badge-category="Phase"]')).toContainText("II");
+
+  // Phase is exclusive: a second value replaces the first, and says so before.
+  await dialog.getByLabel("Badges").fill("III");
+  await expect(dialog.getByText("Remplacera « II »")).toBeVisible();
+  await dialog.getByLabel("Badges").press("Enter");
+  await expect(attached.locator('[data-badge-category="Phase"]')).toHaveCount(1);
+  await expect(attached.locator('[data-badge-category="Phase"]')).toContainText("III");
+
+  // Free text still works, a prefix in the other language included.
+  await dialog.getByRole("combobox", { name: "Catégorie du badge" }).click();
+  await page.getByRole("option", { name: "Sans catégorie" }).click();
+  await dialog.getByLabel("Badges").fill("Specialty::Cardiology");
+  await dialog.getByLabel("Badges").press("Enter");
+  await expect(attached.locator('[data-badge-category="Spécialité"]')).toContainText("Cardiology");
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+
+  // The card shows them two-tone, in the page's language.
+  const strip = impact.getByTestId("badge-strip");
+  await expect(strip.locator('[data-badge-category="Phase"]')).toContainText("III");
+  await expect(strip.locator('[data-badge-category="Spécialité"]')).toContainText("Cardiology");
+
+  // The filter groups the values under their category, then the others.
+  await createProtocol(page);
+  await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
+  await page.getByRole("button", { name: "Filtres" }).click();
+  const filters = page.getByRole("dialog");
+  await expect(filters.getByText("Phase", { exact: true })).toBeVisible();
+  await expect(filters.getByText("Sans catégorie", { exact: true })).toBeVisible();
+  await filters.getByRole("menuitemcheckbox", { name: "III" }).click();
+  await page.keyboard.press("Escape");
+  await expect(impact).toBeVisible();
+  await expect(page.getByRole("button", { name: "ESSAI", exact: true })).toHaveCount(0);
+});
+
 test("version: major, minor and patch buttons show the version they give", async ({ page }) => {
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();

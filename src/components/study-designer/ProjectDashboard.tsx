@@ -19,7 +19,8 @@ import { ListPageToolbar } from "@/components/ui/list-page-toolbar";
 import { EMPTY_PROJECT_QUERY, filterProjects, type ProjectQuery, type ProjectSortKey } from "@/lib/study-designer/project-filter";
 import { STATUS_STYLE } from "./ui/StatusPill";
 import { BadgeStrip } from "./ui/ProtocolBadges";
-import { badgeLabelsInUse } from "@/lib/study-designer/badges";
+import { badgeFilterOptions } from "@/lib/study-designer/badge-categories";
+import { useBadgeCategories } from "@/hooks/use-badge-categories";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { asCopy, asReplacement, partitionImport } from "@/lib/study-designer/import-merge";
 import { ImportConflictDialog } from "@/components/ui/import-conflict-dialog";
@@ -41,6 +42,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
   const { state, dispatch, t } = useStudyDesigner();
   const professionLabel = (p: string | undefined) => (p ? (t(`sd.profession.${p}`).startsWith("sd.") ? p : t(`sd.profession.${p}`)) : undefined);
   const [query, setQuery] = useState<ProjectQuery>(EMPTY_PROJECT_QUERY);
+  const { categories } = useBadgeCategories();
   const [importError, setImportError] = useState(false);
   // A new protocol is named in a dialog before it is created.
   const [createOpen, setCreateOpen] = useState(false);
@@ -125,7 +127,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
             {
               key: "badges",
               label: t("sd.badges.title"),
-              options: badgeLabelsInUse(state.projects).map((label) => ({ value: label, label })),
+              options: badgeFilterOptions(state.projects, categories, locale, t("sd.badges.noCategory")),
               selected: query.badges,
               onChange: (badges) => setQuery((q) => ({ ...q, badges })),
             },
@@ -212,7 +214,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
                     <TruncatedText text={description} lines={2} className="mt-1 h-8 text-xs leading-4 text-muted-foreground" />
                     <div className="mt-1.5 flex h-5 min-w-0 items-center gap-1.5">
                       <Badge variant="outline" className="shrink-0 font-mono">v{project.generalInfo?.version || "1.0.0"}</Badge>
-                      <BadgeStrip badges={project.badges ?? []} />
+                      <BadgeStrip badges={project.badges ?? []} locale={locale} />
                     </div>
                   </div>
                   <CardMetaFooter

@@ -6,7 +6,8 @@ import { normalizeScripts } from "./scripts";
 import { isLegacyStudyFile, legacyToProtocol } from "./legacy-import";
 import { getStudyDesignerLabels } from "@/lib/i18n";
 
-const STORAGE_KEY = "linkr-study-designer";
+/** Where the protocol app keeps its state (`localStorage`). */
+export const STORAGE_KEY = "linkr-study-designer";
 const CURRENT_VERSION = 2;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -100,6 +101,35 @@ export function saveState(state: StudyDesignerState): void {
   } catch (e) {
     console.warn("Failed to save study designer state:", e);
   }
+}
+
+/**
+ * The protocols as stored, for a page that does not run the protocol app (the badge
+ * categories count their badges). Read as saved, without the migrations `loadState`
+ * runs: only fields every version kept (`badges`) should be relied on.
+ */
+export function readStoredProtocols(): StudyProtocol[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && Array.isArray(parsed.projects) ? (parsed.projects as StudyProtocol[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Rewrites the stored protocols from a page that does not run the protocol app (a
+ * badge category renamed), leaving the rest of the stored state as it was. Nothing
+ * is written when `update` returns the same list. Throws when the browser refuses.
+ */
+export function updateStoredProtocols(update: (projects: StudyProtocol[]) => StudyProtocol[]): void {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  const parsed = raw ? JSON.parse(raw) : null;
+  if (!parsed || !Array.isArray(parsed.projects)) return;
+  const next = update(parsed.projects);
+  if (next === parsed.projects) return;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...parsed, projects: next }));
 }
 
 export function clearState(): void {
