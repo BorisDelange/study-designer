@@ -3,7 +3,7 @@ import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { FormField, FormDate } from "../ui/FormField";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import { generateId } from "@/lib/study-designer/defaults";
-import type { TimelinePhase, TimelineData } from "@/lib/study-designer/types";
+import type { TimelinePhase, TimelineData, ReferenceItem } from "@/lib/study-designer/types";
 import { Plus, Trash2, GripVertical } from "lucide-react";
 import {
   DndContext,
@@ -37,7 +37,7 @@ interface SortablePhaseProps {
   phase: TimelinePhase;
   readOnly: boolean;
   t: (key: string) => string;
-  refs: unknown[];
+  refs: ReferenceItem[];
   onUpdate: (id: string, changes: Partial<TimelinePhase>) => void;
   onRemove: (id: string) => void;
 }

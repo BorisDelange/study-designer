@@ -10,6 +10,7 @@ import {
   getConceptSetName,
   getConceptSetCategory,
   getConceptSetSubcategory,
+  getConceptSetOrganization,
   type DictionarySource,
 } from "@/lib/study-designer/concept-sets";
 import type { ConceptSet, ConceptSetItem } from "@/lib/study-designer/types";
@@ -876,10 +877,10 @@ export default function ConceptSetPicker({
                           <span className="text-xs text-foreground">{(infoSet as any).createdBy}</span>
                         </div>
                       )}
-                      {infoSet.metadata?.organization?.name && (
+                      {getConceptSetOrganization(infoSet) && (
                         <div className="flex items-center gap-2 rounded bg-muted/50 px-3 py-2 border-l-[3px] border-violet-500">
                           <span className="text-xs font-semibold text-violet-600 dark:text-violet-400 min-w-[100px] shrink-0">{t("sd.conceptSets.detail.organization")}</span>
-                          <span className="text-xs text-foreground">{infoSet.metadata.organization.name}</span>
+                          <span className="text-xs text-foreground">{getConceptSetOrganization(infoSet)}</span>
                         </div>
                       )}
                       {(infoSet as any).createdDate && (

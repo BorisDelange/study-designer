@@ -1,8 +1,18 @@
 image: node:20-alpine
 
 stages:
+  - test
   - build
   - deploy
+
+# The pre-push hook runs the same checks locally; this is the net for a push
+# made with --no-verify. The end-to-end journeys run on demand (docs/testing.md).
+test:
+  stage: test
+  script:
+    - npm ci
+    - npm run typecheck
+    - npm test
 
 build:
   stage: build

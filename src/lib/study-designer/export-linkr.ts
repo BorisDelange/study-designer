@@ -66,7 +66,7 @@ function convertNode(node: CriteriaTreeNode): CriteriaTreeNode {
     }
 
     const valueFilters: { operator: string; value: number; value2?: number }[] = [];
-    if (src.valueOperator && src.valueOperator !== "") {
+    if (src.valueOperator) {
       const filter: { operator: string; value: number; value2?: number } = {
         operator: mapValueOperator(src.valueOperator),
         value: src.valueMin ?? 0,

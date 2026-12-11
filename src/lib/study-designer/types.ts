@@ -462,7 +462,7 @@ export interface ConceptSetMetadata {
   modifiedDate?: string;
   reviewStatus?: string;
   tags?: string[];
-  organization?: string;
+  organization?: string | { name?: string; url?: string };
   translations?: {
     en?: { name: string; category: string; subcategory?: string };
     fr?: { name: string; category: string; subcategory?: string };

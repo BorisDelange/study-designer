@@ -1,6 +1,5 @@
-# build output
+# build output (CI renames dist/ to public/ for GitLab Pages; public/ itself holds Astro's static assets)
 dist/
-public/
 
 # dependencies
 node_modules/
@@ -24,3 +23,7 @@ pnpm-debug.log*
 
 # astro
 .astro/
+
+# tests
+test-results/
+playwright-report/

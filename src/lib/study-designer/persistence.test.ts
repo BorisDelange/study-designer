@@ -1,0 +1,72 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createExampleProtocol } from "./example-study";
+import {
+  exportProjectsJson,
+  exportSingleProjectJson,
+  importProjectsJson,
+  loadState,
+  saveState,
+} from "./persistence";
+
+const STORAGE_KEY = "linkr-study-designer";
+
+function memoryStorage(): Storage {
+  const data = new Map<string, string>();
+  return {
+    get length() { return data.size; },
+    clear: () => data.clear(),
+    getItem: (k) => data.get(k) ?? null,
+    key: (i) => [...data.keys()][i] ?? null,
+    removeItem: (k) => { data.delete(k); },
+    setItem: (k, v) => { data.set(k, String(v)); },
+  };
+}
+
+describe("import / export", () => {
+  it("round-trips a protocol unchanged", () => {
+    const protocol = createExampleProtocol();
+    expect(importProjectsJson(exportProjectsJson([protocol]))).toEqual([protocol]);
+    expect(importProjectsJson(exportSingleProjectJson(protocol))).toEqual([protocol]);
+  });
+
+  it("accepts a bare array of projects", () => {
+    const protocol = createExampleProtocol();
+    expect(importProjectsJson(JSON.stringify([protocol]))).toEqual([protocol]);
+  });
+
+  it("migrates the v1 `ethics` section to `regulatory`", () => {
+    const [project] = importProjectsJson(JSON.stringify({ version: 1, projects: [{ id: "p", ethics: { content: "IRB" } }] }));
+    expect(project).toEqual({ id: "p", regulatory: { content: "IRB" } });
+  });
+
+  it("rejects a file that holds no project list", () => {
+    expect(() => importProjectsJson(JSON.stringify({ foo: 1 }))).toThrow("Invalid import format");
+    expect(() => importProjectsJson("not json")).toThrow();
+  });
+});
+
+describe("local storage", () => {
+  beforeEach(() => vi.stubGlobal("localStorage", memoryStorage()));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("starts with the example study when nothing is stored", () => {
+    const state = loadState();
+    expect(state.projects).toHaveLength(1);
+    expect(state.view).toBe("dashboard");
+  });
+
+  it("falls back to the initial state on corrupt data", () => {
+    localStorage.setItem(STORAGE_KEY, "{oops");
+    expect(loadState().projects).toHaveLength(1);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ projects: "nope" }));
+    expect(loadState().projects).toHaveLength(1);
+  });
+
+  it("reopens on the dashboard with the saved projects", () => {
+    const state = loadState();
+    saveState({ ...state, view: "editor", projects: [...state.projects, createExampleProtocol()] });
+    const reloaded = loadState();
+    expect(reloaded.view).toBe("dashboard");
+    expect(reloaded.projects).toHaveLength(2);
+  });
+});

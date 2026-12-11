@@ -1,0 +1,28 @@
+#!/bin/sh
+# Study Designer pre-push gate: typecheck + unit tests, blocking (docs/testing.md).
+#
+# Also run the end-to-end journeys:  SD_PREPUSH_E2E=1 git push
+# Bypass in a real emergency:        git push --no-verify
+# Installed by `npm install` (scripts/install-git-hooks.mjs).
+
+set -e
+cd "$(git rev-parse --show-toplevel)"
+
+fail() {
+  echo ""
+  echo "✗ $1 — push aborted."
+  echo "  Fix it, or bypass with 'git push --no-verify' (not recommended)."
+  exit 1
+}
+
+echo "▶ pre-push: typecheck…"
+npm run --silent typecheck || fail "Typecheck failed"
+echo "▶ pre-push: unit tests…"
+npm run --silent test || fail "Unit tests failed"
+
+if [ -n "$SD_PREPUSH_E2E" ]; then
+  echo "▶ pre-push: end-to-end journeys…"
+  npm run --silent test:e2e || fail "End-to-end journeys failed"
+fi
+
+echo "✓ pre-push"

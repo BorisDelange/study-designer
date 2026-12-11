@@ -189,6 +189,12 @@ export function getConceptSetSubcategory(
   return "";
 }
 
+export function getConceptSetOrganization(set: ConceptSet): string {
+  const org = set.metadata?.organization;
+  if (!org) return "";
+  return typeof org === "string" ? org : org.name ?? "";
+}
+
 export function clearCatalogCache(): void {
   catalogCache = null;
 }
