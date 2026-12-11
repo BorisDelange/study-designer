@@ -76,6 +76,9 @@ test("the editor fills the window, sidebar from top to bottom beside the header 
     return { above: toggle.top - textBox(back).bottom, below: textBox(label).top - toggle.bottom };
   });
   expect(Math.abs(gaps.above - gaps.below)).toBeLessThanOrEqual(1);
+  // The sections are grouped by stage, each group under its label.
+  await expect(sidebar.getByRole("group", { name: "Étude" }).getByRole("button", { name: "Objectifs" })).toBeVisible();
+  await expect(sidebar.getByRole("group", { name: "Analyse" }).getByRole("button", { name: "Analyses statistiques" })).toBeVisible();
   // Back to the protocols: the sidebar lists the site's pages again.
   await sidebar.getByRole("button", { name: "Retour aux protocoles" }).click();
   await expect(sidebar.getByText("Menu", { exact: true })).toBeVisible();

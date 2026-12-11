@@ -1342,6 +1342,11 @@ export const ui = {
     "sd.versioning.problem.too-new": "écrit par une version plus récente",
     "sd.versioning.errorTitle": "Une erreur est survenue",
     "sd.versioning.storageError": "Le navigateur n'a pas pu lire ou enregistrer vos éléments (navigation privée, ou espace de stockage plein).",
+    "sd.nav.group.study": "Étude",
+    "sd.nav.group.data": "Population et données",
+    "sd.nav.group.analysis": "Analyse",
+    "sd.nav.group.conduct": "Mise en œuvre",
+    "sd.nav.group.outputs": "Sorties",
 },
   en: {
     "sd.nav.generalInfo": "General Information",
@@ -2678,6 +2683,11 @@ export const ui = {
     "sd.versioning.problem.too-new": "written by a newer version",
     "sd.versioning.errorTitle": "Something went wrong",
     "sd.versioning.storageError": "The browser could not read or store your items (private browsing, or storage full).",
+    "sd.nav.group.study": "Study",
+    "sd.nav.group.data": "Population and data",
+    "sd.nav.group.analysis": "Analysis",
+    "sd.nav.group.conduct": "Conduct",
+    "sd.nav.group.outputs": "Outputs",
 },
 } as const;
 

@@ -23,10 +23,14 @@ export type SectionId =
 
 // ── Section navigation config ──
 
+export type SectionGroupId = "study" | "data" | "analysis" | "conduct" | "outputs";
+
 export interface SectionNavItem {
   id: SectionId;
   labelKey: string;
   icon: string;
+  /** The sidebar group it is listed under (`SECTION_GROUPS`). */
+  group: SectionGroupId;
   /** If "advanced", this section is hidden in simple mode */
   mode?: "advanced";
 }

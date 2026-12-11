@@ -1,7 +1,8 @@
 import { ArrowLeft, Check, ClipboardList, Eye, Menu, MoreHorizontal, Pencil } from "lucide-react";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 import ProjectMenu from "./ProjectMenu";
-import { SECTIONS } from "@/lib/study-designer/sections-config";
+import { cn } from "@/lib/utils";
+import { SECTIONS, sectionGroup } from "@/lib/study-designer/sections-config";
 import { projectDisplayName as displayName } from "@/lib/study-designer/project-names";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -69,7 +70,7 @@ export default function StudyDesignerHeader({ onToggleMobile }: { onToggleMobile
 
       {/* Phones: the section is the page's own title; the room goes to the chip. */}
       <div className="flex min-w-0 flex-1 items-center gap-1.5 max-sm:invisible">
-        {SectionIcon && <SectionIcon className="size-3.5 shrink-0 text-violet-600 dark:text-violet-400" />}
+        {SectionIcon && <SectionIcon className={cn("size-3.5 shrink-0", sectionGroup(state.activeSectionId)?.color)} />}
         <h1 className="truncate text-[13px] font-medium text-foreground">{currentSection ? t(currentSection.labelKey) : ""}</h1>
       </div>
 

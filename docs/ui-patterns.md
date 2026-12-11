@@ -172,9 +172,14 @@ General information is the model for a section page:
     same icon to collapse and to expand, right of the logo (`LinkrLogo size={28}`, the name in
     `text-[15px] font-semibold`); centred alone in the rail.
   - Label: `SidebarGroupLabel`, *Menu* above the list: `h-8 px-2 text-xs font-medium
-    text-sidebar-foreground/70`, truncated. Hidden in the rail. Inside a protocol it names the
-    protocol instead (acronym, else title, full name in `title`), as Linkr names the project. The
-    Simple / Advanced switch sits halfway between the back link's text and this label's (`mt-1.5`).
+    text-sidebar-foreground/70`, truncated. Hidden in the rail. Inside a protocol the protocol's
+    name heads the list instead (acronym, else title, full name in `title`, `text-sm font-semibold`),
+    as Linkr names the project. The
+    Simple / Advanced switch sits halfway between the back link's text and this label's (`mt-1`).
+    Below the name, the sections are grouped by stage (`SECTION_GROUPS` in `sections-config.ts`:
+    Study, Population and data, Analysis, Conduct, Outputs), each under a `SidebarGroupLabel` with
+    a dot of its hue; the group's hue colours its sections' icons here and in the header. In the
+    rail the groups are separated by a rule.
   - Rows: `sidebarItemClass(active, rail)` in a `SidebarMenuList` (`gap-1`, group padding `p-2`):
     `h-8 p-2 gap-2 rounded-md text-sm`, 16 px icon; hover `bg-sidebar-accent
     text-sidebar-accent-foreground` with no colour transition; active the same background plus
