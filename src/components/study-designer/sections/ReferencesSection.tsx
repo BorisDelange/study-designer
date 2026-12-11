@@ -310,24 +310,21 @@ export default function ReferencesSection() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <SectionHeader title={t("sd.references.title")} description={t("sd.references.desc")} />
-        <div className="w-56 shrink-0 space-y-1.5">
-          <div className="flex items-center gap-1">
-            <Label htmlFor="citation-style">{t("sd.references.citationStyle")}</Label>
-            <FieldInfo text={t("sd.references.citationStyleInfo")} />
-          </div>
-          <Select value={citationStyle} onValueChange={(v) => setCitationStyle(v as CitationStyle)}>
-            <SelectTrigger id="citation-style" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {citationStyleOptions.map((o) => (
-                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+      <SectionHeader title={t("sd.references.title")} description={t("sd.references.desc")} />
+      {/* The citation style, its label beside it, at the left under the title. */}
+      <div className="flex items-center gap-2">
+        <Label htmlFor="citation-style" className="whitespace-nowrap">{t("sd.references.citationStyle")}</Label>
+        <FieldInfo text={t("sd.references.citationStyleInfo")} />
+        <Select value={citationStyle} onValueChange={(v) => setCitationStyle(v as CitationStyle)}>
+          <SelectTrigger id="citation-style" className="w-56">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {citationStyleOptions.map((o) => (
+              <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Import toolbar */}
