@@ -27,3 +27,8 @@ pnpm-debug.log*
 # tests
 test-results/
 playwright-report/
+
+# git worktrees for parallel work, by any coding agent (see AGENTS.md)
+.worktrees/
+# where Claude Code's own agent tool puts its worktrees
+.claude/worktrees/

@@ -48,6 +48,10 @@ AGPL is not. Mind the bundle size (Monaco and `docx` already weigh ~700 KB gzipp
 
 **Commits**: in English, plain and descriptive, no emojis, no AI attribution.
 
+**Parallel work**: a task run beside another gets its own git worktree in `.worktrees/<name>`
+(`git worktree add .worktrees/<name> -b <branch>`), ignored by git; remove it and its branch once
+merged. Keep agent-specific folders (`.claude/`, `.opencode/`…) for each tool's own settings.
+
 **Medical accuracy**: content touches clinical research. Follow OMOP CDM, SNOMED, LOINC and UCUM
 conventions, and do not invent clinical facts.
 
