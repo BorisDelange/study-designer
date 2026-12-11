@@ -10,6 +10,7 @@ import {
   type LibraryAuthor,
 } from "./author-library";
 import { fileSlug } from "./backup";
+import { categoryBothNames, parseBadgeCategories, serializeBadgeCategories, type BadgeCategory } from "./badge-categories";
 import { generateId } from "./defaults";
 import { linkrPresetFiles, parseLinkrPresetFiles, parsePresetJson, PresetImportError, readZipTextFiles } from "./linkr-preset-io";
 import { ENTITY_MANIFEST, LEGACY_MANIFEST } from "./linkr-format";
@@ -33,6 +34,8 @@ import type { SchemaPresetSaved, StudyProtocol } from "./types";
  *   schemas/<entityId>/…          one Linkr schema preset folder each (`entity.json`,
  *                                 `mapping.json`, `schema.ddl`), as the Schemas section
  *                                 and Linkr read it
+ *   settings/badge-categories.json  the badge categories picked, in their stored format
+ *                                 (Settings > Badges), one file for all
  *
  * Every element is in the file format its own page already reads, so the archive is read
  * back with the same parsers, and a file taken out of it imports on its own page.
@@ -45,7 +48,7 @@ export const ARCHIVE_FORMAT = "study-designer-archive";
 export const ARCHIVE_VERSION = 1;
 export const ARCHIVE_MANIFEST = "manifest.json";
 
-export const ARCHIVE_KINDS = ["protocols", "authors", "templates", "schemas"] as const;
+export const ARCHIVE_KINDS = ["protocols", "authors", "templates", "schemas", "badgeCategories"] as const;
 export type ArchiveKind = (typeof ARCHIVE_KINDS)[number];
 
 /** Elements of each kind: what is exported, or what a file holds. */
@@ -54,7 +57,11 @@ export interface ArchiveContents {
   authors: LibraryAuthor[];
   templates: DocxTemplate[];
   schemas: SchemaPresetSaved[];
+  badgeCategories: BadgeCategory[];
 }
+
+/** Where the badge categories go in the archive. */
+export const BADGE_CATEGORIES_PATH = "settings/badge-categories.json";
 
 export interface ArchiveManifestEntry {
   name: string;
@@ -100,7 +107,7 @@ export interface ArchiveProblem {
 }
 
 export function emptyContents(): ArchiveContents {
-  return { protocols: [], authors: [], templates: [], schemas: [] };
+  return { protocols: [], authors: [], templates: [], schemas: [], badgeCategories: [] };
 }
 
 /** The archive's file name, dated so successive archives don't overwrite each other. */
@@ -123,6 +130,8 @@ export function archiveItemName(kind: ArchiveKind, item: Item<ArchiveKind>, unti
       return (item as DocxTemplate).name || untitled;
     case "schemas":
       return (item as SchemaPresetSaved).label || untitled;
+    case "badgeCategories":
+      return categoryBothNames(item as BadgeCategory) || untitled;
   }
 }
 
@@ -141,6 +150,7 @@ export function selectAll(contents: ArchiveContents): ArchiveSelection {
     authors: contents.authors.map(archiveItemKey),
     templates: contents.templates.map(archiveItemKey),
     schemas: contents.schemas.map(archiveItemKey),
+    badgeCategories: contents.badgeCategories.map(archiveItemKey),
   };
 }
 
@@ -155,6 +165,7 @@ export function selectContents(contents: ArchiveContents, selection: ArchiveSele
     authors: keep(contents.authors, selection.authors),
     templates: keep(contents.templates, selection.templates),
     schemas: keep(contents.schemas, selection.schemas),
+    badgeCategories: keep(contents.badgeCategories, selection.badgeCategories),
   };
 }
 
@@ -164,6 +175,7 @@ export function countContents(contents: ArchiveContents): Record<ArchiveKind, nu
     authors: contents.authors.length,
     templates: contents.templates.length,
     schemas: contents.schemas.length,
+    badgeCategories: contents.badgeCategories.length,
   };
 }
 
@@ -196,7 +208,7 @@ export async function buildArchive(
     version: ARCHIVE_VERSION,
     createdAt: now.toISOString(),
     appVersion,
-    contents: { protocols: [], authors: [], templates: [], schemas: [] },
+    contents: { protocols: [], authors: [], templates: [], schemas: [], badgeCategories: [] },
   };
 
   for (const p of contents.protocols) {
@@ -222,6 +234,12 @@ export async function buildArchive(
     const folder = uniquePath(used, "schemas/", s.entityId || slugOr(s.label, "schema"), "/");
     for (const [file, text] of Object.entries(linkrPresetFiles(s))) zip.file(`${folder}${file}`, text);
     manifest.contents.schemas.push({ name: s.label, lineageId: s.lineageId, path: folder });
+  }
+
+  // Categories have no lineage: their id is their identity, kept by every copy of the file.
+  if (contents.badgeCategories.length) {
+    zip.file(BADGE_CATEGORIES_PATH, serializeBadgeCategories(contents.badgeCategories));
+    manifest.contents.badgeCategories = contents.badgeCategories.map((c) => ({ name: categoryBothNames(c), lineageId: c.id, path: BADGE_CATEGORIES_PATH }));
   }
 
   zip.file(ARCHIVE_MANIFEST, JSON.stringify(manifest, null, 2));
@@ -260,6 +278,8 @@ export function parseArchiveManifest(raw: unknown): ArchiveManifest {
       authors: entries(contents.authors),
       templates: entries(contents.templates),
       schemas: entries(contents.schemas),
+      // Absent from an archive written before categories were in it.
+      badgeCategories: entries(contents.badgeCategories),
     },
   };
 }
@@ -340,6 +360,21 @@ async function readArchive(zip: JSZip, manifest: ArchiveManifest, now: Date, lan
       const tooNew = err instanceof PresetImportError && err.code === "too-new";
       problems.push({ kind: "schemas", name: entry.name || entry.path, problem: tooNew ? "too-new" : "unreadable" });
     }
+  }
+
+  // The categories the manifest lists, from their one file.
+  const categoryEntries = manifest.contents.badgeCategories;
+  for (const path of new Set(categoryEntries.map((e) => e.path))) {
+    const listed = categoryEntries.filter((e) => e.path === path);
+    const file = zip.file(path);
+    if (!file) {
+      for (const e of listed) problems.push({ kind: "badgeCategories", name: e.name || path, problem: "missing" });
+      continue;
+    }
+    const wanted = new Set(listed.map((e) => e.lineageId));
+    const categories = parseBadgeCategories(await file.async("string")).filter((c) => wanted.has(c.id));
+    if (!categories.length) problems.push({ kind: "badgeCategories", name: path, problem: "unreadable" });
+    contents.badgeCategories.push(...categories);
   }
 
   return { source: "archive", contents, problems, createdAt: manifest.createdAt, appVersion: manifest.appVersion };

@@ -316,3 +316,52 @@ export function badgeFilterOptions(
   loose.sort(byLabel);
   return out.length ? [...out, ...loose.map((o) => ({ ...o, subheading: uncategorizedLabel }))] : loose;
 }
+
+// --- Import (the archive of Versioning & export) ---
+
+/** The local category an imported one is a version of: the same id, or a name taken in either language. */
+export function findExistingCategory(local: BadgeCategory[], incoming: BadgeCategory): BadgeCategory | undefined {
+  return (
+    local.find((c) => c.id === incoming.id) ??
+    BADGE_CATEGORY_LANGUAGES.map((l) => findCategoryByName(local, incoming.name[l])).find((c) => c !== undefined)
+  );
+}
+
+/** Categories to add as they are, and those already here, to ask about. */
+export function partitionCategoryImport(
+  local: BadgeCategory[],
+  incoming: BadgeCategory[],
+): { fresh: BadgeCategory[]; conflicts: { incoming: BadgeCategory; existing: BadgeCategory }[] } {
+  const fresh: BadgeCategory[] = [];
+  const conflicts: { incoming: BadgeCategory; existing: BadgeCategory }[] = [];
+  for (const c of incoming) {
+    const existing = findExistingCategory([...local, ...fresh], c);
+    if (existing) conflicts.push({ incoming: c, existing });
+    else fresh.push(c);
+  }
+  return { fresh, conflicts };
+}
+
+/** "Replace": the file's names, colour and rule, under the local id. */
+export function categoryAsReplacement(incoming: BadgeCategory, existing: BadgeCategory): BadgeCategory {
+  return { ...incoming, id: existing.id };
+}
+
+/** "Keep both": a copy with a new id, each name followed by `(copy)`, `(copy 2)`… until no category has it. */
+export function categoryAsCopy(incoming: BadgeCategory, local: BadgeCategory[], copyLabel: string, id: string): BadgeCategory {
+  const name = { ...incoming.name };
+  for (const lang of BADGE_CATEGORY_LANGUAGES) {
+    const base = incoming.name[lang].trim();
+    if (!base) continue;
+    let candidate = `${base} (${copyLabel})`;
+    for (let i = 2; findCategoryByName(local, candidate); i++) candidate = `${base} (${copyLabel} ${i})`;
+    name[lang] = candidate;
+  }
+  return { ...incoming, id, name };
+}
+
+/** How a category is named where both languages may show: "Spécialité · Specialty", or the one name. */
+export function categoryBothNames(category: BadgeCategory): string {
+  const names = BADGE_CATEGORY_LANGUAGES.map((l) => category.name[l].trim()).filter(Boolean);
+  return [...new Set(names)].join(" · ");
+}

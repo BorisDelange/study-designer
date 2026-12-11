@@ -1,14 +1,11 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import SettingsApp from "@/components/settings/SettingsApp";
-import AboutEn from "@/components/about/AboutEn.astro";
 import { getStudyDesignerLabels } from "@/lib/i18n";
 
 const labels = getStudyDesignerLabels("en");
 ---
 
 <BaseLayout title="Settings · Study Designer" description="Study Designer's settings in this browser." locale="en">
-  <SettingsApp client:load labels={labels} locale="en">
-    <AboutEn />
-  </SettingsApp>
+  <SettingsApp client:load labels={labels} locale="en" />
 </BaseLayout>

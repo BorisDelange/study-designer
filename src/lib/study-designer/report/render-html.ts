@@ -12,7 +12,8 @@
  * item, tables by row, the anchor timeline by figure), so nothing is cut mid-way:
  * see report-template.ts and docs/architecture.md.
  */
-import type { ConceptSet, CriteriaTreeNode, StudyProtocol } from "../types";
+import type { ConceptSet, CriteriaTreeNode, ProtocolBadge, StudyProtocol } from "../types";
+import { describeBadge, type BadgeCategory } from "../badge-categories";
 import { formatReferenceCitation } from "../reference-utils";
 import { getConceptSetName } from "../concept-sets";
 import { dataCollectionColumnLabel } from "../data-collection";
@@ -34,6 +35,15 @@ export interface ReportOptions {
   appVersion: string;
   /** Page layout chosen before the export (report-options.ts); portrait, sections flowing, when omitted. */
   layout?: ReportLayout;
+  /** The declared badge categories (Settings > Badges): a badge of one prints in two tones, as in the app. */
+  badgeCategories?: BadgeCategory[];
+}
+
+/** A cover badge: its category filled and its value outlined when it has one (`Phase::III`), else its label. */
+function badgeHtml(badge: ProtocolBadge, categories: BadgeCategory[], locale: string): string {
+  const shown = describeBadge(badge.label, categories, locale);
+  if (!shown.category) return `<span class="badge badge-${esc(badge.color)}">${esc(badge.label)}</span>`;
+  return `<span class="badge badge-scoped badge-${esc(shown.category.color)}"><span class="badge-scope">${esc(shown.categoryLabel)}</span><span class="badge-value">${esc(shown.value)}</span></span>`;
 }
 
 export function escapeHtml(s: string | null | undefined): string {
@@ -419,7 +429,7 @@ export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOp
   ].join("");
   const identity = facts ? `<div class="identity"><div class="identity-title">${esc(t("sd.report.identity"))}</div><div class="fact-grid">${facts}</div></div>` : "";
 
-  const badges = (protocol.badges ?? []).map((b) => `<span class="badge badge-${esc(b.color)}">${esc(b.label)}</span>`).join("");
+  const badges = (protocol.badges ?? []).map((b) => badgeHtml(b, opts.badgeCategories ?? [], opts.locale)).join("");
   const meta = [gi.version ? `${t("sd.generalInfo.version")} ${gi.version}` : "", generated].filter(Boolean).join(" · ");
   const footer = [title, `${t("sd.report.generatedWith")} Study Designer v${opts.appVersion}`].join(" · ");
 

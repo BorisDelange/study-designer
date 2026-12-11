@@ -38,7 +38,10 @@ const navItems: AppNavItem[] = [
   { key: "data-models", label: l["sd.nav.dataModels"], href: `${prefix}/data-models` },
   { key: "versioning", label: l["sd.nav.versioning"], href: `${prefix}/versioning` },
 ];
-const bottomItems: AppNavItem[] = [{ key: "settings", label: l["sd.nav.settings"], href: `${prefix}/settings` }];
+const bottomItems: AppNavItem[] = [
+  { key: "about", label: l["sd.nav.about"], href: `${prefix}/about` },
+  { key: "settings", label: l["sd.nav.settings"], href: `${prefix}/settings` },
+];
 
 // The sidebar entry this page belongs to, from its path (the app's protocol URLs are Protocols).
 const path = Astro.url.pathname.replace(/^\/en(?=\/|$)/, "").replace(/\/$/, "") || "/";

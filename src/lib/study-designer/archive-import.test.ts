@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { newBadgeCategory } from "./badge-categories";
 import { createDefaultSchema } from "./defaults";
 import { emptyContents, type ArchiveContents } from "./archive";
 import {
@@ -28,6 +29,7 @@ function fromFile(local: ArchiveContents): ArchiveContents {
     authors: local.authors.map((a) => ({ ...a, id: `file-${a.id}`, institution: "From the file" })),
     templates: local.templates.map((t) => ({ ...t, id: `file-${t.id}` })),
     schemas: local.schemas.map((s) => ({ ...s, id: `file-${s.id}`, label: `${s.label} (file)` })),
+    badgeCategories: local.badgeCategories.map((c) => ({ ...c, color: "red" as const })),
   };
 }
 
@@ -37,6 +39,7 @@ function local(): ArchiveContents {
     authors: [newLibraryAuthor({ firstName: "Ada", lastName: "Lovelace" })],
     templates: [newTemplate(new Uint8Array([1, 2, 3]), "CDC.docx")],
     schemas: [createSchemaPreset("Local OMOP", createDefaultSchema(), [])],
+    badgeCategories: [newBadgeCategory("cat-phase", { fr: "Phase", en: "Phase" }, "blue")],
   };
 }
 
@@ -48,8 +51,8 @@ describe("planArchiveImport", () => {
     incoming.authors.push(newcomer);
     const { fresh, conflicts } = planArchiveImport(here, incoming);
     expect(fresh).toEqual({ ...emptyContents(), authors: [newcomer] });
-    expect(conflicts.map((c) => c.kind)).toEqual(["protocols", "authors", "templates", "schemas"]);
-    expect(conflicts.map((c) => c.existing.id)).toEqual([here.protocols[0].id, here.authors[0].id, here.templates[0].id, here.schemas[0].id]);
+    expect(conflicts.map((c) => c.kind)).toEqual(["protocols", "authors", "templates", "schemas", "badgeCategories"]);
+    expect(conflicts.map((c) => c.existing.id)).toEqual([here.protocols[0].id, here.authors[0].id, here.templates[0].id, here.schemas[0].id, "cat-phase"]);
   });
 
   it("names both sides of a conflict", () => {
@@ -63,11 +66,12 @@ describe("resolveArchiveConflict", () => {
   it("replaces under the local id", () => {
     const here = local();
     const { conflicts } = planArchiveImport(here, fromFile(here));
-    const [p, a, t, s] = conflicts.map((c) => resolveArchiveConflict(c, "replace", here, "copy"));
+    const [p, a, t, s, b] = conflicts.map((c) => resolveArchiveConflict(c, "replace", here, "copy"));
     expect(p.protocols[0]).toMatchObject({ id: here.protocols[0].id, generalInfo: { acronym: "IMPACT v2" } });
     expect(a.authors[0]).toMatchObject({ id: here.authors[0].id, lineageId: here.authors[0].lineageId, institution: "From the file" });
     expect(t.templates[0]).toMatchObject({ id: here.templates[0].id, lineageId: here.templates[0].lineageId });
     expect(s.schemas[0]).toMatchObject({ id: here.schemas[0].id, label: "Local OMOP (file)" });
+    expect(b.badgeCategories[0]).toMatchObject({ id: "cat-phase", color: "red" });
     // Written back, the local element is replaced, not duplicated.
     const after = upsertContents(here, a);
     expect(after.authors).toHaveLength(1);
@@ -77,7 +81,7 @@ describe("resolveArchiveConflict", () => {
   it("keeps both: a copy with an identity and a name of its own", () => {
     const here = local();
     const { conflicts } = planArchiveImport(here, fromFile(here));
-    const [p, a, t, s] = conflicts.map((c) => resolveArchiveConflict(c, "keep-both", here, "copy"));
+    const [p, a, t, s, b] = conflicts.map((c) => resolveArchiveConflict(c, "keep-both", here, "copy"));
     expect(p.protocols[0].id).not.toBe(here.protocols[0].id);
     expect(p.protocols[0]).toMatchObject({ parentLineageId: here.protocols[0].lineageId, generalInfo: { acronym: "IMPACT v2 (copy)" } });
     expect(a.authors[0].lineageId).not.toBe(here.authors[0].lineageId);
@@ -85,6 +89,9 @@ describe("resolveArchiveConflict", () => {
     expect(t.templates[0]).toMatchObject({ name: "CDC (copy)", parentLineageId: here.templates[0].lineageId });
     expect(s.schemas[0]).toMatchObject({ label: "Local OMOP (file) (copy)", parentLineageId: here.schemas[0].lineageId });
     expect(upsertContents(here, t).templates).toHaveLength(2);
+    expect(b.badgeCategories[0].id).not.toBe("cat-phase");
+    expect(b.badgeCategories[0].name).toEqual({ fr: "Phase (copy)", en: "Phase (copy)" });
+    expect(upsertContents(here, b).badgeCategories).toHaveLength(2);
   });
 });
 
@@ -100,6 +107,17 @@ describe("partition of schemas", () => {
   });
 });
 
+describe("partition of badge categories", () => {
+  it("finds one already here by its id, or by a name it shares in either language", () => {
+    const here = local();
+    const sameName = newBadgeCategory("other-id", { fr: "", en: "phase" }, "green");
+    const fresh = newBadgeCategory("cat-site", { fr: "Centre", en: "Site" }, "amber");
+    const { fresh: added, conflicts } = planArchiveImport(here, { ...emptyContents(), badgeCategories: [sameName, fresh] });
+    expect(conflicts).toEqual([{ kind: "badgeCategories", incoming: sameName, existing: here.badgeCategories[0] }]);
+    expect(added.badgeCategories).toEqual([fresh]);
+  });
+});
+
 describe("tally", () => {
   it("counts what was added, replaced, copied and left as it was", () => {
     const here = local();
@@ -107,10 +125,10 @@ describe("tally", () => {
     incoming.authors.push(newLibraryAuthor({ firstName: "Marie", lastName: "Curie" }));
     const { fresh, conflicts } = planArchiveImport(here, incoming);
     let tally = newTally(fresh, conflicts);
-    expect(tally.skipped).toEqual({ protocols: 1, authors: 1, templates: 1, schemas: 1 });
+    expect(tally.skipped).toEqual({ protocols: 1, authors: 1, templates: 1, schemas: 1, badgeCategories: 1 });
     tally = tallyConflict(tally, "protocols", "replace");
     tally = tallyConflict(tally, "templates", "keep-both");
-    expect(importedCounts(tally)).toEqual({ protocols: 1, authors: 1, templates: 1, schemas: 0 });
-    expect(tally.skipped).toEqual({ protocols: 0, authors: 1, templates: 0, schemas: 1 });
+    expect(importedCounts(tally)).toEqual({ protocols: 1, authors: 1, templates: 1, schemas: 0, badgeCategories: 0 });
+    expect(tally.skipped).toEqual({ protocols: 0, authors: 1, templates: 0, schemas: 1, badgeCategories: 1 });
   });
 });

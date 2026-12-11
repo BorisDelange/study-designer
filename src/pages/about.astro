@@ -1,18 +1,11 @@
 ---
-// The About text moved to a tab of the Settings page: an old link lands there.
-const target = "/settings?tab=about";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import AboutFr from "@/components/about/AboutFr.astro";
 ---
 
-<!doctype html>
-<html lang="fr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta http-equiv="refresh" content={`0;url=${target}`} />
-    <meta name="robots" content="noindex" />
-    <link rel="canonical" href={target} />
-    <title>À propos · Study Designer</title>
-  </head>
-  <body>
-    <a href={target}>À propos</a>
-  </body>
-</html>
+<BaseLayout title="À propos · Study Designer" locale="fr">
+  <div class="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+    <h1 class="mb-8 text-2xl font-semibold tracking-tight text-foreground">À propos</h1>
+    <AboutFr />
+  </div>
+</BaseLayout>

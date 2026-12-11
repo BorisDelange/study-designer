@@ -4,7 +4,7 @@ import { ErrorDialog } from "@/components/ui/error-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
-import type { ArchiveContents } from "@/lib/study-designer/archive";
+import { emptyContents, type ArchiveContents } from "@/lib/study-designer/archive";
 import { loadLocalContents } from "@/lib/study-designer/archive-store";
 import ArchiveExportTab from "./ArchiveExportTab";
 import ArchiveImportTab from "./ArchiveImportTab";
@@ -35,7 +35,7 @@ export default function VersioningPage({ t, locale }: VersioningPageProps) {
   const reload = useCallback(() => {
     loadLocalContents().then(setLocal, (err) => {
       fail(err);
-      setLocal({ protocols: [], authors: [], templates: [], schemas: [] });
+      setLocal(emptyContents());
     });
   }, [fail]);
 

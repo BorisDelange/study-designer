@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getStudyDesignerLabels } from "@/lib/i18n";
 import { createDefaultProtocol } from "../defaults";
 import { createExampleProtocol } from "../example-study";
+import { newBadgeCategory } from "../badge-categories";
 import type { CriterionNode } from "../types";
 import { describeCriterion } from "./describe-criteria";
 import { renderProtocolHtml } from "./render-html";
@@ -39,6 +40,20 @@ describe("describeCriterion", () => {
 
 describe("renderProtocolHtml", () => {
   const html = renderProtocolHtml(createExampleProtocol(), t, opts);
+
+  it("prints a badge of a declared category in two tones, the category in the page's language", () => {
+    const p = createExampleProtocol();
+    p.badges = [
+      { id: "b1", label: "Phase::III", color: "violet" },
+      { id: "b2", label: "Unknown::x", color: "blue" },
+    ];
+    const categories = [newBadgeCategory("cat-phase", { fr: "Stade", en: "Phase" }, "green")];
+    const out = renderProtocolHtml(p, t, { ...opts, badgeCategories: categories });
+    expect(out).toContain('<span class="badge badge-scoped badge-green"><span class="badge-scope">Stade</span><span class="badge-value">III</span></span>');
+    // A prefix no category declares stays the plain label.
+    expect(out).toContain('<span class="badge badge-blue">Unknown::x</span>');
+    expect(renderProtocolHtml(p, t, opts)).toContain('<span class="badge badge-violet">Phase::III</span>');
+  });
 
   it("is one self-contained file", () => {
     expect(html).not.toMatch(/<(link|img)\b/);

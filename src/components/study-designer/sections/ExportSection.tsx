@@ -96,7 +96,8 @@ export default function ExportSection() {
   async function reportHtml(options: ReportExportOptions, now: Date): Promise<string> {
     const { renderProtocolHtml } = await import("@/lib/study-designer/report/render-html");
     const locale = document.documentElement.lang || "fr";
-    return renderProtocolHtml(project, t, { locale, generatedAt: now, appVersion: APP_VERSION, layout: options });
+    const { loadBadgeCategories } = await import("@/lib/study-designer/badge-categories");
+    return renderProtocolHtml(project, t, { locale, generatedAt: now, appVersion: APP_VERSION, layout: options, badgeCategories: loadBadgeCategories() });
   }
 
   const backup = () => downloadFile(exportSingleProjectJson(project), backupFileName(displayName), "application/json");

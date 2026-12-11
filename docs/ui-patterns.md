@@ -223,7 +223,7 @@ General information is the model for a section page:
   *Edit*), then opens the new protocol.
 - **App-level actions**: backing up and restoring everything is the *Versioning & export* page
   (Linkr's versioning page, Export and Import tabs), and nowhere else. Resetting is a tab of
-  *Settings* (the sidebar's bottom entry), with About beside it.
+  *Settings*, the sidebar's last entry, under *About*.
 - **A long list in a card** scrolls inside the card, not the page: `PageContainer fill`, the
   card `h-full`, its content `min-h-0 flex-1 overflow-y-auto` (the archive export).
 - **Where the data lives** is said once, on *Versioning & export*, in an orange band

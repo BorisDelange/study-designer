@@ -1,6 +1,7 @@
 import { emptyContents, type ArchiveContents } from "./archive";
 import { upsertContents } from "./archive-import";
 import { loadAuthorLibrary, saveAuthorLibrary } from "./author-library";
+import { loadBadgeCategories, saveBadgeCategories } from "./badge-categories";
 import { loadDataModelLibrary, saveDataModelLibrary } from "./data-model-library";
 import { loadState, storeState } from "./persistence";
 import { listTemplates, saveTemplates } from "./template-store";
@@ -8,7 +9,8 @@ import { listTemplates, saveTemplates } from "./template-store";
 /**
  * Where each kind lives in this browser, for the versioning page (its own island,
  * outside the protocol app): protocols in the app's state (`persistence.ts`), the
- * author directory and the data models in their own keys, templates in IndexedDB.
+ * author directory, the data models and the badge categories in their own keys,
+ * templates in IndexedDB.
  * Thin on purpose: the logic is in `archive.ts` and `archive-import.ts`.
  */
 
@@ -20,6 +22,7 @@ export async function loadLocalContents(): Promise<ArchiveContents> {
     authors: loadAuthorLibrary(),
     templates: await listTemplates(),
     schemas: loadDataModelLibrary(),
+    badgeCategories: loadBadgeCategories(),
   };
 }
 
@@ -34,6 +37,9 @@ export async function writeLocalChanges(changes: ArchiveContents): Promise<void>
   }
   if (changes.authors.length) {
     saveAuthorLibrary(upsertContents({ ...emptyContents(), authors: loadAuthorLibrary() }, changes).authors);
+  }
+  if (changes.badgeCategories.length) {
+    saveBadgeCategories(upsertContents({ ...emptyContents(), badgeCategories: loadBadgeCategories() }, changes).badgeCategories);
   }
   if (changes.templates.length) await saveTemplates(changes.templates);
 }

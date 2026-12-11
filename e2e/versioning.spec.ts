@@ -186,6 +186,45 @@ test("versioning: after a reset, the example protocol of an archive is recognize
   await expect(page.getByTestId("protocol-card")).toHaveCount(1);
 });
 
+test("versioning: badge categories travel in the archive, and come back after a reset", async ({ page }) => {
+  await page.goto("/settings");
+  await waitForIsland(page, "SettingsApp");
+  await page.getByLabel("Nom (français)").last().fill("Spécialité");
+  await page.getByLabel("Nom (anglais)").last().fill("Specialty");
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(page.getByRole("listitem", { name: "Spécialité" })).toBeVisible();
+
+  await openVersioning(page);
+  await expect(page.getByRole("checkbox", { name: "Catégories de badges (1)" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Spécialité · Specialty" })).toBeChecked();
+  const archive = await download(page, () => page.getByRole("button", { name: "Télécharger l'archive" }).click());
+  const zip = await JSZip.loadAsync(archive.bytes);
+  expect(zip.file("settings/badge-categories.json")).not.toBeNull();
+
+  // Preferences reset: the categories go with them.
+  await page.goto("/settings?tab=reset");
+  await waitForIsland(page, "SettingsApp");
+  await page.getByRole("button", { name: "Aucun" }).click();
+  await page.getByRole("checkbox", { name: "Préférences" }).click();
+  await page.getByRole("button", { name: "Réinitialiser" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
+  await expect(page.getByRole("status")).toBeVisible();
+  await page.getByRole("tab", { name: "Badges" }).click();
+  await expect(page.getByText("Aucune catégorie pour l'instant")).toBeVisible();
+
+  await openVersioning(page);
+  await importFile(page, { name: archive.name, mimeType: "application/zip", buffer: archive.bytes });
+  await expect(page.getByRole("checkbox", { name: "Spécialité · Specialty" })).toBeChecked();
+  await page.getByRole("button", { name: /^Importer la sélection/ }).click();
+  // The example protocol is already here: left as it is.
+  await page.getByRole("alertdialog", { name: "Ce protocole est déjà présent" }).getByRole("button", { name: "Annuler" }).click();
+  await expect(page.getByTestId("import-summary")).toContainText("1 catégorie de badges");
+
+  await page.goto("/settings");
+  await waitForIsland(page, "SettingsApp");
+  await expect(page.getByRole("listitem", { name: "Spécialité" })).toBeVisible();
+});
+
 test("versioning: the English page", async ({ page }) => {
   await openVersioning(page, "/en/versioning?tab=import");
   await expect(page.getByRole("heading", { name: "Versioning & export" })).toBeVisible();

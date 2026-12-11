@@ -25,7 +25,7 @@ test("footer: version linked to its commit, deployment mode and the source code 
   );
 });
 
-test("settings: reached from the sidebar, reset what is ticked, about in a tab", async ({ page }) => {
+test("settings and about: at the bottom of the sidebar, badge categories, reset what is ticked", async ({ page }) => {
   await openApp(page);
   await waitForIsland(page, "HeaderActions");
   await createProtocol(page);
@@ -40,11 +40,15 @@ test("settings: reached from the sidebar, reset what is ticked, about in a tab",
   await expect(page.getByRole("menuitem", { name: "Sauvegarder tous les protocoles" })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  // Settings sit at the bottom of the sidebar, in place of About.
-  await page.locator("aside").first().getByRole("link", { name: "Paramètres" }).click();
+  // About, then Settings, at the bottom of the sidebar.
+  const sidebar = page.locator("aside").first();
+  await sidebar.getByRole("link", { name: "À propos" }).click();
+  await expect(page.getByRole("heading", { name: "À propos", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pourquoi cet outil ?" })).toBeVisible();
+  await sidebar.getByRole("link", { name: "Paramètres" }).click();
   await waitForIsland(page, "SettingsApp");
   await expect(page.getByRole("heading", { name: "Paramètres", level: 1 })).toBeVisible();
-  await expect(page.locator("aside").first().getByRole("link", { name: "À propos" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "À propos" })).toHaveCount(0);
 
   // Badge categories, the first tab: added, renamed with nothing to rewrite, deleted after asking.
   await expect(page.getByRole("tab", { name: "Badges" })).toHaveAttribute("aria-selected", "true");
@@ -91,14 +95,6 @@ test("settings: reached from the sidebar, reset what is ticked, about in a tab",
   await page.goto("/");
   await expect(page.getByRole("button", { name: "ESSAI", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toBeVisible();
-
-  // About is a tab of the settings; its old address leads there.
-  await page.goto("/about");
-  await expect(page).toHaveURL(/\/settings\?tab=about$/);
-  await expect(page.getByRole("tab", { name: "À propos" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("heading", { name: "Pourquoi cet outil ?" })).toBeVisible();
-  await page.getByRole("tab", { name: "Réinitialisation" }).click();
-  await expect(page.getByRole("heading", { name: "Pourquoi cet outil ?" })).toBeHidden();
 });
 
 test("the editor fills the window, sidebar from top to bottom beside the header and footer", async ({ page }) => {

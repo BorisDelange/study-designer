@@ -9,6 +9,7 @@ import { stampAuthored } from "@/lib/user-profile";
 import {
   ARCHIVE_KINDS,
   ArchiveError,
+  emptyContents,
   archiveItemKey,
   readImportFile,
   selectAll,
@@ -43,6 +44,7 @@ const CONFLICT_KEYS: Record<ArchiveKind, { title: string; desc: string; renamed?
   authors: { title: "sd.authors.conflictTitle", desc: "sd.authors.conflictDesc", renamed: "sd.authors.conflictRenamed", copyLabel: "sd.project.copyLabel" },
   templates: { title: "sd.templates.conflictTitle", desc: "sd.templates.conflictDesc", renamed: "sd.templates.conflictRenamed", copyLabel: "sd.templates.copyLabel" },
   schemas: { title: "sd.schema.conflictTitle", desc: "sd.schema.conflictDesc", copyLabel: "sd.project.copyLabel" },
+  badgeCategories: { title: "sd.badgeCategories.conflictTitle", desc: "sd.badgeCategories.conflictDesc", copyLabel: "sd.project.copyLabel" },
 };
 
 interface ArchiveImportTabProps {
@@ -205,7 +207,7 @@ export default function ArchiveImportTab({ local, t, locale, onImported, onError
               <button
                 type="button"
                 className="underline hover:text-foreground"
-                onClick={() => setSelection({ protocols: [], authors: [], templates: [], schemas: [] })}
+                onClick={() => setSelection(selectAll(emptyContents()))}
               >
                 {t("sd.versioning.selectNone")}
               </button>

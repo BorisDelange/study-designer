@@ -626,6 +626,10 @@ body:not(.paged) #book { position:absolute; left:-10000px; top:0; visibility:hid
 .badge-rose { color:#be123c; background:#fff1f2; border-color:#fecdd3; }
 .badge-cyan { color:#0e7490; background:#ecfeff; border-color:#a5f3fc; }
 .badge-slate { color:#334155; background:#f8fafc; border-color:#e2e8f0; }
+/* A badge of a category (Phase::III): the category in the colour's tint, the value on white. */
+.badge-scoped { display:inline-flex; padding:0; overflow:hidden; }
+.badge-scoped > span { padding:2px 9px; }
+.badge-scoped .badge-value { background:#fff; border-left:1px solid; border-color:inherit; }
 
 /* Authors: cards, two a row. */
 .author-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0 10px; break-inside:avoid; }

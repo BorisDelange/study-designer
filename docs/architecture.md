@@ -6,7 +6,7 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 | Concern | Choice |
 |---|---|
-| Site | Astro 5, static output: the app (`/`, `/en/`), the Vocabularies page (`/vocabularies`, `/en/vocabularies`), the templates page (`/templates`, `/en/templates`), the data models page (`/data-models`, `/en/data-models`), the author directory (`/authors`, `/en/authors`), Versioning & export (`/versioning`, `/en/versioning`), Settings (`/settings`, `/en/settings`, About in a tab; `/about` redirects there) and the profile |
+| Site | Astro 5, static output: the app (`/`, `/en/`), the Vocabularies page (`/vocabularies`, `/en/vocabularies`), the templates page (`/templates`, `/en/templates`), the data models page (`/data-models`, `/en/data-models`), the author directory (`/authors`, `/en/authors`), Versioning & export (`/versioning`, `/en/versioning`), Settings (`/settings`, `/en/settings`), About (`/about`, `/en/about`) and the profile |
 | App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); the Vocabularies (`VocabulariesApp`), templates, data models, author directory and versioning pages are islands of their own |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`), OKLCH tokens in `src/styles/global.css`, dark mode via `.dark` on `<html>` |
 | Components | shadcn/ui pattern: Radix primitives + `class-variance-authority` + `cn()` (`src/lib/utils.ts`) |
@@ -60,7 +60,7 @@ scrolls inside its own panes. Inline scripts apply the theme (`localStorage.them
 
 **Sidebar** (`layout/AppSidebar.tsx`, an island on every page): the logo and the collapse button
 (Linkr's `PanelLeft`) at the top, the site's pages (Protocols, Authors, Vocabularies, Templates, Data models, Versioning & export)
-under a *Menu* label, Settings at the bottom. Its rows and label are Linkr's (`layout/sidebar-parts.tsx`,
+under a *Menu* label, About then Settings at the bottom. Its rows and label are Linkr's (`layout/sidebar-parts.tsx`,
 shared with the protocol's sections and the mobile menus; see ui-patterns.md). It can be
 dragged from 52 px (an icon rail, labels in tooltips) to 440 px; released under 180 px it snaps to
 the rail; the width is kept in `localStorage` `linkr-sd-sidebar-width` and is the same on every
@@ -84,14 +84,13 @@ right, in Linkr's order and styles (`HeaderActions.tsx`): *Docs* as an amber but
 tutorials, the language, the theme, then the user's avatar, whose menu holds the Profile.
 
 **Settings** (`/settings`, `components/settings/SettingsApp.tsx`, an island outside the app's
-provider): tabs *Badges* (the badge categories, see *Badges*), *Reset* and *About*. *Reset* (`ResetPanel.tsx`, `lib/study-designer/reset.ts`)
+provider): tabs *Badges* (the badge categories, see *Badges*) and *Reset*. *Reset* (`ResetPanel.tsx`, `lib/study-designer/reset.ts`)
 lists each kind this browser holds, one per line, all ticked at first: protocols (the example
 comes back), authors, templates (IndexedDB), data models, vocabularies and dictionaries
 (IndexedDB), the profile, and preferences (every other `linkr-sd-*` key and `theme`; the Linkr
 catalog is kept, it is public data). After a confirmation, it clears them and reloads the page
 with `?reset=done`, which says so once. A database held open by another tab stops the reset with
-a message. *About* is the Astro text of `components/about/About{Fr,En}.astro`, passed to the
-island as children and kept mounted while hidden.
+a message. The About page is static Astro, its text in `components/about/About{Fr,En}.astro`.
 
 The footer (`Footer.astro`) renders `StatusBar`, a React island fed with `sd.footer.*` labels; the
 app itself uses the `sd.*` label table through its context. UI components follow Linkr's: see
@@ -129,8 +128,10 @@ and `en`, colour, `exclusive`) is a naming convention, not a container:
 - Names cannot contain `:` and are unique across both languages of every category, since a
   prefix is looked up in either (`categoryNameError`).
 - Managed in the *Badges* tab of Settings (`components/settings/BadgeCategoriesPanel.tsx`,
-  `{ t, locale }`, no provider needed). Not yet in the archive; *Reset* clears them with the
-  preferences.
+  `{ t, locale }`, no provider needed). In the archive (*Versioning & export*); *Reset* clears
+  them with the preferences.
+- **The report** (HTML and PDF) prints a categorized badge in two tones too, the category in the
+  report's language (`ReportOptions.badgeCategories`, read when the report is made).
 
 ## Profile and authoring
 
@@ -349,7 +350,7 @@ Templates) follows Linkr's workspace versioning page (`AppVersioningPage`, `WsEx
 client-only: no Git tab, since there is no server and no network call the user did not ask
 for. A muted band says everything stays in this browser; two tabs, in `?tab=` (`useUrlTab`):
 
-- **Export**: one row per kind (Protocols, Authors, Word templates, Data models) with its icon, its
+- **Export**: one row per kind (Protocols, Authors, Word templates, Data models, Badge categories) with its icon, its
   count and a checkbox, a line saying what the kind holds, then a checkbox per element. Every
   non-empty kind is ticked; an empty one is greyed. *Download the archive* writes one ZIP.
   Vocabularies and data dictionaries are left out (hundreds of MB; reinstalled from their source),
@@ -365,7 +366,8 @@ for. A muted band says everything stays in this browser; two tabs, in `?tab=` (`
 
 The page reads and writes every store itself (`lib/study-designer/archive-store.ts`): protocols
 in the app's state (`loadState` / `storeState`), the directory in `linkr-sd-authors`, the data
-models in `linkr-sd-data-models`, templates in IndexedDB. The default OMOP CDM v5.4 mapping is
+models in `linkr-sd-data-models`, the badge categories in `linkr-sd-badge-categories`, templates
+in IndexedDB. The default OMOP CDM v5.4 mapping is
 not a data model of the archive: each protocol holds its own copy. A protocol app open in another tab keeps its own copy
 of the state in memory and saves it on its next change: an import made meanwhile is overwritten
 there (reload that tab).
@@ -375,14 +377,16 @@ there (reload that tab).
 
 ```
 manifest.json                { format: "study-designer-archive", version: 1, createdAt,
-                               appVersion, contents: { protocols | authors | templates | schemas:
-                               [{ name, lineageId, path }] } }
+                               appVersion, contents: { protocols | authors | templates | schemas
+                               | badgeCategories: [{ name, lineageId, path }] } }
 protocols/<acronym>.json     one protocol backup each (exportSingleProjectJson)
 authors/<first-last>.json    one author directory file each, a single entry (exportAuthorLibrary)
 templates/manifest.json      a template library (writeTemplateLibrary, root "templates/"),
 templates/<file>.docx          paths relative to the folder
 schemas/<entityId>/          one Linkr schema preset folder each (linkrPresetFiles):
                                entity.json, mapping.json, schema.ddl when there is one
+settings/badge-categories.json the badge categories picked, in their stored format; their
+                               manifest entries give the category's id as `lineageId`
 ```
 
 Each element is in the format its own page reads, so the archive is read back with the same
@@ -395,7 +399,10 @@ changes what an older one would misread needs a bump. A file the manifest names 
 or one that cannot be parsed, is reported and the rest imported; templates are checked as the
 templates page checks them (`inspectDocx`). Conflicts (`archive-import.ts`) reuse each kind's
 partition and Replace / Keep both: `partitionImport`, `partitionAuthorImport`,
-`partitionTemplateImport`, `partitionPresetImport` (same lineage, else same `entityId`).
+`partitionTemplateImport`, `partitionPresetImport` (same lineage, else same `entityId`),
+`partitionCategoryImport` (same id, else a name shared in either language; *Keep both* names
+the copy `Phase (copy)`). An archive written before badge categories reads as having none:
+the kind is additive, so the format version stays 1.
 
 ## Sections
 
