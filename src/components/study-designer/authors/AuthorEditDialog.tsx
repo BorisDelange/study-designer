@@ -30,6 +30,7 @@ export default function AuthorEditDialog({ author, open, onOpenChange, onSave, t
       open={open}
       onOpenChange={onOpenChange}
       kind="settings"
+      className="sm:max-w-2xl"
       title={author ? t("sd.authors.editTitle") : t("sd.authors.newTitle")}
       confirmLabel={author ? undefined : t("sd.authors.create")}
       onConfirm={() => {
