@@ -1,0 +1,460 @@
+import JSZip from "jszip";
+import type { Authored } from "@/lib/user-profile";
+import { APP_VERSION } from "@/lib/version";
+import {
+  AUTHOR_LIBRARY_FORMAT,
+  exportAuthorLibrary,
+  libraryAuthorName,
+  parseAuthorLibraryFile,
+  type LibraryAuthor,
+} from "./author-library";
+import { fileSlug } from "./backup";
+import { generateId } from "./defaults";
+import { linkrPresetFiles, parseLinkrPresetFiles, parsePresetJson, PresetImportError, readZipTextFiles } from "./linkr-preset-io";
+import { ENTITY_MANIFEST, LEGACY_MANIFEST } from "./linkr-format";
+import { exportSingleProjectJson, importProjectsJson } from "./persistence";
+import { projectDisplayName } from "./project-names";
+import { inspectDocx } from "./template-inspect";
+import { newTemplate, readTemplateLibrary, TEMPLATE_LIBRARY_FORMAT, writeTemplateLibrary, type DocxTemplate } from "./template-library";
+import type { SchemaPresetSaved, StudyProtocol } from "./types";
+
+/**
+ * The archive of everything: one ZIP the versioning page writes and reads back.
+ *
+ *   manifest.json                 format, version, createdAt, appVersion, and what the
+ *                                 archive holds (kind → name, lineage, path)
+ *   protocols/<acronym>.json      one protocol backup each, the dashboard's Import reads it
+ *   authors/<name>.json           one author directory file each (a single entry), the
+ *                                 authors page reads it
+ *   templates/manifest.json       a template library (`template-library.ts`), the
+ *   templates/<file>.docx         templates page reads the folder zipped
+ *   schemas/<entityId>/…          one Linkr schema preset folder each (`entity.json`,
+ *                                 `mapping.json`, `schema.ddl`), as the Schemas section
+ *                                 and Linkr read it
+ *
+ * Every element is in the file format its own page already reads, so the archive is read
+ * back with the same parsers, and a file taken out of it imports on its own page.
+ * Vocabularies are left out: they can weigh hundreds of megabytes, and are downloaded
+ * again from their source.
+ */
+
+export const ARCHIVE_FORMAT = "study-designer-archive";
+/** Bump when an older Study Designer would misread an archive; it then refuses it. */
+export const ARCHIVE_VERSION = 1;
+export const ARCHIVE_MANIFEST = "manifest.json";
+
+export const ARCHIVE_KINDS = ["protocols", "authors", "templates", "schemas"] as const;
+export type ArchiveKind = (typeof ARCHIVE_KINDS)[number];
+
+/** Elements of each kind: what is exported, or what a file holds. */
+export interface ArchiveContents {
+  protocols: StudyProtocol[];
+  authors: LibraryAuthor[];
+  templates: DocxTemplate[];
+  schemas: SchemaPresetSaved[];
+}
+
+export interface ArchiveManifestEntry {
+  name: string;
+  lineageId: string;
+  /** A file, or for a schema its folder (ending with `/`). */
+  path: string;
+}
+
+export interface ArchiveManifest {
+  format: typeof ARCHIVE_FORMAT;
+  version: number;
+  createdAt: string;
+  /** The Study Designer version that wrote it. */
+  appVersion: string;
+  contents: Record<ArchiveKind, ArchiveManifestEntry[]>;
+}
+
+export type ArchiveErrorCode =
+  | "unrecognized" // not a file Study Designer reads here
+  | "invalid" // an archive manifest, but malformed
+  | "too-new" // written by a later Study Designer, in a format version this one does not know
+  | "empty"; // nothing to import in it
+
+/** Why a file cannot be imported at all. */
+export class ArchiveError extends Error {
+  readonly code: ArchiveErrorCode;
+  /** For `too-new`: the format version found. */
+  readonly detail?: string;
+
+  constructor(code: ArchiveErrorCode, detail?: string) {
+    super(code);
+    this.name = "ArchiveError";
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+/** One element of a file that could not be read; the others are still imported. */
+export interface ArchiveProblem {
+  kind: ArchiveKind;
+  name: string;
+  problem: "missing" | "unreadable" | "bad-placeholders" | "too-new";
+}
+
+export function emptyContents(): ArchiveContents {
+  return { protocols: [], authors: [], templates: [], schemas: [] };
+}
+
+/** The archive's file name, dated so successive archives don't overwrite each other. */
+export function archiveFileName(now = new Date()): string {
+  return `study-designer-archive-${now.toISOString().slice(0, 10)}.zip`;
+}
+
+// ── Names, keys, selection ──
+
+type Item<K extends ArchiveKind> = ArchiveContents[K][number];
+
+/** What the user reads for an element. */
+export function archiveItemName(kind: ArchiveKind, item: Item<ArchiveKind>, untitled: string): string {
+  switch (kind) {
+    case "protocols":
+      return projectDisplayName(item as StudyProtocol, untitled);
+    case "authors":
+      return libraryAuthorName(item as LibraryAuthor) || (item as LibraryAuthor).email || untitled;
+    case "templates":
+      return (item as DocxTemplate).name || untitled;
+    case "schemas":
+      return (item as SchemaPresetSaved).label || untitled;
+  }
+}
+
+/** The element's key in a selection: its local id. */
+export function archiveItemKey(item: { id: string }): string {
+  return item.id;
+}
+
+/** For each kind, the keys of the elements picked. */
+export type ArchiveSelection = Record<ArchiveKind, string[]>;
+
+/** Everything picked: the default, as on Linkr's export. */
+export function selectAll(contents: ArchiveContents): ArchiveSelection {
+  return {
+    protocols: contents.protocols.map(archiveItemKey),
+    authors: contents.authors.map(archiveItemKey),
+    templates: contents.templates.map(archiveItemKey),
+    schemas: contents.schemas.map(archiveItemKey),
+  };
+}
+
+/** Only the elements picked, in their order. */
+export function selectContents(contents: ArchiveContents, selection: ArchiveSelection): ArchiveContents {
+  const keep = <T extends { id: string }>(items: T[], keys: string[]) => {
+    const wanted = new Set(keys);
+    return items.filter((i) => wanted.has(archiveItemKey(i)));
+  };
+  return {
+    protocols: keep(contents.protocols, selection.protocols),
+    authors: keep(contents.authors, selection.authors),
+    templates: keep(contents.templates, selection.templates),
+    schemas: keep(contents.schemas, selection.schemas),
+  };
+}
+
+export function countContents(contents: ArchiveContents): Record<ArchiveKind, number> {
+  return {
+    protocols: contents.protocols.length,
+    authors: contents.authors.length,
+    templates: contents.templates.length,
+    schemas: contents.schemas.length,
+  };
+}
+
+export function totalCount(contents: ArchiveContents): number {
+  return ARCHIVE_KINDS.reduce((n, k) => n + contents[k].length, 0);
+}
+
+// ── Writing ──
+
+/** `<folder><stem><ext>`, or `<stem>-2`… when an earlier element took it. */
+function uniquePath(used: Set<string>, folder: string, stem: string, ext: string): string {
+  let path = `${folder}${stem}${ext}`;
+  for (let i = 2; used.has(path.toLowerCase()); i++) path = `${folder}${stem}-${i}${ext}`;
+  used.add(path.toLowerCase());
+  return path;
+}
+
+const slugOr = (name: string, fallback: string) => (name.trim() ? fileSlug(name) : fallback);
+
+/** The archive of `contents`, as the bytes of a ZIP. */
+export async function buildArchive(
+  contents: ArchiveContents,
+  options: { now?: Date; appVersion?: string } = {},
+): Promise<ArrayBuffer> {
+  const { now = new Date(), appVersion = APP_VERSION } = options;
+  const zip = new JSZip();
+  const used = new Set<string>();
+  const manifest: ArchiveManifest = {
+    format: ARCHIVE_FORMAT,
+    version: ARCHIVE_VERSION,
+    createdAt: now.toISOString(),
+    appVersion,
+    contents: { protocols: [], authors: [], templates: [], schemas: [] },
+  };
+
+  for (const p of contents.protocols) {
+    const name = projectDisplayName(p, "");
+    const path = uniquePath(used, "protocols/", slugOr(name, "protocol"), ".json");
+    zip.file(path, exportSingleProjectJson(p));
+    manifest.contents.protocols.push({ name, lineageId: p.lineageId, path });
+  }
+
+  for (const a of contents.authors) {
+    const name = archiveItemName("authors", a, "");
+    const path = uniquePath(used, "authors/", slugOr(name, "author"), ".json");
+    zip.file(path, exportAuthorLibrary([a], now));
+    manifest.contents.authors.push({ name, lineageId: a.lineageId, path });
+  }
+
+  if (contents.templates.length) {
+    const entries = writeTemplateLibrary(zip, contents.templates, { now, root: "templates/", folder: "" });
+    manifest.contents.templates = entries.map((e) => ({ name: e.name, lineageId: e.lineageId, path: `templates/${e.path}` }));
+  }
+
+  for (const s of contents.schemas) {
+    const folder = uniquePath(used, "schemas/", s.entityId || slugOr(s.label, "schema"), "/");
+    for (const [file, text] of Object.entries(linkrPresetFiles(s))) zip.file(`${folder}${file}`, text);
+    manifest.contents.schemas.push({ name: s.label, lineageId: s.lineageId, path: folder });
+  }
+
+  zip.file(ARCHIVE_MANIFEST, JSON.stringify(manifest, null, 2));
+  return zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
+}
+
+// ── Reading ──
+
+type Obj = Record<string, unknown>;
+const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
+const str = (v: unknown) => (typeof v === "string" ? v : "");
+
+/**
+ * The archive manifest, checked: our format, a version this Study Designer knows.
+ * Throws `unrecognized` for another file, `too-new` for a later format version,
+ * `invalid` for a malformed manifest.
+ */
+export function parseArchiveManifest(raw: unknown): ArchiveManifest {
+  if (!isObj(raw) || raw.format !== ARCHIVE_FORMAT) throw new ArchiveError("unrecognized");
+  const version = raw.version;
+  if (typeof version !== "number" || !Number.isInteger(version) || version < 1) throw new ArchiveError("invalid");
+  if (version > ARCHIVE_VERSION) throw new ArchiveError("too-new", String(version));
+  const contents = isObj(raw.contents) ? raw.contents : {};
+  const entries = (list: unknown): ArchiveManifestEntry[] =>
+    (Array.isArray(list) ? list : [])
+      .filter(isObj)
+      .map((e) => ({ name: str(e.name), lineageId: str(e.lineageId), path: str(e.path) }))
+      .filter((e) => e.path !== "");
+  return {
+    format: ARCHIVE_FORMAT,
+    version,
+    createdAt: str(raw.createdAt),
+    appVersion: str(raw.appVersion),
+    contents: {
+      protocols: entries(contents.protocols),
+      authors: entries(contents.authors),
+      templates: entries(contents.templates),
+      schemas: entries(contents.schemas),
+    },
+  };
+}
+
+/** Protocols of a backup file, migrated; anything that is not a protocol is dropped. */
+function readProtocols(text: string): StudyProtocol[] {
+  return importProjectsJson(text)
+    .filter((p) => isObj(p))
+    .map((p) => (typeof p.id === "string" && p.id ? p : { ...p, id: generateId() }));
+}
+
+/** Templates that the export can fill; the others are reported. */
+function checkTemplates(templates: DocxTemplate[], problems: ArchiveProblem[]): DocxTemplate[] {
+  return templates.filter((t) => {
+    const inspection = inspectDocx(t.data);
+    if (inspection.ok) return true;
+    problems.push({ kind: "templates", name: t.name, problem: inspection.reason === "bad-placeholders" ? "bad-placeholders" : "unreadable" });
+    return false;
+  });
+}
+
+async function readArchive(zip: JSZip, manifest: ArchiveManifest, now: Date, lang: string): Promise<ImportedFile> {
+  const contents = emptyContents();
+  const problems: ArchiveProblem[] = [];
+
+  for (const entry of manifest.contents.protocols) {
+    const file = zip.file(entry.path);
+    if (!file) {
+      problems.push({ kind: "protocols", name: entry.name || entry.path, problem: "missing" });
+      continue;
+    }
+    try {
+      contents.protocols.push(...readProtocols(await file.async("string")));
+    } catch {
+      problems.push({ kind: "protocols", name: entry.name || entry.path, problem: "unreadable" });
+    }
+  }
+
+  for (const entry of manifest.contents.authors) {
+    const file = zip.file(entry.path);
+    if (!file) {
+      problems.push({ kind: "authors", name: entry.name || entry.path, problem: "missing" });
+      continue;
+    }
+    try {
+      contents.authors.push(...parseAuthorLibraryFile(await file.async("string"), now));
+    } catch {
+      problems.push({ kind: "authors", name: entry.name || entry.path, problem: "unreadable" });
+    }
+  }
+
+  // The templates folder's own manifest is the authority on its files.
+  try {
+    const { templates, missing } = await readTemplateLibrary(zip, { now, root: "templates/" });
+    for (const name of missing) problems.push({ kind: "templates", name, problem: "missing" });
+    contents.templates.push(...checkTemplates(templates, problems));
+  } catch {
+    problems.push({ kind: "templates", name: "templates/", problem: "unreadable" });
+  }
+
+  for (const entry of manifest.contents.schemas) {
+    const folder = entry.path.endsWith("/") ? entry.path : `${entry.path}/`;
+    const files: Record<string, string> = {};
+    for (const f of Object.values(zip.files)) {
+      if (!f.dir && f.name.startsWith(folder)) files[f.name.slice(folder.length)] = await f.async("string");
+    }
+    if (!Object.keys(files).length) {
+      problems.push({ kind: "schemas", name: entry.name || entry.path, problem: "missing" });
+      continue;
+    }
+    try {
+      contents.schemas.push(parseLinkrPresetFiles(files, lang).preset);
+    } catch (err) {
+      const tooNew = err instanceof PresetImportError && err.code === "too-new";
+      problems.push({ kind: "schemas", name: entry.name || entry.path, problem: tooNew ? "too-new" : "unreadable" });
+    }
+  }
+
+  return { source: "archive", contents, problems, createdAt: manifest.createdAt, appVersion: manifest.appVersion };
+}
+
+/** Which kind of file was read. */
+export type ImportSource = "archive" | "protocols" | "authors" | "templates" | "schema";
+
+export interface ImportedFile {
+  source: ImportSource;
+  contents: ArchiveContents;
+  problems: ArchiveProblem[];
+  /** For an archive: when, and by which Study Designer version, it was written. */
+  createdAt?: string;
+  appVersion?: string;
+}
+
+function isZipBytes(bytes: Uint8Array): boolean {
+  return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b;
+}
+
+async function readJsonFile(text: string, name: string, now: Date, lang: string): Promise<ImportedFile> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new ArchiveError("unrecognized");
+  }
+  const contents = emptyContents();
+  if (isObj(parsed) && parsed.format === AUTHOR_LIBRARY_FORMAT) {
+    contents.authors = parseAuthorLibraryFile(text, now);
+    return { source: "authors", contents, problems: [] };
+  }
+  if (Array.isArray(parsed) || (isObj(parsed) && Array.isArray(parsed.projects))) {
+    contents.protocols = readProtocols(text);
+    return { source: "protocols", contents, problems: [] };
+  }
+  if (isObj(parsed) && parsed.format === ARCHIVE_FORMAT) {
+    // The manifest alone, taken out of its archive: its files are not here.
+    parseArchiveManifest(parsed);
+    throw new ArchiveError("unrecognized");
+  }
+  try {
+    contents.schemas = [parsePresetJson(text, name, lang).preset];
+  } catch (err) {
+    if (err instanceof PresetImportError && err.code === "too-new") throw new ArchiveError("too-new", err.detail);
+    throw new ArchiveError("unrecognized");
+  }
+  return { source: "schema", contents, problems: [] };
+}
+
+async function readZipFile(data: ArrayBuffer, name: string, now: Date, lang: string, authored?: Authored): Promise<ImportedFile> {
+  let zip: JSZip;
+  try {
+    zip = await JSZip.loadAsync(data);
+  } catch {
+    throw new ArchiveError("unrecognized");
+  }
+  const contents = emptyContents();
+  const problems: ArchiveProblem[] = [];
+
+  // A Word document is itself a ZIP: one template.
+  if (zip.file("word/document.xml")) {
+    contents.templates = checkTemplates([newTemplate(data, name, { now, authored })], problems);
+    return { source: "templates", contents, problems };
+  }
+
+  const manifestFile = zip.file(ARCHIVE_MANIFEST);
+  let manifest: unknown;
+  if (manifestFile) {
+    try {
+      manifest = JSON.parse(await manifestFile.async("string"));
+    } catch {
+      manifest = undefined;
+    }
+  }
+  if (isObj(manifest) && manifest.format === ARCHIVE_FORMAT) {
+    return readArchive(zip, parseArchiveManifest(manifest), now, lang);
+  }
+
+  // A Linkr schema preset (its folder zipped, or a forge's download of it).
+  const presetManifests = [ENTITY_MANIFEST, LEGACY_MANIFEST["schema-preset"]];
+  const isPresetManifest = (path: string) => {
+    const parts = path.split("/");
+    return parts.length <= 2 && presetManifests.includes(parts[parts.length - 1]);
+  };
+  if (Object.keys(zip.files).some(isPresetManifest)) {
+    const textFiles = await readZipTextFiles(data);
+    try {
+      contents.schemas = [parseLinkrPresetFiles(textFiles, lang).preset];
+    } catch (err) {
+      if (err instanceof PresetImportError && err.code === "too-new") throw new ArchiveError("too-new", err.detail);
+      throw new ArchiveError("unrecognized");
+    }
+    return { source: "schema", contents, problems };
+  }
+
+  // The templates page's library, or a plain ZIP of Word documents.
+  const isLibrary = isObj(manifest) && manifest.format === TEMPLATE_LIBRARY_FORMAT;
+  const { templates, missing } = await readTemplateLibrary(zip, { now, loose: true });
+  if (!isLibrary && templates.length === 0) throw new ArchiveError("unrecognized");
+  for (const m of missing) problems.push({ kind: "templates", name: m, problem: "missing" });
+  contents.templates = checkTemplates(templates, problems);
+  return { source: "templates", contents, problems };
+}
+
+/**
+ * Reads a file picked on the versioning page's Import tab: the archive, or a file
+ * another page writes (a protocol backup, the author directory, the templates
+ * library, a Word document, a schema). Throws an `ArchiveError` when there is nothing
+ * to import; an element that cannot be read is a `problem`, the others are kept.
+ * `authored` signs a lone Word document, as the templates page does.
+ */
+export async function readImportFile(
+  file: { name: string; data: ArrayBuffer },
+  options: { lang: string; now?: Date; authored?: Authored },
+): Promise<ImportedFile> {
+  const { lang, now = new Date(), authored } = options;
+  const result = isZipBytes(new Uint8Array(file.data, 0, Math.min(4, file.data.byteLength)))
+    ? await readZipFile(file.data, file.name, now, lang, authored)
+    : await readJsonFile(new TextDecoder().decode(file.data), file.name, now, lang);
+  if (totalCount(result.contents) === 0 && result.problems.length === 0) throw new ArchiveError("empty");
+  return result;
+}

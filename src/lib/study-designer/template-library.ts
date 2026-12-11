@@ -217,17 +217,26 @@ export function templateDownloadName(template: Pick<TemplateMeta, "fileName" | "
   return isDocxName(template.fileName) ? template.fileName : `${fileSlug(template.name || "template")}.docx`;
 }
 
-/** Every template as one ZIP: the `.docx` files under `templates/` and a manifest of their metadata. */
-export async function packTemplateLibrary(templates: DocxTemplate[], now = new Date()): Promise<ArrayBuffer> {
-  const zip = new JSZip();
+/**
+ * Writes templates into `zip` as a library: the `.docx` files under `root + folder` and
+ * `root + manifest.json`, whose paths are relative to `root`. The library file is
+ * `root = ""`, `folder = "templates/"`; the archive of everything puts the same library
+ * in its `templates/` folder (`archive.ts`).
+ */
+export function writeTemplateLibrary(
+  zip: JSZip,
+  templates: DocxTemplate[],
+  options: { now?: Date; root?: string; folder?: string } = {},
+): TemplateManifestEntry[] {
+  const { now = new Date(), root = "", folder = "templates/" } = options;
   const used = new Set<string>();
   const entries: TemplateManifestEntry[] = [];
   for (const t of templates) {
     const stem = templateDownloadName(t).replace(DOCX_EXT, "");
-    let path = `templates/${stem}.docx`;
-    for (let i = 2; used.has(path.toLowerCase()); i++) path = `templates/${stem}-${i}.docx`;
+    let path = `${folder}${stem}.docx`;
+    for (let i = 2; used.has(path.toLowerCase()); i++) path = `${folder}${stem}-${i}.docx`;
     used.add(path.toLowerCase());
-    zip.file(path, t.data);
+    zip.file(`${root}${path}`, t.data);
     const { id: _id, size: _size, data: _data, ...meta } = t;
     entries.push({ ...meta, path });
   }
@@ -237,7 +246,14 @@ export async function packTemplateLibrary(templates: DocxTemplate[], now = new D
     exportedAt: now.toISOString(),
     templates: entries,
   };
-  zip.file(TEMPLATE_MANIFEST, JSON.stringify(manifest, null, 2));
+  zip.file(`${root}${TEMPLATE_MANIFEST}`, JSON.stringify(manifest, null, 2));
+  return entries;
+}
+
+/** Every template as one ZIP: the `.docx` files under `templates/` and a manifest of their metadata. */
+export async function packTemplateLibrary(templates: DocxTemplate[], now = new Date()): Promise<ArrayBuffer> {
+  const zip = new JSZip();
+  writeTemplateLibrary(zip, templates, { now });
   return zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
 }
 
@@ -261,9 +277,72 @@ function isWordPackage(zip: JSZip): boolean {
   return zip.file("word/document.xml") !== null;
 }
 
+async function readZipJson(zip: JSZip, path: string): Promise<unknown> {
+  const file = zip.file(path);
+  return file ? JSON.parse(await file.async("string")) : undefined;
+}
+
+const listsTemplates = (manifest: unknown): manifest is { templates: unknown[] } =>
+  !!manifest && typeof manifest === "object" && Array.isArray((manifest as { templates?: unknown }).templates);
+
+/**
+ * The library a ZIP holds under `root`: its `manifest.json` and the `.docx` files it
+ * names (paths relative to `root`), metadata and lineage restored. With `loose`, every
+ * other `.docx` of the ZIP too, named after its file.
+ */
+export async function readTemplateLibrary(
+  zip: JSZip,
+  options: { now?: Date; root?: string; loose?: boolean } = {},
+): Promise<{ templates: DocxTemplate[]; missing: string[] }> {
+  const { now = new Date(), root = "", loose = false } = options;
+  const templates: DocxTemplate[] = [];
+  const missing: string[] = [];
+  const claimed = new Set<string>();
+
+  const manifest = await readZipJson(zip, `${root}${TEMPLATE_MANIFEST}`);
+  for (const raw of listsTemplates(manifest) ? manifest.templates : []) {
+    if (!raw || typeof raw !== "object") continue;
+    const e = raw as Record<string, unknown>;
+    const path = str(e.path);
+    if (!path) continue;
+    claimed.add(`${root}${path}`);
+    const file = zip.file(`${root}${path}`);
+    if (!file) {
+      missing.push(str(e.name) || path);
+      continue;
+    }
+    const bytes = await file.async("uint8array");
+    const fileName = str(e.fileName) || path.split("/").pop() || path;
+    const base = newTemplate(bytes, fileName, { name: str(e.name), description: str(e.description), now });
+    const createdBy = str(e.createdBy);
+    const createdByDetails = authorDetails(e.createdByDetails);
+    templates.push({
+      ...base,
+      lineageId: str(e.lineageId) || base.lineageId,
+      ...(str(e.parentLineageId) ? { parentLineageId: str(e.parentLineageId) } : {}),
+      createdAt: str(e.createdAt) || base.createdAt,
+      updatedAt: str(e.updatedAt) || base.updatedAt,
+      ...(createdBy ? { createdBy } : {}),
+      ...(createdByDetails ? { createdByDetails } : {}),
+    });
+  }
+
+  if (loose) {
+    const others = Object.values(zip.files).filter(
+      (f) => !f.dir && isDocxName(f.name) && !claimed.has(f.name) && !f.name.split("/").some((part) => part.startsWith(".") || part === "__MACOSX"),
+    );
+    for (const f of others) {
+      const fileName = f.name.split("/").pop() ?? f.name;
+      templates.push(newTemplate(await f.async("uint8array"), fileName, { now }));
+    }
+  }
+  return { templates, missing };
+}
+
 /**
  * Reads a ZIP of templates: a library written by `packTemplateLibrary` (metadata
- * restored from its manifest), or any ZIP of `.docx` files (named after each file).
+ * restored from its manifest), the archive of everything (whose `templates/` folder is
+ * such a library), or any ZIP of `.docx` files (named after each file).
  * Templates get new local ids; the lineage is the manifest's, so a template already
  * here is recognized. Files the manifest names but the ZIP lacks are reported missing.
  */
@@ -273,48 +352,7 @@ export async function unpackTemplateLibrary(
 ): Promise<{ templates: DocxTemplate[]; missing: string[] }> {
   const zip = await JSZip.loadAsync(data);
   if (isWordPackage(zip)) throw new Error("not-a-library");
-  const templates: DocxTemplate[] = [];
-  const missing: string[] = [];
-  const claimed = new Set<string>();
-
-  const manifestFile = zip.file(TEMPLATE_MANIFEST);
-  if (manifestFile) {
-    const parsed: unknown = JSON.parse(await manifestFile.async("string"));
-    const list = parsed && typeof parsed === "object" ? (parsed as { templates?: unknown }).templates : undefined;
-    for (const raw of Array.isArray(list) ? list : []) {
-      if (!raw || typeof raw !== "object") continue;
-      const e = raw as Record<string, unknown>;
-      const path = str(e.path);
-      if (!path) continue;
-      claimed.add(path);
-      const file = zip.file(path);
-      if (!file) {
-        missing.push(str(e.name) || path);
-        continue;
-      }
-      const bytes = await file.async("uint8array");
-      const fileName = str(e.fileName) || path.split("/").pop() || path;
-      const base = newTemplate(bytes, fileName, { name: str(e.name), description: str(e.description), now });
-      const createdBy = str(e.createdBy);
-      const createdByDetails = authorDetails(e.createdByDetails);
-      templates.push({
-        ...base,
-        lineageId: str(e.lineageId) || base.lineageId,
-        ...(str(e.parentLineageId) ? { parentLineageId: str(e.parentLineageId) } : {}),
-        createdAt: str(e.createdAt) || base.createdAt,
-        updatedAt: str(e.updatedAt) || base.updatedAt,
-        ...(createdBy ? { createdBy } : {}),
-        ...(createdByDetails ? { createdByDetails } : {}),
-      });
-    }
-  }
-
-  const loose = Object.values(zip.files).filter(
-    (f) => !f.dir && isDocxName(f.name) && !claimed.has(f.name) && !f.name.split("/").some((part) => part.startsWith(".") || part === "__MACOSX"),
-  );
-  for (const f of loose) {
-    const fileName = f.name.split("/").pop() ?? f.name;
-    templates.push(newTemplate(await f.async("uint8array"), fileName, { now }));
-  }
-  return { templates, missing };
+  const nested =
+    !listsTemplates(await readZipJson(zip, TEMPLATE_MANIFEST)) && listsTemplates(await readZipJson(zip, `templates/${TEMPLATE_MANIFEST}`));
+  return readTemplateLibrary(zip, { now, root: nested ? "templates/" : "", loose: true });
 }

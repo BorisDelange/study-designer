@@ -1,0 +1,284 @@
+import JSZip from "jszip";
+import { Document, Packer, Paragraph, TextRun } from "docx";
+import { describe, expect, it } from "vitest";
+import { getPresetMapping } from "@/components/study-designer/schema/SchemaPresets";
+import {
+  ARCHIVE_FORMAT,
+  ARCHIVE_MANIFEST,
+  ARCHIVE_VERSION,
+  ArchiveError,
+  archiveFileName,
+  archiveItemName,
+  buildArchive,
+  countContents,
+  emptyContents,
+  parseArchiveManifest,
+  readImportFile,
+  selectAll,
+  selectContents,
+  type ArchiveContents,
+} from "./archive";
+import { exportAuthorLibrary, newLibraryAuthor, parseAuthorLibraryFile } from "./author-library";
+import { createExampleProtocol } from "./example-study";
+import { buildLinkrPresetZip, parseLinkrPresetFiles } from "./linkr-preset-io";
+import { exportProjectsJson, importProjectsJson } from "./persistence";
+import { createSchemaPreset } from "./schema-presets";
+import { newTemplate, packTemplateLibrary, unpackTemplateLibrary } from "./template-library";
+
+const NOW = new Date("2026-12-11T10:00:00.000Z");
+
+async function docx(text: string): Promise<ArrayBuffer> {
+  const doc = new Document({ sections: [{ children: [new Paragraph({ children: [new TextRun(text)] })] }] });
+  return Packer.toArrayBuffer(doc);
+}
+
+function protocol(acronym: string) {
+  const p = createExampleProtocol();
+  p.generalInfo.acronym = acronym;
+  return p;
+}
+
+async function sample(): Promise<ArchiveContents> {
+  return {
+    protocols: [protocol("IMPACT"), protocol("Étude B")],
+    authors: [
+      newLibraryAuthor({ firstName: "Ada", lastName: "Lovelace", institution: "Inserm" }, { now: NOW }),
+      newLibraryAuthor({ firstName: "Marie", lastName: "Curie" }, { now: NOW }),
+    ],
+    templates: [newTemplate(await docx("Protocole [[acronym]]"), "CDC Rennes.docx", { description: "Pour le CDC", now: NOW })],
+    schemas: [createSchemaPreset("Local OMOP", getPresetMapping("omop-5.4"), [], "Our warehouse")],
+  };
+}
+
+const read = (data: ArrayBuffer, name = "file.zip") => readImportFile({ name, data }, { lang: "en", now: NOW });
+const text = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer;
+
+describe("archive: writing and reading back", () => {
+  it("names the archive by date", () => {
+    expect(archiveFileName(NOW)).toBe("study-designer-archive-2026-12-11.zip");
+  });
+
+  it("writes a manifest and one folder per kind", async () => {
+    const contents = await sample();
+    const zip = await JSZip.loadAsync(await buildArchive(contents, { now: NOW, appVersion: "9.9.9" }));
+    const manifest = JSON.parse(await zip.file(ARCHIVE_MANIFEST)!.async("string"));
+    expect(manifest).toMatchObject({ format: ARCHIVE_FORMAT, version: ARCHIVE_VERSION, createdAt: NOW.toISOString(), appVersion: "9.9.9" });
+    expect(manifest.contents.protocols).toEqual([
+      { name: "IMPACT", lineageId: contents.protocols[0].lineageId, path: "protocols/impact.json" },
+      { name: "Étude B", lineageId: contents.protocols[1].lineageId, path: "protocols/etude-b.json" },
+    ]);
+    expect(manifest.contents.authors.map((e: { path: string }) => e.path)).toEqual(["authors/ada-lovelace.json", "authors/marie-curie.json"]);
+    expect(manifest.contents.templates).toEqual([{ name: "CDC Rennes", lineageId: contents.templates[0].lineageId, path: "templates/CDC Rennes.docx" }]);
+    expect(manifest.contents.schemas).toEqual([{ name: "Local OMOP", lineageId: contents.schemas[0].lineageId, path: "schemas/local-omop/" }]);
+    expect(Object.keys(zip.files).filter((f) => !zip.files[f].dir).sort()).toEqual([
+      "authors/ada-lovelace.json",
+      "authors/marie-curie.json",
+      "manifest.json",
+      "protocols/etude-b.json",
+      "protocols/impact.json",
+      "schemas/local-omop/entity.json",
+      "schemas/local-omop/mapping.json",
+      "templates/CDC Rennes.docx",
+      "templates/manifest.json",
+    ]);
+  });
+
+  it("reads back every element with its identity", async () => {
+    const contents = await sample();
+    const imported = await read(await buildArchive(contents, { now: NOW }));
+    expect(imported.source).toBe("archive");
+    expect(imported.problems).toEqual([]);
+    expect(imported.createdAt).toBe(NOW.toISOString());
+    expect(countContents(imported.contents)).toEqual({ protocols: 2, authors: 2, templates: 1, schemas: 1 });
+    expect(imported.contents.protocols.map((p) => [p.id, p.lineageId, p.generalInfo.acronym])).toEqual(
+      contents.protocols.map((p) => [p.id, p.lineageId, p.generalInfo.acronym]),
+    );
+    expect(imported.contents.protocols[0].criteria).toEqual(contents.protocols[0].criteria);
+    expect(imported.contents.authors.map((a) => [a.lineageId, a.firstName, a.institution])).toEqual(
+      contents.authors.map((a) => [a.lineageId, a.firstName, a.institution]),
+    );
+    const [tpl] = imported.contents.templates;
+    expect(tpl).toMatchObject({ lineageId: contents.templates[0].lineageId, name: "CDC Rennes", description: "Pour le CDC", fileName: "CDC Rennes.docx" });
+    expect(new Uint8Array(tpl.data)).toEqual(new Uint8Array(contents.templates[0].data));
+    const [schema] = imported.contents.schemas;
+    expect(schema).toMatchObject({ lineageId: contents.schemas[0].lineageId, entityId: "local-omop", label: "Local OMOP", description: "Our warehouse" });
+    expect(schema.mapping.patientTable).toEqual(contents.schemas[0].mapping.patientTable);
+  });
+
+  it("keeps each element in the file its own page reads", async () => {
+    const contents = await sample();
+    const data = await buildArchive(contents, { now: NOW });
+    const zip = await JSZip.loadAsync(data);
+    // The dashboard's Import.
+    expect(importProjectsJson(await zip.file("protocols/impact.json")!.async("string"))[0].lineageId).toBe(contents.protocols[0].lineageId);
+    // The authors page's Import.
+    expect(parseAuthorLibraryFile(await zip.file("authors/ada-lovelace.json")!.async("string"))[0].lineageId).toBe(contents.authors[0].lineageId);
+    // The templates page's Import, given the whole archive: its templates/ folder is a library.
+    const library = await unpackTemplateLibrary(data, NOW);
+    expect(library.templates.map((t) => [t.lineageId, t.description])).toEqual([[contents.templates[0].lineageId, "Pour le CDC"]]);
+    // The Schemas section (and Linkr): a preset folder.
+    const files: Record<string, string> = {};
+    for (const f of ["entity.json", "mapping.json"]) files[f] = await zip.file(`schemas/local-omop/${f}`)!.async("string");
+    expect(parseLinkrPresetFiles(files, "en").preset.lineageId).toBe(contents.schemas[0].lineageId);
+  });
+
+  it("gives two elements with the same name their own file", async () => {
+    const zip = await JSZip.loadAsync(await buildArchive({ ...emptyContents(), protocols: [protocol("IMPACT"), protocol("impact"), protocol("")] }));
+    const manifest = JSON.parse(await zip.file(ARCHIVE_MANIFEST)!.async("string"));
+    expect(manifest.contents.protocols.map((e: { path: string }) => e.path)).toEqual([
+      "protocols/impact.json",
+      "protocols/impact-2.json",
+      // No acronym: the example's title names it.
+      expect.stringMatching(/^protocols\/[a-z0-9-]+\.json$/),
+    ]);
+  });
+});
+
+describe("archive: selection", () => {
+  it("picks everything by default, and only what stays ticked", async () => {
+    const contents = await sample();
+    const all = selectAll(contents);
+    expect(selectContents(contents, all)).toEqual(contents);
+    const picked = selectContents(contents, { ...all, authors: [contents.authors[1].id], templates: [] });
+    expect(countContents(picked)).toEqual({ protocols: 2, authors: 1, templates: 0, schemas: 1 });
+    expect(picked.authors[0].lastName).toBe("Curie");
+  });
+
+  it("writes only the selection", async () => {
+    const contents = await sample();
+    const data = await buildArchive(selectContents(contents, { ...selectAll(contents), authors: [] }), { now: NOW });
+    const zip = await JSZip.loadAsync(data);
+    expect(Object.keys(zip.files).some((f) => f.startsWith("authors/"))).toBe(false);
+    const manifest = JSON.parse(await zip.file(ARCHIVE_MANIFEST)!.async("string"));
+    expect(manifest.contents.authors).toEqual([]);
+    expect(countContents((await read(data)).contents)).toEqual({ protocols: 2, authors: 0, templates: 1, schemas: 1 });
+  });
+
+  it("names elements as the user reads them", async () => {
+    const contents = await sample();
+    expect(archiveItemName("protocols", contents.protocols[0], "Untitled")).toBe("IMPACT");
+    expect(archiveItemName("authors", contents.authors[0], "Untitled")).toBe("Ada Lovelace");
+    expect(archiveItemName("templates", contents.templates[0], "Untitled")).toBe("CDC Rennes");
+    expect(archiveItemName("schemas", contents.schemas[0], "Untitled")).toBe("Local OMOP");
+  });
+});
+
+describe("archive: manifest", () => {
+  const valid = { format: ARCHIVE_FORMAT, version: 1, createdAt: NOW.toISOString(), appVersion: "1.0.0", contents: {} };
+
+  it("reads a manifest with kinds missing as empty", () => {
+    expect(parseArchiveManifest(valid).contents).toEqual({ protocols: [], authors: [], templates: [], schemas: [] });
+  });
+
+  it("refuses another file, a malformed version and a later format version", () => {
+    const code = (raw: unknown) => {
+      try {
+        parseArchiveManifest(raw);
+        return "ok";
+      } catch (err) {
+        return err instanceof ArchiveError ? `${err.code}${err.detail ? `:${err.detail}` : ""}` : "other";
+      }
+    };
+    expect(code({ format: "study-designer-templates", version: 1 })).toBe("unrecognized");
+    expect(code(null)).toBe("unrecognized");
+    expect(code({ ...valid, version: "1" })).toBe("invalid");
+    expect(code({ ...valid, version: 0 })).toBe("invalid");
+    expect(code({ ...valid, version: ARCHIVE_VERSION + 1 })).toBe(`too-new:${ARCHIVE_VERSION + 1}`);
+  });
+
+  it("refuses an archive from a later Study Designer as a whole", async () => {
+    const zip = new JSZip();
+    zip.file(ARCHIVE_MANIFEST, JSON.stringify({ ...valid, version: 2 }));
+    await expect(read(await zip.generateAsync({ type: "arraybuffer" }))).rejects.toMatchObject({ code: "too-new", detail: "2" });
+  });
+
+  it("reports what it cannot read and keeps the rest", async () => {
+    const contents = await sample();
+    const zip = await JSZip.loadAsync(await buildArchive(contents, { now: NOW }));
+    zip.remove("authors/marie-curie.json");
+    zip.file("protocols/etude-b.json", "{ broken");
+    const imported = await read(await zip.generateAsync({ type: "arraybuffer" }));
+    expect(imported.problems).toEqual([
+      { kind: "protocols", name: "Étude B", problem: "unreadable" },
+      { kind: "authors", name: "Marie Curie", problem: "missing" },
+    ]);
+    expect(countContents(imported.contents)).toEqual({ protocols: 1, authors: 1, templates: 1, schemas: 1 });
+  });
+
+  it("says so when an archive holds nothing", async () => {
+    await expect(read(await buildArchive(emptyContents()))).rejects.toMatchObject({ code: "empty" });
+  });
+});
+
+describe("archive: the files other pages write", () => {
+  it("reads a protocol backup, one protocol or several, and a bare list", async () => {
+    const a = protocol("A");
+    const b = protocol("B");
+    const one = await read(text(exportProjectsJson([a])), "a.json");
+    expect(one.source).toBe("protocols");
+    expect(one.contents.protocols.map((p) => p.lineageId)).toEqual([a.lineageId]);
+    const bare = await read(text(JSON.stringify([a, b])), "list.json");
+    expect(bare.contents.protocols).toHaveLength(2);
+  });
+
+  it("migrates an older protocol backup", async () => {
+    const old = { ...protocol("OLD") } as Record<string, unknown>;
+    old.ethics = old.regulatory;
+    delete old.regulatory;
+    delete old.lineageId;
+    const imported = await read(text(JSON.stringify({ version: 1, projects: [old] })), "old.json");
+    const [p] = imported.contents.protocols;
+    expect(p.regulatory).toBeDefined();
+    expect(p.lineageId).toBe(p.id);
+  });
+
+  it("reads the author directory file", async () => {
+    const authors = [newLibraryAuthor({ firstName: "Ada", lastName: "Lovelace" })];
+    const imported = await read(text(exportAuthorLibrary(authors, NOW)), "authors.json");
+    expect(imported.source).toBe("authors");
+    expect(imported.contents.authors.map((a) => a.lineageId)).toEqual([authors[0].lineageId]);
+  });
+
+  it("reads the templates library, a plain ZIP of Word documents and a lone Word document", async () => {
+    const tpl = newTemplate(await docx("Hello"), "Essai.docx", { description: "desc", now: NOW });
+    const library = await read(await packTemplateLibrary([tpl], NOW));
+    expect(library.source).toBe("templates");
+    expect(library.contents.templates.map((t) => [t.lineageId, t.description])).toEqual([[tpl.lineageId, "desc"]]);
+
+    const plain = new JSZip();
+    plain.file("folder/Mon modèle.docx", await docx("x"));
+    const fromPlain = await read(await plain.generateAsync({ type: "arraybuffer" }));
+    expect(fromPlain.contents.templates.map((t) => t.name)).toEqual(["Mon modèle"]);
+
+    const lone = await readImportFile({ name: "Seul.docx", data: await docx("x") }, { lang: "en", now: NOW, authored: { createdBy: "Me" } });
+    expect(lone.contents.templates.map((t) => [t.name, t.createdBy])).toEqual([["Seul", "Me"]]);
+  });
+
+  it("reports a Word document whose placeholders are malformed", async () => {
+    const imported = await read(await docx("Bad [[acronym"), "Bad.docx");
+    expect(imported.contents.templates).toEqual([]);
+    expect(imported.problems).toEqual([{ kind: "templates", name: "Bad", problem: "bad-placeholders" }]);
+  });
+
+  it("reads a Linkr schema preset ZIP and the schema JSON Study Designer wrote before", async () => {
+    const preset = createSchemaPreset("Local OMOP", getPresetMapping("omop-5.4"), []);
+    const { blob } = await buildLinkrPresetZip(preset);
+    const fromZip = await read(await blob.arrayBuffer(), "local-omop.zip");
+    expect(fromZip.source).toBe("schema");
+    expect(fromZip.contents.schemas.map((s) => s.lineageId)).toEqual([preset.lineageId]);
+
+    const legacy = await read(text(JSON.stringify({ label: "Old one", mapping: getPresetMapping("omop-5.4") })), "old.json");
+    expect(legacy.contents.schemas.map((s) => s.label)).toEqual(["Old one"]);
+  });
+
+  it("refuses anything else", async () => {
+    await expect(read(text('{"hello":1}'), "x.json")).rejects.toMatchObject({ code: "unrecognized" });
+    await expect(read(text("not json"), "x.json")).rejects.toMatchObject({ code: "unrecognized" });
+    const other = new JSZip();
+    other.file("notes.txt", "x");
+    await expect(read(await other.generateAsync({ type: "arraybuffer" }))).rejects.toMatchObject({ code: "unrecognized" });
+    await expect(read(new Uint8Array([0x50, 0x4b, 1, 2, 3]).buffer)).rejects.toMatchObject({ code: "unrecognized" });
+    // The manifest alone, without its files.
+    await expect(read(text(JSON.stringify({ format: ARCHIVE_FORMAT, version: 1, contents: {} })), "manifest.json")).rejects.toMatchObject({ code: "unrecognized" });
+  });
+});

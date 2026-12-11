@@ -1,0 +1,85 @@
+import { useCallback, useEffect, useState } from "react";
+import { Download, HardDrive, Upload } from "lucide-react";
+import { ErrorDialog } from "@/components/ui/error-dialog";
+import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useUrlTab } from "@/hooks/use-url-tab";
+import type { ArchiveContents } from "@/lib/study-designer/archive";
+import { loadLocalContents } from "@/lib/study-designer/archive-store";
+import ArchiveExportTab from "./ArchiveExportTab";
+import ArchiveImportTab from "./ArchiveImportTab";
+
+const TABS = ["export", "import"] as const;
+type VersioningTab = (typeof TABS)[number];
+
+interface VersioningPageProps {
+  t: (key: string) => string;
+  locale: string;
+}
+
+/**
+ * Linkr's versioning page (`AppVersioningPage`), client-only: an Export tab that writes
+ * the archive of everything and an Import tab that reads it back. No Git tab: Study
+ * Designer has no server, and makes no network call the user did not ask for.
+ */
+export default function VersioningPage({ t, locale }: VersioningPageProps) {
+  const [tab, setTab] = useUrlTab<VersioningTab>({ key: "versioning", tabs: TABS, defaultTab: "export" });
+  const [local, setLocal] = useState<ArchiveContents | null>(null);
+  const [storageError, setStorageError] = useState<string | null>(null);
+
+  const fail = useCallback((err: unknown) => {
+    console.error("Versioning page storage failed:", err);
+    setStorageError(err instanceof Error ? err.message : String(err));
+  }, []);
+
+  const reload = useCallback(() => {
+    loadLocalContents().then(setLocal, (err) => {
+      fail(err);
+      setLocal({ protocols: [], authors: [], templates: [], schemas: [] });
+    });
+  }, [fail]);
+
+  useEffect(reload, [reload]);
+
+  return (
+    <PageContainer width="4xl">
+      <PageHeader title={t("sd.versioning.title")} description={t("sd.versioning.description")} />
+
+      {/* Where the data lives. Not a warning (nothing is wrong): a quiet muted band. */}
+      <div className="mt-6 flex items-start gap-3 rounded-lg border bg-muted/40 px-4 py-3">
+        <HardDrive size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-foreground">{t("sd.versioning.localTitle")}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t("sd.versioning.localMessage")}</p>
+        </div>
+      </div>
+
+      <Tabs value={tab} onValueChange={(v) => setTab(v as VersioningTab)} className="mt-6">
+        <TabsList>
+          <TabsTrigger value="export" className="gap-1.5 px-3">
+            <Download size={14} />
+            {t("sd.versioning.tabExport")}
+          </TabsTrigger>
+          <TabsTrigger value="import" className="gap-1.5 px-3">
+            <Upload size={14} />
+            {t("sd.versioning.tabImport")}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="export">
+          <ArchiveExportTab local={local} t={t} onError={fail} />
+        </TabsContent>
+        <TabsContent value="import">
+          <ArchiveImportTab local={local} t={t} locale={locale} onImported={reload} onError={fail} />
+        </TabsContent>
+      </Tabs>
+
+      <ErrorDialog
+        open={storageError !== null}
+        onClose={() => setStorageError(null)}
+        title={t("sd.versioning.errorTitle")}
+        message={t("sd.versioning.storageError")}
+        detail={storageError ?? undefined}
+      />
+    </PageContainer>
+  );
+}

@@ -83,6 +83,24 @@ export function findExistingPreset(
   );
 }
 
+/** Split imported schemas into ones to add as they are and ones already saved (`findExistingPreset`). */
+export function partitionPresetImport(
+  presets: SchemaPresetSaved[],
+  incoming: SchemaPresetSaved[],
+): { fresh: SchemaPresetSaved[]; conflicts: { incoming: SchemaPresetSaved; existing: SchemaPresetSaved }[] } {
+  const fresh: SchemaPresetSaved[] = [];
+  const conflicts: { incoming: SchemaPresetSaved; existing: SchemaPresetSaved }[] = [];
+  for (const p of incoming) {
+    const existing = findExistingPreset(presets, p);
+    if (existing) conflicts.push({ incoming: p, existing });
+    // The same schema twice in one import: the second becomes a schema of its own.
+    else if (findExistingPreset(fresh, p)) {
+      fresh.push({ ...p, entityId: uniqueEntityId(p.entityId, [...presets, ...fresh].map((x) => x.entityId)), lineageId: generateId(), parentLineageId: p.lineageId });
+    } else fresh.push(p);
+  }
+  return { fresh, conflicts };
+}
+
 /** "Replace": the file's version, under the local id. */
 export function presetAsReplacement(incoming: SchemaPresetSaved, existing: SchemaPresetSaved): SchemaPresetSaved {
   return {

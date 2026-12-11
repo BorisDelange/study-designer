@@ -75,9 +75,14 @@ export function loadState(): StudyDesignerState {
   }
 }
 
+/** Stores the state; throws when the browser refuses (private browsing, quota). */
+export function storeState(state: StudyDesignerState): void {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, version: CURRENT_VERSION }));
+}
+
 export function saveState(state: StudyDesignerState): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, version: CURRENT_VERSION }));
+    storeState(state);
   } catch (e) {
     console.warn("Failed to save study designer state:", e);
   }

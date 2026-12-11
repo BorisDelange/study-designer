@@ -1,0 +1,146 @@
+import { readFileSync } from "node:fs";
+import type { Page } from "@playwright/test";
+import JSZip from "jszip";
+import { expect, openApp, test, waitForIsland } from "./fixtures";
+
+async function openVersioning(page: Page, path = "/versioning"): Promise<void> {
+  await page.goto(path);
+  await waitForIsland(page, "VersioningApp");
+}
+
+async function newLibraryAuthor(page: Page, first: string, last: string) {
+  await page.goto("/authors");
+  await waitForIsland(page, "AuthorLibraryApp");
+  await page.getByRole("button", { name: "Nouvel auteur" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouvel auteur" });
+  await dialog.getByLabel("Prénom").fill(first);
+  await dialog.getByLabel("Nom", { exact: true }).fill(last);
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+/** Clicks what triggers a download and returns the downloaded file's name and bytes. */
+async function download(page: Page, trigger: () => Promise<void>): Promise<{ name: string; bytes: Buffer }> {
+  const pending = page.waitForEvent("download");
+  await trigger();
+  const file = await pending;
+  return { name: file.suggestedFilename(), bytes: readFileSync((await file.path())!) };
+}
+
+async function importFile(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
+  await page.getByRole("tab", { name: "Import" }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: /Déposez un fichier ici/ }).click();
+  await (await chooser).setFiles(file);
+}
+
+test("versioning: export an archive with a section left out, restore it in another browser", async ({ page, browser }) => {
+  await newLibraryAuthor(page, "Ada", "Lovelace");
+  await page.goto("/templates");
+  await waitForIsland(page, "TemplateLibraryApp");
+  await page.getByRole("button", { name: "Nouveau modèle" }).click();
+  await expect(page.getByRole("button", { name: "Modèle de départ", exact: true })).toBeVisible();
+
+  // The sidebar leads to the page, after Templates.
+  await page.getByRole("link", { name: "Versioning et export" }).click();
+  await waitForIsland(page, "VersioningApp");
+  await expect(page.getByRole("heading", { name: "Versioning et export" })).toBeVisible();
+  await expect(page.getByText("Tout reste dans ce navigateur")).toBeVisible();
+  await expect(page.getByText(/Les vocabulaires et les dictionnaires de données ne sont pas dans l'archive/)).toBeVisible();
+
+  // Every section that has something is ticked; an empty one cannot be.
+  const protocols = page.getByRole("checkbox", { name: "Protocoles (1)" });
+  await expect(protocols).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Auteurs (1)" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Modèles Word (1)" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /Schémas/ })).toBeDisabled();
+  await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).toBeChecked();
+
+  // Leave the protocols out.
+  await protocols.click();
+  await expect(page.getByRole("checkbox", { name: "IMPACT" })).not.toBeChecked();
+  const archive = await download(page, () => page.getByRole("button", { name: "Télécharger l'archive" }).click());
+  expect(archive.name).toMatch(/^study-designer-archive-\d{4}-\d{2}-\d{2}\.zip$/);
+
+  const zip = await JSZip.loadAsync(archive.bytes);
+  const manifest = JSON.parse(await zip.file("manifest.json")!.async("string"));
+  expect(manifest).toMatchObject({ format: "study-designer-archive", version: 1 });
+  expect(manifest.contents.protocols).toEqual([]);
+  expect(manifest.contents.authors.map((e: { name: string }) => e.name)).toEqual(["Ada Lovelace"]);
+  expect(manifest.contents.templates.map((e: { name: string }) => e.name)).toEqual(["Modèle de départ"]);
+  const files = Object.keys(zip.files).filter((f) => !zip.files[f].dir);
+  expect(files.some((f) => f.startsWith("protocols/"))).toBe(false);
+  expect(files).toEqual(expect.arrayContaining(["authors/ada-lovelace.json", "templates/manifest.json", "templates/modele-de-depart.docx"]));
+
+  // Another browser: nothing of this is there yet.
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await openVersioning(other);
+  await expect(other.getByRole("checkbox", { name: /^Auteurs/ })).toBeDisabled();
+  await importFile(other, { name: archive.name, mimeType: "application/zip", buffer: archive.bytes });
+  await expect(other.getByText("Archive de Study Designer")).toBeVisible();
+  await expect(other.getByRole("checkbox", { name: "Auteurs (1)" })).toBeChecked();
+  await expect(other.getByRole("checkbox", { name: "Modèles Word (1)" })).toBeChecked();
+  await expect(other.getByTestId("archive-section-protocols")).toHaveCount(0);
+  await other.getByRole("button", { name: "Importer la sélection (2)" }).click();
+  await expect(other.getByTestId("import-summary")).toContainText("Importé : 1 auteur, 1 modèle.");
+
+  await other.getByRole("tab", { name: "Export" }).click();
+  await expect(other.getByRole("checkbox", { name: "Auteurs (1)" })).toBeChecked();
+
+  await other.goto("/authors");
+  await waitForIsland(other, "AuthorLibraryApp");
+  await expect(other.getByRole("button", { name: "Ada Lovelace", exact: true })).toBeVisible();
+  await other.goto("/templates");
+  await waitForIsland(other, "TemplateLibraryApp");
+  await expect(other.getByRole("button", { name: "Modèle de départ", exact: true })).toBeVisible();
+  await context.close();
+});
+
+test("versioning: elements already here go through one queue of conflicts", async ({ page }) => {
+  await openApp(page);
+  await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toBeVisible();
+  await page.waitForFunction(() => localStorage.getItem("linkr-study-designer") !== null);
+  await newLibraryAuthor(page, "Ada", "Lovelace");
+
+  await openVersioning(page);
+  const archive = await download(page, () => page.getByRole("button", { name: "Télécharger l'archive" }).click());
+
+  // A file the page does not read is refused.
+  await importFile(page, { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
+  await expect(page.getByRole("dialog", { name: "Import impossible" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  await importFile(page, { name: archive.name, mimeType: "application/zip", buffer: archive.bytes });
+  await expect(page.getByRole("checkbox", { name: /^IMPACT déjà présent$/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /^Ada Lovelace déjà présent$/ })).toBeChecked();
+  await page.getByRole("button", { name: "Importer la sélection (2)" }).click();
+
+  const protocolConflict = page.getByRole("alertdialog", { name: "Ce protocole est déjà présent" });
+  await expect(protocolConflict).toContainText("IMPACT");
+  await protocolConflict.getByRole("button", { name: "Garder les deux" }).click();
+  const authorConflict = page.getByRole("alertdialog", { name: "Cet auteur est déjà présent" });
+  await expect(authorConflict).toContainText("Ada Lovelace");
+  await authorConflict.getByRole("button", { name: "Annuler" }).click();
+  await expect(authorConflict).toHaveCount(0);
+
+  const summary = page.getByTestId("import-summary");
+  await expect(summary).toContainText("Importé : 1 protocole.");
+  await expect(summary).toContainText("1 élément déjà présent a été laissé tel quel.");
+
+  // A protocol backup from the dashboard is read too.
+  await importFile(page, { name: "impact.json", mimeType: "application/json", buffer: Buffer.from(await JSZip.loadAsync(archive.bytes).then((z) => z.file("protocols/impact.json")!.async("string"))) });
+  await expect(page.getByText("Sauvegarde de protocoles")).toBeVisible();
+  await page.getByRole("button", { name: "Choisir un autre fichier" }).click();
+
+  await openApp(page);
+  await expect(page.getByTestId("protocol-card")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "IMPACT (copie)", exact: true })).toBeVisible();
+});
+
+test("versioning: the English page", async ({ page }) => {
+  await openVersioning(page, "/en/versioning?tab=import");
+  await expect(page.getByRole("heading", { name: "Versioning & export" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Import" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("Everything stays in this browser")).toBeVisible();
+});

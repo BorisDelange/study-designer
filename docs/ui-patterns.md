@@ -101,6 +101,7 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `InfoTip` (`study-designer/ui/`) | An `Info` icon (14 px, muted, ghost `icon-xs` button) that explains what sits beside it, in a `Tooltip` on hover and keyboard focus. `variant="card"` for rich content (links, several paragraphs, as the sample-size calculator's sources). |
 | `SectionHeader`, `SubsectionHeader` (`study-designer/ui/`) | A section page's title (`h2`), or a card's or group's title inside it (`h3`), with its description in an `InfoTip`. |
 | `FieldInfo` (`study-designer/ui/FormField`) | A field's `InfoTip`, beside a label written by hand. `FormField` and its siblings, `MarkdownEditor`, `DateStepField` and `FactTile` take it as an `info` prop. |
+| `ArchiveSelectionList` (`study-designer/versioning/`) | Pick what goes in or out, by kind then by element, as Linkr's workspace export: a row per kind (icon in its hue, name, count, a checkbox that takes or leaves all, indeterminate when some), a muted line on what the kind holds, a checkbox per element; an empty kind is greyed. An optional pill after a name (*already here*). Used by both tabs of Versioning & export. |
 | `DataTable` + `ColumnVisibilityMenu` | A table of records (a concept set's concepts). Written after Linkr's (not copies, see below). |
 
 ## Tables
@@ -192,7 +193,10 @@ General information is the model for a section page:
   filters and sort in a popover, then the search) → `CardGrid` of cards, or an `EmptyState`.
   As in Linkr, the create button says **New protocol**, and a dialog it opens says *Create*.
 - **App-level actions** (back up every protocol, reset) live in the user menu (the header's
-  avatar), not on a page, as in Linkr.
+  avatar), not on a page, as in Linkr. Backing up and restoring everything is the
+  *Versioning & export* page (Linkr's versioning page, Export and Import tabs).
+- **Where the data lives** is said once, on *Versioning & export*, in a quiet muted band
+  (`bg-muted/40`, a `HardDrive` icon): nothing is wrong, so not Linkr's `NoticeBanner`.
 - **Header**: the right side is Linkr's: *Docs* (amber `ghost` button), language, theme
   (`icon-sm`), the avatar. See `HeaderActions.tsx`.
 - **Footer**: `StatusBar`, Linkr's layout: product and version linked to its commit, deployment
@@ -204,6 +208,7 @@ General information is the model for a section page:
 ## Words
 
 Users are clinicians. The UI never says *JSON*, *localStorage* or another file-format or storage
-term where a plain one exists. The re-importable file is a **backup** (*sauvegarde*). The files
-made for people and other software are **exports**. Name a format only where the user picks one
+term where a plain one exists. The re-importable file is a **backup** (*sauvegarde*); the one
+file holding every kind (protocols, authors, templates, schemas) is the **archive** (*archive*).
+The files made for people and other software are **exports**. Name a format only where the user picks one
 (Word, Excel, PDF).

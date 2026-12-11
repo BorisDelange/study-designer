@@ -1,0 +1,15 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import VersioningApp from "@/components/study-designer/versioning/VersioningApp";
+import { getStudyDesignerLabels } from "@/lib/i18n";
+
+const labels = getStudyDesignerLabels("fr");
+---
+
+<BaseLayout
+  title="Versioning et export · Study Designer"
+  description="Sauvegardez et restaurez vos protocoles, auteurs, modèles et schémas en une archive."
+  locale="fr"
+>
+  <VersioningApp client:load labels={labels} locale="fr" />
+</BaseLayout>

@@ -17,7 +17,8 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Run the end-to-end journeys in CI (Playwright image, ~1 min), or keep them local and on demand? | S |
 | Version source once a server exists: keep `package.json`, or a root `VERSION` file both sides read, as Linkr does? | S |
 | Server mode: the open questions of [dual-mode-plan.md](dual-mode-plan.md) §4 | M |
-| One backup of everything (protocols, authors, templates) and per-entity versions: the proposal below (*Backup of everything and versions*) | L |
+| Published versions of a protocol (snapshots, history, diff): the proposal below (*Versions*). The archive of everything is built | L |
+| The user menu's *Back up all protocols* still writes the older JSON of every protocol: keep it, point it to Versioning & export, or have it write the archive? | S |
 
 ## Build
 
@@ -42,6 +43,9 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Vocabularies: a dictionary's ZIP import ignores `concept_sets_resolved/`, so its sets join a protocol with their expression's items only; GitLab/Framagit repositories need their ZIP (their API refuses a page from another site) | S |
 | Vocabularies: add an imported OHDSI concept to a hand-made concept set from the Concepts tab; CONCEPT_RELATIONSHIP / CONCEPT_ANCESTOR / CONCEPT_SYNONYM are not imported (size: a full ATHENA release is several GB once indexed) | M |
 | Vocabularies: ask for persistent storage (`navigator.storage.persist()`) before a large ATHENA import, so the browser does not evict it under disk pressure; test the import on Firefox and Safari with a full SNOMED | S |
+| Versioning & export: the protocol app keeps its state in memory and saves it whole, so an import made on the versioning page while the app is open in another tab is overwritten by that tab's next save. Have the app follow the `storage` event, as the author directory does | S |
+| Versioning & export: *Publish version* of a protocol (a frozen snapshot with its version number and a note, in IndexedDB), a History dialog (open read-only, restore as a copy or in place), then a section diff; versions as an option in the archive (`protocols/<slug>/versions/`). See *Versions* below | L |
+| Versioning & export: a reminder when no archive was downloaded for a while (the date of the last one in `localStorage`), as the band says to download one regularly | S |
 
 ### Phase 3: server mode
 
@@ -49,6 +53,8 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 |---|---|
 | Storage behind an interface (`ProjectStorage`), localStorage as its first implementation: the step that does not need a server ([dual-mode-plan.md](dual-mode-plan.md) §3, step 1) | M |
 | The rest of [dual-mode-plan.md](dual-mode-plan.md), once §4 is decided | L |
+| Versioning & export: a **Git** tab, Linkr's first (`GitRepositoryTab`): link a repository, push the archive's tree (it is already one folder per element), pull it back through the import's conflict queue. Server mode only: from the browser it would be a remote call carrying a token | M |
+| Protocol versions as git commits instead of IndexedDB snapshots, history and diff from the repository, as in Linkr | L |
 
 ## Later
 
@@ -60,7 +66,7 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Linkr's footer to link its version to its commit, as Study Designer's does | S |
 | A "Not found" page in the app for a protocol URL this browser does not hold (Linkr's `EntityNotFound`), instead of opening the dashboard | S |
 
-## Backup of everything and versions (proposal)
+## Versions (proposal)
 
 Linkr 2.4.7, read for this: it has no instance-wide archive; its largest unit is the workspace ZIP
 (`lib/entity-io.ts`), a folder per entity, each with an `entity.json` manifest (`lineageId`,
@@ -69,17 +75,18 @@ exported), read back with Linkr's lineage conflicts (Replace / Keep both). Its `
 hand-set semver label (`version-field.tsx`, bump buttons). History, diff and restore are git on
 the server only; front-only Linkr keeps no history.
 
-- **Archive**: one ZIP `study-designer-backup-<date>.zip`, `manifest.json` at the root
-  (`format: "study-designer-backup"`, `version`, `appVersion`, `minAppVersion`, `exportedAt`, and
-  the list of entries: kind, lineage, name, path), then `protocols/<slug>/entity.json`,
-  `authors/<slug>.json`, `templates/<slug>/entity.json` + the `.docx`, later `schemas/` and
-  `dictionaries/`. Each entity file reuses the serializer of today's per-kind file, so those files
-  stay readable. Import: refuse a `minAppVersion` above ours (Linkr's `app-version-compat`), let
-  the user untick kinds or items, then one queue of `ImportConflictDialog` across kinds.
-- **Copy from Linkr**: `entity.json` per entity, the lineage identity, Replace / Keep both, the
-  version check, the semver field with bump buttons (protocols already have `generalInfo.version`).
-- **Skip**: git, 3-way pull, merge requests, server-side assembly, `organization.json`,
-  `git-links.json`.
+- **Built: the archive and its page** (steps 1 and 2 below). *Versioning & export*, Linkr's
+  versioning page with Export and Import tabs, writes and reads `study-designer-archive-<date>.zip`;
+  see [architecture.md](../architecture.md) (*Versioning & export*). It differs from this
+  proposal on three points: each element is stored in the file its own page already reads (a
+  protocol backup, an author directory file, the template library, a Linkr preset folder), not a
+  new `entity.json`, so no new parser and a file taken out imports on its page; the version check
+  is the archive's own `version` (refused above `ARCHIVE_VERSION`), not a `minAppVersion`; the
+  "back up everything" action is the page, not the user menu (which still backs up protocols
+  only, see *Decide*). Vocabularies stay out. The semver field with bump buttons was built
+  before (`VersionField`).
+- **Skip**: 3-way pull, merge requests, server-side assembly, `organization.json`,
+  `git-links.json`. Git itself comes with server mode (see *Phase 3*).
 - **Versions, client-only** (Linkr has no equivalent): *Publish version* freezes a full snapshot of
   the protocol with its version number and a one-line note, in IndexedDB (store
   `protocol-versions`, keyed by lineage and version). No autosave history. The example protocol is
@@ -87,9 +94,9 @@ the server only; front-only Linkr keeps no history.
   (`CompressionStream`): too much for `localStorage` (~5 MB shared), fine for IndexedDB. A History
   dialog lists them, opens one read-only, restores it as a copy or in place (asks first). A diff
   comes later: which sections changed, then a text diff of a section.
-- **Order**: (1) manifest and entity files, pure and unit tested, and *Back up everything* in the
-  user menu; (2) import of the archive with selection and the conflict queue; (3) the semver
-  field and *Publish version* with the History dialog; (4) the section diff; (5) versions as an
+- **Order**: (1) manifest and entity files, pure and unit tested (done); (2) import of the
+  archive with selection and the conflict queue (done); (3) *Publish version* with the History
+  dialog, on the versioning page and the protocol menu; (4) the section diff; (5) versions as an
   option in the archive (`protocols/<slug>/versions/<version>.json`); (6) in server mode, git
   commits replace the IndexedDB snapshots, as in Linkr.
 

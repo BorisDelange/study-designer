@@ -6,8 +6,8 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 | Concern | Choice |
 |---|---|
-| Site | Astro 5, static output: the app (`/`, `/en/`), the Vocabularies page (`/vocabularies`, `/en/vocabularies`), the templates page (`/templates`, `/en/templates`), the author directory (`/authors`, `/en/authors`), the profile and the About pages |
-| App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); the Vocabularies (`VocabulariesApp`), templates and author directory pages are islands of their own |
+| Site | Astro 5, static output: the app (`/`, `/en/`), the Vocabularies page (`/vocabularies`, `/en/vocabularies`), the templates page (`/templates`, `/en/templates`), the author directory (`/authors`, `/en/authors`), Versioning & export (`/versioning`, `/en/versioning`), the profile and the About pages |
+| App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); the Vocabularies (`VocabulariesApp`), templates, author directory and versioning pages are islands of their own |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`), OKLCH tokens in `src/styles/global.css`, dark mode via `.dark` on `<html>` |
 | Components | shadcn/ui pattern: Radix primitives + `class-variance-authority` + `cn()` (`src/lib/utils.ts`) |
 | Editors | `@monaco-editor/react` (SQL, loaded on demand), react-markdown + remark-gfm + rehype-raw |
@@ -19,7 +19,7 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 ```
 src/
-├── pages/                    # index, vocabularies, templates, authors, profile, about (FR) and the same under en/
+├── pages/                    # index, vocabularies, templates, authors, versioning, profile, about (FR) and the same under en/
 ├── layouts/BaseLayout.astro  # HTML shell, theme bootstrap, navbar, footer
 ├── components/
 │   ├── layout/               # AppSidebar (+ sidebar-parts), Navbar, NavbarMobile, HeaderActions, Footer, StatusBar
@@ -38,6 +38,7 @@ src/
 │       ├── templates/            # Templates page (its own island), edit dialog, export dialog
 │       ├── vocabularies/         # The Vocabularies page (its own island)
 │       ├── authors/              # Author directory page (its own island), picker, edit dialog
+│       ├── versioning/           # Versioning & export page (its own island): the archive's export and import
 │       ├── analysis/ schema/ sql/ timeline/ ui/
 └── lib/
     ├── i18n.ts               # Labels (fr, en) and locale helpers
@@ -56,7 +57,7 @@ scrolls inside its own panes. Inline scripts apply the theme (`localStorage.them
 `prefers-color-scheme`) and the sidebar's width (`--sd-sidebar-w`) before paint.
 
 **Sidebar** (`layout/AppSidebar.tsx`, an island on every page): the logo and the collapse button
-(Linkr's `PanelLeft`) at the top, the site's pages (Protocols, Authors, Vocabularies, Templates)
+(Linkr's `PanelLeft`) at the top, the site's pages (Protocols, Authors, Vocabularies, Templates, Versioning & export)
 under a *Menu* label, About at the bottom. Its rows and label are Linkr's (`layout/sidebar-parts.tsx`,
 shared with the protocol's sections and the mobile menus; see ui-patterns.md). It can be
 dragged from 52 px (an icon rail, labels in tooltips) to 440 px; released under 180 px it snaps to
@@ -210,7 +211,8 @@ placeholder is refused, and placeholders outside `TEMPLATE_PLACEHOLDERS` show as
 (`format: "study-designer-templates"`, `version: 1`, each entry's metadata and path), which
 *Import* reads back on another computer. A template whose lineage is already here is a conflict,
 asked about one at a time in `ImportConflictDialog`: **Replace** (under the local id) or **Keep
-both** (a copy with a new lineage). A plain ZIP of `.docx` files is read too, without metadata.
+both** (a copy with a new lineage). A plain ZIP of `.docx` files is read too, without metadata, and so is the archive of
+everything, whose `templates/` folder is such a library (`readTemplateLibrary` with a `root`).
 
 ### Author directory
 
@@ -237,6 +239,61 @@ The page (`/authors`, `/en/authors`; `components/study-designer/authors/`, its o
 `version: 1`, the entries without their local id), which *Import* reads back: an entry whose
 lineage is already here is a conflict, asked about in `ImportConflictDialog` (**Replace** /
 **Keep both**); any other file is refused.
+
+### Versioning & export (the archive of everything)
+
+The page (`/versioning`, `/en/versioning`; `components/study-designer/versioning/`, its own
+island; Linkr's title *Versioning et export* / *Versioning & export*, sidebar entry after
+Templates) follows Linkr's workspace versioning page (`AppVersioningPage`, `WsExportTab`),
+client-only: no Git tab, since there is no server and no network call the user did not ask
+for. A muted band says everything stays in this browser; two tabs, in `?tab=` (`useUrlTab`):
+
+- **Export**: one row per kind (Protocols, Authors, Word templates, Schemas) with its icon, its
+  count and a checkbox, a line saying what the kind holds, then a checkbox per element. Every
+  non-empty kind is ticked; an empty one is greyed. *Download the archive* writes one ZIP.
+  Vocabularies and data dictionaries are left out (hundreds of MB; reinstalled from their source),
+  and the page says so.
+- **Import**: pick or drop a file. The archive, and the files the other pages write: a protocol
+  backup (one or several, or a bare list), the author directory file, the templates library ZIP,
+  a plain ZIP of `.docx`, a single `.docx`, a Linkr schema preset ZIP, a schema JSON. What it holds
+  is listed by kind with everything ticked, elements already here marked *already here*. *Import
+  the selection* adds the new elements, then asks about each element already here, across kinds,
+  in one queue of `ImportConflictDialog` (**Replace** / **Keep both** / Cancel, each kind with its
+  own wording and rule, as on its page); elements that cannot be read are listed in an
+  `ErrorDialog`; a summary ends it (what was imported, by kind; what was left as it was).
+
+The page reads and writes every store itself (`lib/study-designer/archive-store.ts`): protocols
+and saved schemas in the app's state (`loadState` / `storeState`), the directory in
+`linkr-sd-authors`, templates in IndexedDB. A protocol app open in another tab keeps its own copy
+of the state in memory and saves it on its next change: an import made meanwhile is overwritten
+there (reload that tab).
+
+**Format** (`lib/study-designer/archive.ts`, pure, unit tested): a ZIP named
+`study-designer-archive-<date>.zip`.
+
+```
+manifest.json                { format: "study-designer-archive", version: 1, createdAt,
+                               appVersion, contents: { protocols | authors | templates | schemas:
+                               [{ name, lineageId, path }] } }
+protocols/<acronym>.json     one protocol backup each (exportSingleProjectJson)
+authors/<first-last>.json    one author directory file each, a single entry (exportAuthorLibrary)
+templates/manifest.json      a template library (writeTemplateLibrary, root "templates/"),
+templates/<file>.docx          paths relative to the folder
+schemas/<entityId>/          one Linkr schema preset folder each (linkrPresetFiles):
+                               entity.json, mapping.json, schema.ddl when there is one
+```
+
+Each element is in the format its own page reads, so the archive is read back with the same
+parsers (`importProjectsJson` with its migrations, `parseAuthorLibraryFile`,
+`readTemplateLibrary`, `parseLinkrPresetFiles`), and a file taken out of it imports on its page.
+Two elements with the same name get `-2`, `-3`. Reading checks the manifest
+(`parseArchiveManifest`): another `format` is not an archive, a `version` above
+`ARCHIVE_VERSION` is refused as written by a later Study Designer (`too-new`); a version that
+changes what an older one would misread needs a bump. A file the manifest names but the ZIP lacks,
+or one that cannot be parsed, is reported and the rest imported; templates are checked as the
+templates page checks them (`inspectDocx`). Conflicts (`archive-import.ts`) reuse each kind's
+partition and Replace / Keep both: `partitionImport`, `partitionAuthorImport`,
+`partitionTemplateImport`, `partitionPresetImport` (same lineage, else same `entityId`).
 
 ## Sections
 
@@ -427,7 +484,8 @@ The page is split in two, and the UI keeps the words apart:
 - **Backup** (*sauvegarde*): the whole protocol as a JSON file (`persistence.ts`,
   `exportSingleProjectJson`; names in `backup.ts`). It is the only protocol file Study Designer
   imports back, so it is also how a protocol moves to another browser or to a colleague. The
-  dashboard card menu, the dashboard's storage band and the user menu (every protocol) offer it too.
+  dashboard card menu and the user menu (every protocol) offer it too, and the archive of
+  everything (*Versioning & export*, below) holds one per protocol.
 - **Exports**: documents for people and other software, never read back.
 
 The protocol report (`lib/study-designer/report/`) is one self-contained HTML file: inline CSS
