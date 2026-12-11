@@ -164,7 +164,7 @@ test("versioning: after a reset, the example protocol of an archive is recognize
   const archive = await download(page, () => page.getByRole("button", { name: "Télécharger l'archive" }).click());
 
   // Protocols reset: a new example takes the place of the one archived.
-  await page.goto("/settings");
+  await page.goto("/settings?tab=reset");
   await waitForIsland(page, "SettingsApp");
   await page.getByRole("button", { name: "Aucun" }).click();
   await page.getByRole("checkbox", { name: "Protocoles" }).click();

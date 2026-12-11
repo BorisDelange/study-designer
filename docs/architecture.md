@@ -84,7 +84,7 @@ right, in Linkr's order and styles (`HeaderActions.tsx`): *Docs* as an amber but
 tutorials, the language, the theme, then the user's avatar, whose menu holds the Profile.
 
 **Settings** (`/settings`, `components/settings/SettingsApp.tsx`, an island outside the app's
-provider): tabs *Reset* and *About*. *Reset* (`ResetPanel.tsx`, `lib/study-designer/reset.ts`)
+provider): tabs *Badges* (the badge categories, see *Badges*), *Reset* and *About*. *Reset* (`ResetPanel.tsx`, `lib/study-designer/reset.ts`)
 lists each kind this browser holds, one per line, all ticked at first: protocols (the example
 comes back), authors, templates (IndexedDB), data models, vocabularies and dictionaries
 (IndexedDB), the profile, and preferences (every other `linkr-sd-*` key and `theme`; the Linkr
@@ -103,8 +103,34 @@ As in Linkr, a protocol carries `badges` (`ProtocolBadge`: id, free label, one o
 colours), edited in the protocol's edit dialog, shown on its card and filtered on in the
 protocols page's toolbar (`lib/study-designer/badges.ts`). The labels of the other protocols are
 offered as suggestions, so tags converge on one spelling. The Linkr export writes them in
-`entity.json` when there are some. Linkr's badge categories (`Category::value`) are not carried
-yet.
+`entity.json` when there are some.
+
+**Badge categories** are Linkr's workspace badge categories (GitLab's scoped labels), here for
+the whole browser since there are no workspaces (`lib/study-designer/badge-categories.ts`,
+`hooks/use-badge-categories.ts`; `localStorage` `linkr-sd-badge-categories`,
+`{ version: 1, categories }`, in declared order). A category (`BadgeCategory`: id, name in `fr`
+and `en`, colour, `exclusive`) is a naming convention, not a container:
+
+- A badge keeps the whole `Category::value` in its `label` (split on the first `::`), and its
+  category is found again from the prefix on every read, in either language, case aside. No new
+  field on the protocol, so no migration; the Linkr export carries the label as it is.
+- A category's name shows in the page's language, else the other one. A badge added under a
+  category is prefixed with the name in the page's language and takes the category's colour.
+- **Display**: a two-tone chip (`CategoryChip`, `ui/ProtocolBadges.tsx`), the category filled,
+  the value outlined, on cards and in the editor. The protocols page's *Badges* filter groups the
+  values under their category, in declared order, then *No category* (`badgeFilterOptions`).
+- **Entry** (`BadgeEditor`): a category is picked, then the value typed; free text, a typed
+  `Category::value` included, stays possible. A value of an **exclusive** category replaces the
+  one the protocol has (`addCategorizedBadge`), and the editor says so before.
+- **Rename** rewrites every stored protocol's badges that use the category, each in the language
+  its prefix was written in, after a confirmation that gives the count (`renameBadgeCategory`,
+  through `updateStoredProtocols` in `persistence.ts`: the panel runs outside the protocol app).
+  **Delete** rewrites nothing: the badges keep their label and lose the two-tone display.
+- Names cannot contain `:` and are unique across both languages of every category, since a
+  prefix is looked up in either (`categoryNameError`).
+- Managed in the *Badges* tab of Settings (`components/settings/BadgeCategoriesPanel.tsx`,
+  `{ t, locale }`, no provider needed). Not yet in the archive; *Reset* clears them with the
+  preferences.
 
 ## Profile and authoring
 
@@ -202,7 +228,8 @@ Other keys: `theme`, `linkr-sd-advanced-mode` (sidebar Simple / Advanced),
 export), `linkr-sd-concept-columns` (the columns shown in a concept set's table, `useColumnVisibility`),
 `linkr-sd-concept-set-columns` (the columns shown in the protocol's table of concept sets),
 `linkr-sd-sidebar-closed-groups` (the protocol sidebar's folded section groups), `linkr-sd-authors`
-(the author directory), `linkr-sd-data-models` (the data models), `linkr-sd-linkr-catalog` (the
+(the author directory), `linkr-sd-data-models` (the data models), `linkr-sd-badge-categories`
+(the badge categories, see *Badges*), `linkr-sd-linkr-catalog` (the
 Linkr catalog last loaded and when, see *Data models*), `linkr-sd-report-options` (the
 report export's options, per protocol, see *Exports*). *Reset*, on the Settings page, clears
 the kinds ticked (see *Settings*).

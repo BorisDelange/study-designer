@@ -5,7 +5,9 @@ import {
   exportSingleProjectJson,
   importProjectsJson,
   loadState,
+  readStoredProtocols,
   saveState,
+  updateStoredProtocols,
 } from "./persistence";
 import { DATA_MODEL_LIBRARY_KEY, parseDataModelLibrary } from "./data-model-library";
 import { legacyMimicIv } from "./testing/legacy-mappings";
@@ -129,6 +131,20 @@ describe("local storage", () => {
     const state = loadState();
     expect(state.projects).toHaveLength(1);
     expect(state.view).toBe("dashboard");
+  });
+
+  it("reads and rewrites the stored protocols for a page outside the app, keeping the rest", () => {
+    expect(readStoredProtocols()).toEqual([]);
+    localStorage.setItem(STORAGE_KEY, "{oops");
+    expect(readStoredProtocols()).toEqual([]);
+    const protocol = createExampleProtocol();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 2, projects: [protocol], editMode: true }));
+    const raw = localStorage.getItem(STORAGE_KEY);
+    updateStoredProtocols((projects) => projects);
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(raw);
+    updateStoredProtocols((projects) => projects.map((p) => ({ ...p, badges: [] })));
+    expect(readStoredProtocols()[0].badges).toEqual([]);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).editMode).toBe(true);
   });
 
   it("falls back to the initial state on corrupt data", () => {

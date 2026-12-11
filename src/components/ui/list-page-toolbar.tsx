@@ -2,6 +2,7 @@
  * Adapted from Linkr (apps/web/src/components/ui/list-page-toolbar.tsx, InterHop):
  * same layout and behaviour. Study Designer's labels live in the app's context, so
  * the caller passes them in `labels` instead of the component reading i18next.
+ * Options may carry a chip colour and a subheading (badges grouped by category).
  */
 import { type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, SlidersHorizontal } from "lucide-react";
@@ -17,6 +18,10 @@ export interface FilterOption {
   label: string;
   /** A coloured dot before the label (a status colour). */
   dotClass?: string;
+  /** Colour classes: the label is drawn as a chip (a badge). */
+  badgeClass?: string;
+  /** A heading above a run of options (a badge category), printed when it changes. */
+  subheading?: string;
 }
 
 export interface FilterGroup {
@@ -167,31 +172,40 @@ export function ListPageToolbar({
                 <div key={group.key}>
                   {sectionHeader(group.label, sortFields.length === 0 && gi === 0)}
                   <div className="space-y-0.5">
-                    {group.options.map((opt) => {
+                    {group.options.map((opt, oi) => {
                       const checked = group.selected.includes(opt.value);
+                      const heading = opt.subheading && opt.subheading !== group.options[oi - 1]?.subheading ? opt.subheading : null;
                       return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          role="menuitemcheckbox"
-                          aria-checked={checked}
-                          onClick={() => toggle(group, opt.value)}
-                          className={cn(
-                            "flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-xs transition-colors",
-                            checked ? "bg-accent/60" : "hover:bg-accent/30",
+                        <div key={opt.value}>
+                          {heading && (
+                            <p className={cn("truncate px-1.5 text-[10px] font-medium text-muted-foreground/70", oi > 0 && "mt-1.5")}>{heading}</p>
                           )}
-                        >
-                          <span
+                          <button
+                            type="button"
+                            role="menuitemcheckbox"
+                            aria-checked={checked}
+                            onClick={() => toggle(group, opt.value)}
                             className={cn(
-                              "flex size-3.5 shrink-0 items-center justify-center rounded-sm border",
-                              checked ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/30",
+                              "flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-xs transition-colors",
+                              checked ? "bg-accent/60" : "hover:bg-accent/30",
                             )}
                           >
-                            {checked && <Check size={10} strokeWidth={3} />}
-                          </span>
-                          {opt.dotClass && <span className={cn("size-1.5 shrink-0 rounded-full", opt.dotClass)} />}
-                          <span className="truncate">{opt.label}</span>
-                        </button>
+                            <span
+                              className={cn(
+                                "flex size-3.5 shrink-0 items-center justify-center rounded-sm border",
+                                checked ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/30",
+                              )}
+                            >
+                              {checked && <Check size={10} strokeWidth={3} />}
+                            </span>
+                            {opt.dotClass && <span className={cn("size-1.5 shrink-0 rounded-full", opt.dotClass)} />}
+                            {opt.badgeClass !== undefined ? (
+                              <span className={cn("truncate rounded-full px-2 py-0.5 text-[10px] font-medium", opt.badgeClass)}>{opt.label}</span>
+                            ) : (
+                              <span className="truncate">{opt.label}</span>
+                            )}
+                          </button>
+                        </div>
                       );
                     })}
                   </div>

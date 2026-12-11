@@ -1,11 +1,12 @@
 import { useCallback, type ReactNode } from "react";
-import { Info, RotateCcw } from "lucide-react";
+import { Info, RotateCcw, Tags } from "lucide-react";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
+import BadgeCategoriesPanel from "./BadgeCategoriesPanel";
 import ResetPanel from "./ResetPanel";
 
-const TABS = ["reset", "about"] as const;
+const TABS = ["badges", "reset", "about"] as const;
 type SettingsTab = (typeof TABS)[number];
 
 interface SettingsAppProps {
@@ -21,7 +22,7 @@ interface SettingsAppProps {
  */
 export default function SettingsApp({ labels, locale, children }: SettingsAppProps) {
   const t = useCallback((key: string) => labels[key] || key, [labels]);
-  const [tab, setTab] = useUrlTab<SettingsTab>({ key: "settings", tabs: TABS, defaultTab: "reset" });
+  const [tab, setTab] = useUrlTab<SettingsTab>({ key: "settings", tabs: TABS, defaultTab: "badges" });
   const prefix = locale === "en" ? "/en" : "";
 
   return (
@@ -29,6 +30,10 @@ export default function SettingsApp({ labels, locale, children }: SettingsAppPro
       <PageHeader title={t("sd.settings.title")} description={t("sd.settings.description")} />
       <Tabs value={tab} onValueChange={(v) => setTab(v as SettingsTab)} className="mt-6">
         <TabsList>
+          <TabsTrigger value="badges" className="gap-1.5 px-3">
+            <Tags size={14} />
+            {t("sd.settings.tab.badges")}
+          </TabsTrigger>
           <TabsTrigger value="reset" className="gap-1.5 px-3">
             <RotateCcw size={14} />
             {t("sd.settings.tab.reset")}
@@ -38,6 +43,9 @@ export default function SettingsApp({ labels, locale, children }: SettingsAppPro
             {t("sd.settings.tab.about")}
           </TabsTrigger>
         </TabsList>
+        <TabsContent value="badges">
+          <BadgeCategoriesPanel t={t} locale={locale} />
+        </TabsContent>
         <TabsContent value="reset">
           <ResetPanel t={t} versioningHref={`${prefix}/versioning`} />
         </TabsContent>

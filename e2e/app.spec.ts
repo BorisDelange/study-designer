@@ -46,7 +46,27 @@ test("settings: reached from the sidebar, reset what is ticked, about in a tab",
   await expect(page.getByRole("heading", { name: "Paramètres", level: 1 })).toBeVisible();
   await expect(page.locator("aside").first().getByRole("link", { name: "À propos" })).toHaveCount(0);
 
+  // Badge categories, the first tab: added, renamed with nothing to rewrite, deleted after asking.
+  await expect(page.getByRole("tab", { name: "Badges" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByText("Aucune catégorie pour l'instant")).toBeVisible();
+  await page.getByLabel("Nom (français)").last().fill("Phase");
+  await page.getByLabel("Nom (anglais)").last().fill("Phase");
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  const phase = page.getByRole("listitem", { name: "Phase" });
+  await expect(phase).toContainText("Aucun badge");
+  await page.getByLabel("Nom (français)").last().fill("phase");
+  await expect(page.getByText("Une catégorie porte déjà ce nom.")).toBeVisible();
+  await page.getByLabel("Nom (français)").last().fill("");
+  await phase.getByLabel("Nom (français)").fill("Stade");
+  await phase.getByRole("button", { name: "Enregistrer le nom" }).click();
+  const stade = page.getByRole("listitem", { name: "Stade" });
+  await expect(stade).toBeVisible();
+  await stade.getByRole("button", { name: "Supprimer la catégorie" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.getByText("Aucune catégorie pour l'instant")).toBeVisible();
+
   // Every kind is ticked at first; protocols left out are kept.
+  await page.getByRole("tab", { name: "Réinitialisation" }).click();
   const protocols = page.getByRole("checkbox", { name: "Protocoles" });
   await expect(protocols).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Préférences" })).toBeChecked();
@@ -57,12 +77,12 @@ test("settings: reached from the sidebar, reset what is ticked, about in a tab",
   await expect(page.getByRole("alertdialog")).toContainText("Effacer de ce navigateur : Auteurs.");
   await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
   await expect(page.getByRole("status")).toContainText("Les données choisies ont été effacées de ce navigateur.");
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/settings\?tab=reset$/);
   await page.goto("/");
   await expect(page.getByRole("button", { name: "ESSAI", exact: true })).toBeVisible();
 
   // Protocols reset: the example comes back alone.
-  await page.goto("/settings");
+  await page.goto("/settings?tab=reset");
   await page.getByRole("button", { name: "Aucun" }).click();
   await protocols.click();
   await page.getByRole("button", { name: "Réinitialiser" }).click();
@@ -800,6 +820,67 @@ test("badges: added in the edit dialog, suggested on another protocol, filtered 
   await page.keyboard.press("Escape");
   await expect(fresh).toBeVisible();
   await expect(impact).toHaveCount(0);
+});
+
+test("badge categories: a category then a value, one value of an exclusive one, two-tone chips, grouped filter", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "linkr-sd-badge-categories",
+      JSON.stringify({
+        version: 1,
+        categories: [
+          { id: "c-phase", name: { fr: "Phase", en: "Phase" }, color: "violet", exclusive: true },
+          { id: "c-specialty", name: { fr: "Spécialité", en: "Specialty" }, color: "green", exclusive: false },
+        ],
+      }),
+    );
+  });
+  await openApp(page);
+  const impact = page.getByRole("button", { name: "IMPACT", exact: true });
+  await impact.getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("menuitem", { name: "Modifier" }).click();
+  const dialog = page.getByRole("dialog", { name: "Modifier le protocole" });
+
+  // Pick the category, type the value: the badge takes the category's prefix.
+  await dialog.getByRole("combobox", { name: "Catégorie du badge" }).click();
+  await page.getByRole("option", { name: "Phase" }).click();
+  await expect(dialog.getByRole("button", { name: "Couleur du badge" })).toHaveCount(0);
+  await dialog.getByLabel("Badges").fill("II");
+  await dialog.getByLabel("Badges").press("Enter");
+  const attached = dialog.getByTestId("badge-attached");
+  await expect(attached.locator('[data-badge-category="Phase"]')).toContainText("II");
+
+  // Phase is exclusive: a second value replaces the first, and says so before.
+  await dialog.getByLabel("Badges").fill("III");
+  await expect(dialog.getByText("Remplacera « II »")).toBeVisible();
+  await dialog.getByLabel("Badges").press("Enter");
+  await expect(attached.locator('[data-badge-category="Phase"]')).toHaveCount(1);
+  await expect(attached.locator('[data-badge-category="Phase"]')).toContainText("III");
+
+  // Free text still works, a prefix in the other language included.
+  await dialog.getByRole("combobox", { name: "Catégorie du badge" }).click();
+  await page.getByRole("option", { name: "Sans catégorie" }).click();
+  await dialog.getByLabel("Badges").fill("Specialty::Cardiology");
+  await dialog.getByLabel("Badges").press("Enter");
+  await expect(attached.locator('[data-badge-category="Spécialité"]')).toContainText("Cardiology");
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+
+  // The card shows them two-tone, in the page's language.
+  const strip = impact.getByTestId("badge-strip");
+  await expect(strip.locator('[data-badge-category="Phase"]')).toContainText("III");
+  await expect(strip.locator('[data-badge-category="Spécialité"]')).toContainText("Cardiology");
+
+  // The filter groups the values under their category, then the others.
+  await createProtocol(page);
+  await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
+  await page.getByRole("button", { name: "Filtres" }).click();
+  const filters = page.getByRole("dialog");
+  await expect(filters.getByText("Phase", { exact: true })).toBeVisible();
+  await expect(filters.getByText("Sans catégorie", { exact: true })).toBeVisible();
+  await filters.getByRole("menuitemcheckbox", { name: "III" }).click();
+  await page.keyboard.press("Escape");
+  await expect(impact).toBeVisible();
+  await expect(page.getByRole("button", { name: "ESSAI", exact: true })).toHaveCount(0);
 });
 
 test("version: major, minor and patch buttons show the version they give", async ({ page }) => {
