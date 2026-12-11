@@ -65,7 +65,7 @@ export default function ConceptSetsBrowser({ onManage }: ConceptSetsBrowserProps
       accessor: (s) => getConceptSetName(s.set, locale),
       filter: true,
       cell: (s) => (
-        <button type="button" className="block max-w-full truncate text-left font-medium text-foreground hover:underline" onClick={(e) => { e.stopPropagation(); setDetail(s); }}>
+        <button type="button" className="block max-w-full truncate text-left font-medium text-foreground" onClick={(e) => { e.stopPropagation(); setDetail(s); }}>
           {getConceptSetName(s.set, locale)}
         </button>
       ),

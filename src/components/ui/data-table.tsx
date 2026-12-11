@@ -142,7 +142,8 @@ export function DataTable<T>({
   return (
     <TooltipProvider delayDuration={300}>
       <div className="overflow-hidden rounded-lg border border-border bg-card" data-slot="data-table">
-        <div className="overflow-x-auto">
+        {/* pb-3: room for the horizontal scrollbar, which would otherwise sit over the last row. */}
+        <div className="overflow-x-auto pb-3">
           <table className="w-full table-fixed text-xs" style={{ minWidth }}>
             <colgroup>
               {visible.map((c) => (

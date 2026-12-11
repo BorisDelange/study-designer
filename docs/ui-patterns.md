@@ -116,6 +116,8 @@ Linkr's look, rebuilt without TanStack (Linkr's file is AGPL; this one is writte
 - A click on a header sorts: ascending, descending, off (`nextSorting`, `lib/data-table.ts`).
   Empty values stay last.
 - `filter: true` puts a dashed text field under the header (every word, accents aside).
+- A row that opens something is clicked as a whole: its name is not underlined on hover. The
+  table leaves room under its rows for the horizontal scrollbar, so it never covers the last one.
 - `pageSize` pages a long table as Linkr does: previous / the page as a field ("3 / 12", typed to
   jump) / next, at the right of the footer; a new sort or filter goes back to page 1. Take the
   labels, paging included, from `tableLabels(t)` (`study-designer/ui/table-labels.ts`). A table

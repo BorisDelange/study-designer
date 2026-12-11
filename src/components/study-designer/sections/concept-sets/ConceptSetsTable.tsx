@@ -52,7 +52,7 @@ export default function ConceptSetsTable({ sets, locale, readOnly, onOpen, onDel
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onOpen(s); }}
-            className="block max-w-full truncate text-left font-medium text-foreground hover:underline"
+            className="block max-w-full truncate text-left font-medium text-foreground"
           >
             {getConceptSetName(s, locale)}
           </button>
