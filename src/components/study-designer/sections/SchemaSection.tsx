@@ -11,7 +11,6 @@ import { useDataModelLibrary } from "@/hooks/use-data-model-library";
 import { getLocalizedPath, languages, type Locale } from "@/lib/i18n";
 import { newDataModel, protocolDataModel } from "@/lib/study-designer/data-model-library";
 import { mappingOfPreset } from "@/lib/study-designer/schema-presets";
-import { createDefaultSchema } from "@/lib/study-designer/defaults";
 import { stampAuthored } from "@/lib/user-profile";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { SectionHeader, SubsectionHeader } from "../ui/SectionHeader";
@@ -20,8 +19,6 @@ import { useApplySchema } from "../schema/use-apply-schema";
 
 /** The value the select shows for a mapping that is not one of the user's models. */
 const CURRENT = "__current";
-/** The default OMOP CDM v5.4 mapping, always offered so a protocol can go back to it. */
-const DEFAULT = "__default";
 
 function dataModelsPageHref(tab?: "catalog"): string {
   const lang = document.documentElement.lang;
@@ -56,10 +53,6 @@ export default function SchemaSection() {
         : schema.presetLabel || t("sd.dataModels.customName");
 
   function choose(id: string) {
-    if (id === DEFAULT) {
-      applySchema(createDefaultSchema());
-      return;
-    }
     const saved = models.find((m) => m.id === id);
     if (saved) applySchema(mappingOfPreset(saved));
   }
@@ -92,14 +85,15 @@ export default function SchemaSection() {
             <div className="min-w-0 flex-1 space-y-1">
               <Label htmlFor="sd-protocol-data-model" className="text-muted-foreground">{t("sd.dataModels.protocolModel")}</Label>
               {editMode ? (
-                <Select value={listed ? current.model.id : current.kind === "default" ? DEFAULT : CURRENT} onValueChange={choose}>
+                <Select value={listed ? current.model.id : CURRENT} onValueChange={choose}>
                   <SelectTrigger id="sd-protocol-data-model" className="w-full max-w-sm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {!listed && current.kind !== "default" && <SelectItem value={CURRENT}>{name}</SelectItem>}
-                    <SelectItem value={DEFAULT}>{t("sd.dataModels.defaultName")}</SelectItem>
-                    {models.length > 0 && <SelectSeparator />}
+                    {/* The protocol's own mapping when no saved model holds it (the default a new
+                        protocol starts on, an older one): shown, not offered once left. */}
+                    {!listed && <SelectItem value={CURRENT}>{name}</SelectItem>}
+                    {!listed && models.length > 0 && <SelectSeparator />}
                     {models.length > 0 && (
                       <SelectGroup>
                         <SelectLabel>{t("sd.dataModels.mineGroup")}</SelectLabel>

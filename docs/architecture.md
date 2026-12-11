@@ -589,7 +589,9 @@ the data model of `StudyProtocol` is unchanged. `protocolDataModel` tells which 
   new mapping);
 - `default`, the untouched OMOP CDM v5.4 mapping a new protocol starts on (`isDefaultMapping`),
   shown as *OMOP CDM v5.4 (default)* with a notice on where other models come from and a link
-  to the catalog tab (`/data-models?tab=catalog`);
+  to the catalog tab (`/data-models?tab=catalog`). It is the select's current item while the
+  protocol is on it, never an option to go back to: OMOP CDM v5.4 comes from the catalog like
+  any other model;
 - `custom`, a mapping edited in the protocol before models had their page;
 - `missing`, a model this browser does not hold (deleted, from a removed built-in, or the
   protocol came from elsewhere).

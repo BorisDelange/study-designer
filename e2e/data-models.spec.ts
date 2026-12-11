@@ -234,11 +234,10 @@ test("data models: a protocol picks one, shows its tables, its SQL follows, and 
   await expect(page.getByTestId("data-model-summary")).toContainText("warehouse.person");
   await expect(page.getByRole("status")).toHaveCount(0);
 
-  // The default stays offered: the protocol goes back to it.
+  // The default is not offered once left: other models come from the catalog or an import.
   await select.click();
-  await page.getByRole("option", { name: "OMOP CDM v5.4 (défaut)" }).click();
-  await expect(select).toHaveText("OMOP CDM v5.4 (défaut)");
-  await expect(page.getByTestId("data-model-summary")).not.toContainText("warehouse.person");
+  await expect(page.getByRole("option", { name: "OMOP CDM v5.4 (défaut)" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 });
 
 test("data models: a protocol on a model Study Designer no longer ships keeps its mapping and can save it", async ({ page }) => {
