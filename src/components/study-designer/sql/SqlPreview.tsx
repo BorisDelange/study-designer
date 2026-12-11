@@ -57,7 +57,7 @@ export default function SqlPreview({ tabs, fullHeight }: SqlPreviewProps) {
               className={cn(
                 "px-4 py-2 text-sm font-medium transition-colors border-b-2",
                 i === activeTab
-                  ? "border-violet-500 text-foreground"
+                  ? "border-primary text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/30",
               )}
             >

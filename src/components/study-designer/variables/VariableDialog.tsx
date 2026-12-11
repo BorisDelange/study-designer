@@ -1,6 +1,12 @@
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect, useId } from "react";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
-import { FieldInfo, FormField, FormSelect, FormTextarea, FormNumber } from "../ui/FormField";
+import { FieldInfo, FormField, FormSelect, FormTextarea } from "../ui/FormField";
+import { InfoTip } from "../ui/InfoTip";
+import { LanguageSwitch } from "../ui/LanguageSwitch";
+import { DialogShell } from "@/components/ui/dialog-shell";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toSqlId, variableIdError } from "@/lib/study-designer/data-collection";
+import { asLabelLanguage, labelInLanguage, localizedLabel, withLabel, type LabelLanguage } from "@/lib/study-designer/localized-labels";
 import { getConceptSetName } from "@/lib/study-designer/concept-sets";
 import type {
   VariableDefinition,
@@ -9,7 +15,7 @@ import type {
   ComputedVariableKind,
 } from "@/lib/study-designer/types";
 import { generateId } from "@/lib/study-designer/defaults";
-import { X, ChevronDown, Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { INPUT_CLASS } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -106,7 +112,7 @@ function ConceptSetDropdown({
                   }}
                   className={`w-full text-left rounded px-3 py-1.5 text-sm transition-colors ${
                     o.value === value
-                      ? "bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300"
+                      ? "bg-accent font-medium text-foreground"
                       : "text-foreground hover:bg-accent"
                   }`}
                 >
@@ -121,6 +127,8 @@ function ConceptSetDropdown({
   );
 }
 
+type DialogTab = "info" | "definition";
+
 export default function VariableDialog({
   open,
   onClose,
@@ -131,10 +139,19 @@ export default function VariableDialog({
   const { t, activeProject } = useStudyDesigner();
   const projectConceptSets = activeProject?.conceptSets ?? [];
   const anchors = activeProject?.anchors ?? [];
+  const otherVariables = activeProject?.variables ?? [];
 
-  const [name, setName] = useState(editingVariable?.name || "");
+  // The name and description, in each language (localized-labels.ts).
+  const [labels, setLabels] = useState<Pick<VariableDefinition, "name" | "description" | "translations">>({
+    name: editingVariable?.name || "",
+    description: editingVariable?.description || "",
+    translations: editingVariable?.translations,
+  });
+  const [lang, setLang] = useState<LabelLanguage>(asLabelLanguage(locale));
+  const [tab, setTab] = useState<DialogTab>("info");
   const [sqlId, setSqlId] = useState(editingVariable?.sqlId || "");
-  const [description, setDescription] = useState(editingVariable?.description || "");
+  // The identifier follows the name until it is typed in, or when the variable already has one.
+  const [idTyped, setIdTyped] = useState(!!editingVariable?.sqlId);
   const [dataType, setDataType] = useState<VariableDataType | "">(editingVariable?.dataType || "continuous");
   const [variableType, setVariableType] = useState<"concept_set" | "computed">(editingVariable?.variableType || "concept_set");
   const [conceptSetId, setConceptSetId] = useState(editingVariable?.conceptSetId || "");
@@ -146,7 +163,8 @@ export default function VariableDialog({
   const [twUnit, setTwUnit] = useState<"hours" | "days" | "weeks" | "months" | "years">(editingVariable?.timeWindowUnit || "hours");
   const [aggFn, setAggFn] = useState<AggregateFunction | "">(editingVariable?.aggregateFunction || "");
 
-  if (!open) return null;
+  const identifier = idTyped ? sqlId : toSqlId(labels.name);
+  const idError = variableIdError(identifier, otherVariables, editingVariable?.id);
 
   const dataTypeOptions: { value: VariableDataType; label: string }[] = [
     { value: "continuous", label: t("sd.dataType.continuous") },
@@ -192,21 +210,23 @@ export default function VariableDialog({
     label: getConceptSetName(set, locale),
   }));
 
-  function toSqlId(s: string): string {
-    return s
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "_")
-      .replace(/^_|_$/g, "");
-  }
+  const setLabel = (field: "name" | "description", value: string) => setLabels((prev) => withLabel(prev, field, lang, value));
+  /** A name proposed by a choice (a concept set, a computed kind), when none is written in this language. */
+  const proposeName = (name: string) => {
+    if (!labelInLanguage(labels, "name", lang).trim()) setLabel("name", name);
+  };
 
   function handleSave() {
+    if (idError) {
+      setTab("info");
+      return;
+    }
     const variable: VariableDefinition = {
       id: editingVariable?.id || generateId(),
-      name,
-      sqlId: sqlId || toSqlId(name) || undefined,
-      description,
+      name: labels.name,
+      ...(labels.translations ? { translations: labels.translations } : {}),
+      sqlId: identifier.trim(),
+      description: labels.description,
       role: editingVariable?.role || "descriptor",
       dataType,
       variableType,
@@ -227,80 +247,94 @@ export default function VariableDialog({
     onClose();
   }
 
+  const nameHere = labelInLanguage(labels, "name", lang);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative w-full max-w-lg mx-4 max-h-[85vh] overflow-y-auto rounded-lg border border-border bg-card shadow-xl">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border sticky top-0 bg-card z-10">
-          <h3 className="text-sm font-semibold text-foreground">
-            {editingVariable ? t("sd.edit") : t("sd.variables.addVariable")}
-          </h3>
-          <button onClick={onClose} className="rounded p-1 text-muted-foreground hover:text-foreground">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <DialogShell
+      open={open}
+      onOpenChange={(next) => { if (!next) onClose(); }}
+      kind="form"
+      className="sm:max-w-2xl"
+      title={editingVariable ? t("sd.variables.editVariable") : t("sd.variables.addVariable")}
+      onConfirm={handleSave}
+      confirmLabel={t("sd.save")}
+      confirmDisabled={!!idError}
+    >
+      <Tabs value={tab} onValueChange={(v) => setTab(v as DialogTab)}>
+        <TabsList>
+          <TabsTrigger value="info" className="px-3">{t("sd.variables.tab.info")}</TabsTrigger>
+          <TabsTrigger value="definition" className="px-3">{t("sd.variables.tab.definition")}</TabsTrigger>
+        </TabsList>
 
-        <div className="p-4 space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <FormField label={t("sd.variables.name")} info={t("sd.variables.nameInfo")} value={name} onChange={setName} />
-            <div className="space-y-1">
-              <div className="flex items-center gap-1">
-                <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.identifier")}</label>
-                <FieldInfo text={t("sd.variables.identifierTooltip")} />
-              </div>
-              <input
-                type="text"
-                value={sqlId}
-                onChange={(e) => setSqlId(e.target.value)}
-                placeholder={t("sd.variables.sqlIdPlaceholder")}
-                className={INPUT_CLASS}
-              />
-            </div>
+        <TabsContent value="info" className="space-y-4">
+          {/* The language of the name and description; the identifier has none. */}
+          <div className="flex items-center justify-end gap-1">
+            <LanguageSwitch value={lang} onChange={setLang} missing={(l) => !labelInLanguage(labels, "name", l).trim()} t={t} />
+            <InfoTip label={t("sd.variables.labelsHelp")}>{t("sd.variables.labelsHint")}</InfoTip>
           </div>
-          <FormTextarea label={t("sd.variables.description")} info={t("sd.variables.descriptionInfo")} value={description} onChange={setDescription} rows={2} />
+          {/* Name and identifier side by side, their labels on one line (FormField both). */}
+          <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+            <FormField
+              label={t("sd.variables.name")}
+              info={t("sd.variables.nameInfo")}
+              value={nameHere}
+              onChange={(v) => setLabel("name", v)}
+              placeholder={localizedLabel(labels, "name", lang) || undefined}
+            />
+            <FormField
+              label={t("sd.variables.identifier")}
+              info={t("sd.variables.identifierTooltip")}
+              value={identifier}
+              onChange={(v) => {
+                setIdTyped(true);
+                setSqlId(v);
+              }}
+              placeholder={t("sd.variables.sqlIdPlaceholder")}
+              required
+              error={idError && (idTyped || labels.name) ? t(`sd.variables.idError.${idError}`) : undefined}
+            />
+          </div>
+          <FormTextarea
+            label={t("sd.variables.description")}
+            info={t("sd.variables.descriptionInfo")}
+            value={labelInLanguage(labels, "description", lang)}
+            onChange={(v) => setLabel("description", v)}
+            rows={3}
+          />
+        </TabsContent>
 
+        <TabsContent value="definition" className="space-y-4">
           <FormSelect label={t("sd.variables.dataType")} info={t("sd.variables.dataTypeInfo")} value={dataType} onChange={(v) => setDataType(v as VariableDataType)} options={dataTypeOptions} placeholder="—" />
 
-          {/* Variable type: concept_set or computed */}
           <div className="space-y-2">
             <div className="flex items-center gap-1">
-              <label className="block text-sm font-medium text-foreground/80">
-                {t("sd.variables.variableType")}
-              </label>
+              <span className="text-sm font-medium text-foreground/80">{t("sd.variables.variableType")}</span>
               <FieldInfo text={t("sd.variables.variableTypeInfo")} />
             </div>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setVariableType("concept_set")}
-                className={`rounded-md px-3 py-1.5 text-xs transition-colors ${
-                  variableType === "concept_set"
-                    ? "bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 font-medium"
-                    : "text-muted-foreground hover:bg-accent"
-                }`}
-              >
-                {t("sd.variables.variableType.concept_set")}
-              </button>
-              <button
-                onClick={() => setVariableType("computed")}
-                className={`rounded-md px-3 py-1.5 text-xs transition-colors ${
-                  variableType === "computed"
-                    ? "bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 font-medium"
-                    : "text-muted-foreground hover:bg-accent"
-                }`}
-              >
-                {t("sd.variables.variableType.computed")}
-              </button>
+            <div role="radiogroup" aria-label={t("sd.variables.variableType")} className="inline-flex rounded-md border border-input p-0.5">
+              {(["concept_set", "computed"] as const).map((type) => (
+                <button
+                  key={type}
+                  type="button"
+                  role="radio"
+                  aria-checked={variableType === type}
+                  onClick={() => setVariableType(type)}
+                  className={cn(
+                    "rounded px-3 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground",
+                    variableType === type && "bg-primary font-medium text-primary-foreground hover:text-primary-foreground",
+                  )}
+                >
+                  {t(`sd.variables.variableType.${type}`)}
+                </button>
+              ))}
             </div>
           </div>
 
           {variableType === "concept_set" && (
             <>
-              {/* Searchable dropdown for project concept sets */}
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <div className="flex items-center gap-1">
-                  <label className="block text-sm font-medium text-foreground/80">
-                    {t("sd.variables.conceptSet")}
-                  </label>
+                  <span className="text-sm font-medium text-foreground/80">{t("sd.variables.conceptSet")}</span>
                   <FieldInfo text={t("sd.variables.conceptSetInfo")} />
                 </div>
                 <ConceptSetDropdown
@@ -311,12 +345,11 @@ export default function VariableDialog({
                   onChange={(id, label) => {
                     setConceptSetId(id);
                     setConceptSetName(label);
-                    if (!name) setName(label);
+                    proposeName(label);
                   }}
                 />
               </div>
 
-              {/* Temporal anchor */}
               <FormSelect
                 label={t("sd.variables.temporalAnchor")}
                 info={t("sd.variables.temporalAnchorInfo")}
@@ -326,33 +359,21 @@ export default function VariableDialog({
                 placeholder="—"
               />
 
-              <div className="grid grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-1">
-                    <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.timeWindowStart")}</label>
-                    <FieldInfo text={t("sd.variables.timeWindowStartInfo")} />
-                  </div>
-                  <input
-                    type="number"
-                    value={twStart ?? ""}
-                    onChange={(e) => setTwStart(e.target.value === "" ? undefined : parseFloat(e.target.value))}
-                    placeholder={t("sd.variables.timeWindowNoLimit")}
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <div className="flex items-center gap-1">
-                    <label className="block text-sm font-medium text-foreground/80">{t("sd.variables.timeWindowEnd")}</label>
-                    <FieldInfo text={t("sd.variables.timeWindowEndInfo")} />
-                  </div>
-                  <input
-                    type="number"
-                    value={twEnd ?? ""}
-                    onChange={(e) => setTwEnd(e.target.value === "" ? undefined : parseFloat(e.target.value))}
-                    placeholder={t("sd.variables.timeWindowNoLimit")}
-                    className={INPUT_CLASS}
-                  />
-                </div>
+              <div className="grid grid-cols-3 items-start gap-3">
+                <WindowBound
+                  label={t("sd.variables.timeWindowStart")}
+                  info={t("sd.variables.timeWindowStartInfo")}
+                  value={twStart}
+                  onChange={setTwStart}
+                  placeholder={t("sd.variables.timeWindowNoLimit")}
+                />
+                <WindowBound
+                  label={t("sd.variables.timeWindowEnd")}
+                  info={t("sd.variables.timeWindowEndInfo")}
+                  value={twEnd}
+                  onChange={setTwEnd}
+                  placeholder={t("sd.variables.timeWindowNoLimit")}
+                />
                 <FormSelect label={t("sd.variables.timeWindow")} value={twUnit} onChange={(v) => setTwUnit(v as typeof twUnit)} options={timeUnitOptions} />
               </div>
 
@@ -367,23 +388,35 @@ export default function VariableDialog({
               value={computedKind}
               onChange={(v) => {
                 setComputedKind(v as ComputedVariableKind);
-                if (!name) setName(computedKindOptions.find((o) => o.value === v)?.label || "");
+                proposeName(computedKindOptions.find((o) => o.value === v)?.label || "");
               }}
               options={computedKindOptions}
               placeholder="—"
             />
           )}
-        </div>
+        </TabsContent>
+      </Tabs>
+    </DialogShell>
+  );
+}
 
-        <div className="flex justify-end gap-2 px-4 py-3 border-t border-border sticky bottom-0 bg-card">
-          <button onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors">
-            {t("sd.cancel")}
-          </button>
-          <button onClick={handleSave} className="rounded-md bg-violet-600 px-3 py-1.5 text-sm text-white hover:bg-violet-700 transition-colors">
-            {t("sd.save")}
-          </button>
-        </div>
+/** A bound of the time window: a number, empty for no limit. */
+function WindowBound({ label, info, value, onChange, placeholder }: { label: string; info: string; value: number | undefined; onChange: (v: number | undefined) => void; placeholder: string }) {
+  const id = useId();
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-1">
+        <label htmlFor={id} className="text-sm font-medium text-foreground/80">{label}</label>
+        <FieldInfo text={info} />
       </div>
+      <input
+        id={id}
+        type="number"
+        value={value ?? ""}
+        onChange={(e) => onChange(e.target.value === "" ? undefined : parseFloat(e.target.value))}
+        placeholder={placeholder}
+        className={INPUT_CLASS}
+      />
     </div>
   );
 }

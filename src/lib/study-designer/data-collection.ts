@@ -3,6 +3,7 @@
  * column per variable. The Data collection page previews it and the Excel export writes it,
  * both from `dataCollectionTableColumns`, so the two always agree.
  */
+import { localizedLabel } from "./localized-labels";
 import { createDefaultDataCollection, generateId } from "./defaults";
 import { windowText } from "./report/anchor-timeline";
 import type {
@@ -50,6 +51,15 @@ export function toSqlId(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_|_$/g, "");
+}
+
+/**
+ * What is wrong with a variable's identifier, or null. It heads the variable's column in
+ * the data collection table, so it follows `validateColumnName`, against the other
+ * variables' identifiers (their own, or the one their name gives).
+ */
+export function variableIdError(id: string, variables: { id: string; sqlId?: string; name: string }[], selfId?: string): ColumnNameError | null {
+  return validateColumnName(id, variables.filter((v) => v.id !== selfId).map((v) => v.sqlId || toSqlId(v.name)));
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -148,7 +158,7 @@ export function variableDimensions(
  * The table's columns: the protocol's own columns in their order (those without a name are
  * left out), then one per variable in the variables' order, headed by its identifier.
  */
-export function dataCollectionTableColumns(protocol: StudyProtocol, t: (key: string) => string): DataCollectionTableColumn[] {
+export function dataCollectionTableColumns(protocol: StudyProtocol, t: (key: string) => string, locale = "fr"): DataCollectionTableColumn[] {
   const own = (protocol.dataCollection?.columns ?? [])
     .filter((c) => c.name.trim())
     .map<DataCollectionTableColumn>((c) => ({
@@ -162,7 +172,7 @@ export function dataCollectionTableColumns(protocol: StudyProtocol, t: (key: str
     .map<DataCollectionTableColumn>((v) => ({
       key: `var:${v.id}`,
       name: (v.sqlId || toSqlId(v.name)).trim(),
-      label: v.name,
+      label: localizedLabel(v, "name", locale),
       kind: "variable",
       details: variableDimensions(v, protocol.anchors ?? [], t),
     }))

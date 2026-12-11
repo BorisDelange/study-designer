@@ -80,7 +80,7 @@ export default function StudyDesignerHeader({ onToggleMobile }: { onToggleMobile
           onClick={() => dispatch({ type: "TOGGLE_EDIT_MODE" })}
           className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
             state.editMode
-              ? "bg-violet-50 text-violet-600 dark:bg-violet-950/30 dark:text-violet-400"
+              ? "bg-accent text-foreground"
               : "text-muted-foreground hover:bg-accent hover:text-foreground"
           }`}
           title={state.editMode ? t("sd.viewMode") : t("sd.editMode")}

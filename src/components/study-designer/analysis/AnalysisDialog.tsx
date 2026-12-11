@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { FieldInfo } from "../ui/FormField";
 import { INPUT_CLASS } from "@/components/ui/input";
 import { TEXTAREA_CLASS } from "@/components/ui/textarea";
+import { localizedLabel } from "@/lib/study-designer/localized-labels";
 
 const ANALYSIS_TYPES: AnalysisType[] = [
   "table_1",
@@ -72,7 +73,7 @@ export default function AnalysisDialog({
   variables,
   existingItem,
 }: AnalysisDialogProps) {
-  const { t } = useStudyDesigner();
+  const { t, locale } = useStudyDesigner();
 
   // Merge legacy exposureVariableIds into covariateVariableIds
   const mergedCovariates = [
@@ -142,7 +143,7 @@ export default function AnalysisDialog({
           >
             <option value="">{t("sd.analysis.selectVariable")}</option>
             {variables.map((v) => (
-              <option key={v.id} value={v.id}>{v.name || v.id}</option>
+              <option key={v.id} value={v.id}>{localizedLabel(v, "name", locale) || v.id}</option>
             ))}
           </select>
         )}
@@ -182,11 +183,11 @@ export default function AnalysisDialog({
                 onClick={() => toggleVariable(selected, setSelected, v.id)}
                 className={`rounded-full px-2.5 py-0.5 text-xs border transition-colors ${
                   selected.includes(v.id)
-                    ? "border-violet-500 bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300"
+                    ? "border-primary bg-primary text-primary-foreground"
                     : "border-border text-muted-foreground hover:text-foreground hover:bg-accent"
                 }`}
               >
-                {v.name || v.id}
+                {localizedLabel(v, "name", locale) || v.id}
               </button>
             ))}
           </div>

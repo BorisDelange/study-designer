@@ -33,7 +33,7 @@ test("data collection: edit the columns, preview the table with example ids, exp
   // A variable's header tells its four dimensions on hover.
   await page.getByRole("columnheader", { name: "age" }).getByText("age", { exact: true }).hover();
   const details = page.getByTestId("data-collection-column-details");
-  await expect(details).toContainText("Age");
+  await expect(details).toContainText("Âge");
   await expect(details).toContainText("Ancrage temporel");
   await expect(details).toContainText("Fenêtre temporelle");
   await page.mouse.move(0, 0);

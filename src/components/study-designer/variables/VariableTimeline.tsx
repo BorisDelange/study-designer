@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePortalTarget } from "@/lib/portal-container";
+import { localizedLabel } from "@/lib/study-designer/localized-labels";
 
 interface VariableTimelineProps {
   variables: VariableDefinition[];
@@ -19,7 +20,7 @@ const ANCHOR_COLORS = [
 ];
 
 export default function VariableTimeline({ variables }: VariableTimelineProps) {
-  const { t, activeProject } = useStudyDesigner();
+  const { t, activeProject, locale } = useStudyDesigner();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   // Where the hovered bar sits on screen. The tooltip is drawn above the page in a portal: inside
   // the SVG it was painted under the rows that follow it, and clipped by the scrolling column.
@@ -140,7 +141,7 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
                   data-testid="timeline-variable-label"
                   onMouseEnter={(e) => {
                     setHoveredId(v.id);
-                    setLabelTip({ text: v.name, rect: e.currentTarget.getBoundingClientRect() });
+                    setLabelTip({ text: localizedLabel(v, "name", locale), rect: e.currentTarget.getBoundingClientRect() });
                   }}
                   onMouseLeave={() => { setHoveredId(null); setLabelTip(null); }}
                   className={cn(
@@ -150,7 +151,7 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
                       : "fill-muted-foreground",
                   )}
                 >
-                  {clip(v.name, labelMaxChars)}
+                  {clip(localizedLabel(v, "name", locale), labelMaxChars)}
                 </text>
               );
             })}
@@ -251,7 +252,7 @@ export default function VariableTimeline({ variables }: VariableTimelineProps) {
                   {/* Hover tooltip — rich table */}
                   {isHovered && (() => {
                     const rows: [string, string][] = [
-                      [t("sd.variables.name"), v.name],
+                      [t("sd.variables.name"), localizedLabel(v, "name", locale)],
                     ];
                     if (v.sqlId) rows.push([t("sd.variables.sqlId"), v.sqlId]);
                     if (v.variableType === "concept_set" && v.conceptSetName)

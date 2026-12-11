@@ -271,6 +271,44 @@ test("a file of the previous Study Designer imports as a protocol", async ({ pag
   await expect(page.getByText("Var first", { exact: true })).toBeVisible();
 });
 
+test("variables: added in a dialog with two tabs, a required identifier, the name and description per language", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Variables et ancrages" }).click();
+  await page.getByRole("tab", { name: "Variables", exact: true }).click();
+  // The example's variables are written in both languages: French here.
+  await expect(page.getByRole("cell", { name: /^Fréquence cardiaque \(moyenne\)/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Ajouter une variable" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ajouter une variable" });
+  await expect(dialog.getByRole("tab", { name: "Informations" })).toHaveAttribute("aria-selected", "true");
+  const save = dialog.getByRole("button", { name: "Enregistrer" });
+  const name = dialog.getByLabel("Nom de la variable");
+  const id = dialog.getByLabel("Identifiant");
+  // The identifier is required, and follows the name until it is typed.
+  await expect(id).toHaveAttribute("aria-required", "true");
+  await expect(save).toBeDisabled();
+  await name.fill("Fréquence cardiaque à H6");
+  await expect(id).toHaveValue("frequence_cardiaque_a_h6");
+  await expect(save).toBeEnabled();
+  await id.fill("age");
+  await expect(dialog.getByText("Une autre variable porte déjà cet identifiant.")).toBeVisible();
+  await expect(save).toBeDisabled();
+  await id.fill("hr_h6");
+
+  // The name in English: empty until written, the identifier unchanged.
+  await dialog.getByRole("group", { name: "Langue des libellés" }).getByRole("button", { name: "Anglais" }).click();
+  await expect(name).toHaveValue("");
+  await name.fill("Heart rate at H6");
+  await expect(id).toHaveValue("hr_h6");
+
+  await dialog.getByRole("tab", { name: "Définition" }).click();
+  await expect(dialog.getByRole("radio", { name: "Concept set" })).toHaveAttribute("aria-checked", "true");
+  await save.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("cell", { name: /^Fréquence cardiaque à H6/ })).toBeVisible();
+});
+
 test("importing a backup of a renamed protocol recognizes it and can replace it", async ({ page }) => {
   await openApp(page);
   const card = page.getByRole("button", { name: "IMPACT", exact: true });

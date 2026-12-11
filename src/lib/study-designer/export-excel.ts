@@ -1,6 +1,7 @@
 import type { StudyProtocol } from "./types";
 import ExcelJS from "exceljs";
 import { dataCollectionTableColumns, toSqlId } from "./data-collection";
+import { localizedLabel } from "./localized-labels";
 
 const HEADER_FILL = {
   type: "pattern" as const,
@@ -16,6 +17,8 @@ function styleHeader(sheet: any) {
 export async function exportToExcel(
   protocol: StudyProtocol,
   t: (key: string) => string,
+  /** The language of the labels written in each language (a variable's name). */
+  locale = "fr",
 ): Promise<Blob> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Linkr Study Designer";
@@ -84,9 +87,9 @@ export async function exportToExcel(
       .sort((a, b) => a.order - b.order)
       .forEach((v) => {
         varsSheet.addRow({
-          name: v.name,
+          name: localizedLabel(v, "name", locale),
           sqlId: v.sqlId || toSqlId(v.name),
-          description: v.description,
+          description: localizedLabel(v, "description", locale),
           dataType: v.dataType ? t(`sd.dataType.${v.dataType}`) : "",
           varUnit: v.unit,
           anchor: v.temporalAnchor ? anchorName(v.temporalAnchor) : "",
@@ -131,7 +134,7 @@ export async function exportToExcel(
   // ── Data Collection sheet ──
   // The protocol's own columns, then one per variable: the table the Data collection page
   // previews. Headers are identifiers; a header's note says what its column holds.
-  const dcColumns = dataCollectionTableColumns(protocol, t);
+  const dcColumns = dataCollectionTableColumns(protocol, t, locale);
   if (dcColumns.length > 0) {
     const dcSheet = wb.addWorksheet(t("sd.export.dataCollection"));
     dcSheet.columns = dcColumns.map((col) => ({

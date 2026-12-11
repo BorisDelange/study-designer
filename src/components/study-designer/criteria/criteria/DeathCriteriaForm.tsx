@@ -31,7 +31,7 @@ export function DeathCriteriaForm({ config, onChange, t }: DeathCriteriaFormProp
               onClick={() => onChange({ ...config, isDead: opt.value })}
               className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
                 selected
-                  ? "border-violet-500 bg-violet-500/5 text-violet-600 dark:text-violet-400"
+                  ? "border-primary bg-primary text-primary-foreground"
                   : "border-border text-muted-foreground hover:bg-muted/50"
               }`}
             >

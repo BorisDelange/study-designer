@@ -5,6 +5,7 @@ import {
   Table, TableRow, TableCell, WidthType, BorderStyle, TableOfContents,
   ShadingType, PageBreak,
 } from "docx";
+import { localizedLabel } from "./localized-labels";
 
 // ── Styling constants ──
 
@@ -180,6 +181,8 @@ function dataCell(text: string, width?: number): TableCell {
 export async function exportToWord(
   protocol: StudyProtocol,
   t: (key: string) => string,
+  /** The language of the labels written in each language (a variable's name). */
+  locale = "fr",
 ): Promise<Blob> {
   const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, customSections, anchors, conceptSets } = protocol;
 
@@ -365,7 +368,7 @@ export async function exportToWord(
       return new TableRow({
         children: [
           dataCell(v.sqlId || toSqlId(v.name)),
-          dataCell(v.name),
+          dataCell(localizedLabel(v, "name", locale)),
           dataCell(v.dataType ? t(`sd.dataType.${v.dataType}`) : ""),
           dataCell(v.unit),
           dataCell(v.temporalAnchor ? anchorName(v.temporalAnchor) : ""),
@@ -417,10 +420,13 @@ export async function exportToWord(
         // Variable references
         if (item.outcomeVariableId) {
           const v = variables.find((vr) => vr.id === item.outcomeVariableId);
-          if (v) children.push(fieldValueParagraph(t("sd.analysis.outcome"), v.name));
+          if (v) children.push(fieldValueParagraph(t("sd.analysis.outcome"), localizedLabel(v, "name", locale)));
         }
         if (item.covariateVariableIds.length > 0) {
-          const names = item.covariateVariableIds.map((id) => variables.find((vr) => vr.id === id)?.name).filter(Boolean);
+          const names = item.covariateVariableIds
+            .map((id) => variables.find((vr) => vr.id === id))
+            .map((vr) => (vr ? localizedLabel(vr, "name", locale) : ""))
+            .filter(Boolean);
           if (names.length > 0) children.push(fieldValueParagraph(t("sd.analysis.covariates"), names.join(", ")));
         }
         children.push(emptyParagraph());

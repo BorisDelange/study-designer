@@ -25,6 +25,7 @@ import { markdownToHtml } from "./markdown-html";
 import { GROUP_HEX, icon, type ReportIcon } from "./report-icons";
 import { LINKR_LOGO_SVG, PAGINATE_SCRIPT, REPORT_STYLE, TOOLTIP_SCRIPT } from "./report-template";
 import { ganttPhases, type LandscapeElementKey, type ReportLayout } from "./report-options";
+import { localizedLabel } from "../localized-labels";
 
 type T = (key: string) => string;
 
@@ -159,9 +160,9 @@ function criteriaBlocks(root: Extract<CriteriaTreeNode, { kind: "group" }>, t: T
   return out;
 }
 
-function conceptSetUses(set: ConceptSet, protocol: StudyProtocol): string[] {
+function conceptSetUses(set: ConceptSet, protocol: StudyProtocol, lang: string): string[] {
   const names: string[] = [];
-  for (const v of protocol.variables) if (v.conceptSetId === set.id) names.push(v.name);
+  for (const v of protocol.variables) if (v.conceptSetId === set.id) names.push(localizedLabel(v, "name", lang));
   const walk = (n: CriteriaTreeNode) => {
     if (n.kind === "group") n.children.forEach(walk);
     else if (n.type === "concept" && (n.config as { conceptSetId?: string }).conceptSetId === set.id) names.push(describeCriterionName(n));
@@ -195,7 +196,10 @@ export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOp
   const authorName = (a: { firstName: string; lastName: string }) => `${a.firstName} ${a.lastName}`.trim();
   const authors = gi.authors.map(authorName).filter(Boolean);
   const anchorName = (id: string) => anchors.find((a) => a.id === id)?.name || "";
-  const varName = (id: string) => variables.find((v) => v.id === id)?.name || "";
+  const varName = (id: string) => {
+    const v = variables.find((x) => x.id === id);
+    return v ? localizedLabel(v, "name", lang) : "";
+  };
   const setName = (cs: ConceptSet) => getConceptSetName(cs, lang) || cs.name;
   const sortedVars = [...variables].sort((a, b) => a.order - b.order);
 
@@ -256,7 +260,7 @@ export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOp
         `<span class="num">${items.length - excluded}</span>${excluded ? ` <span class="cell-sub-inline">(+${excluded} ${esc(t("sd.report.flagExcluded"))})</span>` : ""}`,
         esc(vocabularies),
         esc(retained),
-        esc(conceptSetUses(cs, protocol).join(", ")),
+        esc(conceptSetUses(cs, protocol, lang).join(", ")),
       ];
     });
     sections.push({
@@ -288,7 +292,7 @@ export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOp
         sortedVars.map((v) => {
           const sub = [v.role ? t(`sd.role.${v.role}`) : "", v.sqlId ? `<code>${esc(v.sqlId)}</code>` : ""].filter(Boolean);
           return [
-            `${esc(v.name)}${sub.length ? `<div class="cell-sub">${sub.map((s) => (s.startsWith("<code>") ? s : esc(s))).join(" · ")}</div>` : ""}`,
+            `${esc(localizedLabel(v, "name", lang))}${sub.length ? `<div class="cell-sub">${sub.map((s) => (s.startsWith("<code>") ? s : esc(s))).join(" · ")}</div>` : ""}`,
             esc(v.dataType ? t(`sd.dataType.${v.dataType}`) : ""),
             esc(v.unit),
             esc(v.variableType === "computed" && v.computedKind ? t(`sd.variables.computedKind.${v.computedKind}`) : v.conceptSetName || conceptSets.find((c) => c.id === v.conceptSetId)?.name || ""),
@@ -297,7 +301,7 @@ export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOp
             esc(v.aggregateFunction ? t(`sd.agg.${v.aggregateFunction}`) : ""),
           ];
         }),
-        { dense: true, cls: "vars", widths: [25, 13, 7, 15, 13, 15, 12], detail: (i) => esc(sortedVars[i].description), landscape: ls("variables-table") },
+        { dense: true, cls: "vars", widths: [25, 13, 7, 15, 13, 15, 12], detail: (i) => esc(localizedLabel(sortedVars[i], "description", lang)), landscape: ls("variables-table") },
       );
     }
     const tl = ls("anchor-timeline");

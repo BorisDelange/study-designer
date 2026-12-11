@@ -260,27 +260,36 @@ function createExampleCriteria(): CriteriaGroupNode {
 
 // ── Variables ──
 
+/** A variable's name and description in both languages; its own fields keep the English. */
+function bilingual(en: [string, string], fr: [string, string]): Pick<VariableDefinition, "name" | "description" | "translations"> {
+  return {
+    name: en[0],
+    description: en[1],
+    translations: { en: { name: en[0], description: en[1] }, fr: { name: fr[0], description: fr[1] } },
+  };
+}
+
 function createExampleVariables(): VariableDefinition[] {
   const anchorId = ADMISSION;
   let order = 0;
 
   // Computed demographics
   const age: VariableDefinition = {
-    id: generateId(), name: "Age", sqlId: "age", description: "Age at hospital admission", role: "covariate",
+    id: generateId(), ...bilingual(["Age", "Age at hospital admission"], ["Âge", "Âge à l'admission à l'hôpital"]), sqlId: "age", role: "covariate",
     dataType: "continuous", variableType: "computed",
     excludedConceptIds: [], computedKind: "age", temporalAnchor: anchorId,
     timeWindowUnit: "hours", aggregateFunction: "", unit: "years", order: order++,
   };
 
   const sex: VariableDefinition = {
-    id: generateId(), name: "Sex", sqlId: "sex", description: "Biological sex", role: "covariate",
+    id: generateId(), ...bilingual(["Sex", "Biological sex"], ["Sexe", "Sexe biologique"]), sqlId: "sex", role: "covariate",
     dataType: "categorical", variableType: "computed",
     excludedConceptIds: [], computedKind: "sex", temporalAnchor: anchorId,
     timeWindowUnit: "hours", aggregateFunction: "", unit: "", order: order++,
   };
 
   const los: VariableDefinition = {
-    id: generateId(), name: "Length of stay", sqlId: "length_of_stay", description: "Hospital length of stay", role: "descriptor",
+    id: generateId(), ...bilingual(["Length of stay", "Hospital length of stay"], ["Durée de séjour", "Durée du séjour hospitalier"]), sqlId: "length_of_stay", role: "descriptor",
     dataType: "continuous", variableType: "computed",
     excludedConceptIds: [], computedKind: "visit_duration", temporalAnchor: DISCHARGE,
     timeWindowUnit: "days", aggregateFunction: "", unit: "days", order: order++,
@@ -288,7 +297,7 @@ function createExampleVariables(): VariableDefinition[] {
 
   // Primary outcome
   const death: VariableDefinition = {
-    id: generateId(), name: "In-hospital mortality", sqlId: "in_hospital_mortality", description: "Death during hospital stay", role: "primary_outcome",
+    id: generateId(), ...bilingual(["In-hospital mortality", "Death during hospital stay"], ["Mortalité hospitalière", "Décès au cours du séjour hospitalier"]), sqlId: "in_hospital_mortality", role: "primary_outcome",
     dataType: "binary", variableType: "computed",
     excludedConceptIds: [], temporalAnchor: DISCHARGE,
     timeWindowUnit: "hours", aggregateFunction: "", unit: "", order: order++,
@@ -307,10 +316,11 @@ function createExampleVariables(): VariableDefinition[] {
   function measVar(
     name: string, description: string, setId: string, setName: string,
     agg: VariableDefinition["aggregateFunction"], unit: string,
+    fr: [string, string],
     role: VariableDefinition["role"] = "covariate",
   ): VariableDefinition {
     return {
-      id: generateId(), name, sqlId: toSqlId(name), description, role, dataType: "continuous",
+      id: generateId(), ...bilingual([name, description], fr), sqlId: toSqlId(name), role, dataType: "continuous",
       variableType: "concept_set",
       conceptSetId: setId, conceptSetName: setName,
       excludedConceptIds: [], temporalAnchor: anchorId,
@@ -322,28 +332,28 @@ function createExampleVariables(): VariableDefinition[] {
   return [
     age, sex, los, death,
     // Vital signs — mean over first 24h
-    measVar("Heart rate (mean)", "Mean heart rate in H0–H24", "327", "Heart rate", "mean", "bpm"),
-    measVar("Systolic BP (mean)", "Mean systolic blood pressure in H0–H24", "329", "Systolic arterial pressure", "mean", "mmHg"),
-    measVar("Mean arterial pressure (mean)", "Mean MAP in H0–H24", "328", "Mean arterial pressure", "mean", "mmHg"),
-    measVar("Temperature (mean)", "Mean body temperature in H0–H24", "330", "Body temperature", "mean", "°C"),
-    measVar("Respiratory rate (mean)", "Mean respiratory rate in H0–H24", "332", "Respiratory rate", "mean", "/min"),
+    measVar("Heart rate (mean)", "Mean heart rate in H0–H24", "327", "Heart rate", "mean", "bpm", ["Fréquence cardiaque (moyenne)", "Fréquence cardiaque moyenne entre H0 et H24"]),
+    measVar("Systolic BP (mean)", "Mean systolic blood pressure in H0–H24", "329", "Systolic arterial pressure", "mean", "mmHg", ["PA systolique (moyenne)", "Pression artérielle systolique moyenne entre H0 et H24"]),
+    measVar("Mean arterial pressure (mean)", "Mean MAP in H0–H24", "328", "Mean arterial pressure", "mean", "mmHg", ["Pression artérielle moyenne (moyenne)", "PAM moyenne entre H0 et H24"]),
+    measVar("Temperature (mean)", "Mean body temperature in H0–H24", "330", "Body temperature", "mean", "°C", ["Température (moyenne)", "Température corporelle moyenne entre H0 et H24"]),
+    measVar("Respiratory rate (mean)", "Mean respiratory rate in H0–H24", "332", "Respiratory rate", "mean", "/min", ["Fréquence respiratoire (moyenne)", "Fréquence respiratoire moyenne entre H0 et H24"]),
     // Vital signs — min
-    measVar("Heart rate (min)", "Minimum heart rate in H0–H24", "327", "Heart rate", "min", "bpm"),
-    measVar("Systolic BP (min)", "Minimum systolic BP in H0–H24", "329", "Systolic arterial pressure", "min", "mmHg"),
+    measVar("Heart rate (min)", "Minimum heart rate in H0–H24", "327", "Heart rate", "min", "bpm", ["Fréquence cardiaque (min)", "Fréquence cardiaque minimale entre H0 et H24"]),
+    measVar("Systolic BP (min)", "Minimum systolic BP in H0–H24", "329", "Systolic arterial pressure", "min", "mmHg", ["PA systolique (min)", "Pression artérielle systolique minimale entre H0 et H24"]),
     // Vital signs — max
-    measVar("Heart rate (max)", "Maximum heart rate in H0–H24", "327", "Heart rate", "max", "bpm"),
-    measVar("Temperature (max)", "Maximum body temperature in H0–H24", "330", "Body temperature", "max", "°C"),
+    measVar("Heart rate (max)", "Maximum heart rate in H0–H24", "327", "Heart rate", "max", "bpm", ["Fréquence cardiaque (max)", "Fréquence cardiaque maximale entre H0 et H24"]),
+    measVar("Temperature (max)", "Maximum body temperature in H0–H24", "330", "Body temperature", "max", "°C", ["Température (max)", "Température corporelle maximale entre H0 et H24"]),
     // Labs — first value
-    measVar("Lactate (first)", "First arterial lactate in H0–H24", "159", "ABG lactate", "first", "mmol/L"),
-    measVar("Creatinine (first)", "First plasma creatinine in H0–H24", "206", "Plasma creatinine", "first", "mg/dL"),
-    measVar("Glucose (first)", "First plasma glucose in H0–H24", "207", "Plasma glucose", "first", "mg/dL"),
-    measVar("Hemoglobin (first)", "First arterial hemoglobin in H0–H24", "158", "ABG hemoglobin", "first", "g/dL"),
+    measVar("Lactate (first)", "First arterial lactate in H0–H24", "159", "ABG lactate", "first", "mmol/L", ["Lactate (premier)", "Premier lactate artériel entre H0 et H24"]),
+    measVar("Creatinine (first)", "First plasma creatinine in H0–H24", "206", "Plasma creatinine", "first", "mg/dL", ["Créatinine (première)", "Première créatinine plasmatique entre H0 et H24"]),
+    measVar("Glucose (first)", "First plasma glucose in H0–H24", "207", "Plasma glucose", "first", "mg/dL", ["Glycémie (première)", "Première glycémie plasmatique entre H0 et H24"]),
+    measVar("Hemoglobin (first)", "First arterial hemoglobin in H0–H24", "158", "ABG hemoglobin", "first", "g/dL", ["Hémoglobine (première)", "Première hémoglobine artérielle entre H0 et H24"]),
     // Respiratory parameters — first value
-    measVar("FiO2 (max)", "Maximum FiO2 in H0–H24", "301", "Fraction of inspired oxygen (FiO2)", "max", "%"),
-    measVar("PaO2 (first)", "First arterial PaO2 in H0–H24", "152", "ABG PaO2", "first", "mmHg"),
+    measVar("FiO2 (max)", "Maximum FiO2 in H0–H24", "301", "Fraction of inspired oxygen (FiO2)", "max", "%", ["FiO2 (max)", "FiO2 maximale entre H0 et H24"]),
+    measVar("PaO2 (first)", "First arterial PaO2 in H0–H24", "152", "ABG PaO2", "first", "mmHg", ["PaO2 (première)", "Première PaO2 artérielle entre H0 et H24"]),
     // Lactate in the 6 hours after the first measurement, whenever it was taken
     {
-      ...measVar("Lactate (max, H0–H6 after first)", "Maximum arterial lactate in the 6 hours after the first lactate measurement", "159", "ABG lactate", "max", "mmol/L"),
+      ...measVar("Lactate (max, H0–H6 after first)", "Maximum arterial lactate in the 6 hours after the first lactate measurement", "159", "ABG lactate", "max", "mmol/L", ["Lactate (max, H0–H6 après le premier)", "Lactate artériel maximal dans les 6 heures suivant le premier dosage de lactate"]),
       temporalAnchor: FIRST_LACTATE,
       timeWindowEnd: 6,
     },

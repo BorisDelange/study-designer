@@ -223,7 +223,7 @@ export default function ScriptsSection({ locale: _locale }: { locale: string }) 
                   className={cn(
                     "group flex items-center pr-1 text-xs transition-colors",
                     isActive
-                      ? "bg-violet-100 font-medium text-violet-700 dark:bg-violet-900/30 dark:text-violet-300"
+                      ? "bg-accent font-medium text-foreground"
                       : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
                   )}
                 >

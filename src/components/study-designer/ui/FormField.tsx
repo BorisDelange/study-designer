@@ -23,6 +23,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useLabels } from "../context/StudyDesignerContext";
 import { useConfirmDelete } from "./useConfirmDelete";
 import { InfoTip } from "./InfoTip";
+import { RequiredMark } from "@/components/ui/required-mark";
 
 /** A list item as the delete dialog names it: its first words. */
 function itemName(text: string): string {
@@ -45,10 +46,13 @@ export function fieldInputClass(error?: unknown): string {
   return cn(INPUT_CLASS, !!error && "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20");
 }
 
-export function FieldLabel({ label, info, htmlFor }: { label: string; info?: string; htmlFor?: string }) {
+export function FieldLabel({ label, info, htmlFor, required }: { label: string; info?: string; htmlFor?: string; required?: boolean }) {
   return (
     <div className="flex items-center gap-1 text-sm font-medium text-foreground/80">
-      <label htmlFor={htmlFor}>{label}</label>
+      <label htmlFor={htmlFor}>
+        {label}
+        {required && <RequiredMark />}
+      </label>
       {info && <FieldInfo text={info} />}
     </div>
   );
@@ -86,6 +90,8 @@ interface FormFieldProps extends FieldHelpProps {
   className?: string;
   readOnly?: boolean;
   error?: string;
+  /** A red asterisk after the label, and `aria-required` on the field. */
+  required?: boolean;
 }
 
 export function FormField({
@@ -99,6 +105,7 @@ export function FormField({
   className,
   readOnly,
   error,
+  required,
 }: FormFieldProps) {
   const id = useId();
   if (readOnly) {
@@ -112,13 +119,15 @@ export function FormField({
 
   return (
     <div className={cn("space-y-2", className)}>
-      <FieldLabel label={label} info={info ?? tooltip} htmlFor={id} />
+      <FieldLabel label={label} info={info ?? tooltip} htmlFor={id} required={required} />
       <input
         id={id}
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
+        aria-required={required || undefined}
+        aria-invalid={!!error || undefined}
         className={fieldInputClass(error)}
       />
       {error && <p className="text-xs text-destructive">{error}</p>}

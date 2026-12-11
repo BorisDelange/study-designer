@@ -473,6 +473,26 @@ sidebar's Advanced mode.
     2 000 000 000) is proposed. Logic in `custom-concepts.ts`. A local concept reopens in that
     form, and carries a *Local* badge in the table.
 
+### Variables
+
+`sections/VariablesSection.tsx`; a variable is added or edited in `variables/VariableDialog.tsx`
+(`DialogShell`), in two tabs: **Information** (name, identifier, description) and **Definition**
+(data type, concept set or computed, anchor, time window, aggregation).
+
+- **The identifier is required**: it heads the variable's column in the data collection table,
+  so it follows the column rule (`variableIdError` over `validateColumnName`: a plain SQL
+  identifier, unique among the variables, case aside). It follows the name (`toSqlId`) until it is
+  typed. The dialog's *Save* stays disabled while it is wrong.
+- **Name and description are written per language** (`translations: { fr, en }`, the shared
+  `lib/study-designer/localized-labels.ts`: `localizedLabel` to show one, `labelInLanguage` /
+  `withLabel` to edit one), under an FR / EN switch (`ui/LanguageSwitch.tsx`, the concept sets'
+  too). `name` and `description` stay the labels shown where a language has none: the English
+  ones, else the French ones; a variable made before keeps its own until English is written. The
+  pages, the data collection table, the report and the Word, Markdown and Excel exports show the
+  page's language (`pageLang()` in `ExportSection`); SQL and identifiers do not depend on it. No
+  migration: a variable without `translations` shows its `name` in both languages. The example
+  protocol's variables are written in both.
+
 ## Vocabularies
 
 `/vocabularies` (`/en/vocabularies`) holds the reference terminologies a protocol draws on, on

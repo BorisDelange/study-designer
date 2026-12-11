@@ -585,7 +585,7 @@ export default function ConceptSetPicker({
                   }}
                   className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                     selectMode
-                      ? "bg-violet-100 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300"
+                      ? "bg-accent text-foreground"
                       : "text-muted-foreground hover:text-foreground hover:bg-accent"
                   }`}
                 >
@@ -880,7 +880,7 @@ export default function ConceptSetPicker({
                         <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium">{tab.count}</span>
                       )}
                       {detailTab === tab.id && (
-                        <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-violet-600 dark:bg-violet-400 rounded-t" />
+                        <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary rounded-t" />
                       )}
                     </button>
                   ))}

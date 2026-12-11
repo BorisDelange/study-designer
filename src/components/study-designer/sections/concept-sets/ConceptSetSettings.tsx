@@ -4,8 +4,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import UcumUnitPicker from "../../ui/UcumUnitPicker";
 import { InfoTip } from "../../ui/InfoTip";
+import { LanguageSwitch } from "../../ui/LanguageSwitch";
 import {
-  CONCEPT_SET_LANGUAGES,
   conceptSetCategories,
   getConceptSetLabel,
   getConceptSetName,
@@ -48,28 +48,13 @@ export default function ConceptSetSettings({ set, sets, locale, readOnly, focusN
         <div className="flex items-center gap-1">
           <h4 className="text-sm font-medium text-foreground">{t("sd.conceptSets.labels")}</h4>
           <InfoTip label={t("sd.conceptSets.labelsHelp")}>{t("sd.conceptSets.labelsHint")}</InfoTip>
-          <div role="group" aria-label={t("sd.conceptSets.labelsLanguage")} className="ml-auto inline-flex rounded-md border border-input p-0.5">
-            {CONCEPT_SET_LANGUAGES.map((l) => {
-              const missing = !getConceptSetLabel(set, l, "name").trim();
-              return (
-                <button
-                  key={l}
-                  type="button"
-                  aria-pressed={lang === l}
-                  aria-label={t(`sd.conceptSets.language.${l}`)}
-                  title={missing ? t("sd.conceptSets.nameMissing") : t(`sd.conceptSets.language.${l}`)}
-                  onClick={() => setLang(l)}
-                  className={cn(
-                    "relative rounded px-2.5 py-0.5 text-xs font-medium text-muted-foreground hover:text-foreground",
-                    lang === l && "bg-accent text-foreground",
-                  )}
-                >
-                  {l.toUpperCase()}
-                  {missing && <span aria-hidden className="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-amber-500" />}
-                </button>
-              );
-            })}
-          </div>
+          <LanguageSwitch
+            value={lang}
+            onChange={setLang}
+            missing={(l) => !getConceptSetLabel(set, l, "name").trim()}
+            t={t}
+            className="ml-auto"
+          />
         </div>
 
         <div className="space-y-2">

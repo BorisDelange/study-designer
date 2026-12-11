@@ -1,5 +1,6 @@
 import { formatReferenceCitation } from "./reference-utils";
 import type { StudyProtocol, ReferenceItem } from "./types";
+import { localizedLabel } from "./localized-labels";
 
 function toSqlId(name: string): string {
   return name
@@ -14,6 +15,8 @@ function toSqlId(name: string): string {
 export function exportToMarkdown(
   protocol: StudyProtocol,
   t: (key: string) => string,
+  /** The language of the labels written in each language (a variable's name). */
+  locale = "fr",
 ): string {
   const lines: string[] = [];
   const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, customSections, anchors, conceptSets } = protocol;
@@ -163,7 +166,7 @@ export function exportToMarkdown(
       const tw = (v.timeWindowStart != null || v.timeWindowEnd != null)
         ? `${v.timeWindowStart ?? "∞"} → ${v.timeWindowEnd ?? "∞"} ${t(`sd.timeUnit.${v.timeWindowUnit}`)}`
         : "";
-      lines.push(`| ${v.sqlId || toSqlId(v.name)} | ${v.name} | ${v.dataType ? t(`sd.dataType.${v.dataType}`) : ""} | ${v.unit} | ${v.temporalAnchor ? anchorName(v.temporalAnchor) : ""} | ${tw} | ${v.aggregateFunction ? t(`sd.agg.${v.aggregateFunction}`) : ""} |`);
+      lines.push(`| ${v.sqlId || toSqlId(v.name)} | ${localizedLabel(v, "name", locale)} | ${v.dataType ? t(`sd.dataType.${v.dataType}`) : ""} | ${v.unit} | ${v.temporalAnchor ? anchorName(v.temporalAnchor) : ""} | ${tw} | ${v.aggregateFunction ? t(`sd.agg.${v.aggregateFunction}`) : ""} |`);
     });
     lines.push("");
   }
@@ -200,10 +203,13 @@ export function exportToMarkdown(
         const varRefs: string[] = [];
         if (item.outcomeVariableId) {
           const v = variables.find((vr) => vr.id === item.outcomeVariableId);
-          if (v) varRefs.push(`- **${t("sd.analysis.outcome")}**: ${v.name}`);
+          if (v) varRefs.push(`- **${t("sd.analysis.outcome")}**: ${localizedLabel(v, "name", locale)}`);
         }
         if (item.covariateVariableIds.length > 0) {
-          const names = item.covariateVariableIds.map((id) => variables.find((vr) => vr.id === id)?.name).filter(Boolean);
+          const names = item.covariateVariableIds
+            .map((id) => variables.find((vr) => vr.id === id))
+            .map((vr) => (vr ? localizedLabel(vr, "name", locale) : ""))
+            .filter(Boolean);
           if (names.length > 0) varRefs.push(`- **${t("sd.analysis.covariates")}**: ${names.join(", ")}`);
         }
         if (varRefs.length > 0) { varRefs.forEach((ref) => lines.push(ref)); lines.push(""); }

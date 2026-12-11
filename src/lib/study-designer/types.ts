@@ -1,3 +1,4 @@
+import type { LabelTranslations } from "./localized-labels";
 import type { Authored, AuthorDetails } from "@/lib/user-profile";
 // ── Section identifiers ──
 
@@ -251,7 +252,10 @@ export type ComputedVariableKind = "age" | "sex" | "visit_duration" | "unit_dura
 
 export interface VariableDefinition {
   id: string;
+  /** Shown where a language has no name of its own; see `translations`. */
   name: string;
+  /** The name and description written in each language (localized-labels.ts). */
+  translations?: LabelTranslations<"name" | "description">;
   sqlId?: string;
   description: string;
   role: VariableRole;

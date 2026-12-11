@@ -1,6 +1,8 @@
 import type { VariableDefinition } from "@/lib/study-designer/types";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { Pencil, Trash2, Eye } from "lucide-react";
+import { localizedLabel } from "@/lib/study-designer/localized-labels";
+import { getConceptSetName } from "@/lib/study-designer/concept-sets";
 
 
 interface VariableTableProps {
@@ -18,7 +20,12 @@ export default function VariableTable({
   onViewConcepts,
   readOnly,
 }: VariableTableProps) {
-  const { t, activeProject } = useStudyDesigner();
+  const { t, activeProject, locale } = useStudyDesigner();
+  // The concept set's name in the page's language; the name stored with the variable when the set is gone.
+  const conceptSetLabel = (v: VariableDefinition) => {
+    const set = activeProject?.conceptSets.find((c) => c.id === v.conceptSetId);
+    return set ? getConceptSetName(set, locale) : v.conceptSetName;
+  };
   const anchors = activeProject?.anchors ?? [];
   const anchorName = (id: string) => anchors.find((a) => a.id === id)?.name || id;
 
@@ -58,7 +65,7 @@ export default function VariableTable({
             >
               <td className="px-3 py-2">
                 <div className="font-medium text-foreground">
-                  {v.name}
+                  {localizedLabel(v, "name", locale)}
                   {v.unit && (
                     <span className="text-muted-foreground ml-1">({v.unit})</span>
                   )}
@@ -70,7 +77,7 @@ export default function VariableTable({
                 )}
                 {v.variableType !== "computed" && v.conceptSetName && (
                   <div className="text-[10px] text-muted-foreground mt-0.5">
-                    {v.conceptSetName}
+                    {conceptSetLabel(v)}
                     {v.excludedConceptIds.length > 0 && (
                       <span className="text-red-500 ml-1">
                         (-{v.excludedConceptIds.length})

@@ -50,6 +50,9 @@ type Hue = keyof typeof HUES;
  * keeps room for two lines (the longest are two lines on a half-width card), and a
  * grid row stretches its cards. A badge sits at the top right, as on Linkr's cards.
  */
+/** The page's language, which the exports write the labels written in each language in. */
+const pageLang = () => document.documentElement.lang || "fr";
+
 function ExportCard({ icon: Icon, hue, label, description, badge, onClick }: { icon: LucideIcon; hue: Hue; label: string; description: string; badge?: string; onClick: () => void }) {
   return (
     <button
@@ -121,9 +124,9 @@ export default function ExportSection() {
     return ok;
   }
 
-  const exportWord = () => run(async () => downloadBlob(await exportToWord(project, t), `${stem}.docx`));
+  const exportWord = () => run(async () => downloadBlob(await exportToWord(project, t, pageLang()), `${stem}.docx`));
 
-  const exportMarkdown = () => run(() => downloadFile(exportToMarkdown(project, t), `${stem}.md`, "text/markdown"));
+  const exportMarkdown = () => run(() => downloadFile(exportToMarkdown(project, t, pageLang()), `${stem}.md`, "text/markdown"));
 
   const exportLinkr = () =>
     run(async () => {
@@ -131,7 +134,7 @@ export default function ExportSection() {
       downloadBlob(blob, filename);
     });
 
-  const exportExcel = () => run(async () => downloadBlob(await exportToExcel(project, t), `${stem}.xlsx`));
+  const exportExcel = () => run(async () => downloadBlob(await exportToExcel(project, t, pageLang()), `${stem}.xlsx`));
 
   async function handleTemplateExport(template: ArrayBuffer): Promise<boolean> {
     let ok = false;

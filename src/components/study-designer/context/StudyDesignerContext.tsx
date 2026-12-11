@@ -155,6 +155,8 @@ interface StudyDesignerContextValue {
   dispatch: React.Dispatch<StudyDesignerAction>;
   activeProject: StudyProtocol | null;
   t: (key: string) => string;
+  /** The page's language (`fr`, `en`): which translation of a label to show. */
+  locale: string;
   /** False until the saved protocols are loaded (the first client render). */
   hydrated: boolean;
 }
@@ -238,7 +240,7 @@ export function StudyDesignerProvider({
 
   return (
     <StudyDesignerContext.Provider
-      value={{ state, dispatch, activeProject, t, hydrated }}
+      value={{ state, dispatch, activeProject, t, locale, hydrated }}
     >
       {children}
     </StudyDesignerContext.Provider>

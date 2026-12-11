@@ -153,14 +153,15 @@ describe("renderProtocolHtml", () => {
     expect(html).toContain("<code>patient_id</code>");
   });
 
-  it("puts a variable's description on a full-width row under it", () => {
+  it("puts a variable's description on a full-width row under it, in the report's language", () => {
     const p = createExampleProtocol();
     const out = renderProtocolHtml(p, t, opts);
-    const age = p.variables.find((v) => v.name === "Age")!;
-    expect(out).toContain(`<tr class="detail"><td colspan="7">${age.description}</td></tr>`);
+    expect(out).toContain(`<tr class="detail"><td colspan="7">Âge à l&#39;admission à l&#39;hôpital</td></tr>`);
     // The row before it is marked, and the name cell no longer holds the description.
-    expect(out).toMatch(/<tr class="has-detail"><td>Age<div class="cell-sub">[^<]*<code>age<\/code><\/div><\/td>/);
-    const noDescription = { ...p, variables: p.variables.map((v) => ({ ...v, description: "" })) };
+    expect(out).toMatch(/<tr class="has-detail"><td>Âge<div class="cell-sub">[^<]*<code>age<\/code><\/div><\/td>/);
+    const en = renderProtocolHtml(p, t, { ...opts, locale: "en" });
+    expect(en).toContain(`<tr class="detail"><td colspan="7">Age at hospital admission</td></tr>`);
+    const noDescription = { ...p, variables: p.variables.map((v) => ({ ...v, description: "", translations: undefined })) };
     expect(renderProtocolHtml(noDescription, t, opts)).not.toMatch(/<tr class="detail"><td colspan="7">/);
   });
 

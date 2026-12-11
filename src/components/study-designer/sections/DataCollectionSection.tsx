@@ -28,7 +28,7 @@ interface Editing {
  * previewed with made-up identifiers. The Excel export writes the same table.
  */
 export default function DataCollectionSection() {
-  const { activeProject, dispatch, state, t } = useStudyDesigner();
+  const { activeProject, dispatch, state, t, locale } = useStudyDesigner();
   const [tab, setTab] = useUrlTab({ key: `data-collection:${activeProject?.id}`, tabs: DATA_COLLECTION_TABS, defaultTab: "columns" });
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -36,7 +36,7 @@ export default function DataCollectionSection() {
   // change with it), held here so they survive a switch to the Columns tab.
   const [previewVisibility, setPreviewVisibility] = useState<ColumnVisibility>({});
 
-  const tableColumns = useMemo(() => (activeProject ? dataCollectionTableColumns(activeProject, t) : []), [activeProject, t]);
+  const tableColumns = useMemo(() => (activeProject ? dataCollectionTableColumns(activeProject, t, locale) : []), [activeProject, t, locale]);
 
   if (!activeProject) return null;
   const project = activeProject;

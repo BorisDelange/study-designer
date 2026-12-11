@@ -11,6 +11,7 @@ import {
   variableDimensions,
   validateColumnName,
   type DataCollectionTableColumn,
+  variableIdError,
 } from "./data-collection";
 import type { DataCollectionColumn, StudyProtocol, VariableDefinition } from "./types";
 
@@ -41,6 +42,26 @@ function col(name: string, kind: DataCollectionColumn["kind"], extra: Partial<Da
 function tableCol(name: string, kind: DataCollectionTableColumn["kind"]): DataCollectionTableColumn {
   return { key: name, name, label: name, kind };
 }
+
+describe("variableIdError", () => {
+  const variables = [
+    { id: "v1", name: "Heart rate", sqlId: "hr" },
+    { id: "v2", name: "Lactate max" },
+  ];
+  it("requires an identifier", () => {
+    expect(variableIdError("  ", variables)).toBe("empty");
+  });
+  it("is a plain SQL identifier: letters, digits and _, not starting with a digit", () => {
+    expect(variableIdError("hr 24", variables)).toBe("invalid");
+    expect(variableIdError("24h", variables)).toBe("invalid");
+    expect(variableIdError("hr_h24", variables)).toBeNull();
+  });
+  it("refuses one another variable has, its own or derived from its name", () => {
+    expect(variableIdError("HR", variables)).toBe("duplicate");
+    expect(variableIdError("lactate_max", variables)).toBe("duplicate");
+    expect(variableIdError("hr", variables, "v1")).toBeNull();
+  });
+});
 
 describe("default columns", () => {
   it("start with the three identifiers, then the dates, labels left to the translation", () => {
