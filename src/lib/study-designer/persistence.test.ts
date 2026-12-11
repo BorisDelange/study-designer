@@ -8,6 +8,7 @@ import {
   saveState,
 } from "./persistence";
 import { DATA_MODEL_LIBRARY_KEY, parseDataModelLibrary } from "./data-model-library";
+import { legacyMimicIv } from "./testing/legacy-mappings";
 
 const STORAGE_KEY = "linkr-study-designer";
 
@@ -28,6 +29,13 @@ describe("import / export", () => {
     const protocol = createExampleProtocol();
     expect(importProjectsJson(exportProjectsJson([protocol]))).toEqual([protocol]);
     expect(importProjectsJson(exportSingleProjectJson(protocol))).toEqual([protocol]);
+  });
+
+  it("keeps the mapping of a protocol saved on a model Study Designer no longer ships", () => {
+    const protocol = { ...createExampleProtocol(), schema: legacyMimicIv() };
+    const [p] = importProjectsJson(exportProjectsJson([protocol]));
+    expect(p.schema).toEqual(legacyMimicIv());
+    expect(p.schema.presetId).toBe("mimic-iv");
   });
 
   it("accepts a bare array of projects", () => {

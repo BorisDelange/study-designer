@@ -1,4 +1,4 @@
-import { Copy, Database, Download, Eye, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Copy, Database, Download, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -10,16 +10,14 @@ import type { SchemaMapping, SchemaPresetSaved } from "@/lib/study-designer/type
 import { cardMenuTriggerClass } from "@/lib/utils";
 
 interface DataModelCardProps {
-  /** A model of the library, or a built-in one (id, label and mapping only). */
-  model: Pick<SchemaPresetSaved, "label" | "mapping"> & Partial<SchemaPresetSaved>;
-  builtIn?: boolean;
+  model: SchemaPresetSaved;
   t: (key: string) => string;
   locale: string;
-  /** Edit (a model of the library) or view (a built-in one). */
+  /** Opens the model to edit it. */
   onOpen: () => void;
   onDuplicate: () => void;
-  onExport?: () => void;
-  onDelete?: () => void;
+  onExport: () => void;
+  onDelete: () => void;
 }
 
 /** The tables a model reads, when it has no description. */
@@ -29,8 +27,8 @@ function tablesLine(mapping: SchemaMapping, t: (key: string) => string): string 
   return [s.patient, s.visit, events].filter(Boolean).join(" · ");
 }
 
-/** A data model: a click opens it (edit, or view when built in); the "…" menu holds the rest. */
-export default function DataModelCard({ model, builtIn = false, t, locale, onOpen, onDuplicate, onExport, onDelete }: DataModelCardProps) {
+/** A data model: a click opens it to edit it; the "…" menu holds the rest. */
+export default function DataModelCard({ model, t, locale, onOpen, onDuplicate, onExport, onDelete }: DataModelCardProps) {
   return (
     <Card
       data-testid="data-model-card"
@@ -56,7 +54,6 @@ export default function DataModelCard({ model, builtIn = false, t, locale, onOpe
             <TruncatedText text={model.label} className="text-sm font-medium text-card-foreground" />
             <TruncatedText text={model.description || tablesLine(model.mapping, t)} lines={2} className="mt-0.5 text-xs text-muted-foreground" />
             <div className="mt-1.5 flex flex-wrap gap-1">
-              {builtIn && <Badge variant="secondary">{t("sd.dataModels.builtIn")}</Badge>}
               {model.linkr && <Badge variant="secondary">Linkr</Badge>}
               {model.version && <Badge variant="outline">v{model.version}</Badge>}
             </div>
@@ -77,45 +74,33 @@ export default function DataModelCard({ model, builtIn = false, t, locale, onOpe
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
                 <DropdownMenuItem onClick={onOpen}>
-                  {builtIn ? <Eye size={14} /> : <Pencil size={14} />}
-                  {t(builtIn ? "sd.dataModels.view" : "sd.dataModels.edit")}
+                  <Pencil size={14} />
+                  {t("sd.dataModels.edit")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={onDuplicate}>
                   <Copy size={14} />
                   {t("sd.dataModels.duplicate")}
                 </DropdownMenuItem>
-                {onExport && (
-                  <DropdownMenuItem onClick={onExport}>
-                    <Download size={14} />
-                    {t("sd.schema.exportForLinkr")}
-                  </DropdownMenuItem>
-                )}
-                {onDelete && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
-                      <Trash2 size={14} className="text-destructive" />
-                      {t("sd.dataModels.delete")}
-                    </DropdownMenuItem>
-                  </>
-                )}
+                <DropdownMenuItem onClick={onExport}>
+                  <Download size={14} />
+                  {t("sd.schema.exportForLinkr")}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
+                  <Trash2 size={14} className="text-destructive" />
+                  {t("sd.dataModels.delete")}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         </div>
-        {builtIn ? (
-          <div className="pt-3 pb-2">
-            <p className="border-t pt-2 text-xs text-muted-foreground">{t("sd.dataModels.builtInFooter")}</p>
-          </div>
-        ) : (
-          <CardMetaFooter
-            author={model.createdBy}
-            createdAt={model.createdAt}
-            updatedAt={model.updatedAt}
-            locale={locale}
-            labels={{ created: t("sd.common.created"), modified: t("sd.common.modified") }}
-          />
-        )}
+        <CardMetaFooter
+          author={model.createdBy}
+          createdAt={model.createdAt}
+          updatedAt={model.updatedAt}
+          locale={locale}
+          labels={{ created: t("sd.common.created"), modified: t("sd.common.modified") }}
+        />
       </div>
     </Card>
   );

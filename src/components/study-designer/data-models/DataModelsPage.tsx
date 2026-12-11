@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDataModelLibrary } from "@/hooks/use-data-model-library";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import {
+  DEFAULT_DATA_MODEL_ID,
   duplicateDataModel,
   matchesDataModelSearch,
   newDataModel,
@@ -21,14 +22,13 @@ import {
   withMapping,
   type DataModelRef,
 } from "@/lib/study-designer/data-model-library";
-import { LINKR_TARGET_VERSION } from "@/lib/study-designer/linkr-format";
+import { createDefaultSchema } from "@/lib/study-designer/defaults";
 import { buildLinkrPresetZip, parsePresetFile } from "@/lib/study-designer/linkr-preset-io";
 import { fromLinkrMapping } from "@/lib/study-designer/linkr-schema";
 import { downloadBlob } from "@/lib/study-designer/persistence";
 import type { SchemaPresetSaved } from "@/lib/study-designer/types";
 import { stampAuthored } from "@/lib/user-profile";
 import ConfirmDialog from "../ui/ConfirmDialog";
-import { SCHEMA_PRESETS, builtInDataModel } from "../schema/SchemaPresets";
 import { pickFiles } from "../templates/pick-files";
 import DataModelCard from "./DataModelCard";
 import DataModelEditDialog, { type DataModelDraft } from "./DataModelEditDialog";
@@ -38,12 +38,9 @@ import { usePresetImport } from "./use-preset-import";
 const TABS = ["models", "catalog"] as const;
 type DataModelsTab = (typeof TABS)[number];
 
-const BUILT_INS: DataModelRef[] = SCHEMA_PRESETS.map((p) => builtInDataModel(p.id)!);
-
 type Editing =
   | { mode: "create" }
-  | { mode: "edit"; model: SchemaPresetSaved }
-  | { mode: "view"; model: DataModelRef };
+  | { mode: "edit"; model: SchemaPresetSaved };
 
 interface DataModelsPageProps {
   t: (key: string) => string;
@@ -57,10 +54,11 @@ function linkrPartial(model: SchemaPresetSaved): boolean {
 }
 
 /**
- * The data models (Linkr's schema presets), outside any protocol: the built-in ones,
- * read-only, and the user's own, created, edited, imported, installed from Linkr's
- * catalog, exported for Linkr, duplicated and deleted. Each protocol picks one in its
- * Data model section. On the list-page model of the templates and authors pages.
+ * The user's data models (Linkr's schema presets), outside any protocol: created,
+ * edited, imported, installed from Linkr's catalog (the second tab), exported for
+ * Linkr, duplicated and deleted. Each protocol picks one in its Data model section,
+ * or keeps the default OMOP CDM v5.4 mapping it starts on. On the list-page model of
+ * the templates and authors pages.
  */
 export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
   const { models, save } = useDataModelLibrary();
@@ -73,8 +71,14 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
   const notice = presetImport.notice;
 
   const mine = models.filter((m) => matchesDataModelSearch(m, search));
-  const builtIns = BUILT_INS.filter((m) => matchesDataModelSearch(m, search));
-  const starts = useMemo<DataModelRef[]>(() => [...BUILT_INS, ...models.map((m) => ({ id: m.id, label: m.label, mapping: m.mapping }))], [models]);
+  const defaultLabel = t("sd.dataModels.defaultName");
+  const starts = useMemo<DataModelRef[]>(
+    () => [
+      { id: DEFAULT_DATA_MODEL_ID, label: defaultLabel, mapping: createDefaultSchema() },
+      ...models.map((m) => ({ id: m.id, label: m.label, mapping: m.mapping })),
+    ],
+    [models, defaultLabel],
+  );
 
   function store(next: SchemaPresetSaved[]): boolean {
     try {
@@ -119,20 +123,20 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
     }
   }
 
-  function duplicate(source: DataModelRef | SchemaPresetSaved) {
+  function duplicate(source: SchemaPresetSaved) {
     store([...models, duplicateDataModel(source, models, t("sd.project.copyLabel"), stampAuthored())]);
   }
 
   const initial: DataModelDraft =
-    editing?.mode === "edit" || editing?.mode === "view"
-      ? { label: editing.model.label, description: (editing.model as SchemaPresetSaved).description ?? "", mapping: editing.model.mapping }
-      : { label: "", description: "", mapping: BUILT_INS[0].mapping };
+    editing?.mode === "edit"
+      ? { label: editing.model.label, description: editing.model.description ?? "", mapping: editing.model.mapping }
+      : { label: "", description: "", mapping: starts[0].mapping };
 
   return (
     <PageContainer width="wide">
       <PageHeader
         title={t("sd.dataModels.title")}
-        description={t("sd.dataModels.description").replace("{version}", LINKR_TARGET_VERSION)}
+        description={t("sd.dataModels.description")}
         actions={
           <>
             <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={handleImport}>
@@ -152,7 +156,7 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
           <TabsTrigger value="models" className="gap-1.5 px-3">
             <Database size={14} />
             {t("sd.dataModels.tabModels")}
-            <Badge variant="secondary" className="px-1.5">{models.length + BUILT_INS.length}</Badge>
+            <Badge variant="secondary" className="px-1.5">{models.length}</Badge>
           </TabsTrigger>
           <TabsTrigger value="catalog" className="gap-1.5 px-3">
             <Library size={14} />
@@ -174,55 +178,46 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
         )}
 
         <TabsContent value="models" className="space-y-6">
-          <SearchInput value={search} onChange={setSearch} placeholder={t("sd.dataModels.search")} clearLabel={t("sd.common.clear")} />
-
-          {search && mine.length === 0 && builtIns.length === 0 ? (
-            <EmptyState icon={Search} title={t("sd.dataModels.noMatch")} variant="filtered" />
+          {models.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon={Database}
+                title={t("sd.dataModels.empty")}
+                description={t("sd.dataModels.emptyDesc")}
+                action={
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button className="gap-1" onClick={() => setTab("catalog")}>
+                      <Library size={14} />
+                      {t("sd.dataModels.openCatalog")}
+                    </Button>
+                    <Button variant="outline" className="gap-1" onClick={handleImport}>
+                      <Upload size={14} />
+                      {t("sd.dataModels.import")}
+                    </Button>
+                  </div>
+                }
+              />
+            </Card>
           ) : (
             <>
-              <section aria-labelledby="sd-data-models-mine" className="space-y-3">
-                <h2 id="sd-data-models-mine" className="text-sm font-semibold text-foreground">{t("sd.dataModels.mineGroup")}</h2>
-                {models.length === 0 ? (
-                  <Card>
-                    <EmptyState icon={Database} title={t("sd.dataModels.empty")} description={t("sd.dataModels.emptyDesc")} />
-                  </Card>
-                ) : mine.length === 0 ? (
-                  <EmptyState icon={Search} title={t("sd.dataModels.noMatch")} variant="filtered" />
-                ) : (
-                  <CardGrid>
-                    {mine.map((m) => (
-                      <DataModelCard
-                        key={m.id}
-                        model={m}
-                        t={t}
-                        locale={locale}
-                        onOpen={() => setEditing({ mode: "edit", model: m })}
-                        onDuplicate={() => duplicate(m)}
-                        onExport={() => handleExport(m)}
-                        onDelete={() => setDeleteTarget(m)}
-                      />
-                    ))}
-                  </CardGrid>
-                )}
-              </section>
-
-              {builtIns.length > 0 && (
-                <section aria-labelledby="sd-data-models-built-in" className="space-y-3">
-                  <h2 id="sd-data-models-built-in" className="text-sm font-semibold text-foreground">{t("sd.dataModels.builtInGroup")}</h2>
-                  <CardGrid>
-                    {builtIns.map((m) => (
-                      <DataModelCard
-                        key={m.id}
-                        model={m}
-                        builtIn
-                        t={t}
-                        locale={locale}
-                        onOpen={() => setEditing({ mode: "view", model: m })}
-                        onDuplicate={() => duplicate(m)}
-                      />
-                    ))}
-                  </CardGrid>
-                </section>
+              <SearchInput value={search} onChange={setSearch} placeholder={t("sd.dataModels.search")} clearLabel={t("sd.common.clear")} />
+              {mine.length === 0 ? (
+                <EmptyState icon={Search} title={t("sd.dataModels.noMatch")} variant="filtered" />
+              ) : (
+                <CardGrid>
+                  {mine.map((m) => (
+                    <DataModelCard
+                      key={m.id}
+                      model={m}
+                      t={t}
+                      locale={locale}
+                      onOpen={() => setEditing({ mode: "edit", model: m })}
+                      onDuplicate={() => duplicate(m)}
+                      onExport={() => handleExport(m)}
+                      onDelete={() => setDeleteTarget(m)}
+                    />
+                  ))}
+                </CardGrid>
               )}
             </>
           )}

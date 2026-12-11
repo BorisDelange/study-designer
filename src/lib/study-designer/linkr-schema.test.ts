@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { getPresetMapping } from "@/components/study-designer/schema/SchemaPresets";
+import { createDefaultSchema } from "./defaults";
+import { emptyMapping, legacyMimicIv } from "./testing/legacy-mappings";
 import { fromLinkrMapping, linkrEventLabel, splitTable, toLinkrMapping } from "./linkr-schema";
 import type { SchemaMapping } from "./types";
 
@@ -8,8 +9,8 @@ const events = (m: Obj) => m.events as Obj[];
 const byLabel = (m: Obj, label: string) => events(m).find((e) => e.label === label)!;
 
 describe("toLinkrMapping", () => {
-  it("writes the built-in OMOP mapping as format v2, under Linkr's event labels", () => {
-    const out = toLinkrMapping(getPresetMapping("omop-5.4"));
+  it("writes the default OMOP mapping as format v2, under Linkr's event labels", () => {
+    const out = toLinkrMapping(createDefaultSchema());
     expect(out.formatVersion).toBe(2);
     expect(out.patient).toEqual({
       genderValues: { male: "8507", female: "8532", unknown: "0" },
@@ -58,7 +59,7 @@ describe("toLinkrMapping", () => {
   });
 
   it("points MIMIC event tables at their dictionary, or at none for inline concepts", () => {
-    const out = toLinkrMapping(getPresetMapping("mimic-iv"));
+    const out = toLinkrMapping(legacyMimicIv());
     expect(byLabel(out, "Lab events").conceptDictionaryKey).toBe("d_labitems");
     expect(byLabel(out, "Chart events").conceptDictionaryKey).toBe("d_items");
     expect(byLabel(out, "Prescriptions").conceptDictionaryKey).toBe("none");
@@ -66,7 +67,7 @@ describe("toLinkrMapping", () => {
   });
 
   it("splits a schema-qualified table and quotes a column that is not an identifier", () => {
-    const m = getPresetMapping("custom");
+    const m = emptyMapping();
     m.patientTable = { ...m.patientTable, table: "hosp.patients", idColumn: "subject_id", genderColumn: "sex code" };
     const patient = toLinkrMapping(m).patient as Obj;
     expect(patient.from).toEqual({ schema: "hosp", table: "patients", alias: "p" });
@@ -74,13 +75,13 @@ describe("toLinkrMapping", () => {
   });
 
   it("leaves out empty relations", () => {
-    expect(toLinkrMapping(getPresetMapping("custom"))).toEqual({ formatVersion: 2 });
+    expect(toLinkrMapping(emptyMapping())).toEqual({ formatVersion: 2 });
   });
 });
 
 describe("linkrEventLabel", () => {
-  it("renames a built-in label unless the target is already taken", () => {
-    const schema = getPresetMapping("omop-5.4");
+  it("renames a Study Designer label unless the target is already taken", () => {
+    const schema = createDefaultSchema();
     expect(linkrEventLabel("Measurements", schema)).toBe("Measurement");
     expect(linkrEventLabel("Labs", schema)).toBe("Labs");
     expect(linkrEventLabel("Measurements", { eventTables: { ...schema.eventTables, Measurement: schema.eventTables.Measurements } })).toBe("Measurements");
@@ -97,7 +98,7 @@ describe("splitTable", () => {
 
 describe("fromLinkrMapping", () => {
   it("reads back what toLinkrMapping writes, under Linkr's labels", () => {
-    const sd = getPresetMapping("omop-5.4");
+    const sd = createDefaultSchema();
     const { mapping, unsupported } = fromLinkrMapping(toLinkrMapping(sd), "p1", "OMOP");
     expect(unsupported).toEqual([]);
     expect(mapping.presetId).toBe("p1");
@@ -144,7 +145,7 @@ describe("fromLinkrMapping", () => {
   });
 
   it("keeps a Study Designer mapping saved before this format as it was", () => {
-    const sd: SchemaMapping = getPresetMapping("mimic-iii");
+    const sd: SchemaMapping = legacyMimicIv();
     const { mapping, unsupported } = fromLinkrMapping(sd as unknown as Obj, sd.presetId, sd.presetLabel);
     expect(mapping).toEqual(sd);
     expect(unsupported).toEqual([]);

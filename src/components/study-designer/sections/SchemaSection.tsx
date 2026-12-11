@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, Database, RefreshCw, Save, Settings2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { AlertTriangle, Database, Library, RefreshCw, Save, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DialogShell } from "@/components/ui/dialog-shell";
@@ -12,25 +11,29 @@ import { useDataModelLibrary } from "@/hooks/use-data-model-library";
 import { getLocalizedPath, languages, type Locale } from "@/lib/i18n";
 import { newDataModel, protocolDataModel } from "@/lib/study-designer/data-model-library";
 import { mappingOfPreset } from "@/lib/study-designer/schema-presets";
+import { createDefaultSchema } from "@/lib/study-designer/defaults";
 import { stampAuthored } from "@/lib/user-profile";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { SectionHeader, SubsectionHeader } from "../ui/SectionHeader";
 import DataModelSummary from "../schema/DataModelSummary";
-import { SCHEMA_PRESETS, builtInDataModel, getPresetMapping } from "../schema/SchemaPresets";
 import { useApplySchema } from "../schema/use-apply-schema";
 
-/** The value the select shows for a mapping that is not one of the listed models. */
+/** The value the select shows for a mapping that is not one of the user's models. */
 const CURRENT = "__current";
+/** The default OMOP CDM v5.4 mapping, always offered so a protocol can go back to it. */
+const DEFAULT = "__default";
 
-function dataModelsPageHref(): string {
+function dataModelsPageHref(tab?: "catalog"): string {
   const lang = document.documentElement.lang;
-  return getLocalizedPath("/data-models", (lang in languages ? lang : "fr") as Locale);
+  const path = getLocalizedPath("/data-models", (lang in languages ? lang : "fr") as Locale);
+  return tab ? `${path}?tab=${tab}` : path;
 }
 
 /**
- * The data model the protocol uses: one of the built-in models or of the library,
- * managed on the data models page. The protocol keeps a copy of its mapping (what
- * the SQL and its backups read); when the model changed since, it can take the new one.
+ * The data model the protocol uses: one of the user's models, managed on the data
+ * models page, or the default OMOP CDM v5.4 mapping a new protocol starts on. The
+ * protocol keeps a copy of its mapping (what the SQL and its backups read); when the
+ * model changed since, it can take the new one.
  */
 export default function SchemaSection() {
   const { activeProject, state, t } = useStudyDesigner();
@@ -42,18 +45,23 @@ export default function SchemaSection() {
   if (!activeProject) return null;
   const schema = activeProject.schema;
   const editMode = state.editMode;
-  const current = protocolDataModel(schema, models, builtInDataModel);
-  const listed = current.kind === "built-in" || current.kind === "library";
+  const current = protocolDataModel(schema, models);
+  const listed = current.kind === "library";
   const name = listed
     ? current.model.label
-    : current.kind === "custom"
-      ? t("sd.dataModels.customName")
-      : schema.presetLabel || t("sd.dataModels.customName");
+    : current.kind === "default"
+      ? t("sd.dataModels.defaultName")
+      : current.kind === "custom"
+        ? t("sd.dataModels.customName")
+        : schema.presetLabel || t("sd.dataModels.customName");
 
   function choose(id: string) {
-    if (id === CURRENT) return;
+    if (id === DEFAULT) {
+      applySchema(createDefaultSchema());
+      return;
+    }
     const saved = models.find((m) => m.id === id);
-    applySchema(saved ? mappingOfPreset(saved) : getPresetMapping(id as (typeof SCHEMA_PRESETS)[number]["id"]));
+    if (saved) applySchema(mappingOfPreset(saved));
   }
 
   function saveToLibrary() {
@@ -84,32 +92,24 @@ export default function SchemaSection() {
             <div className="min-w-0 flex-1 space-y-1">
               <Label htmlFor="sd-protocol-data-model" className="text-muted-foreground">{t("sd.dataModels.protocolModel")}</Label>
               {editMode ? (
-                <Select value={listed ? current.model.id : CURRENT} onValueChange={choose}>
+                <Select value={listed ? current.model.id : current.kind === "default" ? DEFAULT : CURRENT} onValueChange={choose}>
                   <SelectTrigger id="sd-protocol-data-model" className="w-full max-w-sm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {!listed && <SelectItem value={CURRENT}>{name}</SelectItem>}
-                    <SelectGroup>
-                      <SelectLabel>{t("sd.dataModels.builtInGroup")}</SelectLabel>
-                      {SCHEMA_PRESETS.map((p) => <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>)}
-                    </SelectGroup>
+                    {!listed && current.kind !== "default" && <SelectItem value={CURRENT}>{name}</SelectItem>}
+                    <SelectItem value={DEFAULT}>{t("sd.dataModels.defaultName")}</SelectItem>
+                    {models.length > 0 && <SelectSeparator />}
                     {models.length > 0 && (
-                      <>
-                        <SelectSeparator />
-                        <SelectGroup>
-                          <SelectLabel>{t("sd.dataModels.mineGroup")}</SelectLabel>
-                          {models.map((m) => <SelectItem key={m.id} value={m.id}>{m.label}</SelectItem>)}
-                        </SelectGroup>
-                      </>
+                      <SelectGroup>
+                        <SelectLabel>{t("sd.dataModels.mineGroup")}</SelectLabel>
+                        {models.map((m) => <SelectItem key={m.id} value={m.id}>{m.label}</SelectItem>)}
+                      </SelectGroup>
                     )}
                   </SelectContent>
                 </Select>
               ) : (
-                <p id="sd-protocol-data-model" className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
-                  {name}
-                  {current.kind === "built-in" && <Badge variant="secondary">{t("sd.dataModels.builtIn")}</Badge>}
-                </p>
+                <p id="sd-protocol-data-model" className="text-sm font-medium text-foreground">{name}</p>
               )}
             </div>
           </div>
@@ -133,7 +133,18 @@ export default function SchemaSection() {
             )}
           </div>
         )}
-        {!listed && (
+        {current.kind === "default" && (
+          <div role="status" className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3 text-sm sm:flex-row sm:items-center">
+            <p className="min-w-0 flex-1 text-muted-foreground">{t("sd.dataModels.defaultNotice")}</p>
+            <Button variant="outline" className="shrink-0 gap-1" asChild>
+              <a href={dataModelsPageHref("catalog")}>
+                <Library size={14} />
+                {t("sd.dataModels.openCatalog")}
+              </a>
+            </Button>
+          </div>
+        )}
+        {(current.kind === "custom" || current.kind === "missing") && (
           <div role="status" className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3 text-sm sm:flex-row sm:items-center">
             <p className="min-w-0 flex-1 text-muted-foreground">
               {t(current.kind === "custom" ? "sd.dataModels.customNotice" : "sd.dataModels.missingNotice")}

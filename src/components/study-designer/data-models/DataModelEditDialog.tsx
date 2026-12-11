@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, Info } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { DialogShell } from "@/components/ui/dialog-shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,8 +18,8 @@ export interface DataModelDraft {
 interface DataModelEditDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** `create` picks a model to start from; `view` shows a built-in model, read-only. */
-  mode: "create" | "edit" | "view";
+  /** `create` picks a model to start from. */
+  mode: "create" | "edit";
   initial: DataModelDraft;
   /** For `create`: the models to start from, the first one preselected. */
   starts?: DataModelRef[];
@@ -29,11 +29,10 @@ interface DataModelEditDialogProps {
   t: (key: string) => string;
 }
 
-/** Creates, edits or shows a data model: its name, its description and its mapping. */
+/** Creates or edits a data model: its name, its description and its mapping. */
 export default function DataModelEditDialog({ open, onOpenChange, mode, initial, starts = [], linkrPartial, onSave, t }: DataModelEditDialogProps) {
   const [draft, setDraft] = useState<DataModelDraft>(initial);
   const [startId, setStartId] = useState(starts[0]?.id ?? "");
-  const readOnly = mode === "view";
 
   useEffect(() => {
     if (!open) return;
@@ -53,71 +52,62 @@ export default function DataModelEditDialog({ open, onOpenChange, mode, initial,
     if (from) setDraft((d) => ({ ...d, mapping: structuredClone(from.mapping) }));
   }
 
-  const title = mode === "create" ? t("sd.dataModels.createTitle") : mode === "edit" ? t("sd.dataModels.editTitle") : initial.label;
-
   return (
     <DialogShell
       open={open}
       onOpenChange={onOpenChange}
       kind="workbench"
-      title={title}
-      onConfirm={readOnly ? undefined : () => { onSave(draft); onOpenChange(false); }}
+      title={t(mode === "create" ? "sd.dataModels.createTitle" : "sd.dataModels.editTitle")}
+      onConfirm={() => { onSave(draft); onOpenChange(false); }}
       confirmLabel={t(mode === "create" ? "sd.dataModels.create" : "sd.dialog.save")}
       confirmDisabled={!draft.label.trim() || (mode === "edit" && !dirty)}
       dirtyTracked={mode === "edit"}
-      cancelLabel={t(readOnly ? "sd.dialog.close" : "sd.dialog.cancel")}
+      cancelLabel={t("sd.dialog.cancel")}
     >
       <div className="space-y-4 pr-1">
-        {readOnly ? (
-          <div className="flex items-start gap-2 rounded-md border bg-muted/40 p-3 text-sm text-muted-foreground">
-            <Info size={16} className="mt-0.5 shrink-0" />
-            <p>{t("sd.dataModels.builtInReadOnly")}</p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="sd-data-model-name">{t("sd.dataModels.name")}</Label>
+            <Input
+              id="sd-data-model-name"
+              autoFocus
+              value={draft.label}
+              placeholder={t("sd.dataModels.namePlaceholder")}
+              onChange={(e) => setDraft((d) => ({ ...d, label: e.target.value }))}
+            />
           </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {mode === "create" && starts.length > 0 && (
             <div className="space-y-2">
-              <Label htmlFor="sd-data-model-name">{t("sd.dataModels.name")}</Label>
-              <Input
-                id="sd-data-model-name"
-                autoFocus
-                value={draft.label}
-                placeholder={t("sd.dataModels.namePlaceholder")}
-                onChange={(e) => setDraft((d) => ({ ...d, label: e.target.value }))}
-              />
+              <Label htmlFor="sd-data-model-start">{t("sd.dataModels.startFrom")}</Label>
+              <Select value={startId} onValueChange={start}>
+                <SelectTrigger id="sd-data-model-start" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {starts.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
-            {mode === "create" && starts.length > 0 && (
-              <div className="space-y-2">
-                <Label htmlFor="sd-data-model-start">{t("sd.dataModels.startFrom")}</Label>
-                <Select value={startId} onValueChange={start}>
-                  <SelectTrigger id="sd-data-model-start" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {starts.map((s) => <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="sd-data-model-description">{t("sd.schema.presetDescription")}</Label>
-              <Textarea
-                id="sd-data-model-description"
-                rows={2}
-                value={draft.description}
-                onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
-              />
-            </div>
+          )}
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="sd-data-model-description">{t("sd.schema.presetDescription")}</Label>
+            <Textarea
+              id="sd-data-model-description"
+              rows={2}
+              value={draft.description}
+              onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
+            />
           </div>
-        )}
+        </div>
 
-        {linkrPartial && !readOnly && (
+        {linkrPartial && (
           <div role="note" className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm">
             <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warning" />
             <p>{t("sd.dataModels.linkrPartial")}</p>
           </div>
         )}
 
-        <SchemaMappingEditor value={draft.mapping} onChange={readOnly ? undefined : (mapping) => setDraft((d) => ({ ...d, mapping }))} t={t} />
+        <SchemaMappingEditor value={draft.mapping} onChange={(mapping) => setDraft((d) => ({ ...d, mapping }))} t={t} />
       </div>
     </DialogShell>
   );

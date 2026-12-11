@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getPresetMapping } from "@/components/study-designer/schema/SchemaPresets";
+import { createDefaultSchema } from "./defaults";
 import { emptyContents, type ArchiveContents } from "./archive";
 import {
   conflictNames,
@@ -36,7 +36,7 @@ function local(): ArchiveContents {
     protocols: [protocol("IMPACT")],
     authors: [newLibraryAuthor({ firstName: "Ada", lastName: "Lovelace" })],
     templates: [newTemplate(new Uint8Array([1, 2, 3]), "CDC.docx")],
-    schemas: [createSchemaPreset("Local OMOP", getPresetMapping("omop-5.4"), [])],
+    schemas: [createSchemaPreset("Local OMOP", createDefaultSchema(), [])],
   };
 }
 
@@ -91,8 +91,8 @@ describe("resolveArchiveConflict", () => {
 describe("partition of schemas", () => {
   it("recognizes a schema by lineage, else readable id, and splits a repeated one", () => {
     const here = local();
-    const sameEntity = { ...createSchemaPreset("Local OMOP", getPresetMapping("omop-5.4"), []), entityId: here.schemas[0].entityId };
-    const other = createSchemaPreset("MIMIC", getPresetMapping("omop-5.4"), []);
+    const sameEntity = { ...createSchemaPreset("Local OMOP", createDefaultSchema(), []), entityId: here.schemas[0].entityId };
+    const other = createSchemaPreset("MIMIC", createDefaultSchema(), []);
     const { fresh, conflicts } = planArchiveImport(here, { ...emptyContents(), schemas: [sameEntity, other, { ...other, id: "again" }] });
     expect(conflicts.map((c) => c.existing.id)).toEqual([here.schemas[0].id]);
     expect(fresh.schemas.map((s) => s.entityId)).toEqual(["mimic", "mimic-2"]);

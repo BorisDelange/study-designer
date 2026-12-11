@@ -18,8 +18,8 @@ import type {
  */
 
 /**
- * Event tables Study Designer's built-in presets name differently from Linkr's
- * published ones (the community catalog's OMOP CDM and MIMIC schemas), for the
+ * Event tables Study Designer's default OMOP mapping, and the MIMIC models it once
+ * shipped (still in older protocols), name differently from Linkr's published ones (the community catalog's OMOP CDM and MIMIC schemas), for the
  * same tables. A protocol's criteria refer to an event table by its label, so an
  * export to Linkr writes Linkr's.
  */
@@ -40,7 +40,7 @@ export function linkrEventLabel(label: string, schema: Pick<SchemaMapping, "even
   return target;
 }
 
-/** The Study Designer label of a Linkr one, when a built-in preset names it differently. */
+/** The Study Designer label of a Linkr one, when Study Designer names it differently. */
 export function studyDesignerEventLabel(label: string): string | undefined {
   return Object.entries(SD_TO_LINKR_EVENT_LABEL).find(([, linkr]) => linkr === label)?.[0];
 }
