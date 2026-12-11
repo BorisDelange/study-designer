@@ -139,6 +139,21 @@
   summary {
     cursor: pointer;
   }
+
+  /* A link that opens another site says so: a small arrow after its text, on its line.
+     A link that carries an icon of its own (a button, a card) already shows where it goes;
+     `data-no-external-icon` leaves one out by hand. */
+  a[target="_blank"]:not(:has(svg)):not([data-no-external-icon])::after {
+    /* Inline, not inline-block: an atomic box would let the line break before the
+       punctuation that follows the link. The icon is the mask, in the padding. */
+    content: "";
+    padding-left: 0.75em;
+    margin-left: 0.25em;
+    background-color: currentColor;
+    opacity: 0.7;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3h6v6'/%3E%3Cpath d='M10 14 21 3'/%3E%3Cpath d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/%3E%3C/svg%3E")
+      no-repeat left center / 0.75em 0.75em;
+  }
 }
 
 /* A dialog is a short focused form, so its labels and subtitle sit at 13px —

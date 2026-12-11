@@ -182,7 +182,9 @@ General information is the model for a section page:
 
 - **Links between the app's pages open in the same tab** (with an arrow, not the external-link
   icon): each tab holds its own copy of the protocols, so a second tab falls out of step with the
-  first. Only links that leave the app (Linkr's docs, a repository, an ORCID) open a new tab.
+  first. Only links that leave the app (Linkr's docs, a repository, an ORCID) open a new tab, and
+  say so: `global.css` puts a small external-link icon after any `target="_blank"` link that has
+  no icon of its own (`data-no-external-icon` opts one out).
 - **Shell**: Linkr's. The sidebar (`AppSidebar`) runs the window's full height with the logo on
   top and lists the site's pages; inside a protocol it lists the sections. The header is 48 px
   with the page's name in `text-[13px] font-medium`. See *Page shell* in architecture.md.
