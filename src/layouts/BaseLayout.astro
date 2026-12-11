@@ -1,14 +1,17 @@
 ---
 import "@/styles/global.css";
 import Navbar from "@/components/layout/Navbar.astro";
+import Footer from "@/components/layout/Footer.astro";
 
 interface Props {
   title: string;
   description?: string;
   locale?: "fr" | "en";
+  /** The page fills the viewport and scrolls inside its own panes (the app); otherwise the page scrolls. */
+  fullHeight?: boolean;
 }
 
-const { title, description, locale = "fr" } = Astro.props;
+const { title, description, locale = "fr", fullHeight = false } = Astro.props;
 const defaultDescription =
   locale === "en"
     ? "Linkr Study Designer — design your clinical research protocol."
@@ -31,8 +34,11 @@ const defaultDescription =
       }
     </script>
   </head>
-  <body class="min-h-dvh flex flex-col">
+  <body class:list={["flex flex-col", fullHeight ? "h-dvh overflow-hidden" : "min-h-dvh"]}>
     <Navbar />
-    <slot />
+    <div class:list={["flex flex-1 flex-col", fullHeight && "min-h-0 overflow-hidden"]}>
+      <slot />
+    </div>
+    <Footer appActions={fullHeight} />
   </body>
 </html>

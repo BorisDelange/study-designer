@@ -1,0 +1,29 @@
+---
+import StatusBar from "./StatusBar";
+import { getLocaleFromUrl, getStudyDesignerLabels } from "@/lib/i18n";
+
+interface Props {
+  /** Show the settings menu (back up all, reset): only on pages that run the app. */
+  appActions?: boolean;
+}
+
+const { appActions = false } = Astro.props;
+const locale = getLocaleFromUrl(Astro.url);
+const l = getStudyDesignerLabels(locale);
+const labels = {
+  localMode: l["sd.footer.localMode"],
+  localModeHint: l["sd.footer.localModeHint"],
+  serverMode: l["sd.footer.serverMode"],
+  serverModeHint: l["sd.footer.serverModeHint"],
+  sourceCode: l["sd.footer.sourceCode"],
+  sourceCodeHint: l["sd.footer.sourceCodeHint"],
+  settings: l["sd.footer.settings"],
+  backupAll: l["sd.footer.backupAll"],
+  reset: l["sd.resetAll"],
+  resetConfirm: l["sd.resetConfirm"],
+  resetAction: l["sd.resetAll"],
+  cancel: l["sd.dialog.cancel"],
+};
+---
+
+<StatusBar client:load labels={labels} appActions={appActions} />
