@@ -28,7 +28,7 @@ export default function DataSourcesSection() {
     { value: "multicentric", label: t("sd.dataSources.multicentric") },
   ];
 
-  // Editing, the description takes the rest of the page's height (see FILL_SECTIONS).
+  // Editing, the description takes the rest of the page's height (`fill` in BUILTIN_SECTIONS).
   const fill = !readOnly;
 
   return (

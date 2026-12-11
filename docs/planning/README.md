@@ -18,7 +18,7 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Version source once a server exists: keep `package.json`, or a root `VERSION` file both sides read, as Linkr does? | S |
 | Server mode: the open questions of [dual-mode-plan.md](dual-mode-plan.md) §4 | M |
 | Published versions of a protocol (snapshots, history, diff): the proposal below (*Versions*). The archive of everything is built | L |
-| Protocol templates (sections, groups and fields chosen per template, for calls for projects and each hospital's format; the Templates page split into protocol and report templates): [protocol-templates-plan.md](protocol-templates-plan.md) and its open questions | L |
+| Protocol templates: [protocol-templates-plan.md](protocol-templates-plan.md), its open questions (a copy of the template in each protocol, or a reference; which calls first, with their official forms) | S |
 
 ## Build
 
@@ -26,6 +26,7 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 
 | Item | Effort |
 |---|---|
+| Protocol templates, steps 2 to 6 of [protocol-templates-plan.md](protocol-templates-plan.md): sections made of fields, the Templates page in two (protocol / report templates), the template editor, choosing and changing a protocol's template, calls for projects (limits, required fields, completion) | L |
 | The General information treatment (tiles with an icon and a hue per field, chips for categories, the period as a timeline, author cards) for the other sections | L |
 | Dates through Linkr's `DatePickerField` (its own calendar) instead of the browser's `<input type="date">` | S |
 | Move the remaining screens onto the Linkr primitives (`docs/ui-patterns.md`): hand-made overlays (`AnalysisDialog`, `VariableDialog`, `ConceptSetPicker`, `MarkdownEditor`'s link dialog), raw `<input>`/`<button>` with `focus:ring-violet-*`, native `title=` tooltips, `text-xl` section titles | L |

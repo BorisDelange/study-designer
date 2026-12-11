@@ -453,8 +453,21 @@ it from this browser's copy.
 
 ## Sections
 
-`lib/study-designer/sections-config.ts`, in sidebar order. *Advanced* sections show only in the
-sidebar's Advanced mode.
+The sections the app knows are listed in `lib/study-designer/sections-config.ts`
+(`BUILTIN_SECTIONS`: label, icon, *advanced*, *fill*). *Advanced* sections show only in the
+sidebar's Advanced mode; a *fill* section is one long text whose editor takes the page's height.
+
+Which of them a protocol has, in which groups and order and under which names, is its
+**template's** choice (`lib/study-designer/protocol-template.ts`, unit tested):
+`protocol.template`, absent on every protocol today, which then follows `DEFAULT_TEMPLATE`, the
+structure below (five groups: Study, Population and data, Analysis, Conduct, Outputs, one hue
+each from `GROUP_HUES`). The sidebar (`templateNav`), the header (`templateSection`), the routes
+(a section the template lacks opens its first section, `firstSection`) and the report's colours
+(`sectionHex`) read it. A template in a backup is checked on load and import
+(`parseProtocolTemplate`, in `migrateProject`): an unknown section or hue, a repeated group or
+section is dropped; one left with no group or section leaves the protocol on the default. What
+comes next (sections made of fields, the templates page, choosing a template):
+[planning/protocol-templates-plan.md](planning/protocol-templates-plan.md).
 
 | Id | Content |
 |---|---|
@@ -839,7 +852,7 @@ stay portrait (checked by `e2e/report.spec.ts` with `page.pdf({ preferCSSPageSiz
 anchor timeline is drawn wider on a landscape page (1000 SVG units instead of 686), so its rows
 keep their height and longer names fit.
 
-What the report holds, in the sidebar's order and colours (`SECTION_GROUPS`; each section's
+What the report holds, in the sidebar's order and colours (the template's groups; each section's
 heading has its app icon in its group's hue, `report-icons.ts`):
 
 - a cover (title, description, badges, authors, table of contents), then *the study at a glance*:

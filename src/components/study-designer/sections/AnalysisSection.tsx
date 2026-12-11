@@ -94,7 +94,7 @@ export default function AnalysisSection() {
     return chips;
   }
 
-  // Editing, the software text takes the rest of the page's height (see FILL_SECTIONS).
+  // Editing, the software text takes the rest of the page's height (`fill` in BUILTIN_SECTIONS).
   const fill = !readOnly && tab === "software";
 
   return (

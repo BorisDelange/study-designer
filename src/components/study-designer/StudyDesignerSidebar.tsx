@@ -1,12 +1,11 @@
 import { useState, useEffect } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
-import { SECTION_GROUPS, SECTIONS } from "@/lib/study-designer/sections-config";
+import { protocolTemplate, templateNav, type NavSection } from "@/lib/study-designer/protocol-template";
 import { LUCIDE_ICONS } from "./icons";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { SidebarMenuList, sidebarItemClass } from "@/components/layout/sidebar-parts";
-import type { SectionNavItem } from "@/lib/study-designer/types";
 import { projectDisplayName } from "@/lib/study-designer/project-names";
 
 const ADVANCED_MODE_KEY = "linkr-sd-advanced-mode";
@@ -27,8 +26,9 @@ function readClosedGroups(): string[] {
  * The open protocol's navigation, laid out as Linkr's project sidebar: back to the
  * protocols, the Simple / Advanced switch, the protocol's name (its acronym, else its
  * title), as Linkr heads a project's menu with the project, then the sections in the
- * same rows as the site's pages, grouped by stage (`SECTION_GROUPS`: study, population
- * and data, analysis, conduct, outputs). Each group has a hue, on its label's dot and
+ * same rows as the site's pages, grouped by stage as the protocol's template says
+ * (`protocol-template.ts`; the default: study, population and data, analysis, conduct,
+ * outputs). Each group has a hue, on its label's dot and
  * its sections' icons. As Linkr's collapsible menu entries, a group's label folds and
  * unfolds it (a chevron turned down when open); all are open by default, and the folded
  * ones are remembered in the browser. Its actions are in the header's chip (`StudyDesignerHeader`).
@@ -46,7 +46,7 @@ export default function StudyDesignerSidebar({
   onNavigate?: () => void;
   collapsed?: boolean;
 }) {
-  const { state, dispatch, t, activeProject } = useStudyDesigner();
+  const { state, dispatch, t, locale, activeProject } = useStudyDesigner();
   const projectName = activeProject ? projectDisplayName(activeProject, t("sd.project.untitled")) : "";
   const [advancedMode, setAdvancedMode] = useState(() => {
     if (typeof window !== "undefined") {
@@ -67,16 +67,12 @@ export default function StudyDesignerSidebar({
       return next;
     });
 
-  const visibleSections = advancedMode
-    ? SECTIONS
-    : SECTIONS.filter((s) => s.mode !== "advanced");
+  const groups = templateNav(protocolTemplate(activeProject), t, locale, advancedMode);
 
-  const groups = SECTION_GROUPS.map((g) => ({ ...g, sections: visibleSections.filter((s) => s.group === g.id) })).filter((g) => g.sections.length);
-
-  const sectionItem = (section: SectionNavItem, color: string) => {
+  const sectionItem = (section: NavSection, color: string) => {
     const isActive = state.activeSectionId === section.id;
     const Icon = LUCIDE_ICONS[section.icon];
-    const label = t(section.labelKey);
+    const label = section.label;
     const button = (
       <button
         type="button"
@@ -162,7 +158,7 @@ export default function StudyDesignerSidebar({
             const open = collapsed || !closedGroups.includes(group.id);
             const listId = `sd-nav-group-${group.id}`;
             return (
-              <div key={group.id} role="group" aria-label={t(group.labelKey)} className={cn(gi > 0 && (collapsed ? "mt-2 border-t border-sidebar-border pt-2" : "mt-2"))}>
+              <div key={group.id} role="group" aria-label={group.label} className={cn(gi > 0 && (collapsed ? "mt-2 border-t border-sidebar-border pt-2" : "mt-2"))}>
                 {!collapsed && (
                   <button
                     type="button"
@@ -171,15 +167,15 @@ export default function StudyDesignerSidebar({
                     onClick={() => toggleGroup(group.id)}
                     className="flex h-8 w-full shrink-0 items-center gap-2 rounded-md px-2 text-left text-xs font-medium text-sidebar-foreground/70 outline-hidden ring-sidebar-ring transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2"
                   >
-                    <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", group.dot)} />
-                    <span className="truncate">{t(group.labelKey)}</span>
+                    <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", group.hue.dot)} />
+                    <span className="truncate">{group.label}</span>
                     <ChevronRight aria-hidden size={14} className={cn("ml-auto shrink-0 transition-transform", open && "rotate-90")} />
                   </button>
                 )}
                 {open && (
                   <div id={listId}>
                     <SidebarMenuList rail={collapsed}>
-                      {group.sections.map((section) => sectionItem(section, group.color))}
+                      {group.sections.map((section) => sectionItem(section, group.hue.text))}
                     </SidebarMenuList>
                   </div>
                 )}

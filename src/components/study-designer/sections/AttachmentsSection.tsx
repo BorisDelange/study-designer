@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import { attachmentMarkdown, attachmentUsage, formatFileSize, opensInBrowser } from "@/lib/study-designer/attachments";
 import { asLabelLanguage, labelInLanguage, localizedLabel, withLabel, type LabelLanguage } from "@/lib/study-designer/localized-labels";
-import { SECTIONS } from "@/lib/study-designer/sections-config";
+import { protocolTemplate, templateSection } from "@/lib/study-designer/protocol-template";
 import type { ProtocolAttachment } from "@/lib/study-designer/types";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { useAttachments } from "../context/AttachmentsContext";
@@ -54,7 +54,7 @@ export default function AttachmentsSection() {
     });
   }
 
-  const sectionName = (id: string) => t(SECTIONS.find((s) => s.id === id)?.labelKey ?? id);
+  const sectionName = (id: string) => templateSection(protocolTemplate(activeProject), id, t, locale)?.label ?? id;
 
   const iconButton = (label: string, icon: React.ReactNode, onClick: () => void, className?: string) => (
     <Tooltip>

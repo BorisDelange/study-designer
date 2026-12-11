@@ -1,3 +1,4 @@
+import { parseProtocolTemplate } from "./protocol-template";
 import type { StudyDesignerState, StudyProtocol } from "./types";
 import { createDefaultProtocol, createInitialState } from "./defaults";
 import { adoptLegacyDataModels } from "./data-model-library";
@@ -35,6 +36,13 @@ function migrateProject(p: any): void {
     const scripts = normalizeScripts(p.scripts);
     if (scripts) p.scripts = scripts;
     else delete p.scripts;
+  }
+  // The protocol's own template, once it has one; one that cannot be read leaves the
+  // protocol on the default template rather than without sections.
+  if (isPlainObject(p) && "template" in p) {
+    const template = parseProtocolTemplate(p.template);
+    if (template) p.template = template;
+    else delete p.template;
   }
   fillMissingFields(p);
 }

@@ -2,7 +2,7 @@ import { ArrowLeft, ClipboardList, Eye, Menu, MoreHorizontal, Pencil } from "luc
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 import ProjectMenu from "./ProjectMenu";
 import { cn } from "@/lib/utils";
-import { SECTIONS, sectionGroup } from "@/lib/study-designer/sections-config";
+import { protocolTemplate, templateSection } from "@/lib/study-designer/protocol-template";
 import { projectDisplayName as displayName } from "@/lib/study-designer/project-names";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -15,9 +15,9 @@ import { LUCIDE_ICONS } from "./icons";
  * read / edit switch and the save state.
  */
 export default function StudyDesignerHeader({ onToggleMobile }: { onToggleMobile?: () => void }) {
-  const { state, dispatch, t, activeProject } = useStudyDesigner();
+  const { state, dispatch, t, locale, activeProject } = useStudyDesigner();
 
-  const currentSection = SECTIONS.find((s) => s.id === state.activeSectionId);
+  const currentSection = templateSection(protocolTemplate(activeProject), state.activeSectionId, t, locale);
   const SectionIcon = currentSection ? LUCIDE_ICONS[currentSection.icon] : null;
   const name = activeProject ? displayName(activeProject, t("sd.project.untitled")) : "";
 
@@ -70,8 +70,8 @@ export default function StudyDesignerHeader({ onToggleMobile }: { onToggleMobile
 
       {/* Phones: the section is the page's own title; the room goes to the chip. */}
       <div className="flex min-w-0 items-center gap-1.5 max-sm:invisible">
-        {SectionIcon && <SectionIcon className={cn("size-3.5 shrink-0", sectionGroup(state.activeSectionId)?.color)} />}
-        <h1 className="truncate text-[13px] font-medium text-foreground">{currentSection ? t(currentSection.labelKey) : ""}</h1>
+        {SectionIcon && <SectionIcon className={cn("size-3.5 shrink-0", currentSection?.hue.text)} />}
+        <h1 className="truncate text-[13px] font-medium text-foreground">{currentSection?.label ?? ""}</h1>
       </div>
 
       {/* Read / edit, beside the page it applies to. Changes are saved as they are made: no "saved" mark. */}

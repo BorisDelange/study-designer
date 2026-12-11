@@ -150,7 +150,7 @@ Linkr's look, rebuilt without TanStack (Linkr's file is AGPL; this one is writte
   tab (`useUrlTab`, so the tab is in the URL), a count badge on a tab that lists things. Objectives
   (primary / secondary), Sample size (text / calculator), Statistical analyses (analyses /
   software), Timeline (calendar / phases), Data collection (columns / preview), Variables, General
-  information. A tab that is one long text fills the page while editing (`FILL_SECTIONS`).
+  information. A tab that is one long text fills the page while editing (`fill` in `BUILTIN_SECTIONS`).
 - **Explanations behind info icons** (`FieldInfo`, `InfoTip`) beside what they explain, not as
   paragraphs under a field.
 
@@ -203,8 +203,9 @@ General information is the model for a section page:
     name heads the list instead (acronym, else title, full name in `title`, `text-sm font-semibold`),
     as Linkr names the project. The
     Simple / Advanced switch sits halfway between the back link's text and this label's (`mt-1`).
-    Below the name, the sections are grouped by stage (`SECTION_GROUPS` in `sections-config.ts`:
-    Study, Population and data, Analysis, Conduct, Outputs), each under a `SidebarGroupLabel` with
+    Below the name, the sections are grouped by stage, as the protocol's template says
+    (`templateNav`, `protocol-template.ts`; the default: Study, Population and data, Analysis,
+    Conduct, Outputs), each under a `SidebarGroupLabel` with
     a dot of its hue; the group's hue colours its sections' icons here and in the header. In the
     rail the groups are separated by a rule.
   - Rows: `sidebarItemClass(active, rail)` in a `SidebarMenuList` (`gap-1`, group padding `p-2`):

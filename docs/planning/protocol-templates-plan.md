@@ -1,12 +1,13 @@
 # Protocol templates (proposal)
 
-*Drafted 2026-12-11. Nothing built yet; the open questions are in the planner's Decide list.*
+*Drafted 2026-12-11. Step 1 is built (see *Order of work*); the open questions left are in the
+planner's Decide list.*
 
 ## Goal
 
-Today every protocol has the same structure: five groups (Study, Population and data, Analysis,
-Conduct, Outputs), their sections in `sections-config.ts`, and each section's fields in its
-component. A **protocol template** would make that structure a choice: which sections, in which
+Before templates, every protocol had the same structure: five groups (Study, Population and
+data, Analysis, Conduct, Outputs), their sections in a fixed list, and each section's fields in
+its component. A **protocol template** would make that structure a choice: which sections, in which
 groups and order, under which names, holding which fields. The current structure becomes the
 *default* template.
 
@@ -72,7 +73,7 @@ version, fields are matched by id; the values of fields that are gone are kept a
 
 ## What follows the template
 
-- **Sidebar and URLs**: built from the protocol's template instead of `SECTIONS`.
+- **Sidebar and URLs**: built from the protocol's template (done in step 1).
 - **Report, Word and Markdown exports**: the template's order, names and groups. Form fields have
   Word placeholders (`[[field.<id>]]`, and the section as a whole).
 - **Completion**: a counter under a limited field (`1 840 / 2 000 characters`), required fields
@@ -99,8 +100,10 @@ templates). The sidebar keeps one *Templates* entry. The French labels keep "tem
 
 Each step leaves the app working, and the default template keeps today's screens unchanged.
 
-1. **The structure as data**: `ProtocolTemplate`, the default template written as one, the sidebar
-   and routes built from it. Pure, unit tested; no visible change.
+1. **The structure as data** (built): `ProtocolTemplate` (`protocol-template.ts`), the default
+   template written as one (`DEFAULT_TEMPLATE`), the sidebar, header, routes and report colours
+   built from it, a protocol's own template checked on load. Built-in sections only; the
+   template's `help` is not shown yet. No visible change.
 2. **Form sections**: field types, their editors and read views, `protocol.fields`, their report /
    Word / Markdown output. Custom sections move to form sections (migration step, `CURRENT_VERSION`).
 3. **The Templates page** with its two cards, the protocol templates' list, import / export,
@@ -116,8 +119,8 @@ Effort: L for each of steps 2, 4 and 5; M for 1, 3 and 6.
 
 ## Open questions
 
-- May a template leave out the sections the SQL needs (criteria, variables)? Proposed: yes, with
-  the Scripts section and the Linkr export saying what is missing.
+- **Decided (2026-12-11)**: a template may leave out the sections the SQL needs (criteria,
+  variables); the Scripts section and the Linkr export then say what is missing.
 - A copy of the template in each protocol (proposed), or a reference to the library's?
 - Shared templates beyond files: a catalog repository, as Linkr's data model catalog? Later.
 - Which calls first? Their official forms are needed to build the templates.

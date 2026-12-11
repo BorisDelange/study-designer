@@ -21,7 +21,7 @@ export default function RegulatorySection() {
     });
   }
 
-  // Editing, the text takes the full height of the page (see FILL_SECTIONS).
+  // Editing, the text takes the full height of the page (`fill` in BUILTIN_SECTIONS).
   const fill = !readOnly;
 
   return (

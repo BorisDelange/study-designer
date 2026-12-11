@@ -1,5 +1,6 @@
 import { resolveByIdPrefix, shortenIdAmong } from "@/lib/short-id";
-import { SECTIONS } from "./sections-config";
+import { isBuiltinSectionId } from "./sections-config";
+import { firstSection, protocolTemplate, templateSectionIds } from "./protocol-template";
 import type { SectionId, StudyDesignerState, StudyProtocol } from "./types";
 
 /**
@@ -23,8 +24,6 @@ export type Route =
   | { view: "dashboard" }
   | { view: "editor"; projectParam: string; sectionId: SectionId | null };
 
-const SECTION_IDS = new Set<string>(SECTIONS.map((s) => s.id));
-export const DEFAULT_SECTION: SectionId = "general-info";
 
 /** "/en" for English pages, "" for French ones (served at the root). */
 export function localeBase(locale: string): string {
@@ -36,7 +35,7 @@ export function parseRoute(pathname: string, base: string): Route {
   if (base && (path === base || path.startsWith(`${base}/`))) path = path.slice(base.length);
   const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "protocols" && parts[1]) {
-    const sectionId = parts[2] && SECTION_IDS.has(parts[2]) ? (parts[2] as SectionId) : null;
+    const sectionId = isBuiltinSectionId(parts[2]) ? parts[2] : null;
     return { view: "editor", projectParam: parts[1], sectionId };
   }
   return { view: "dashboard" };
@@ -77,7 +76,9 @@ export function applyRoute(state: StudyDesignerState, route: Route): StudyDesign
     ...state,
     view: "editor",
     activeProjectId: project.id,
-    activeSectionId: route.sectionId ?? DEFAULT_SECTION,
+    // A section the protocol's template does not have opens its first one.
+    activeSectionId:
+      route.sectionId && templateSectionIds(protocolTemplate(project)).includes(route.sectionId) ? route.sectionId : firstSection(protocolTemplate(project)),
   };
 }
 
@@ -85,5 +86,5 @@ export function applyRoute(state: StudyDesignerState, route: Route): StudyDesign
 export function pathForState(state: StudyDesignerState, base: string): string {
   const project = state.view === "editor" ? state.projects.find((p) => p.id === state.activeProjectId) : undefined;
   if (!project) return dashboardPath(base);
-  return protocolPath(base, project, state.projects, state.activeSectionId || DEFAULT_SECTION);
+  return protocolPath(base, project, state.projects, state.activeSectionId || firstSection(protocolTemplate(project)));
 }

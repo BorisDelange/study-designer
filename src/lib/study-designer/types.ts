@@ -1,4 +1,5 @@
 import type { LabelTranslations } from "./localized-labels";
+import type { ProtocolTemplate } from "./protocol-template";
 import type { Authored, AuthorDetails } from "@/lib/user-profile";
 // ── Section identifiers ──
 
@@ -22,20 +23,6 @@ export type SectionId =
   | "attachments"
   | "data-collection"
   | "export";
-
-// ── Section navigation config ──
-
-export type SectionGroupId = "study" | "data" | "analysis" | "conduct" | "outputs";
-
-export interface SectionNavItem {
-  id: SectionId;
-  labelKey: string;
-  icon: string;
-  /** The sidebar group it is listed under (`SECTION_GROUPS`). */
-  group: SectionGroupId;
-  /** If "advanced", this section is hidden in simple mode */
-  mode?: "advanced";
-}
 
 // ── Protocol data types ──
 
@@ -700,6 +687,11 @@ export interface StudyProtocol {
    * Absent on a protocol saved before attachments: none.
    */
   attachments?: ProtocolAttachment[];
+  /**
+   * The protocol's structure: its sections, groups and their names
+   * (`protocol-template.ts`). Absent: the default template, today's structure.
+   */
+  template?: ProtocolTemplate;
 }
 
 /** A file attached to a protocol. */

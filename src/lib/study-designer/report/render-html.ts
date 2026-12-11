@@ -7,7 +7,7 @@
  * Same shape as Linkr's cohort report (lib/cohort-report/render-html.ts): a pure
  * function from the data and `t` to a string, so it is unit tested.
  *
- * The sections follow the app's sidebar, in its groups and colours (`SECTION_GROUPS`).
+ * The sections follow the app's sidebar, in its groups and colours (the protocol's template, `protocol-template.ts`).
  * Every block is something the pagination script can place whole or split (lists by
  * item, tables by row, the anchor timeline by figure), so nothing is cut mid-way:
  * see report-template.ts and docs/architecture.md.
@@ -17,8 +17,8 @@ import { describeBadge, type BadgeCategory } from "../badge-categories";
 import { formatReferenceCitation } from "../reference-utils";
 import { getConceptSetName } from "../concept-sets";
 import { dataCollectionColumnLabel } from "../data-collection";
-import { sectionGroup } from "../sections-config";
-import type { SectionGroupId, SectionId } from "../types";
+import { protocolTemplate, sectionHex } from "../protocol-template";
+import type { SectionId } from "../types";
 import { anchorTimelineFigures, ANCHOR_PALETTE, orderedAnchors, TIMELINE_WIDTH_LANDSCAPE, windowText } from "./anchor-timeline";
 import { describeCriterion } from "./describe-criteria";
 import { markdownToHtml } from "./markdown-html";
@@ -443,11 +443,12 @@ function renderReport(source: StudyProtocol, t: T, opts: ReportOptions): string 
     sections.push({ id: "annex", title: t("sd.report.annexConcepts"), icon: "annex", body: conceptAnnex(conceptSets, setName, t, ls("annex-concepts")), newPage: true });
   }
 
+  // Each section in its group's hue, as the protocol's template colours the sidebar.
+  const template = protocolTemplate(protocol);
   const colorOf = (s: Section): string => {
-    if (s.id === "authors") return GROUP_HEX.study;
+    if (s.id === "authors") return sectionHex(template, "general-info");
     if (s.id === "annex") return GROUP_HEX.outputs;
-    const g = sectionGroup(s.id)?.id as SectionGroupId | undefined;
-    return g ? GROUP_HEX[g] : GROUP_HEX.outputs;
+    return sectionHex(template, s.id);
   };
 
   const toc = sections

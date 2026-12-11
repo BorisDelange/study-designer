@@ -31,7 +31,7 @@ export default function ObjectivesSection() {
   }
 
   // Editing, the primary objective and endpoint share the rest of the page's height
-  // (see FILL_SECTIONS). The secondary tab is two lists, which grow with their items.
+  // (`fill` in BUILTIN_SECTIONS). The secondary tab is two lists, which grow with their items.
   const fill = !readOnly && tab === "primary";
 
   return (

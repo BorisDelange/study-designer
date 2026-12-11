@@ -1,51 +1,72 @@
-import type { SectionGroupId, SectionId, SectionNavItem } from "./types";
+import type { SectionId } from "./types";
 
 /**
- * The protocol's sections, in sidebar order: grouped by `group`, each group's
- * sections together, in `SECTION_GROUPS` order.
+ * The sections the app knows how to show: each with its label, its icon, and how it
+ * behaves. Which of them a protocol has, in which groups and order, is its template's
+ * choice (`protocol-template.ts`); the default template lists them all, in this order.
  */
-export const SECTIONS: SectionNavItem[] = [
-  { id: "general-info", labelKey: "sd.nav.generalInfo", icon: "FileText", group: "study" },
-  { id: "context", labelKey: "sd.nav.context", icon: "BookOpen", group: "study" },
-  { id: "objectives", labelKey: "sd.nav.objectives", icon: "Target", group: "study" },
-  { id: "data-sources", labelKey: "sd.nav.dataSources", icon: "Database", group: "data" },
-  { id: "schema", labelKey: "sd.nav.schema", icon: "Network", mode: "advanced", group: "data" },
-  { id: "concept-sets", labelKey: "sd.nav.conceptSets", icon: "Library", group: "data" },
-  { id: "criteria", labelKey: "sd.nav.criteria", icon: "Filter", group: "data" },
-  { id: "variables", labelKey: "sd.nav.variables", icon: "Variable", group: "data" },
-  { id: "data-collection", labelKey: "sd.nav.dataCollection", icon: "Sheet", group: "data" },
-  { id: "sample-size", labelKey: "sd.nav.sampleSize", icon: "Calculator", group: "analysis" },
-  { id: "missing-data", labelKey: "sd.nav.missingData", icon: "AlertTriangle", group: "analysis" },
-  { id: "analysis", labelKey: "sd.nav.analysis", icon: "BarChart3", group: "analysis" },
-  { id: "timeline", labelKey: "sd.nav.timeline", icon: "Calendar", group: "conduct" },
-  { id: "regulatory", labelKey: "sd.nav.regulatory", icon: "Shield", group: "conduct" },
-  { id: "references", labelKey: "sd.nav.references", icon: "BookMarked", group: "conduct" },
-  { id: "attachments", labelKey: "sd.nav.attachments", icon: "Paperclip", group: "conduct" },
-  { id: "custom-sections", labelKey: "sd.nav.customSections", icon: "LayoutList", mode: "advanced", group: "conduct" },
-  { id: "scripts", labelKey: "sd.nav.scripts", icon: "Code", mode: "advanced", group: "outputs" },
-  { id: "export", labelKey: "sd.nav.export", icon: "Download", group: "outputs" },
-];
+export interface BuiltinSection {
+  labelKey: string;
+  icon: string;
+  /** Hidden in the sidebar's Simple mode. */
+  advanced?: boolean;
+  /**
+   * One long text: while editing, its editor takes the full height of the page instead
+   * of growing with its content.
+   */
+  fill?: boolean;
+}
 
-/**
- * The sidebar's groups, to take the protocol in by stage. Each has one hue, worn by
- * its label's dot and by its sections' icons, in the sidebar and the header.
- */
-export const SECTION_GROUPS: { id: SectionGroupId; labelKey: string; color: string; dot: string }[] = [
-  { id: "study", labelKey: "sd.nav.group.study", color: "text-blue-500", dot: "bg-blue-500" },
-  { id: "data", labelKey: "sd.nav.group.data", color: "text-emerald-500", dot: "bg-emerald-500" },
-  { id: "analysis", labelKey: "sd.nav.group.analysis", color: "text-amber-500", dot: "bg-amber-500" },
-  { id: "conduct", labelKey: "sd.nav.group.conduct", color: "text-violet-500", dot: "bg-violet-500" },
-  { id: "outputs", labelKey: "sd.nav.group.outputs", color: "text-slate-500", dot: "bg-slate-500" },
-];
+export const BUILTIN_SECTIONS: Record<SectionId, BuiltinSection> = {
+  "general-info": { labelKey: "sd.nav.generalInfo", icon: "FileText" },
+  context: { labelKey: "sd.nav.context", icon: "BookOpen", fill: true },
+  objectives: { labelKey: "sd.nav.objectives", icon: "Target", fill: true },
+  "data-sources": { labelKey: "sd.nav.dataSources", icon: "Database", fill: true },
+  schema: { labelKey: "sd.nav.schema", icon: "Network", advanced: true },
+  "concept-sets": { labelKey: "sd.nav.conceptSets", icon: "Library" },
+  criteria: { labelKey: "sd.nav.criteria", icon: "Filter" },
+  variables: { labelKey: "sd.nav.variables", icon: "Variable" },
+  "data-collection": { labelKey: "sd.nav.dataCollection", icon: "Sheet" },
+  "sample-size": { labelKey: "sd.nav.sampleSize", icon: "Calculator" },
+  "missing-data": { labelKey: "sd.nav.missingData", icon: "AlertTriangle", fill: true },
+  analysis: { labelKey: "sd.nav.analysis", icon: "BarChart3", fill: true },
+  timeline: { labelKey: "sd.nav.timeline", icon: "Calendar" },
+  regulatory: { labelKey: "sd.nav.regulatory", icon: "Shield", fill: true },
+  references: { labelKey: "sd.nav.references", icon: "BookMarked" },
+  attachments: { labelKey: "sd.nav.attachments", icon: "Paperclip" },
+  "custom-sections": { labelKey: "sd.nav.customSections", icon: "LayoutList", advanced: true },
+  scripts: { labelKey: "sd.nav.scripts", icon: "Code", advanced: true },
+  export: { labelKey: "sd.nav.export", icon: "Download" },
+};
 
-/** A section's group, for its colour. */
-export function sectionGroup(id: SectionId) {
-  const group = SECTIONS.find((s) => s.id === id)?.group;
-  return SECTION_GROUPS.find((g) => g.id === group);
+export const BUILTIN_SECTION_IDS = Object.keys(BUILTIN_SECTIONS) as SectionId[];
+
+export function isBuiltinSectionId(id: unknown): id is SectionId {
+  return typeof id === "string" && Object.prototype.hasOwnProperty.call(BUILTIN_SECTIONS, id);
+}
+
+/** Whether the section is one long text that fills the page while editing. */
+export function fillsPage(id: SectionId): boolean {
+  return BUILTIN_SECTIONS[id]?.fill ?? false;
 }
 
 /**
- * Sections made of one long text: while editing, their editor takes the full height
- * of the page instead of growing with its content.
+ * The hues a group of sections can wear, on its label's dot and its sections' icons, in
+ * the sidebar, the header and the report. Classes written out whole, for Tailwind.
  */
-export const FILL_SECTIONS: ReadonlySet<string> = new Set(["context", "objectives", "data-sources", "missing-data", "analysis", "regulatory"]);
+export const GROUP_HUES = {
+  blue: { text: "text-blue-500", dot: "bg-blue-500", hex: "#3b82f6" },
+  emerald: { text: "text-emerald-500", dot: "bg-emerald-500", hex: "#10b981" },
+  amber: { text: "text-amber-500", dot: "bg-amber-500", hex: "#f59e0b" },
+  violet: { text: "text-violet-500", dot: "bg-violet-500", hex: "#8b5cf6" },
+  slate: { text: "text-slate-500", dot: "bg-slate-500", hex: "#64748b" },
+  rose: { text: "text-rose-500", dot: "bg-rose-500", hex: "#f43f5e" },
+  cyan: { text: "text-cyan-500", dot: "bg-cyan-500", hex: "#06b6d4" },
+  orange: { text: "text-orange-500", dot: "bg-orange-500", hex: "#f97316" },
+} as const;
+
+export type GroupHue = keyof typeof GROUP_HUES;
+
+export function isGroupHue(v: unknown): v is GroupHue {
+  return typeof v === "string" && Object.prototype.hasOwnProperty.call(GROUP_HUES, v);
+}
