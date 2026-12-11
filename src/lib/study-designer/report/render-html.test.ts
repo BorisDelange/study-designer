@@ -6,7 +6,8 @@ import { createExampleProtocol } from "../example-study";
 import type { CriterionNode } from "../types";
 import { describeCriterion } from "./describe-criteria";
 import { renderProtocolHtml } from "./render-html";
-import { anchorTimelineSvgs, ROWS_PER_FIGURE, windowText } from "./anchor-timeline";
+import { anchorTimelineFigures, anchorTimelineSvgs, ROWS_PER_FIGURE, ROWS_PER_FIGURE_LANDSCAPE, TIMELINE_WIDTH_LANDSCAPE, windowText } from "./anchor-timeline";
+import { LANDSCAPE_ELEMENTS, landscapeCandidates } from "./report-options";
 import { longReportProtocol } from "../testing/report-fixtures";
 
 const labels = getStudyDesignerLabels("fr");
@@ -122,6 +123,7 @@ describe("renderProtocolHtml", () => {
     const anchored = p.variables.filter((v) => v.temporalAnchor).length;
     expect(anchorTimelineSvgs(p.anchors, p.variables, t)).toHaveLength(Math.ceil(anchored / ROWS_PER_FIGURE));
     expect(anchorTimelineSvgs([], [], t)).toEqual([]);
+    expect(anchorTimelineSvgs(p.anchors, p.variables, t, { width: TIMELINE_WIDTH_LANDSCAPE })).toHaveLength(Math.ceil(anchored / ROWS_PER_FIGURE_LANDSCAPE));
     expect(renderProtocolHtml(p, t, opts).match(/class="figure tl-figure"/g)).toHaveLength(Math.ceil(anchored / ROWS_PER_FIGURE));
   });
 
@@ -135,5 +137,89 @@ describe("renderProtocolHtml", () => {
   it("lists the data collection columns", () => {
     expect(html).toContain("<code>patient_id</code>");
   });
-});
 
+  it("puts a variable's description on a full-width row under it", () => {
+    const p = createExampleProtocol();
+    const out = renderProtocolHtml(p, t, opts);
+    const age = p.variables.find((v) => v.name === "Age")!;
+    expect(out).toContain(`<tr class="detail"><td colspan="7">${age.description}</td></tr>`);
+    // The row before it is marked, and the name cell no longer holds the description.
+    expect(out).toMatch(/<tr class="has-detail"><td>Age<div class="cell-sub">[^<]*<code>age<\/code><\/div><\/td>/);
+    const noDescription = { ...p, variables: p.variables.map((v) => ({ ...v, description: "" })) };
+    expect(renderProtocolHtml(noDescription, t, opts)).not.toMatch(/<tr class="detail"><td colspan="7">/);
+  });
+
+  it("puts a concept set's description on a full-width row under it", () => {
+    const p = createExampleProtocol();
+    p.conceptSets[0].metadata = { ...p.conceptSets[0].metadata, description: "A long description of the set" };
+    expect(renderProtocolHtml(p, t, opts)).toContain('<tr class="detail"><td colspan="5">A long description of the set</td></tr>');
+  });
+
+  it("starts every section on a new page when asked", () => {
+    const flowing = html.match(/<section class="new"/g) ?? [];
+    expect(flowing).toHaveLength(1); // the appendix only
+    const out = renderProtocolHtml(createExampleProtocol(), t, { ...opts, layout: { sectionPageBreak: true } });
+    const sections = out.match(/<section( class="new")? style=/g) ?? [];
+    expect((out.match(/<section class="new"/g) ?? []).length).toBe(sections.length);
+  });
+
+  it("marks the elements picked for landscape pages, and nothing else", () => {
+    const p = longReportProtocol();
+    const keys = landscapeCandidates(p).map((c) => c.key);
+    expect(keys).toEqual(LANDSCAPE_ELEMENTS.map((e) => e.key));
+    expect(html).not.toContain('data-landscape="');
+    const out = renderProtocolHtml(p, t, { ...opts, layout: { landscape: [...keys, "removed-element"] } });
+    for (const key of keys) expect(out).toContain(`data-landscape="${key}"`);
+    expect(out).not.toContain("removed-element");
+    expect(out).toMatch(/<div class="table-block vars" data-landscape="variables-table">/);
+    expect(out).toMatch(/<div class="figure gantt" data-landscape="gantt">/);
+    // The timeline is drawn wider on a landscape page, so its rows stay as tall.
+    expect(out).toContain(`viewBox="0 0 ${TIMELINE_WIDTH_LANDSCAPE} `);
+    expect(out).toContain("@page landscape { size:A4 landscape;");
+  });
+
+  it("offers landscape only for the elements a protocol has", () => {
+    expect(landscapeCandidates(createDefaultProtocol()).map((c) => c.key)).toEqual(["data-collection-table"]);
+  });
+
+  it("gives the anchor timeline a hover tooltip, kept out of print", () => {
+    const p = createExampleProtocol();
+    const out = renderProtocolHtml(p, t, opts);
+    const tips = [...out.matchAll(/<g class="tl-(row|anchor)" data-tip="([^"]*)"/g)].map((m) => ({
+      kind: m[1],
+      rows: JSON.parse(m[2].replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")) as [string, string][],
+    }));
+    const lactate = p.variables.find((v) => v.temporalAnchor && windowText(v, t))!;
+    const row = tips.find((x) => x.kind === "row" && x.rows[0][1] === lactate.name)!;
+    expect(row.rows).toContainEqual([labels["sd.variables.timeWindow"], windowText(lactate, t)]);
+    expect(row.rows).toContainEqual([labels["sd.variables.temporalAnchor"], p.anchors.find((a) => a.id === lactate.temporalAnchor)!.name]);
+    const anchor = tips.find((x) => x.kind === "anchor")!;
+    expect(anchor.rows).toContainEqual([labels["sd.variables.description"], p.anchors[0].description]);
+    expect(out).toContain('closest(".tl-figure [data-tip]")');
+    expect(out).toContain("@media print { .rpt-tip { display:none !important; } }");
+  });
+
+  it("gives the names a timeline figure cuts short in full under it", () => {
+    const p = longReportProtocol();
+    const [first] = anchorTimelineFigures(p.anchors, p.variables, t);
+    const longVar = p.variables[0].name;
+    const longAnchor = p.anchors[0].name;
+    expect(longVar.length).toBeGreaterThan(30);
+    // Anchors first (they head the figure), then the variables, numbered in turn.
+    // Seven anchors leave little room: every anchor name is cut here.
+    expect(first.notes.slice(0, p.anchors.length)).toEqual(p.anchors.map((a) => a.name));
+    expect(first.notes).toContain(longVar);
+    expect(first.notes).not.toContain(p.variables[1].name);
+    expect(first.svg).toContain(`font-weight="600">${first.notes.indexOf(longVar) + 1}</tspan>`);
+    const out = renderProtocolHtml(p, t, opts);
+    // The notes sit inside the figure's block, so the pagination keeps them together.
+    expect(out).toMatch(new RegExp(`<div class="figure tl-figure"><svg[^]*?</svg><ol class="tl-notes"><li><span class="tl-ref">1</span>${longAnchor}</li>`));
+    expect(out).toContain(`<span class="tl-ref">${first.notes.indexOf(longVar) + 1}</span>${longVar}</li>`);
+    // A figure whose names all fit has no notes.
+    const example = createExampleProtocol();
+    expect(anchorTimelineFigures(example.anchors, example.variables, t).flatMap((f) => f.notes)).toEqual(["Lactate (max, H0–H6 after first)"]);
+    example.variables = example.variables.map((v) => ({ ...v, name: v.name.slice(0, 20) }));
+    expect(anchorTimelineFigures(example.anchors, example.variables, t).every((f) => f.notes.length === 0)).toBe(true);
+    expect(renderProtocolHtml(example, t, opts)).not.toContain('<ol class="tl-notes">');
+  });
+});
