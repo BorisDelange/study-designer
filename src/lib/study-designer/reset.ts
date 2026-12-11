@@ -1,0 +1,76 @@
+import { AUTHOR_LIBRARY_CHANGED_EVENT, AUTHOR_LIBRARY_KEY } from "./author-library";
+import { DATA_MODEL_LIBRARY_CHANGED_EVENT, DATA_MODEL_LIBRARY_KEY } from "./data-model-library";
+import { LINKR_CATALOG_KEY } from "./linkr-catalog-store";
+import { STORAGE_KEY as PROTOCOLS_KEY } from "./persistence";
+import { TEMPLATES_DB_NAME } from "./template-store";
+import { VOCAB_DB_NAME } from "./vocabularies/vocab-db";
+import { PROFILE_STORAGE_KEY } from "../user-profile";
+
+/**
+ * Resetting what this browser holds, from the Settings page, one kind at a time. Each kind
+ * is cleared where it lives: `localStorage` keys, or a whole IndexedDB database.
+ */
+export const RESET_SCOPES = ["protocols", "authors", "templates", "dataModels", "vocabularies", "profile", "preferences"] as const;
+export type ResetScope = (typeof RESET_SCOPES)[number];
+
+/** The `localStorage` keys a kind owns. Preferences are every other key of the app (and the theme). */
+const KEYS: Partial<Record<ResetScope, string[]>> = {
+  protocols: [PROTOCOLS_KEY],
+  authors: [AUTHOR_LIBRARY_KEY],
+  dataModels: [DATA_MODEL_LIBRARY_KEY],
+  profile: [PROFILE_STORAGE_KEY],
+};
+
+const DATABASES: Partial<Record<ResetScope, string>> = {
+  templates: TEMPLATES_DB_NAME,
+  vocabularies: VOCAB_DB_NAME,
+};
+
+/** Kept by every reset: the Linkr catalog is public data, loaded again only on demand. */
+const KEPT = new Set([LINKR_CATALOG_KEY]);
+
+/** Whether a stored key is one of the app's preferences (columns shown, sidebar, report options, theme…). */
+function isPreference(key: string): boolean {
+  if (KEPT.has(key) || Object.values(KEYS).some((keys) => keys.includes(key))) return false;
+  return key === "theme" || key.startsWith("linkr-sd-");
+}
+
+/** The `localStorage` keys to remove for these kinds, among the keys stored. */
+export function keysToReset(scopes: readonly ResetScope[], storedKeys: readonly string[]): string[] {
+  const out = new Set<string>();
+  for (const scope of scopes) {
+    if (scope === "preferences") storedKeys.filter(isPreference).forEach((k) => out.add(k));
+    else KEYS[scope]?.forEach((k) => out.add(k));
+  }
+  return [...out];
+}
+
+/** The IndexedDB databases to delete for these kinds. */
+export function databasesToReset(scopes: readonly ResetScope[]): string[] {
+  return scopes.map((s) => DATABASES[s]).filter((name): name is string => !!name);
+}
+
+/** Thrown when another tab keeps a database open: it is deleted once that tab closes. */
+export class ResetBlockedError extends Error {
+  constructor() {
+    super("A database is open in another tab");
+  }
+}
+
+function deleteDatabase(name: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new ResetBlockedError());
+  });
+}
+
+/** Clears these kinds from this browser. Pages open on them follow (their stores listen). */
+export async function resetData(scopes: readonly ResetScope[]): Promise<void> {
+  const stored = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k): k is string => k !== null);
+  for (const key of keysToReset(scopes, stored)) localStorage.removeItem(key);
+  if (scopes.includes("authors")) window.dispatchEvent(new Event(AUTHOR_LIBRARY_CHANGED_EVENT));
+  if (scopes.includes("dataModels")) window.dispatchEvent(new Event(DATA_MODEL_LIBRARY_CHANGED_EVENT));
+  for (const name of databasesToReset(scopes)) await deleteDatabase(name);
+}

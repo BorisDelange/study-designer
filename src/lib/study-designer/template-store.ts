@@ -6,7 +6,8 @@ import type { DocxTemplate } from "./template-library";
  * touch it. Thin on purpose: the logic is in `template-library.ts`.
  */
 
-const DB_NAME = "linkr-sd-templates";
+export const TEMPLATES_DB_NAME = "linkr-sd-templates";
+const DB_NAME = TEMPLATES_DB_NAME;
 const DB_VERSION = 1;
 const STORE = "templates";
 

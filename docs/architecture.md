@@ -6,7 +6,7 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 | Concern | Choice |
 |---|---|
-| Site | Astro 5, static output: the app (`/`, `/en/`), the Vocabularies page (`/vocabularies`, `/en/vocabularies`), the templates page (`/templates`, `/en/templates`), the data models page (`/data-models`, `/en/data-models`), the author directory (`/authors`, `/en/authors`), Versioning & export (`/versioning`, `/en/versioning`), the profile and the About pages |
+| Site | Astro 5, static output: the app (`/`, `/en/`), the Vocabularies page (`/vocabularies`, `/en/vocabularies`), the templates page (`/templates`, `/en/templates`), the data models page (`/data-models`, `/en/data-models`), the author directory (`/authors`, `/en/authors`), Versioning & export (`/versioning`, `/en/versioning`), Settings (`/settings`, `/en/settings`, About in a tab; `/about` redirects there) and the profile |
 | App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); the Vocabularies (`VocabulariesApp`), templates, data models, author directory and versioning pages are islands of their own |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`), OKLCH tokens in `src/styles/global.css`, dark mode via `.dark` on `<html>` |
 | Components | shadcn/ui pattern: Radix primitives + `class-variance-authority` + `cn()` (`src/lib/utils.ts`) |
@@ -19,7 +19,7 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 ```
 src/
-├── pages/                    # index, vocabularies, templates, data-models, authors, versioning, profile, about (FR) and the same under en/
+├── pages/                    # index, vocabularies, templates, data-models, authors, versioning, settings, profile, about (a redirect) (FR) and the same under en/
 ├── layouts/BaseLayout.astro  # HTML shell, theme bootstrap, navbar, footer
 ├── components/
 │   ├── layout/               # AppSidebar (+ sidebar-parts), Navbar, NavbarMobile, HeaderActions, Footer, StatusBar
@@ -60,7 +60,7 @@ scrolls inside its own panes. Inline scripts apply the theme (`localStorage.them
 
 **Sidebar** (`layout/AppSidebar.tsx`, an island on every page): the logo and the collapse button
 (Linkr's `PanelLeft`) at the top, the site's pages (Protocols, Authors, Vocabularies, Templates, Data models, Versioning & export)
-under a *Menu* label, About at the bottom. Its rows and label are Linkr's (`layout/sidebar-parts.tsx`,
+under a *Menu* label, Settings at the bottom. Its rows and label are Linkr's (`layout/sidebar-parts.tsx`,
 shared with the protocol's sections and the mobile menus; see ui-patterns.md). It can be
 dragged from 52 px (an icon rail, labels in tooltips) to 440 px; released under 180 px it snaps to
 the rail; the width is kept in `localStorage` `linkr-sd-sidebar-width` and is the same on every
@@ -81,10 +81,18 @@ the read / edit switch with the save state, which hides the page's name (`global
 is Linkr's header entity chip: a click (or a right click) opens the protocol's menu
 (`ProjectMenu`, the same as on its dashboard card: edit, duplicate, download a backup, delete). On the
 right, in Linkr's order and styles (`HeaderActions.tsx`): *Docs* as an amber button to the
-tutorials, the language, the theme, then the user's avatar. As in Linkr there is no settings
-button: the avatar's menu holds the Profile and, on app pages (`Navbar appActions`), the actions
-on every protocol (back up all, reset). Those sit outside the app's React island, so they send
-window events (`lib/study-designer/app-events.ts`) that `StudyDesignerContext` answers.
+tutorials, the language, the theme, then the user's avatar, whose menu holds the Profile and
+Settings.
+
+**Settings** (`/settings`, `components/settings/SettingsApp.tsx`, an island outside the app's
+provider): tabs *Reset* and *About*. *Reset* (`ResetPanel.tsx`, `lib/study-designer/reset.ts`)
+lists each kind this browser holds, one per line, all ticked at first: protocols (the example
+comes back), authors, templates (IndexedDB), data models, vocabularies and dictionaries
+(IndexedDB), the profile, and preferences (every other `linkr-sd-*` key and `theme`; the Linkr
+catalog is kept, it is public data). After a confirmation, it clears them and reloads the page
+with `?reset=done`, which says so once. A database held open by another tab stops the reset with
+a message. *About* is the Astro text of `components/about/About{Fr,En}.astro`, passed to the
+island as children and kept mounted while hidden.
 
 The footer (`Footer.astro`) renders `StatusBar`, a React island fed with `sd.footer.*` labels; the
 app itself uses the `sd.*` label table through its context. UI components follow Linkr's: see
@@ -195,8 +203,8 @@ export), `linkr-sd-concept-columns` (the columns shown in a concept set's table,
 `linkr-sd-sidebar-closed-groups` (the protocol sidebar's folded section groups), `linkr-sd-authors`
 (the author directory), `linkr-sd-data-models` (the data models), `linkr-sd-linkr-catalog` (the
 Linkr catalog last loaded and when, see *Data models*), `linkr-sd-report-options` (the
-report export's options, per protocol, see *Exports*). *Reset* in the user menu clears the
-protocols and the data models, as it did when the models were in the state.
+report export's options, per protocol, see *Exports*). *Reset*, on the Settings page, clears
+the kinds ticked (see *Settings*).
 
 Loading and importing also give a protocol saved by an older version the sections and fields
 added since (`fillMissingFields`): the screens tolerated a missing field, the exports did not.
@@ -672,7 +680,7 @@ The page is split in two, and the UI keeps the words apart:
   `exportSingleProjectJson`; names in `backup.ts`). It is the only protocol file Study Designer
   imports back (besides the files of the previous version, see *Persistence*), so it is also how
   a protocol moves to another browser or to a colleague. The
-  dashboard card menu and the user menu (every protocol) offer it too, and the archive of
+  dashboard card menu offers it too, and the archive of
   everything (*Versioning & export*, below) holds one per protocol.
 - **Exports**: documents for people and other software, never read back.
 

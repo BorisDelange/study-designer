@@ -14,10 +14,8 @@ import type {
   StudyDesignerAction,
   StudyProtocol,
 } from "@/lib/study-designer/types";
-import { clearState, downloadFile, exportProjectsJson, loadState, saveState } from "@/lib/study-designer/persistence";
-import { STUDY_DESIGNER_EVENTS } from "@/lib/study-designer/app-events";
+import { loadState, saveState } from "@/lib/study-designer/persistence";
 import { clearDataModelLibrary } from "@/lib/study-designer/data-model-library";
-import { allBackupFileName } from "@/lib/study-designer/backup";
 import { copyAcronym } from "@/lib/study-designer/project-names";
 import { applyRoute, localeBase, parseRoute, pathForState, takeRedirectedPath } from "@/lib/study-designer/routes";
 import { navigate } from "@/hooks/use-location";
@@ -144,9 +142,6 @@ function studyDesignerReducer(
     case "TOGGLE_EDIT_MODE":
       return { ...state, editMode: !state.editMode };
 
-    case "RESET_ALL":
-      return createInitialState();
-
     case "LOAD_STATE":
       return action.state;
 
@@ -235,26 +230,6 @@ export function StudyDesignerProvider({
       window.removeEventListener("pagehide", flush);
     };
   }, [state, hydrated]);
-
-  // Actions sent by the footer's settings menu (see app-events.ts).
-  const projectsRef = useRef(state.projects);
-  projectsRef.current = state.projects;
-  useEffect(() => {
-    const backupAll = () =>
-      downloadFile(exportProjectsJson(projectsRef.current), allBackupFileName(), "application/json");
-    const resetAll = () => {
-      clearState();
-      // The data models were part of the app's state before they had their own page.
-      clearDataModelLibrary();
-      dispatch({ type: "RESET_ALL" });
-    };
-    window.addEventListener(STUDY_DESIGNER_EVENTS.backupAll, backupAll);
-    window.addEventListener(STUDY_DESIGNER_EVENTS.resetAll, resetAll);
-    return () => {
-      window.removeEventListener(STUDY_DESIGNER_EVENTS.backupAll, backupAll);
-      window.removeEventListener(STUDY_DESIGNER_EVENTS.resetAll, resetAll);
-    };
-  }, []);
 
   const t = useCallback((key: string) => labels[key] || key, [labels]);
 

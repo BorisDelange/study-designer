@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { databasesToReset, keysToReset, RESET_SCOPES } from "./reset";
+
+const stored = [
+  "linkr-study-designer",
+  "linkr-sd-authors",
+  "linkr-sd-data-models",
+  "linkr-sd-profile",
+  "linkr-sd-linkr-catalog",
+  "linkr-sd-sidebar-width",
+  "linkr-sd-report-options",
+  "theme",
+  "someone-else",
+];
+
+describe("keysToReset", () => {
+  it("clears each kind's own key", () => {
+    expect(keysToReset(["protocols"], stored)).toEqual(["linkr-study-designer"]);
+    expect(keysToReset(["authors", "dataModels"], stored)).toEqual(["linkr-sd-authors", "linkr-sd-data-models"]);
+    expect(keysToReset(["profile"], stored)).toEqual(["linkr-sd-profile"]);
+  });
+
+  it("takes as preferences the app's other keys and the theme, not the kinds' nor the catalog's", () => {
+    expect(keysToReset(["preferences"], stored)).toEqual(["linkr-sd-sidebar-width", "linkr-sd-report-options", "theme"]);
+  });
+
+  it("never touches another site's key or the Linkr catalog", () => {
+    const all = keysToReset(RESET_SCOPES, stored);
+    expect(all).not.toContain("someone-else");
+    expect(all).not.toContain("linkr-sd-linkr-catalog");
+    expect(all).toHaveLength(stored.length - 2);
+  });
+});
+
+describe("databasesToReset", () => {
+  it("deletes the templates' and the vocabularies' databases only when asked", () => {
+    expect(databasesToReset(["protocols", "authors"])).toEqual([]);
+    expect(databasesToReset(["templates", "vocabularies"])).toEqual(["linkr-sd-templates", "linkr-study-designer-vocabularies"]);
+  });
+});

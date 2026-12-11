@@ -6,7 +6,7 @@ import { normalizeScripts } from "./scripts";
 import { isLegacyStudyFile, legacyToProtocol } from "./legacy-import";
 import { getStudyDesignerLabels } from "@/lib/i18n";
 
-const STORAGE_KEY = "linkr-study-designer";
+export const STORAGE_KEY = "linkr-study-designer";
 const CURRENT_VERSION = 2;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

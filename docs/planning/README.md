@@ -18,7 +18,6 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Version source once a server exists: keep `package.json`, or a root `VERSION` file both sides read, as Linkr does? | S |
 | Server mode: the open questions of [dual-mode-plan.md](dual-mode-plan.md) §4 | M |
 | Published versions of a protocol (snapshots, history, diff): the proposal below (*Versions*). The archive of everything is built | L |
-| The user menu's *Back up all protocols* still writes the older JSON of every protocol: keep it, point it to Versioning & export, or have it write the archive? | S |
 
 ## Build
 
@@ -62,7 +61,7 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Item | Effort |
 |---|---|
 | Bundle size (~700 KB gzipped): split the app per section | M |
-| Translate the About pages and the navbar through the label table rather than inline ternaries | S |
+| Translate the About text and the navbar through the label table rather than inline ternaries | S |
 | Share code with Linkr instead of copying it: the UI primitives (`src/components/ui/`) and the report template (`report-template.ts`) are copies today. A shared package needs both repos to agree on its home and release | M |
 | Linkr's footer to link its version to its commit, as Study Designer's does | S |
 | A "Not found" page in the app for a protocol URL this browser does not hold (Linkr's `EntityNotFound`), instead of opening the dashboard | S |
@@ -83,8 +82,8 @@ the server only; front-only Linkr keeps no history.
   protocol backup, an author directory file, the template library, a Linkr preset folder), not a
   new `entity.json`, so no new parser and a file taken out imports on its page; the version check
   is the archive's own `version` (refused above `ARCHIVE_VERSION`), not a `minAppVersion`; the
-  "back up everything" action is the page, not the user menu (which still backs up protocols
-  only, see *Decide*). Vocabularies stay out. The semver field with bump buttons was built
+  "back up everything" action is the page only (the user menu's backup of every protocol was
+  removed). Vocabularies stay out. The semver field with bump buttons was built
   before (`VersionField`).
 - **Skip**: 3-way pull, merge requests, server-side assembly, `organization.json`,
   `git-links.json`. Git itself comes with server mode (see *Phase 3*).

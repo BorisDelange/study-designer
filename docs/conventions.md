@@ -11,7 +11,7 @@ more than any single rule.
   Relative imports stay inside one feature folder.
 - **Labels**: every user-facing string of the app goes through `t("sd.…")`, with the key in both
   `fr` and `en` of `src/lib/i18n.ts`. Keys are dotted by area (`sd.criteria.…`, `sd.export.…`).
-  The navbar and About pages use inline FR/EN ternaries instead; the footer reads `sd.footer.*`.
+  The navbar uses inline FR/EN ternaries, and the About text is written once per language (`components/about/`); the footer reads `sd.footer.*`.
 - **No `console.log`** in committed code. `console.warn` / `console.error` for real failures.
 - **UI follows Linkr**: shared components, type scale, colours and wording are in
   [ui-patterns.md](ui-patterns.md). Colors go through theme tokens (`bg-card`,

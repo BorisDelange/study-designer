@@ -221,9 +221,11 @@ General information is the model for a section page:
   Nothing is created before that dialog is confirmed: *New protocol* asks the acronym (required,
   unique), title and description (`ProjectEditDialog` with no protocol, the same dialog as
   *Edit*), then opens the new protocol.
-- **App-level actions** (back up every protocol, reset) live in the user menu (the header's
-  avatar), not on a page, as in Linkr. Backing up and restoring everything is the
-  *Versioning & export* page (Linkr's versioning page, Export and Import tabs).
+- **App-level actions**: backing up and restoring everything is the *Versioning & export* page
+  (Linkr's versioning page, Export and Import tabs), and nowhere else. Resetting is a tab of
+  *Settings* (the sidebar's bottom entry, also in the user menu), with About beside it.
+- **A long list in a card** scrolls inside the card, not the page: `PageContainer fill`, the
+  card `h-full`, its content `min-h-0 flex-1 overflow-y-auto` (the archive export).
 - **Where the data lives** is said once, on *Versioning & export*, in an orange band
   (`border-warning/40 bg-warning/10`, a `HardDrive` icon): clearing the browser loses what was
   not exported.

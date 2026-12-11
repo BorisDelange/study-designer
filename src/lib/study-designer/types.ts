@@ -729,5 +729,4 @@ export type StudyDesignerAction =
   | { type: "REPLACE_PROJECT"; project: StudyProtocol }
   | { type: "SET_VIEW"; view: "dashboard" | "editor" }
   | { type: "TOGGLE_EDIT_MODE" }
-  | { type: "RESET_ALL" }
   | { type: "LOAD_STATE"; state: StudyDesignerState };

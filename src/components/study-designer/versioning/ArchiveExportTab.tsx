@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Download, Info, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InfoTip } from "../ui/InfoTip";
 import {
   archiveFileName,
   buildArchive,
@@ -49,10 +50,12 @@ export default function ArchiveExportTab({ local, t, onError }: ArchiveExportTab
   }
 
   return (
-    <Card className="gap-4">
+    <Card className="h-full max-h-full gap-4">
       <CardHeader>
-        <CardTitle className="text-sm">{t("sd.versioning.exportTitle")}</CardTitle>
-        <CardDescription className="text-xs">{t("sd.versioning.exportDesc")}</CardDescription>
+        <div className="flex items-center gap-1">
+          <CardTitle className="text-sm">{t("sd.versioning.exportTitle")}</CardTitle>
+          <InfoTip label={t("sd.versioning.exportHelp")}>{t("sd.versioning.exportDesc")}</InfoTip>
+        </div>
         <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
           <button type="button" className="underline hover:text-foreground" onClick={() => setSelection(selectAll(contents))}>
             {t("sd.versioning.selectAll")}
@@ -63,7 +66,8 @@ export default function ArchiveExportTab({ local, t, onError }: ArchiveExportTab
           </button>
         </div>
       </CardHeader>
-      <CardContent className="space-y-4">
+      {/* The list scrolls here, between the header and the download button. */}
+      <CardContent className="min-h-0 flex-1 space-y-4 overflow-y-auto">
         {local === null ? (
           <Loader2 size={16} className="animate-spin text-muted-foreground" aria-label={t("sd.versioning.loading")} />
         ) : (

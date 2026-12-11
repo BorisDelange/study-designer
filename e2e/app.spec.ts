@@ -25,19 +25,59 @@ test("footer: version linked to its commit, deployment mode and the source code 
   );
 });
 
-test("the user menu resets every protocol", async ({ page }) => {
+test("settings: reached from the sidebar and the user menu, reset what is ticked, about in a tab", async ({ page }) => {
   await openApp(page);
   await waitForIsland(page, "HeaderActions");
   await createProtocol(page);
   await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
   await expect(page.getByRole("button", { name: "ESSAI", exact: true })).toBeVisible();
 
+  // The user menu holds the profile and the settings, no longer a reset or a backup of every protocol.
   await page.getByRole("banner").getByRole("button", { name: "Menu utilisateur" }).click();
-  await page.getByRole("menuitem", { name: "Réinitialiser" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
+  await expect(page.getByRole("menuitem", { name: "Paramètres" })).toHaveAttribute("href", "/settings");
+  await expect(page.getByRole("menuitem", { name: "Réinitialiser" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Sauvegarder tous les protocoles" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
+  // Settings sit at the bottom of the sidebar, in place of About.
+  await page.locator("aside").first().getByRole("link", { name: "Paramètres" }).click();
+  await waitForIsland(page, "SettingsApp");
+  await expect(page.getByRole("heading", { name: "Paramètres", level: 1 })).toBeVisible();
+  await expect(page.locator("aside").first().getByRole("link", { name: "À propos" })).toHaveCount(0);
+
+  // Every kind is ticked at first; protocols left out are kept.
+  const protocols = page.getByRole("checkbox", { name: "Protocoles" });
+  await expect(protocols).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Préférences" })).toBeChecked();
+  await page.getByRole("button", { name: "Aucun" }).click();
+  await expect(page.getByRole("button", { name: "Réinitialiser" })).toBeDisabled();
+  await page.getByRole("checkbox", { name: "Auteurs" }).click();
+  await page.getByRole("button", { name: "Réinitialiser" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("Effacer de ce navigateur : Auteurs.");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
+  await expect(page.getByRole("status")).toContainText("Les données choisies ont été effacées de ce navigateur.");
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "ESSAI", exact: true })).toBeVisible();
+
+  // Protocols reset: the example comes back alone.
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Aucun" }).click();
+  await protocols.click();
+  await page.getByRole("button", { name: "Réinitialiser" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
+  await expect(page.getByRole("status")).toBeVisible();
+  await page.goto("/");
   await expect(page.getByRole("button", { name: "ESSAI", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toBeVisible();
+
+  // About is a tab of the settings; its old address leads there.
+  await page.goto("/about");
+  await expect(page).toHaveURL(/\/settings\?tab=about$/);
+  await expect(page.getByRole("tab", { name: "À propos" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "Pourquoi cet outil ?" })).toBeVisible();
+  await page.getByRole("tab", { name: "Réinitialisation" }).click();
+  await expect(page.getByRole("heading", { name: "Pourquoi cet outil ?" })).toBeHidden();
 });
 
 test("the editor fills the window, sidebar from top to bottom beside the header and footer", async ({ page }) => {

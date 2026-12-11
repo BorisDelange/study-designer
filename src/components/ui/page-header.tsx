@@ -37,11 +37,17 @@ export function PageHeader({ title, description, actions, above, className }: Pa
 export function PageContainer({
   children,
   width = '4xl',
+  fill = false,
   className,
 }: {
   children: ReactNode
   /** `wide` is for card-grid list pages, whose `CardGrid` fills it with as many columns as fit. */
   width?: '3xl' | '4xl' | '5xl' | 'wide'
+  /**
+   * The column takes the window's height, as a flex column, so one block of it can scroll
+   * on its own (a long list in a card). A short window scrolls the page instead.
+   */
+  fill?: boolean
   className?: string
 }) {
   return (
@@ -49,6 +55,7 @@ export function PageContainer({
       <div
         className={cn(
           'mx-auto px-6 py-10',
+          fill && 'flex h-full min-h-[36rem] flex-col',
           width === '3xl' && 'max-w-3xl',
           width === '4xl' && 'max-w-4xl',
           width === '5xl' && 'max-w-5xl',

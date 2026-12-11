@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BookOpen, Download, Languages, Moon, RotateCcw, Sun, UserRound } from "lucide-react";
+import { BookOpen, Languages, Moon, Settings, Sun, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -9,8 +9,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import ConfirmDialog from "@/components/study-designer/ui/ConfirmDialog";
-import { STUDY_DESIGNER_EVENTS } from "@/lib/study-designer/app-events";
 import { profileDisplayName, profileInitials } from "@/lib/user-profile";
 import { useProfile } from "@/hooks/use-profile";
 
@@ -22,31 +20,25 @@ export interface HeaderActionsLabels {
   userMenu: string;
   noProfile: string;
   profile: string;
-  backupAll: string;
-  reset: string;
-  resetConfirm: string;
-  cancel: string;
+  settings: string;
 }
 
 interface Props {
   locale: string;
   docsHref: string;
   profileHref: string;
-  /** Show the actions on every protocol (back up all, reset): only on pages that run the app. */
-  appActions: boolean;
+  settingsHref: string;
   labels: HeaderActionsLabels;
 }
 
 /**
  * The right of the header, in Linkr's order and styles (apps/web/src/components/layout/Header.tsx):
  * Docs as an amber button, the language, the theme, then the user's avatar whose menu holds
- * the profile and the app-wide actions. Linkr has no settings button: settings go through
- * the avatar, and so they do here.
+ * the profile and the settings (also in the sidebar, at the bottom).
  */
-export default function HeaderActions({ locale, docsHref, profileHref, appActions, labels }: Props) {
+export default function HeaderActions({ locale, docsHref, profileHref, settingsHref, labels }: Props) {
   const profile = useProfile();
   const [dark, setDark] = useState(false);
-  const [resetOpen, setResetOpen] = useState(false);
 
   useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
 
@@ -119,33 +111,16 @@ export default function HeaderActions({ locale, docsHref, profileHref, appAction
                 {labels.profile}
               </a>
             </DropdownMenuItem>
-            {appActions && (
-              <>
-                <DropdownMenuItem onClick={() => window.dispatchEvent(new Event(STUDY_DESIGNER_EVENTS.backupAll))}>
-                  <Download size={14} />
-                  {labels.backupAll}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive" onClick={() => setResetOpen(true)}>
-                  <RotateCcw size={14} />
-                  {labels.reset}
-                </DropdownMenuItem>
-              </>
-            )}
+            <DropdownMenuItem asChild>
+              <a href={settingsHref}>
+                <Settings size={14} />
+                {labels.settings}
+              </a>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
 
-      <ConfirmDialog
-        open={resetOpen}
-        onClose={() => setResetOpen(false)}
-        onConfirm={() => window.dispatchEvent(new Event(STUDY_DESIGNER_EVENTS.resetAll))}
-        title={labels.reset}
-        message={labels.resetConfirm}
-        confirmLabel={labels.reset}
-        cancelLabel={labels.cancel}
-        variant="destructive"
-      />
     </div>
   );
 }

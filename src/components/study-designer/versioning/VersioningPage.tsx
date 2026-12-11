@@ -42,7 +42,7 @@ export default function VersioningPage({ t, locale }: VersioningPageProps) {
   useEffect(reload, [reload]);
 
   return (
-    <PageContainer width="4xl">
+    <PageContainer width="4xl" fill>
       <PageHeader title={t("sd.versioning.title")} description={t("sd.versioning.description")} />
 
       {/* Where the data lives, in orange: clearing the browser loses what was not exported. */}
@@ -54,7 +54,8 @@ export default function VersioningPage({ t, locale }: VersioningPageProps) {
         </div>
       </div>
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as VersioningTab)} className="mt-6">
+      {/* The tab fills what is left of the window; its list scrolls inside its card. */}
+      <Tabs value={tab} onValueChange={(v) => setTab(v as VersioningTab)} className="mt-6 min-h-0 flex-1">
         <TabsList>
           <TabsTrigger value="export" className="gap-1.5 px-3">
             <Download size={14} />
@@ -65,10 +66,10 @@ export default function VersioningPage({ t, locale }: VersioningPageProps) {
             {t("sd.versioning.tabImport")}
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="export">
+        <TabsContent value="export" className="min-h-0">
           <ArchiveExportTab local={local} t={t} onError={fail} />
         </TabsContent>
-        <TabsContent value="import">
+        <TabsContent value="import" className="min-h-0 overflow-y-auto">
           <ArchiveImportTab local={local} t={t} locale={locale} onImported={reload} onError={fail} />
         </TabsContent>
       </Tabs>

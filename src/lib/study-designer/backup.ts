@@ -20,8 +20,3 @@ export function fileSlug(name: string): string {
 export function backupFileName(protocolName: string): string {
   return `study-designer-${fileSlug(protocolName)}.json`;
 }
-
-/** Backup of every protocol in this browser, dated so successive backups don't overwrite each other. */
-export function allBackupFileName(now = new Date()): string {
-  return `study-designer-backup-${now.toISOString().slice(0, 10)}.json`;
-}
