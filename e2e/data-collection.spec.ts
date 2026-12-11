@@ -28,6 +28,12 @@ test("data collection: edit the columns, preview the table with example ids, exp
   const columnsTab = page.getByRole("tab", { name: /Colonnes du recueil/ });
   const previewTab = page.getByRole("tab", { name: "Aperçu du tableau" });
   await expect(columnsTab).toHaveAttribute("aria-selected", "true");
+  // The variables' columns are listed after them, told apart: defined on the Variables page.
+  const variableColumns = page.getByTestId("data-collection-variable");
+  await expect(variableColumns).toHaveCount(20);
+  await expect(variableColumns.first()).toContainText("Âge");
+  await expect(variableColumns.first()).toContainText("Variable");
+  await expect(columnsTab).toContainText("28");
   await previewTab.click();
   await expect(page.getByRole("columnheader", { name: "patient_id" })).toBeVisible();
   // A variable's header tells its four dimensions on hover.
@@ -126,4 +132,13 @@ test("data collection: edit the columns, preview the table with example ids, exp
   await sidebar.getByRole("button", { name: "Recueil de données" }).click();
   await columnsTab.click();
   await expect(columns.nth(7)).toContainText("care_unit");
+});
+
+test("data collection: the variables' columns lead to the Variables tab", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.getByTestId("app-sidebar").getByRole("button", { name: "Recueil de données" }).click();
+  await page.getByRole("button", { name: "Gérer les variables" }).click();
+  await expect(page.getByRole("tab", { name: "Variables", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "Ajouter une variable" })).toBeVisible();
 });

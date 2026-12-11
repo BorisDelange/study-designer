@@ -19,6 +19,11 @@ import { resolveTab, restorableTab } from "./url-tab";
  */
 const lastTabByKey = new Map<string, string>();
 
+/** Opens a page on a given tab the next time it shows with no `?tab=`: a link to "the Variables tab" of another section. */
+export function presetTab(key: string, tab: string): void {
+  lastTabByKey.set(key, tab);
+}
+
 export function useUrlTab<T extends string>(options: {
   /** What the memory is scoped to, e.g. `objectives:${projectId}`. */
   key: string;

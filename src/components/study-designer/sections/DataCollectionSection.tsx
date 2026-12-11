@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, Columns3, FileSpreadsheet, FlaskConical, Plus, Table2 } from "lucide-react";
+import { ArrowRight, Columns3, FileSpreadsheet, FlaskConical, Plus, Table2, Variable } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useUrlTab } from "@/hooks/use-url-tab";
+import { presetTab, useUrlTab } from "@/hooks/use-url-tab";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -15,6 +15,7 @@ import { useConfirmDelete } from "../ui/useConfirmDelete";
 import DataCollectionColumnDialog from "./data-collection/DataCollectionColumnDialog";
 import DataCollectionColumnList from "./data-collection/DataCollectionColumnList";
 import DataCollectionPreview from "./data-collection/DataCollectionPreview";
+import DataCollectionVariableList from "./data-collection/DataCollectionVariableList";
 
 const DATA_COLLECTION_TABS = ["columns", "preview"] as const;
 
@@ -40,6 +41,13 @@ export default function DataCollectionSection() {
 
   if (!activeProject) return null;
   const project = activeProject;
+  const variableColumns = tableColumns.filter((c) => c.kind === "variable");
+
+  // To the Variables page, on its Variables tab.
+  function openVariables() {
+    presetTab(`variables:${project.id}`, "variables");
+    dispatch({ type: "SET_ACTIVE_SECTION", sectionId: "variables" });
+  }
   const readOnly = !state.editMode;
   const columns = project.dataCollection?.columns ?? [];
 
@@ -74,7 +82,7 @@ export default function DataCollectionSection() {
             <TabsTrigger value="columns" className="gap-1.5 px-3">
               <Columns3 size={14} />
               {t("sd.dataCollection.columnsTitle")}
-              <Badge variant="secondary" className="px-1.5">{columns.length}</Badge>
+              <Badge variant="secondary" className="px-1.5">{columns.length + variableColumns.length}</Badge>
             </TabsTrigger>
             <TabsTrigger value="preview" className="gap-1.5 px-3">
               <Table2 size={14} />
@@ -84,7 +92,7 @@ export default function DataCollectionSection() {
         <TabsContent value="columns">
         <section className="space-y-3" aria-labelledby="sd-dc-columns-title">
           <div className="flex items-center justify-between gap-3">
-            <SubsectionHeader id="sd-dc-columns-title" title={t("sd.dataCollection.columnsTitle")} description={t("sd.dataCollection.columnsDesc")} />
+            <SubsectionHeader id="sd-dc-columns-title" title={t("sd.dataCollection.ownColumnsTitle")} description={t("sd.dataCollection.columnsDesc")} />
             {!readOnly && (
               <Button
                 size="sm"
@@ -103,6 +111,19 @@ export default function DataCollectionSection() {
             onDelete={(column) => confirmDelete(column.name, () => setColumns(columns.filter((c) => c.id !== column.id)))}
             t={t}
           />
+        </section>
+
+        {/* The variables' columns, after the protocol's own: listed here, defined on the Variables page. */}
+        <section className="mt-8 space-y-3" aria-labelledby="sd-dc-variables-title">
+          <div className="flex items-center justify-between gap-3">
+            <SubsectionHeader id="sd-dc-variables-title" title={t("sd.dataCollection.variablesTitle")} description={t("sd.dataCollection.variablesDesc")} />
+            <Button variant="outline" size="sm" onClick={openVariables}>
+              <Variable size={14} />
+              {t("sd.dataCollection.manageVariables")}
+              <ArrowRight size={14} />
+            </Button>
+          </div>
+          <DataCollectionVariableList columns={variableColumns} t={t} />
         </section>
         </TabsContent>
 

@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, ClipboardList, Eye, Menu, MoreHorizontal, Pencil } from "lucide-react";
+import { ArrowLeft, ClipboardList, Eye, Menu, MoreHorizontal, Pencil } from "lucide-react";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 import ProjectMenu from "./ProjectMenu";
 import { cn } from "@/lib/utils";
@@ -69,31 +69,26 @@ export default function StudyDesignerHeader({ onToggleMobile }: { onToggleMobile
       )}
 
       {/* Phones: the section is the page's own title; the room goes to the chip. */}
-      <div className="flex min-w-0 flex-1 items-center gap-1.5 max-sm:invisible">
+      <div className="flex min-w-0 items-center gap-1.5 max-sm:invisible">
         {SectionIcon && <SectionIcon className={cn("size-3.5 shrink-0", sectionGroup(state.activeSectionId)?.color)} />}
         <h1 className="truncate text-[13px] font-medium text-foreground">{currentSection ? t(currentSection.labelKey) : ""}</h1>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1">
-        <button
-          type="button"
-          onClick={() => dispatch({ type: "TOGGLE_EDIT_MODE" })}
-          className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
-            state.editMode
-              ? "bg-accent text-foreground"
-              : "text-muted-foreground hover:bg-accent hover:text-foreground"
-          }`}
-          title={state.editMode ? t("sd.viewMode") : t("sd.editMode")}
-        >
-          {state.editMode ? <Eye className="size-3" /> : <Pencil className="size-3" />}
-          <span className="hidden sm:inline">{state.editMode ? t("sd.view") : t("sd.edit")}</span>
-        </button>
-
-        <span className="hidden items-center gap-1 text-xs text-muted-foreground md:inline-flex">
-          <Check className="size-3" />
-          {t("sd.saved")}
-        </span>
-      </div>
+      {/* Read / edit, beside the page it applies to. Changes are saved as they are made: no "saved" mark. */}
+      <button
+        type="button"
+        onClick={() => dispatch({ type: "TOGGLE_EDIT_MODE" })}
+        className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+          state.editMode
+            ? "bg-accent text-foreground"
+            : "text-muted-foreground hover:bg-accent hover:text-foreground"
+        }`}
+        title={state.editMode ? t("sd.viewMode") : t("sd.editMode")}
+      >
+        {state.editMode ? <Eye className="size-3" /> : <Pencil className="size-3" />}
+        <span className="hidden sm:inline">{state.editMode ? t("sd.view") : t("sd.edit")}</span>
+      </button>
+      <div className="flex-1" />
     </>
   );
 }
