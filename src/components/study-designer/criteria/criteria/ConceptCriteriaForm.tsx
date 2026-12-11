@@ -3,6 +3,8 @@ import { useStudyDesigner } from "../../context/StudyDesignerContext";
 import { getConceptSetName } from "@/lib/study-designer/concept-sets";
 import type { ConceptCriteriaConfig, ConceptSet, ValueOperator } from "@/lib/study-designer/types";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { INPUT_CLASS } from "@/components/ui/input";
 
 interface ConceptCriteriaFormProps {
   config: ConceptCriteriaConfig;
@@ -57,7 +59,7 @@ export function ConceptCriteriaForm({ config, onChange, t }: ConceptCriteriaForm
           <select
             value={config.eventTableLabel}
             onChange={(e) => onChange({ ...config, eventTableLabel: e.target.value })}
-            className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+            className={cn(INPUT_CLASS, "px-2 text-xs")}
           >
             <option value="">{t("sd.criteria.selectEventTable")}</option>
             {eventTableKeys.map((key) => (
@@ -77,7 +79,7 @@ export function ConceptCriteriaForm({ config, onChange, t }: ConceptCriteriaForm
             <button
               type="button"
               onClick={() => setShowPicker(!showPicker)}
-              className="h-8 w-full flex items-center justify-between rounded-md border border-dashed border-border bg-background px-2 text-xs text-muted-foreground hover:border-violet-300 hover:text-foreground transition-colors"
+              className={cn(INPUT_CLASS, "flex items-center justify-between border-dashed px-2 text-xs text-muted-foreground hover:text-foreground")}
             >
               <span>{config.conceptSetName || t("sd.analysis.selectVariable") + "…"}</span>
               <ChevronDown className="h-3 w-3" />
@@ -129,7 +131,7 @@ export function ConceptCriteriaForm({ config, onChange, t }: ConceptCriteriaForm
               <select
                 value={config.valueOperator || ""}
                 onChange={(e) => onChange({ ...config, valueOperator: e.target.value as ValueOperator })}
-                className="h-7 w-16 rounded-md border border-border bg-background px-1 text-xs text-center focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                className={cn(INPUT_CLASS, "px-1 text-xs w-16 text-center")}
               >
                 {VALUE_OPERATORS.map((op) => (
                   <option key={op.value} value={op.value}>{op.label}</option>
@@ -141,7 +143,7 @@ export function ConceptCriteriaForm({ config, onChange, t }: ConceptCriteriaForm
                   value={config.valueMin ?? ""}
                   onChange={(e) => onChange({ ...config, valueMin: e.target.value ? parseFloat(e.target.value) : undefined })}
                   placeholder={t("sd.criteria.concept.value")}
-                  className="h-7 w-24 rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                  className={cn(INPUT_CLASS, "px-2 text-xs w-24")}
                 />
               )}
               {config.valueOperator === "between" && (
@@ -151,7 +153,7 @@ export function ConceptCriteriaForm({ config, onChange, t }: ConceptCriteriaForm
                     value={config.valueMin ?? ""}
                     onChange={(e) => onChange({ ...config, valueMin: e.target.value ? parseFloat(e.target.value) : undefined })}
                     placeholder="Min"
-                    className="h-7 w-20 rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                    className={cn(INPUT_CLASS, "px-2 text-xs w-20")}
                   />
                   <span className="text-xs text-muted-foreground">—</span>
                   <input
@@ -159,7 +161,7 @@ export function ConceptCriteriaForm({ config, onChange, t }: ConceptCriteriaForm
                     value={config.valueMax ?? ""}
                     onChange={(e) => onChange({ ...config, valueMax: e.target.value ? parseFloat(e.target.value) : undefined })}
                     placeholder="Max"
-                    className="h-7 w-20 rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                    className={cn(INPUT_CLASS, "px-2 text-xs w-20")}
                   />
                 </>
               )}
@@ -188,7 +190,7 @@ export function ConceptCriteriaForm({ config, onChange, t }: ConceptCriteriaForm
               min={0}
               value={config.minOccurrences ?? ""}
               onChange={(e) => onChange({ ...config, minOccurrences: e.target.value ? parseInt(e.target.value) : undefined })}
-              className="h-7 w-24 rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+              className={cn(INPUT_CLASS, "px-2 text-xs w-24")}
             />
           </div>
         )}

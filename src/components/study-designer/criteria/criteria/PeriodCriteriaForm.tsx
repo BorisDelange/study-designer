@@ -1,4 +1,6 @@
 import type { PeriodCriteriaConfig } from "@/lib/study-designer/types";
+import { cn } from "@/lib/utils";
+import { INPUT_CLASS } from "@/components/ui/input";
 
 interface PeriodCriteriaFormProps {
   config: PeriodCriteriaConfig;
@@ -15,7 +17,7 @@ export function PeriodCriteriaForm({ config, onChange, t }: PeriodCriteriaFormPr
           type="date"
           value={config.startDate ?? ""}
           onChange={(e) => onChange({ ...config, startDate: e.target.value || undefined })}
-          className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+          className={cn(INPUT_CLASS, "px-2 text-xs")}
         />
       </div>
       <div className="space-y-1">
@@ -24,7 +26,7 @@ export function PeriodCriteriaForm({ config, onChange, t }: PeriodCriteriaFormPr
           type="date"
           value={config.endDate ?? ""}
           onChange={(e) => onChange({ ...config, endDate: e.target.value || undefined })}
-          className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+          className={cn(INPUT_CLASS, "px-2 text-xs")}
         />
       </div>
     </div>

@@ -4,6 +4,8 @@ import type { AnalysisType, AnalysisItem, VariableDefinition } from "@/lib/study
 import { generateId } from "@/lib/study-designer/defaults";
 import { X } from "lucide-react";
 import { FieldInfo } from "../ui/FormField";
+import { INPUT_CLASS } from "@/components/ui/input";
+import { TEXTAREA_CLASS } from "@/components/ui/textarea";
 
 const ANALYSIS_TYPES: AnalysisType[] = [
   "table_1",
@@ -136,7 +138,7 @@ export default function AnalysisDialog({
           <select
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+            className={INPUT_CLASS}
           >
             <option value="">{t("sd.analysis.selectVariable")}</option>
             {variables.map((v) => (
@@ -218,7 +220,7 @@ export default function AnalysisDialog({
             <select
               value={type}
               onChange={(e) => setType(e.target.value as AnalysisType)}
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+              className={INPUT_CLASS}
             >
               {ANALYSIS_TYPES.map((at) => (
                 <option key={at} value={at}>{t(`sd.analysis.type.${at}`)}</option>
@@ -233,7 +235,7 @@ export default function AnalysisDialog({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t(`sd.analysis.type.${type}`)}
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+              className={INPUT_CLASS}
             />
           </div>
 
@@ -246,7 +248,7 @@ export default function AnalysisDialog({
             <select
               value={endpointType}
               onChange={(e) => setEndpointType(e.target.value as typeof endpointType)}
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+              className={INPUT_CLASS}
             >
               <option value="">—</option>
               <option value="primary">{t("sd.analysis.endpointType.primary")}</option>
@@ -262,7 +264,7 @@ export default function AnalysisDialog({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={2}
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+              className={TEXTAREA_CLASS}
             />
           </div>
 

@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect, useId } from "react";
 import { cn } from "@/lib/utils";
+import { INPUT_CLASS } from "@/components/ui/input";
+import { TEXTAREA_CLASS } from "@/components/ui/textarea";
 import { Plus, X, GripVertical } from "lucide-react";
 import {
   DndContext,
@@ -40,12 +42,7 @@ export function autoResize(el: HTMLTextAreaElement) {
  */
 /** The look of a form field's input (38px high), shared so fields side by side line up. */
 export function fieldInputClass(error?: unknown): string {
-  return cn(
-    "w-full rounded-md border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1",
-    error
-      ? "border-destructive focus:border-destructive focus:ring-destructive"
-      : "border-border focus:border-violet-500 focus:ring-violet-500 dark:focus:border-violet-400 dark:focus:ring-violet-400",
-  );
+  return cn(INPUT_CLASS, !!error && "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20");
 }
 
 export function FieldLabel({ label, info, htmlFor }: { label: string; info?: string; htmlFor?: string }) {
@@ -176,7 +173,7 @@ export function FormTextarea({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         rows={rows}
-        className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 dark:focus:border-violet-400 dark:focus:ring-violet-400 overflow-hidden"
+        className={cn(TEXTAREA_CLASS, "min-h-0 overflow-hidden")}
       />
     </div>
   );
@@ -225,7 +222,7 @@ export function FormSelect({
         id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={cn(inline ? "w-auto min-w-56" : "w-full", "rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 dark:focus:border-violet-400 dark:focus:ring-violet-400")}
+        className={cn(INPUT_CLASS, inline ? "w-auto min-w-56" : "w-full")}
       >
         {placeholder && (
           <option value="" disabled>
@@ -327,7 +324,7 @@ export function FormDynamicList({
               }}
               placeholder={placeholder}
               rows={2}
-              className="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 dark:focus:border-violet-400 dark:focus:ring-violet-400 overflow-hidden"
+              className={cn(TEXTAREA_CLASS, "min-h-0 flex-1 overflow-hidden")}
             />
             <button
               type="button"
@@ -402,7 +399,7 @@ function SortableListItem({
         }}
         placeholder={placeholder}
         rows={2}
-        className="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 dark:focus:border-violet-400 dark:focus:ring-violet-400 overflow-hidden"
+        className={cn(TEXTAREA_CLASS, "min-h-0 flex-1 overflow-hidden")}
       />
       <button
         type="button"
@@ -583,7 +580,7 @@ export function FormNumber({
         min={min}
         max={max}
         step={step}
-        className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 dark:focus:border-violet-400 dark:focus:ring-violet-400"
+        className={INPUT_CLASS}
       />
     </div>
   );

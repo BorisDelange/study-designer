@@ -1,4 +1,6 @@
 import type { DurationCriteriaConfig, DurationUnit } from "@/lib/study-designer/types";
+import { cn } from "@/lib/utils";
+import { INPUT_CLASS } from "@/components/ui/input";
 
 interface DurationCriteriaFormProps {
   config: DurationCriteriaConfig;
@@ -17,7 +19,7 @@ export function DurationCriteriaForm({ config, onChange, t }: DurationCriteriaFo
           <select
             value={config.durationLevel ?? "visit"}
             onChange={(e) => onChange({ ...config, durationLevel: e.target.value as "visit" | "visit_detail" })}
-            className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+            className={cn(INPUT_CLASS, "px-2 text-xs")}
           >
             <option value="visit">{t("sd.criteria.durationVisit")}</option>
             <option value="visit_detail">{t("sd.criteria.durationVisitDetail")}</option>
@@ -28,7 +30,7 @@ export function DurationCriteriaForm({ config, onChange, t }: DurationCriteriaFo
           <select
             value={unit}
             onChange={(e) => onChange({ ...config, durationUnit: e.target.value as DurationUnit })}
-            className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+            className={cn(INPUT_CLASS, "px-2 text-xs")}
           >
             <option value="hours">{t("sd.criteria.durationHours")}</option>
             <option value="days">{t("sd.criteria.durationDays")}</option>
@@ -45,7 +47,7 @@ export function DurationCriteriaForm({ config, onChange, t }: DurationCriteriaFo
             value={config.minDays ?? ""}
             onChange={(e) => onChange({ ...config, minDays: e.target.value ? Number(e.target.value) : undefined })}
             placeholder="0"
-            className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+            className={cn(INPUT_CLASS, "px-2 text-xs")}
           />
         </div>
         <div className="space-y-1">
@@ -57,7 +59,7 @@ export function DurationCriteriaForm({ config, onChange, t }: DurationCriteriaFo
             value={config.maxDays ?? ""}
             onChange={(e) => onChange({ ...config, maxDays: e.target.value ? Number(e.target.value) : undefined })}
             placeholder={unit === "hours" ? "720" : "365"}
-            className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+            className={cn(INPUT_CLASS, "px-2 text-xs")}
           />
         </div>
       </div>

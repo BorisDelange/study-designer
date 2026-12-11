@@ -31,6 +31,7 @@ import {
 } from "@dnd-kit/sortable";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
+import { INPUT_CLASS } from "@/components/ui/input";
 
 const ANCHOR_TYPES: TemporalAnchorType[] = ["admission", "discharge", "unit_admission", "unit_discharge", "variable_event", "text"];
 const ANCHOR_OCCURRENCES: AnchorOccurrence[] = ["first", "last", "each"];
@@ -93,7 +94,7 @@ function CareSiteNamesList({
               onChange(updated);
             }}
             readOnly={readOnly}
-            className="h-7 flex-1 rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+            className={cn(INPUT_CLASS, "px-2 text-xs flex-1")}
           />
           {!readOnly && (
             <button
@@ -114,7 +115,7 @@ function CareSiteNamesList({
             onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addName(); } }}
             placeholder={placeholder}
-            className="h-7 flex-1 rounded-md border border-dashed border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+            className={cn(INPUT_CLASS, "px-2 text-xs flex-1 border-dashed")}
           />
           <button
             type="button"
@@ -193,7 +194,7 @@ function SortableAnchorRow({
               onChange={(e) => onUpdate(anchor.id, { name: e.target.value })}
               readOnly={readOnly}
               placeholder={t("sd.variables.anchorName")}
-              className="h-7 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+              className={cn(INPUT_CLASS, "px-2 text-xs")}
             />
           </div>
           {/* Row 2: Type + Occurrence */}
@@ -207,7 +208,7 @@ function SortableAnchorRow({
                 value={anchor.type}
                 onChange={(e) => onUpdate(anchor.id, { type: e.target.value as TemporalAnchorType })}
                 disabled={readOnly}
-                className="h-7 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                className={cn(INPUT_CLASS, "px-2 text-xs")}
               >
                 {ANCHOR_TYPES.map((at) => (
                   <option key={at} value={at}>{t(`sd.variables.anchorType.${at}`)}</option>
@@ -231,7 +232,7 @@ function SortableAnchorRow({
                     });
                   }}
                   disabled={readOnly}
-                  className="h-7 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                  className={cn(INPUT_CLASS, "px-2 text-xs")}
                 >
                   {ANCHOR_OCCURRENCES.map((occ) => (
                     <option key={occ} value={occ}>{t(`sd.variables.anchorOccurrence.${occ}`)}</option>
@@ -290,7 +291,7 @@ function SortableAnchorRow({
                 });
               }}
               disabled={readOnly}
-              className="h-7 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+              className={cn(INPUT_CLASS, "px-2 text-xs")}
             >
               <option value="">—</option>
               {conceptSets.map((cs) => (
@@ -315,7 +316,7 @@ function SortableAnchorRow({
                 });
               }}
               disabled={readOnly}
-              className="h-7 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+              className={cn(INPUT_CLASS, "px-2 text-xs")}
             >
               {ANCHOR_OCCURRENCES.map((occ) => (
                 <option key={occ} value={occ}>{t(`sd.variables.anchorOccurrence.${occ}`)}</option>
@@ -337,7 +338,7 @@ function SortableAnchorRow({
             onChange={(e) => onUpdate(anchor.id, { description: e.target.value })}
             readOnly={readOnly}
             placeholder={t("sd.variables.anchorDetailsPlaceholder")}
-            className="h-7 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+            className={cn(INPUT_CLASS, "px-2 text-xs")}
           />
         </div>
       </div>

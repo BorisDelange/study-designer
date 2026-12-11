@@ -1,4 +1,6 @@
 import type { DeathCriteriaConfig } from "@/lib/study-designer/types";
+import { cn } from "@/lib/utils";
+import { INPUT_CLASS } from "@/components/ui/input";
 
 interface DeathCriteriaFormProps {
   config: DeathCriteriaConfig;
@@ -43,7 +45,7 @@ export function DeathCriteriaForm({ config, onChange, t }: DeathCriteriaFormProp
         <select
           value={config.deathReference ?? "visit"}
           onChange={(e) => onChange({ ...config, deathReference: e.target.value as "visit" | "visit_detail" })}
-          className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+          className={cn(INPUT_CLASS, "px-2 text-xs")}
         >
           {referenceOptions.map((opt) => (
             <option key={opt.value} value={opt.value}>{t(opt.labelKey)}</option>

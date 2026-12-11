@@ -28,6 +28,7 @@ import type {
   CriterionType,
   CriteriaConfig,
 } from "@/lib/study-designer/types";
+import { INPUT_CLASS } from "@/components/ui/input";
 
 interface CriteriaGroupNodeComponentProps {
   node: CriteriaGroupNode;
@@ -163,7 +164,7 @@ export function CriteriaGroupNodeComponent({
                     if (e.key === "Escape") setEditingLabel(false);
                   }}
                   placeholder={t("sd.criteria.groupLabel")}
-                  className="h-6 flex-1 rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                  className={cn(INPUT_CLASS, "px-2 text-xs flex-1")}
                   autoFocus
                 />
                 <button

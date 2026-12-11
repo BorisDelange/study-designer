@@ -24,6 +24,8 @@ import {
   ChevronUp,
   ChevronDown,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { FILTER_INPUT_CLASS } from "@/components/ui/data-table";
 
 type DetailTab = "details" | "concepts" | "description";
 
@@ -162,7 +164,7 @@ function MultiSelectDropdown({
         <button
           type="button"
           onClick={() => setOpen(!open)}
-          className="w-full rounded border border-border bg-background px-1.5 py-0.5 text-xs text-left focus:outline-none focus:border-violet-500 truncate pr-5"
+          className={cn(FILTER_INPUT_CLASS, "truncate pr-5 text-left")}
         >
           {selected.length === 0 ? (
             <span className="text-muted-foreground">{placeholder}</span>
@@ -188,7 +190,7 @@ function MultiSelectDropdown({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={placeholder}
-              className="w-full rounded border border-border bg-background px-1.5 py-0.5 text-xs focus:outline-none focus:border-violet-500"
+              className={FILTER_INPUT_CLASS}
             />
           </div>
           <div className="max-h-44 overflow-y-auto">
@@ -734,7 +736,7 @@ export default function ConceptSetPicker({
                             value={filterName}
                             onChange={(e) => setFilterName(e.target.value)}
                             placeholder={t("sd.conceptSets.filterPlaceholder")}
-                            className="w-full rounded border border-border bg-background px-1.5 py-0.5 text-xs focus:outline-none focus:border-violet-500"
+                            className={FILTER_INPUT_CLASS}
                           />
                         </td>
                         <td className="px-3 py-1" data-testid="status-filter">

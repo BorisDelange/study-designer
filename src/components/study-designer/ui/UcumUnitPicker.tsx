@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { cn } from "@/lib/utils";
+import { INPUT_CLASS } from "@/components/ui/input";
 
 interface UcumUnit {
   concept_id: number;
@@ -140,7 +142,7 @@ export default function UcumUnitPicker({
         onFocus={handleFocus}
         readOnly={readOnly}
         placeholder={placeholder || t("sd.conceptSets.retainedUnitPlaceholder")}
-        className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+        className={cn(INPUT_CLASS, "px-2 text-xs")}
       />
       {(showFrequent || showFiltered) && !readOnly && (
         <div className="absolute z-50 mt-1 w-full max-h-56 overflow-y-auto rounded-md border border-border bg-card shadow-lg">

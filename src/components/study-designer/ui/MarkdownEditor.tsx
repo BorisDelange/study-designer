@@ -318,7 +318,8 @@ export function MarkdownEditor({
     <div className={cn("space-y-2", fill && "flex flex-1 flex-col", className)}>
       {fieldLabel}
       <div className={cn(
-        "rounded-md border border-border overflow-hidden bg-background focus-within:border-violet-500 focus-within:ring-1 focus-within:ring-violet-500 dark:focus-within:border-violet-400 dark:focus-within:ring-violet-400",
+        // Linkr's field look around the whole editor: its border, and the ring when the text has focus.
+        "rounded-md border border-input overflow-hidden bg-background shadow-xs transition-[color,box-shadow] dark:bg-input/30 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50",
         fill && "flex min-h-[16rem] flex-1 flex-col",
       )}>
         {/* Toolbar */}

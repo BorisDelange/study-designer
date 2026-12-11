@@ -10,6 +10,8 @@ import type {
 } from "@/lib/study-designer/types";
 import { generateId } from "@/lib/study-designer/defaults";
 import { X, ChevronDown, Search } from "lucide-react";
+import { INPUT_CLASS } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 interface VariableDialogProps {
   open: boolean;
@@ -66,7 +68,7 @@ function ConceptSetDropdown({
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground hover:border-violet-300 transition-colors"
+        className={cn(INPUT_CLASS, "flex items-center justify-between text-left")}
       >
         <span className={selectedLabel ? "" : "text-muted-foreground"}>
           {selectedLabel || placeholder}
@@ -77,7 +79,7 @@ function ConceptSetDropdown({
       {open && (
         <div className="absolute z-50 mt-1 w-full rounded-md border border-border bg-card shadow-lg">
           <div className="p-2 border-b border-border">
-            <div className="flex items-center gap-2 rounded-md border border-border bg-background px-2 py-1">
+            <div className={cn(INPUT_CLASS, "flex items-center gap-2 px-2 focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50")}>
               <Search className="h-3.5 w-3.5 text-muted-foreground" />
               <input
                 ref={inputRef}
@@ -85,7 +87,7 @@ function ConceptSetDropdown({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+                className="flex-1 bg-transparent text-[13px] text-foreground placeholder:text-muted-foreground outline-none"
               />
             </div>
           </div>
@@ -251,7 +253,7 @@ export default function VariableDialog({
                 value={sqlId}
                 onChange={(e) => setSqlId(e.target.value)}
                 placeholder={t("sd.variables.sqlIdPlaceholder")}
-                className="w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                className={INPUT_CLASS}
               />
             </div>
           </div>
@@ -335,7 +337,7 @@ export default function VariableDialog({
                     value={twStart ?? ""}
                     onChange={(e) => setTwStart(e.target.value === "" ? undefined : parseFloat(e.target.value))}
                     placeholder={t("sd.variables.timeWindowNoLimit")}
-                    className="w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                    className={INPUT_CLASS}
                   />
                 </div>
                 <div className="space-y-1">
@@ -348,7 +350,7 @@ export default function VariableDialog({
                     value={twEnd ?? ""}
                     onChange={(e) => setTwEnd(e.target.value === "" ? undefined : parseFloat(e.target.value))}
                     placeholder={t("sd.variables.timeWindowNoLimit")}
-                    className="w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                    className={INPUT_CLASS}
                   />
                 </div>
                 <FormSelect label={t("sd.variables.timeWindow")} value={twUnit} onChange={(v) => setTwUnit(v as typeof twUnit)} options={timeUnitOptions} />

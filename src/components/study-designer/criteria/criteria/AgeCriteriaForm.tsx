@@ -1,4 +1,6 @@
 import type { AgeCriteriaConfig } from "@/lib/study-designer/types";
+import { cn } from "@/lib/utils";
+import { INPUT_CLASS } from "@/components/ui/input";
 
 interface AgeCriteriaFormProps {
   config: AgeCriteriaConfig;
@@ -44,7 +46,7 @@ export function AgeCriteriaForm({ config, onChange, t }: AgeCriteriaFormProps) {
             value={config.min ?? ""}
             onChange={(e) => onChange({ ...config, min: e.target.value ? Number(e.target.value) : undefined })}
             placeholder="0"
-            className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+            className={cn(INPUT_CLASS, "px-2 text-xs")}
           />
         </div>
         <div className="space-y-1">
@@ -54,7 +56,7 @@ export function AgeCriteriaForm({ config, onChange, t }: AgeCriteriaFormProps) {
             value={config.max ?? ""}
             onChange={(e) => onChange({ ...config, max: e.target.value ? Number(e.target.value) : undefined })}
             placeholder="120"
-            className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+            className={cn(INPUT_CLASS, "px-2 text-xs")}
           />
         </div>
       </div>

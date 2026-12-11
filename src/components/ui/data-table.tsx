@@ -26,6 +26,10 @@ import {
 } from "@/lib/data-table"
 import { cn } from "@/lib/utils"
 
+/** A column's filter field, Linkr's (`table-primitives.tsx`): small, dashed, its focus in `--primary`. */
+export const FILTER_INPUT_CLASS =
+  "h-6 w-full rounded border border-dashed border-border bg-transparent px-1.5 text-[10px] outline-none placeholder:text-muted-foreground focus:border-primary";
+
 export interface DataTableColumn<T> {
   id: string
   /** Plain-text name, shown in the header and the column menu. Empty for a control column (row actions): never hidden, never sorted. */
@@ -207,7 +211,7 @@ export function DataTable<T>({
                           onChange={(e) => setFilters((f) => ({ ...f, [c.id]: e.target.value }))}
                           placeholder={labels.filterPlaceholder}
                           aria-label={`${labels.filterPlaceholder} ${c.header}`}
-                          className="h-6 w-full rounded border border-dashed border-border bg-transparent px-1.5 text-[10px] outline-none placeholder:text-muted-foreground focus:border-primary"
+                          className={FILTER_INPUT_CLASS}
                         />
                       )}
                     </th>

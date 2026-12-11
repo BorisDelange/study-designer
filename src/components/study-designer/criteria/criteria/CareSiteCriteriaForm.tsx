@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Plus, X } from "lucide-react";
 import { generateId } from "@/lib/study-designer/defaults";
 import type { CareSiteCriteriaConfig, CareSiteItem } from "@/lib/study-designer/types";
+import { cn } from "@/lib/utils";
+import { INPUT_CLASS } from "@/components/ui/input";
 
 interface CareSiteCriteriaFormProps {
   config: CareSiteCriteriaConfig;
@@ -37,7 +39,7 @@ export function CareSiteCriteriaForm({ config, onChange, t }: CareSiteCriteriaFo
         <select
           value={config.careSiteLevel ?? "visit"}
           onChange={(e) => onChange({ ...config, careSiteLevel: e.target.value as "visit" | "visit_detail" })}
-          className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+          className={cn(INPUT_CLASS, "px-2 text-xs")}
         >
           <option value="visit">{t("sd.criteria.durationVisit")}</option>
           <option value="visit_detail">{t("sd.criteria.durationVisitDetail")}</option>
@@ -51,7 +53,7 @@ export function CareSiteCriteriaForm({ config, onChange, t }: CareSiteCriteriaFo
                 type="text"
                 value={item.label}
                 onChange={(e) => updateLabel(item.id, e.target.value)}
-                className="h-7 flex-1 rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                className={cn(INPUT_CLASS, "px-2 text-xs flex-1")}
               />
               <button
                 type="button"
@@ -71,7 +73,7 @@ export function CareSiteCriteriaForm({ config, onChange, t }: CareSiteCriteriaFo
           onChange={(e) => setNewLabel(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addItem(); } }}
           placeholder={config.careSiteLevel === "visit_detail" ? t("sd.criteria.careSitePlaceholderVisitDetail") : t("sd.criteria.careSitePlaceholderVisit")}
-          className="h-7 flex-1 rounded-md border border-dashed border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+          className={cn(INPUT_CLASS, "px-2 text-xs flex-1 border-dashed")}
         />
         <button
           type="button"

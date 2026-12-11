@@ -40,6 +40,7 @@ import type {
   ConceptCriteriaConfig,
   TextCriteriaConfig,
 } from "@/lib/study-designer/types";
+import { INPUT_CLASS } from "@/components/ui/input";
 
 interface CriterionCardProps {
   node: CriterionNode;
@@ -254,7 +255,7 @@ export function CriterionCard({ node, onUpdate, onRemove, t, readOnly }: Criteri
                 <select
                   value={node.type}
                   onChange={(e) => onUpdate(node.id, { type: e.target.value as CriterionType, config: getDefaultConfig(e.target.value as CriterionType) })}
-                  className="h-7 flex-1 min-w-0 rounded-md border border-border bg-background px-2 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                  className={cn(INPUT_CLASS, "px-2 text-xs flex-1 min-w-0")}
                 >
                   {criteriaTypeKeys.map(({ value, labelKey }) => (
                     <option key={value} value={value}>{t(labelKey)}</option>

@@ -1,4 +1,6 @@
 import type { TextCriteriaConfig } from "@/lib/study-designer/types";
+import { cn } from "@/lib/utils";
+import { TEXTAREA_CLASS } from "@/components/ui/textarea";
 
 interface TextCriteriaFormProps {
   config: TextCriteriaConfig;
@@ -14,7 +16,7 @@ export function TextCriteriaForm({ config, onChange, t }: TextCriteriaFormProps)
         value={config.description}
         onChange={(e) => onChange({ ...config, description: e.target.value })}
         rows={2}
-        className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+        className={TEXTAREA_CLASS}
       />
     </div>
   );
