@@ -6,8 +6,8 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 | Concern | Choice |
 |---|---|
-| Site | Astro 5, static output: the app (`/`, `/en/`), the Vocabularies page (`/vocabularies`, `/en/vocabularies`), the templates page (`/templates`, `/en/templates`), the profile and the About pages |
-| App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); the Vocabularies (`VocabulariesApp`) and templates pages are islands of their own |
+| Site | Astro 5, static output: the app (`/`, `/en/`), the Vocabularies page (`/vocabularies`, `/en/vocabularies`), the templates page (`/templates`, `/en/templates`), the author directory (`/authors`, `/en/authors`), the profile and the About pages |
+| App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); the Vocabularies (`VocabulariesApp`), templates and author directory pages are islands of their own |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`), OKLCH tokens in `src/styles/global.css`, dark mode via `.dark` on `<html>` |
 | Components | shadcn/ui pattern: Radix primitives + `class-variance-authority` + `cn()` (`src/lib/utils.ts`) |
 | Editors | `@monaco-editor/react` (SQL, loaded on demand), react-markdown + remark-gfm + rehype-raw |
@@ -19,7 +19,7 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 ```
 src/
-├── pages/                    # index, vocabularies, templates, profile, about (FR) and the same under en/
+├── pages/                    # index, vocabularies, templates, authors, profile, about (FR) and the same under en/
 ├── layouts/BaseLayout.astro  # HTML shell, theme bootstrap, navbar, footer
 ├── components/
 │   ├── layout/               # Navbar, NavbarMobile, HeaderActions, Footer, StatusBar
@@ -36,6 +36,7 @@ src/
 │       ├── variables/            # Variables, concept set picker, dictionaries
 │       ├── templates/            # Templates page (its own island), edit dialog, export dialog
 │       ├── vocabularies/         # The Vocabularies page (its own island)
+│       ├── authors/              # Author directory page (its own island), picker, edit dialog
 │       ├── analysis/ schema/ sql/ timeline/ ui/
 └── lib/
     ├── i18n.ts               # Labels (fr, en) and locale helpers
@@ -54,7 +55,7 @@ scrolls inside its own panes. Inline scripts apply the theme (`localStorage.them
 `prefers-color-scheme`) and the sidebar's width (`--sd-sidebar-w`) before paint.
 
 **Sidebar** (`layout/AppSidebar.tsx`, an island on every page): the logo and the collapse button
-at the top, the site's pages (Protocols, Vocabularies, Templates), About at the bottom. It can be
+at the top, the site's pages (Protocols, Authors, Vocabularies, Templates), About at the bottom. It can be
 dragged from 52 px (an icon rail, labels in tooltips) to 440 px; released under 180 px it snaps to
 the rail; the width is kept in `localStorage` `linkr-sd-sidebar-width` and is the same on every
 page. Its state lives in `lib/app-sidebar-store.ts`, a module shared by the page's islands (Astro
@@ -90,6 +91,12 @@ person who made a protocol stays credited on any computer. As in Linkr there is 
 Cards show the author as Linkr's author chip (initials, name, details in the tooltip); a protocol
 made before authoring shows its first listed author. In General information, *Add me* adds the
 profile to the authors.
+
+A protocol's authors (`sections/general-info/AuthorsPanel.tsx`): in edit mode each card folds
+(avatar, name, role chips) and unfolds to its fields; *Collapse all* / *Expand all* and a search
+(name, affiliation, email, ORCID, role) sit above the list, with the add buttons (*Add author*,
+*Add from the directory*, *Add me*). A new blank author opens unfolded. Dragging reorders; it is
+off while a search hides some authors.
 
 ## Version and footer
 
@@ -158,7 +165,7 @@ Vocabularies and data dictionaries live in IndexedDB, not in this state (see *Vo
 
 Other keys: `theme`, `linkr-sd-advanced-mode` (sidebar Simple / Advanced),
 `linkr-sd-sidebar-width`, `linkr-sd-profile` (the user's profile), `linkr-sd-last-template` (the template last used for an
-export), `linkr-sd-concept-columns` (the columns shown in a concept set's table, `useColumnVisibility`).
+export), `linkr-sd-concept-columns` (the columns shown in a concept set's table, `useColumnVisibility`), `linkr-sd-authors` (the author directory).
 
 Loading and importing also give a protocol saved by an older version the sections and fields
 added since (`fillMissingFields`): the screens tolerated a missing field, the exports did not.
@@ -185,6 +192,32 @@ placeholder is refused, and placeholders outside `TEMPLATE_PLACEHOLDERS` show as
 *Import* reads back on another computer. A template whose lineage is already here is a conflict,
 asked about one at a time in `ImportConflictDialog`: **Replace** (under the local id) or **Keep
 both** (a copy with a new lineage). A plain ZIP of `.docx` files is read too, without metadata.
+
+### Author directory
+
+The people the user adds to protocols, typed once (`lib/study-designer/author-library.ts`,
+`hooks/use-author-library.ts`). Kept in `localStorage` `linkr-sd-authors` as
+`{ version: 1, authors }`: entries are a few hundred bytes of text, read synchronously like the
+profile (`useSyncExternalStore`, a window event and the `storage` event keep every screen and tab
+in step); IndexedDB is for the templates because they are binary. Each entry has `id`,
+`lineageId` (as protocols and templates; a "Keep both" copy records `parentLineageId`), first and
+last name, profession, institution, email, ORCID, `createdAt` / `updatedAt` and `createdBy` /
+`createdByDetails` (`stampAuthored()`). The **role is not kept**: it is the person's role in one
+study, set protocol by protocol.
+
+A protocol author links to its entry by `Author.libraryLineageId` (optional, so no migration).
+*Add from the directory* adds the entries picked (without a role, linked). *Save to the directory*
+on an author card updates the linked entry, else the one with the same ORCID, email or full name
+(`findLibraryEntry`), else creates one, and links the author; a card whose details match its
+entry shows *In the directory* instead. Nothing syncs on its own: a change on either side is
+carried over by that button.
+
+The page (`/authors`, `/en/authors`; `components/study-designer/authors/`, its own island, label
+`sd.nav.authors`) lists the entries as cards: *New author*, edit, delete (asks first), search.
+*Export all* writes `study-designer-authors-<date>.json` (`format: "study-designer-authors"`,
+`version: 1`, the entries without their local id), which *Import* reads back: an entry whose
+lineage is already here is a conflict, asked about in `ImportConflictDialog` (**Replace** /
+**Keep both**); any other file is refused.
 
 ## Sections
 

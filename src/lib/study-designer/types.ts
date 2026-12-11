@@ -61,6 +61,12 @@ export interface Author {
   institution: string;
   email: string;
   orcid: string;
+  /**
+   * `lineageId` of the entry of the app's author directory this author was added from or
+   * saved to (`author-library.ts`). Optional: absent for an author never linked, and in
+   * protocols saved before the directory, which need no migration.
+   */
+  libraryLineageId?: string;
 }
 
 export interface GeneralInfo {

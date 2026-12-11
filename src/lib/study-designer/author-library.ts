@@ -1,0 +1,311 @@
+import { generateId } from "./defaults";
+import type { Author } from "./types";
+import type { AuthorDetails, Authored } from "@/lib/user-profile";
+
+/**
+ * The app's author directory: people the user adds to protocols, kept in this browser
+ * (`localStorage` `linkr-sd-authors`) so they are typed once and reused.
+ *
+ * An entry has a local `id` and a `lineageId`, its identity across browsers, as protocols
+ * and templates have: minted once, kept through edits, the directory file and imports. A
+ * protocol author added from (or saved to) the directory records the entry's lineage in
+ * `Author.libraryLineageId`.
+ *
+ * The role is not kept: it is the person's role in one study (principal investigator,
+ * methodologist), not a fact about the person.
+ */
+
+/** The fields a directory entry shares with a protocol author. */
+export const LIBRARY_AUTHOR_FIELDS = ["firstName", "lastName", "profession", "institution", "email", "orcid"] as const;
+export type LibraryAuthorField = (typeof LIBRARY_AUTHOR_FIELDS)[number];
+export type LibraryAuthorFields = Record<LibraryAuthorField, string>;
+
+export interface LibraryAuthor extends LibraryAuthorFields, Authored {
+  id: string;
+  lineageId: string;
+  parentLineageId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const AUTHOR_LIBRARY_KEY = "linkr-sd-authors";
+/** Sent on `window` when the directory is saved, so every screen of this tab follows. */
+export const AUTHOR_LIBRARY_CHANGED_EVENT = "study-designer:authors-changed";
+/** Marks a file as an author directory written by Study Designer. */
+export const AUTHOR_LIBRARY_FORMAT = "study-designer-authors";
+export const AUTHOR_LIBRARY_VERSION = 1;
+
+export const EMPTY_LIBRARY_AUTHOR_FIELDS: LibraryAuthorFields = {
+  firstName: "",
+  lastName: "",
+  profession: "",
+  institution: "",
+  email: "",
+  orcid: "",
+};
+
+function str(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+/** The directory fields of a protocol author or an entry, trimmed. */
+export function libraryFields(source: Partial<Record<LibraryAuthorField, string>>): LibraryAuthorFields {
+  const out = { ...EMPTY_LIBRARY_AUTHOR_FIELDS };
+  for (const key of LIBRARY_AUTHOR_FIELDS) out[key] = (source[key] ?? "").trim();
+  return out;
+}
+
+export function libraryAuthorName(a: Pick<LibraryAuthorFields, "firstName" | "lastName">): string {
+  return [a.firstName, a.lastName].map((s) => s.trim()).filter(Boolean).join(" ");
+}
+
+export function newLibraryAuthor(fields: Partial<LibraryAuthorFields>, options: { now?: Date; authored?: Authored } = {}): LibraryAuthor {
+  const now = (options.now ?? new Date()).toISOString();
+  return {
+    id: generateId(),
+    lineageId: generateId(),
+    ...libraryFields(fields),
+    createdAt: now,
+    updatedAt: now,
+    ...options.authored,
+  };
+}
+
+/** The entry with new field values; identity, authoring and creation date stay. */
+export function updateLibraryAuthor(entry: LibraryAuthor, fields: Partial<LibraryAuthorFields>, now = new Date()): LibraryAuthor {
+  return { ...entry, ...libraryFields({ ...entry, ...fields }), updatedAt: now.toISOString() };
+}
+
+/** By last name, then first name, as a directory reads. */
+export function sortLibraryAuthors<T extends LibraryAuthorFields>(authors: T[]): T[] {
+  const key = (a: T) => `${a.lastName} ${a.firstName}`.trim().toLocaleLowerCase();
+  return [...authors].sort((a, b) => key(a).localeCompare(key(b)));
+}
+
+/**
+ * Words of a search, all found in the author's name, institution, email, ORCID or (for a
+ * protocol author) role. Accents and case are ignored.
+ */
+export function matchesAuthorSearch(author: Partial<Record<LibraryAuthorField | "role", string>>, search: string): boolean {
+  const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const words = fold(search).split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const text = fold(
+    [author.firstName, author.lastName, author.institution, author.email, author.orcid, author.role].filter(Boolean).join(" "),
+  );
+  return words.every((w) => text.includes(w));
+}
+
+// ── Protocol authors ↔ directory ──
+
+const norm = (s: string | undefined) => (s ?? "").trim().toLowerCase();
+
+/**
+ * The directory entry a protocol author stands for: the one it is linked to
+ * (`libraryLineageId`), else the same ORCID, else the same email, else the same full name.
+ * The fallbacks keep "Save to directory" from adding a second entry for someone already there.
+ */
+export function findLibraryEntry(library: LibraryAuthor[], author: Partial<Author>): LibraryAuthor | undefined {
+  if (author.libraryLineageId) {
+    const linked = library.find((e) => e.lineageId === author.libraryLineageId);
+    if (linked) return linked;
+  }
+  const orcid = norm(author.orcid);
+  if (orcid) {
+    const byOrcid = library.find((e) => norm(e.orcid) === orcid);
+    if (byOrcid) return byOrcid;
+  }
+  const email = norm(author.email);
+  if (email) {
+    const byEmail = library.find((e) => norm(e.email) === email);
+    if (byEmail) return byEmail;
+  }
+  const name = norm(libraryAuthorName(libraryFields(author)));
+  if (!name) return undefined;
+  return library.find((e) => norm(libraryAuthorName(e)) === name);
+}
+
+/** True when the protocol author carries the entry's values (nothing to save). */
+export function isInSyncWithLibrary(author: Partial<Author>, entry: LibraryAuthor): boolean {
+  const a = libraryFields(author);
+  return LIBRARY_AUTHOR_FIELDS.every((k) => a[k] === entry[k]);
+}
+
+/**
+ * "Save to directory": the entry the protocol author updates (same identity, the author's
+ * values), or a new one. The caller stores `entry` and links the author with
+ * `libraryLineageId = entry.lineageId`.
+ */
+export function mergeFromProtocolAuthor(
+  library: LibraryAuthor[],
+  author: Partial<Author>,
+  options: { now?: Date; authored?: Authored } = {},
+): { entry: LibraryAuthor; created: boolean } {
+  const existing = findLibraryEntry(library, author);
+  if (existing) return { entry: updateLibraryAuthor(existing, libraryFields(author), options.now), created: false };
+  return { entry: newLibraryAuthor(libraryFields(author), options), created: true };
+}
+
+/** The directory with `entry` in place of the one of the same id, or added. */
+export function upsertLibraryAuthor(library: LibraryAuthor[], entry: LibraryAuthor): LibraryAuthor[] {
+  return library.some((e) => e.id === entry.id) ? library.map((e) => (e.id === entry.id ? entry : e)) : [...library, entry];
+}
+
+/** A protocol author made from a directory entry: no role yet, linked to the entry. */
+export function protocolAuthorFromLibrary(entry: LibraryAuthor, id = generateId()): Author {
+  return { id, ...libraryFields(entry), role: "", libraryLineageId: entry.lineageId };
+}
+
+// ── Storage ──
+
+function authorDetails(value: unknown): AuthorDetails | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const v = value as Record<string, unknown>;
+  const details: AuthorDetails = {};
+  for (const key of ["firstName", "lastName", "email", "affiliation", "profession", "orcid"] as const) {
+    const s = str(v[key]);
+    if (s) details[key] = s;
+  }
+  return Object.keys(details).length ? details : undefined;
+}
+
+/** One entry read from outside data (storage or a file); null when it is not one. */
+function readEntry(raw: unknown, now: string): LibraryAuthor | null {
+  if (!raw || typeof raw !== "object") return null;
+  const e = raw as Record<string, unknown>;
+  const fields = libraryFields(Object.fromEntries(LIBRARY_AUTHOR_FIELDS.map((k) => [k, str(e[k]) ?? ""])));
+  if (!libraryAuthorName(fields) && !fields.email) return null;
+  const createdBy = str(e.createdBy);
+  const createdByDetails = authorDetails(e.createdByDetails);
+  const parentLineageId = str(e.parentLineageId);
+  return {
+    id: str(e.id) || generateId(),
+    lineageId: str(e.lineageId) || generateId(),
+    ...(parentLineageId ? { parentLineageId } : {}),
+    ...fields,
+    createdAt: str(e.createdAt) || now,
+    updatedAt: str(e.updatedAt) || str(e.createdAt) || now,
+    ...(createdBy ? { createdBy } : {}),
+    ...(createdByDetails ? { createdByDetails } : {}),
+  };
+}
+
+function entriesOf(parsed: unknown): unknown[] | null {
+  if (Array.isArray(parsed)) return parsed;
+  if (parsed && typeof parsed === "object" && Array.isArray((parsed as { authors?: unknown }).authors)) {
+    return (parsed as { authors: unknown[] }).authors;
+  }
+  return null;
+}
+
+/** The stored directory; empty when nothing (or nothing readable) is stored. */
+export function parseAuthorLibrary(raw: string | null, now = new Date()): LibraryAuthor[] {
+  if (!raw) return [];
+  try {
+    const list = entriesOf(JSON.parse(raw)) ?? [];
+    const stamp = now.toISOString();
+    return list.map((e) => readEntry(e, stamp)).filter((e): e is LibraryAuthor => e !== null);
+  } catch {
+    return [];
+  }
+}
+
+export function serializeAuthorLibrary(authors: LibraryAuthor[]): string {
+  return JSON.stringify({ version: AUTHOR_LIBRARY_VERSION, authors });
+}
+
+export function loadAuthorLibrary(): LibraryAuthor[] {
+  try {
+    return parseAuthorLibrary(localStorage.getItem(AUTHOR_LIBRARY_KEY));
+  } catch {
+    return [];
+  }
+}
+
+/** Throws when the browser refuses to store (private browsing, quota). */
+export function saveAuthorLibrary(authors: LibraryAuthor[]): void {
+  localStorage.setItem(AUTHOR_LIBRARY_KEY, serializeAuthorLibrary(authors));
+  window.dispatchEvent(new Event(AUTHOR_LIBRARY_CHANGED_EVENT));
+}
+
+// ── The directory file: export and import ──
+
+export interface AuthorLibraryFile {
+  format: typeof AUTHOR_LIBRARY_FORMAT;
+  version: number;
+  exportedAt: string;
+  /** Entries without their local `id`: the lineage is their identity elsewhere. */
+  authors: Omit<LibraryAuthor, "id">[];
+}
+
+/** File name of the directory, dated so successive exports don't overwrite each other. */
+export function authorLibraryFileName(now = new Date()): string {
+  return `study-designer-authors-${now.toISOString().slice(0, 10)}.json`;
+}
+
+export function exportAuthorLibrary(authors: LibraryAuthor[], now = new Date()): string {
+  const file: AuthorLibraryFile = {
+    format: AUTHOR_LIBRARY_FORMAT,
+    version: AUTHOR_LIBRARY_VERSION,
+    exportedAt: now.toISOString(),
+    authors: authors.map(({ id: _id, ...rest }) => rest),
+  };
+  return JSON.stringify(file, null, 2);
+}
+
+/**
+ * Reads a directory file written by `exportAuthorLibrary` (or a bare array of entries).
+ * Entries get new local ids; the lineage is the file's, so an author already here is
+ * recognized. Throws `not-an-author-library` on anything else, a protocol backup included.
+ */
+export function parseAuthorLibraryFile(text: string, now = new Date()): LibraryAuthor[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("not-an-author-library");
+  }
+  const format = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as { format?: unknown }).format : AUTHOR_LIBRARY_FORMAT;
+  const list = entriesOf(parsed);
+  if (format !== AUTHOR_LIBRARY_FORMAT || !list) throw new Error("not-an-author-library");
+  const stamp = now.toISOString();
+  return list
+    .map((e) => readEntry(e && typeof e === "object" ? { ...(e as object), id: undefined } : e, stamp))
+    .filter((e): e is LibraryAuthor => e !== null);
+}
+
+// ── Import: conflicts by lineage ──
+
+export interface AuthorConflict {
+  incoming: LibraryAuthor;
+  existing: LibraryAuthor;
+}
+
+/** Split imported entries into ones to add as they are and ones already here (same lineage). */
+export function partitionAuthorImport(
+  library: LibraryAuthor[],
+  incoming: LibraryAuthor[],
+): { fresh: LibraryAuthor[]; conflicts: AuthorConflict[] } {
+  const fresh: LibraryAuthor[] = [];
+  const conflicts: AuthorConflict[] = [];
+  const seen = new Set<string>();
+  for (const a of incoming) {
+    const existing = library.find((x) => x.lineageId === a.lineageId);
+    if (existing) conflicts.push({ incoming: a, existing });
+    // The same entry twice in one file: the second becomes an entry of its own.
+    else if (seen.has(a.lineageId)) fresh.push({ ...a, lineageId: generateId(), parentLineageId: a.lineageId });
+    else fresh.push(a);
+    seen.add(a.lineageId);
+  }
+  return { fresh, conflicts };
+}
+
+/** "Replace": the imported version takes the local one's place, under the local id. */
+export function authorAsReplacement(incoming: LibraryAuthor, existing: LibraryAuthor): LibraryAuthor {
+  return { ...incoming, id: existing.id, lineageId: existing.lineageId };
+}
+
+/** "Keep both": the imported version arrives as an entry of its own, recording its source. It keeps its author. */
+export function authorAsCopy(incoming: LibraryAuthor): LibraryAuthor {
+  return { ...incoming, id: generateId(), lineageId: generateId(), parentLineageId: incoming.lineageId };
+}

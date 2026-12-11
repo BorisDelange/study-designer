@@ -17,6 +17,7 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Run the end-to-end journeys in CI (Playwright image, ~1 min), or keep them local and on demand? | S |
 | Version source once a server exists: keep `package.json`, or a root `VERSION` file both sides read, as Linkr does? | S |
 | Server mode: the open questions of [dual-mode-plan.md](dual-mode-plan.md) §4 | M |
+| One backup of everything (protocols, authors, templates) and per-entity versions: the proposal below (*Backup of everything and versions*) | L |
 
 ## Build
 
@@ -57,3 +58,37 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Share code with Linkr instead of copying it: the UI primitives (`src/components/ui/`) and the report template (`report-template.ts`) are copies today. A shared package needs both repos to agree on its home and release | M |
 | Linkr's footer to link its version to its commit, as Study Designer's does | S |
 | A "Not found" page in the app for a protocol URL this browser does not hold (Linkr's `EntityNotFound`), instead of opening the dashboard | S |
+
+## Backup of everything and versions (proposal)
+
+Linkr 2.4.7, read for this: it has no instance-wide archive; its largest unit is the workspace ZIP
+(`lib/entity-io.ts`), a folder per entity, each with an `entity.json` manifest (`lineageId`,
+`parentLineageId`, `version`, `createdBy`, `appVersion`, `minAppVersion`; the local id is never
+exported), read back with Linkr's lineage conflicts (Replace / Keep both). Its `version` is a
+hand-set semver label (`version-field.tsx`, bump buttons). History, diff and restore are git on
+the server only; front-only Linkr keeps no history.
+
+- **Archive**: one ZIP `study-designer-backup-<date>.zip`, `manifest.json` at the root
+  (`format: "study-designer-backup"`, `version`, `appVersion`, `minAppVersion`, `exportedAt`, and
+  the list of entries: kind, lineage, name, path), then `protocols/<slug>/entity.json`,
+  `authors/<slug>.json`, `templates/<slug>/entity.json` + the `.docx`, later `schemas/` and
+  `dictionaries/`. Each entity file reuses the serializer of today's per-kind file, so those files
+  stay readable. Import: refuse a `minAppVersion` above ours (Linkr's `app-version-compat`), let
+  the user untick kinds or items, then one queue of `ImportConflictDialog` across kinds.
+- **Copy from Linkr**: `entity.json` per entity, the lineage identity, Replace / Keep both, the
+  version check, the semver field with bump buttons (protocols already have `generalInfo.version`).
+- **Skip**: git, 3-way pull, merge requests, server-side assembly, `organization.json`,
+  `git-links.json`.
+- **Versions, client-only** (Linkr has no equivalent): *Publish version* freezes a full snapshot of
+  the protocol with its version number and a one-line note, in IndexedDB (store
+  `protocol-versions`, keyed by lineage and version). No autosave history. The example protocol is
+  ~40 KB of JSON (~8 KB gzipped), so 50 versions take ~2 MB, or ~400 KB compressed
+  (`CompressionStream`): too much for `localStorage` (~5 MB shared), fine for IndexedDB. A History
+  dialog lists them, opens one read-only, restores it as a copy or in place (asks first). A diff
+  comes later: which sections changed, then a text diff of a section.
+- **Order**: (1) manifest and entity files, pure and unit tested, and *Back up everything* in the
+  user menu; (2) import of the archive with selection and the conflict queue; (3) the semver
+  field and *Publish version* with the History dialog; (4) the section diff; (5) versions as an
+  option in the archive (`protocols/<slug>/versions/<version>.json`); (6) in server mode, git
+  commits replace the IndexedDB snapshots, as in Linkr.
+

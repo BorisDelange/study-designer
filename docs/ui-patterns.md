@@ -130,6 +130,10 @@ General information is the model for a section page:
   duration, and where today falls.
 - **People are cards** with an avatar of their initials, chips for their role, and icons for how
   to reach them.
+- **A long list of cards edited in place folds** (`AuthorsPanel`): each card's header (a chevron,
+  then what identifies the item: avatar, name, chips) is one button with `aria-expanded` that
+  folds it; *Collapse all* / *Expand all* are `ghost` buttons at the right of the add buttons, and
+  a `SearchInput size="dense"` sits above the list. An item just added opens unfolded.
 - Every control has a name: a `<label htmlFor>` (`FormField` and its siblings do it), or an
   `aria-label` where no visible label fits.
 

@@ -1,0 +1,167 @@
+import { readFileSync } from "node:fs";
+import type { Page } from "@playwright/test";
+import { expect, openApp, test, waitForIsland } from "./fixtures";
+
+async function openAuthors(page: Page): Promise<void> {
+  await page.goto("/authors");
+  await waitForIsland(page, "AuthorLibraryApp");
+}
+
+async function openProtocolAuthors(page: Page): Promise<void> {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.getByRole("tab", { name: /Auteurs/ }).click();
+}
+
+const authorCards = (page: Page) => page.getByTestId("author-card");
+const authorCard = (page: Page, text: string) => authorCards(page).filter({ hasText: text });
+const libraryCard = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+/** Adds a blank author (it opens unfolded) and fills its fields. */
+async function addAuthor(page: Page, fields: { first: string; last: string; role?: string; institution?: string; email?: string }) {
+  await page.getByRole("button", { name: "Ajouter un auteur" }).click();
+  const card = authorCards(page).last();
+  await card.getByLabel("Prénom").fill(fields.first);
+  await card.getByLabel("Nom", { exact: true }).fill(fields.last);
+  if (fields.role) await card.getByLabel("Rôle").fill(fields.role);
+  if (fields.institution) await card.getByLabel("Institution").fill(fields.institution);
+  if (fields.email) await card.getByLabel("Email").fill(fields.email);
+}
+
+async function newLibraryAuthor(page: Page, first: string, last: string, institution = "") {
+  await page.getByRole("button", { name: "Nouvel auteur" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouvel auteur" });
+  await dialog.getByLabel("Prénom").fill(first);
+  await dialog.getByLabel("Nom", { exact: true }).fill(last);
+  if (institution) await dialog.getByLabel("Institution").fill(institution);
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+test("protocol authors: add at the top, fold and unfold, search, delete after asking", async ({ page }) => {
+  await openProtocolAuthors(page);
+  await addAuthor(page, { first: "Camille", last: "Martin", role: "Investigatrice principale" });
+  await addAuthor(page, { first: "Jean", last: "Dupont", institution: "CHU de Rennes" });
+  await expect(page.getByLabel("Prénom")).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Tout replier" }).click();
+  await expect(page.getByLabel("Prénom")).toHaveCount(0);
+  // Folded, a card still shows who it is and their role.
+  await expect(authorCard(page, "Camille Martin")).toContainText("Investigatrice principale");
+
+  await page.getByRole("button", { name: "Tout déplier" }).click();
+  await expect(page.getByLabel("Prénom")).toHaveCount(2);
+  await page.getByRole("button", { name: "Replier : Camille Martin" }).click();
+  await expect(page.getByRole("button", { name: "Déplier : Camille Martin" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByLabel("Prénom")).toHaveCount(1);
+
+  const search = page.getByPlaceholder("Rechercher (nom, affiliation, e-mail, rôle)…");
+  await search.fill("rennes");
+  await expect(authorCards(page)).toHaveCount(1);
+  await expect(authorCard(page, "Jean Dupont")).toBeVisible();
+  await search.fill("investigatrice");
+  await expect(authorCards(page)).toHaveCount(1);
+  await expect(authorCard(page, "Camille Martin")).toBeVisible();
+  await search.fill("personne");
+  await expect(page.getByText("Aucun auteur ne correspond à votre recherche")).toBeVisible();
+  await search.fill("");
+  await expect(authorCards(page)).toHaveCount(2);
+
+  await authorCard(page, "Jean Dupont").getByRole("button", { name: "Supprimer" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(authorCards(page)).toHaveCount(1);
+});
+
+test("author directory: save from a protocol, add to another protocol, update it back", async ({ page }) => {
+  await openProtocolAuthors(page);
+  await addAuthor(page, { first: "Camille", last: "Martin", role: "Méthodologiste", email: "camille.martin@chu-rennes.fr" });
+  await authorCard(page, "Camille Martin").getByRole("button", { name: "Enregistrer dans l'annuaire" }).click();
+  await expect(authorCard(page, "Camille Martin").getByTestId("author-in-library")).toBeVisible();
+
+  await openAuthors(page);
+  await expect(page.getByRole("heading", { name: "Annuaire des auteurs" })).toBeVisible();
+  await expect(libraryCard(page, "Camille Martin")).toContainText("camille.martin@chu-rennes.fr");
+  await newLibraryAuthor(page, "Ada", "Lovelace", "Inserm");
+  await expect(page.getByTestId("library-author-card")).toHaveCount(2);
+
+  // Another protocol: both come from the directory in one go, without their role.
+  await openApp(page);
+  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  await page.getByRole("tab", { name: /Auteurs/ }).click();
+  await page.getByRole("button", { name: "Ajouter depuis l'annuaire" }).click();
+  const picker = page.getByRole("dialog", { name: "Ajouter depuis l'annuaire" });
+  await picker.getByPlaceholder("Rechercher un auteur…").fill("inserm");
+  await picker.getByRole("checkbox", { name: "Ada Lovelace" }).click();
+  await picker.getByPlaceholder("Rechercher un auteur…").fill("");
+  await picker.getByRole("checkbox", { name: "Camille Martin" }).click();
+  await picker.getByRole("button", { name: "Ajouter (2)" }).click();
+  await expect(authorCards(page)).toHaveCount(2);
+  await expect(authorCard(page, "Camille Martin")).not.toContainText("Méthodologiste");
+
+  // Already listed: offered no more.
+  await page.getByRole("button", { name: "Ajouter depuis l'annuaire" }).click();
+  await expect(picker.getByRole("checkbox", { name: "Ada Lovelace" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  // A change in the protocol can be carried back to the directory.
+  const ada = authorCard(page, "Ada Lovelace");
+  await ada.getByRole("button", { name: "Déplier : Ada Lovelace" }).click();
+  await ada.getByLabel("Institution").fill("Inserm U1099");
+  await ada.getByRole("button", { name: "Mettre à jour l'annuaire" }).click();
+  await expect(ada.getByTestId("author-in-library")).toBeVisible();
+
+  await openAuthors(page);
+  await expect(libraryCard(page, "Ada Lovelace")).toContainText("Inserm U1099");
+  await expect(page.getByTestId("library-author-card")).toHaveCount(2);
+});
+
+test("author directory: edit, delete after asking, export all and import back with conflicts", async ({ page }) => {
+  await openAuthors(page);
+  await expect(page.getByText("Aucun auteur dans l'annuaire")).toBeVisible();
+  await newLibraryAuthor(page, "Ada", "Lovelace");
+  await newLibraryAuthor(page, "Marie", "Curie", "Institut du radium");
+
+  await libraryCard(page, "Marie Curie").click();
+  const edit = page.getByRole("dialog", { name: "Modifier l'auteur" });
+  await edit.getByLabel("Email").fill("marie.curie@radium.fr");
+  await edit.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(libraryCard(page, "Marie Curie")).toContainText("marie.curie@radium.fr");
+
+  await page.getByPlaceholder("Rechercher un auteur…").fill("radium");
+  await expect(page.getByTestId("library-author-card")).toHaveCount(1);
+  await page.getByPlaceholder("Rechercher un auteur…").fill("");
+
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Tout exporter" }).click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toMatch(/^study-designer-authors-\d{4}-\d{2}-\d{2}\.json$/);
+  const bytes = readFileSync((await download.path())!);
+
+  await libraryCard(page, "Ada Lovelace").getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("menuitem", { name: "Supprimer" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("Ada Lovelace");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.getByTestId("library-author-card")).toHaveCount(1);
+
+  // A file that is not a directory is refused.
+  let chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Importer" }).click();
+  await (await chooser).setFiles({ name: "notes.json", mimeType: "application/json", buffer: Buffer.from('{"version":2,"projects":[]}') });
+  await expect(page.getByRole("dialog", { name: "Une erreur est survenue" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // The deleted author comes back; the one still here is asked about.
+  chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Importer" }).click();
+  await (await chooser).setFiles({ name: download.suggestedFilename(), mimeType: "application/json", buffer: bytes });
+  const conflict = page.getByRole("alertdialog", { name: "Cet auteur est déjà présent" });
+  await expect(conflict).toContainText("Marie Curie");
+  await conflict.getByRole("button", { name: "Garder les deux" }).click();
+  await expect(conflict).toHaveCount(0);
+  await expect(page.getByTestId("library-author-card")).toHaveCount(3);
+  await expect(libraryCard(page, "Ada Lovelace")).toBeVisible();
+
+  // Kept in this browser.
+  await openAuthors(page);
+  await expect(page.getByTestId("library-author-card")).toHaveCount(3);
+});

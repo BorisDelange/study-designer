@@ -1,0 +1,15 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import AuthorLibraryApp from "@/components/study-designer/authors/AuthorLibraryApp";
+import { getStudyDesignerLabels } from "@/lib/i18n";
+
+const labels = getStudyDesignerLabels("en");
+---
+
+<BaseLayout
+  title="Author directory · Study Designer"
+  description="The authors of your protocols, saved once for all."
+  locale="en"
+>
+  <AuthorLibraryApp client:load labels={labels} locale="en" />
+</BaseLayout>

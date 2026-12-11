@@ -14,7 +14,7 @@ const AVATAR = [
   "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300",
 ];
 
-function avatarClass(name: string): string {
+export function avatarClass(name: string): string {
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return AVATAR[h % AVATAR.length];
@@ -22,6 +22,23 @@ function avatarClass(name: string): string {
 
 export function initials(a: Pick<Author, "firstName" | "lastName">): string {
   return ((a.firstName.trim()[0] ?? "") + (a.lastName.trim()[0] ?? "")).toUpperCase() || "?";
+}
+
+/** The round avatar of a person: their initials, in a colour picked from their name. */
+export function AuthorAvatar({ author, size = "md" }: { author: Pick<Author, "firstName" | "lastName">; size?: "sm" | "md" }) {
+  const name = `${author.firstName} ${author.lastName}`.trim();
+  return (
+    <span
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-full font-semibold",
+        size === "sm" ? "size-7 text-xs" : "size-10 text-sm",
+        avatarClass(name || "?"),
+      )}
+      aria-hidden
+    >
+      {initials(author)}
+    </span>
+  );
 }
 
 /** An author in read mode: avatar, name, role and profession as chips, then how to reach them. */
