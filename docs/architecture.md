@@ -6,8 +6,8 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 | Concern | Choice |
 |---|---|
-| Site | Astro 5, static output: two app pages (`/`, `/en/`), two templates pages (`/templates`, `/en/templates`) and two About pages |
-| App | React 19, the whole app is one island (`StudyDesignerApp`, `client:load`) |
+| Site | Astro 5, static output: the app (`/`, `/en/`), the Vocabularies page (`/vocabularies`, `/en/vocabularies`), the templates page (`/templates`, `/en/templates`), the profile and the About pages |
+| App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); the Vocabularies (`VocabulariesApp`) and templates pages are islands of their own |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`), OKLCH tokens in `src/styles/global.css`, dark mode via `.dark` on `<html>` |
 | Components | shadcn/ui pattern: Radix primitives + `class-variance-authority` + `cn()` (`src/lib/utils.ts`) |
 | Editors | `@monaco-editor/react` (SQL, loaded on demand), react-markdown + remark-gfm + rehype-raw |
@@ -19,7 +19,7 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 ```
 src/
-├── pages/                    # index, about, profile, templates (FR) and the same under en/
+├── pages/                    # index, vocabularies, templates, profile, about (FR) and the same under en/
 ├── layouts/BaseLayout.astro  # HTML shell, theme bootstrap, navbar, footer
 ├── components/
 │   ├── layout/               # Navbar, NavbarMobile, HeaderActions, Footer, StatusBar
@@ -35,12 +35,14 @@ src/
 │       ├── criteria/             # Criteria tree + one form per criterion type
 │       ├── variables/            # Variables, concept set picker, dictionaries
 │       ├── templates/            # Templates page (its own island), edit dialog, export dialog
+│       ├── vocabularies/         # The Vocabularies page (its own island)
 │       ├── analysis/ schema/ sql/ timeline/ ui/
 └── lib/
     ├── i18n.ts               # Labels (fr, en) and locale helpers
     ├── version.ts            # App version, commit, source URL
     ├── user-profile.ts       # The user's profile and the authoring it stamps
     └── study-designer/       # Pure logic: types, defaults, persistence, SQL, exports, parsers
+        └── vocabularies/     # Dictionaries, ATHENA import, IndexedDB store
 ```
 
 ## Page shell
@@ -136,6 +138,13 @@ are.
 JSON import accepts `{ version, projects }` or a bare array of projects. A first visit, or
 unreadable data, starts from `createInitialState()`: one example study (`example-study.ts`).
 
+Saved schemas (`customSchemaPresets`, see *Schemas*) carry the same identity, Linkr's: an
+`entityId` (readable, the name of the exported file) and a `lineageId`. One saved before that
+takes its `id` as lineage and its label as `entityId` on load (`migrateSchemaPresets`, no version
+bump: added fields).
+
+Vocabularies and data dictionaries live in IndexedDB, not in this state (see *Vocabularies*).
+
 Other keys: `theme`, `linkr-sd-advanced-mode` (sidebar Simple / Advanced),
 `linkr-sd-sidebar-width`, `linkr-sd-profile` (the user's profile), `linkr-sd-last-template` (the template last used for an
 export).
@@ -177,7 +186,7 @@ sidebar's Advanced mode.
 | `context` | Background and rationale (Markdown) |
 | `objectives` | Primary and secondary objectives (Markdown) |
 | `data-sources` | Data sources description |
-| `concept-sets` | Concept sets, OHDSI format, from the INDICATE dictionary or hand-made |
+| `concept-sets` | Concept sets, OHDSI format, from an installed data dictionary (Vocabularies page), a URL, or hand-made |
 | `criteria` | Inclusion / exclusion tree |
 | `sample-size` | Sample size justification, with a calculator (see *Sample size calculator*) |
 | `variables` | Variables, temporal anchors, time windows, aggregates |
@@ -187,9 +196,58 @@ sidebar's Advanced mode.
 | `regulatory` | Regulatory information |
 | `references` | Bibliography: DOI lookup, BibTeX / RIS / pasted citations, Vancouver / APA / Harvard |
 | `custom-sections` | User-defined sections (advanced) |
-| `schema` | Database schema mapping, OMOP / MIMIC presets and saved presets (advanced) |
+| `schema` | Database schema mapping (OMOP / MIMIC presets), saved schemas shared with Linkr, Linkr's catalog (advanced) |
 | `scripts` | Generated SQL in Monaco (advanced) |
 | `export` | JSON, ZIP, Word (built-in or from a template), Excel, Markdown, Linkr |
+
+## Vocabularies
+
+`/vocabularies` (`/en/vocabularies`) holds the reference terminologies a protocol draws on, on
+Linkr's model (`features/warehouse/vocabularies`): a landing with two cards, then one section per
+kind, `?section=ohdsi` or `?section=dictionaries`, each with a browse tab and a manage tab
+(`?tab=manage`, through `useUrlTab`). The page is its own island
+(`components/study-designer/vocabularies/VocabulariesApp.tsx`); its labels are the same `sd.*`
+table, passed by the Astro page. It is client-only like the rest. The logic is ours: Linkr's app is
+AGPL, so only its Apache-2.0 format package (`dictionary-files.ts`) is copied.
+
+**Storage**: one IndexedDB database, `linkr-study-designer-vocabularies`
+(`lib/study-designer/vocabularies/vocab-db.ts`), version 1:
+
+| Store | Key | Indexes | Holds |
+|---|---|---|---|
+| `dictionaries` | `id` | | One row per data dictionary: name, repository and branch, synced commit and date, counts |
+| `dictionaryConceptSets` | `id` (local) | `dictionaryId` | Its concept sets: the set as the app's `ConceptSet`, its file path, its `uniqueId` |
+| `dictionaryUnits` | `dictionaryId` | | Its unit conversions and recommended units (kept; nothing reads them yet) |
+| `vocabularies` | `vocabularyId` | | One row per OHDSI vocabulary: name, version, ATHENA release, concept count, domains |
+| `concepts` | `conceptId` | `vocabularyId`, `conceptCode`, `words` (multi-entry) | The CONCEPT rows, with the lowercase words of the name |
+
+**Data dictionaries** (`dictionary-content.ts`, `dictionary-source.ts`): a repository with
+INDICATE's layout (`concept_sets/*.json`, one OHDSI concept set per file; `units/…`;
+`config.json` for the title). Read from a public GitHub repository (the branch's head through the
+GitHub API, then the files from raw.githubusercontent.com) or from a ZIP of it (the forge's top
+folder is dropped). A sync is previewed (added, updated, removed, unchanged), then applied in one
+transaction. Sets are matched on `metadata.uniqueId`, else their file; an updated set keeps its
+local id. A set's id in the app is the file's `id`, so sets from the INDICATE repository keep the
+ids the earlier built-in INDICATE catalog gave them. INDICATE is offered as a suggestion on the
+manage tab; nothing is fetched until the user installs it.
+
+The protocol's concept set picker (`variables/ConceptSetPicker.tsx`, `DictionarySelector.tsx`)
+lists the installed dictionaries. Adding a set copies it into the protocol, with its resolved
+concepts when the dictionary's GitHub repository publishes them
+(`concept_sets_resolved/<n>.json` at the synced commit, fetched on that click), else its
+expression's items.
+
+**OHDSI vocabularies** (`athena.ts`, `zip-reader.ts`, `athena-import.worker.ts`,
+`athena-client.ts`): an ATHENA download, as its ZIP or its CONCEPT.csv and VOCABULARY.csv. A Web
+Worker streams it: the ZIP's central directory is read from the end of the file and the entry
+inflated by the browser's `DecompressionStream` (no library, nothing held whole in memory), the
+lines parsed (tabs, ATHENA's format; quoted commas accepted) and written in batches of 5,000.
+VOCABULARY.csv gives the preview (new, same version, other version) and the release (the `None`
+row). Importing a vocabulary first clears its previous concepts. Only CONCEPT and VOCABULARY are
+read. The Concepts tab searches by id (key), code (index) and name: the longest query word is
+looked up as a prefix in the `words` index, the other words checked on each candidate; 100
+results at most. Measured in Chromium: ~35,000 concepts imported per second; searches answer in
+tens of milliseconds on 300,000 concepts.
 
 ## Criteria
 
@@ -216,6 +274,51 @@ text, and that text is what the protocol keeps.
 
 An info icon beside the calculator's title cites the sources, with a link to the paper's DOI.
 
+## Schemas
+
+A protocol's `schema` (`SchemaMapping`, `types.ts`) says where its warehouse keeps patients,
+visits, event tables and concept dictionaries; the SQL builder reads it. It is one block per
+table, a subset of Linkr's mapping format v1. The section has three tabs (`?tab=`):
+
+- **Mapping** (`schema/SchemaMappingEditor.tsx`): the protocol's own copy, from a built-in preset
+  (`schema/SchemaPresets.ts`), a saved schema, or edited by hand.
+- **Saved schemas** (`schema/SchemaLibrary.tsx`): schemas kept in this browser for every
+  protocol, on the model of Linkr's schema presets. Save the current mapping, rename, delete
+  (confirmed), use for this protocol, export for Linkr, import.
+- **Catalog** (`schema/SchemaCatalog.tsx`): the schemas of Linkr's community catalog. Nothing is
+  fetched until *Load catalog*; *Install* reads the schema's files from its repository.
+
+Exchange with Linkr (`lib/study-designer/linkr-*.ts`):
+
+- `linkr-format.ts` holds `LINKR_TARGET_VERSION` (**2.4.7**), the one place that says which Linkr
+  release the format follows, and what is copied from Linkr's format package
+  (`packages/linkr-format`, Apache-2.0): version stamps (`appVersion`, `minAppVersion`), slugs,
+  the canonical key order of a mapping.
+- `linkr-schema.ts` converts a mapping: Study Designer → Linkr's format v2 (one relation per class,
+  `from` + `fields`), Linkr v1 or v2 → Study Designer. A schema-qualified Linkr table becomes
+  `schema.table` here. What Study Designer cannot show (notes, unit stays, joins, SQL expressions
+  or filters, a separate death table, MIMIC-IV's birth year from anchor year and age) is listed
+  as `unsupported`; the import notice says so.
+- `linkr-preset-io.ts` reads and writes Linkr's preset folder (`entity.json`, `mapping.json`,
+  `schema.ddl`; `<entityId>.zip`), also the older `preset.json` with the mapping inline, and the
+  `{ label, mapping }` JSON Study Designer exported before. A schema imported from Linkr keeps its
+  files (`linkr`: manifest, mapping, DDL) and Study Designer never edits a saved schema's mapping,
+  so exporting it gives them back unchanged (author, organization, licence, DDL, the v1 or v2
+  mapping), with the current name, lineage and version stamp.
+- Importing (file or catalog) goes through `schema/use-preset-import.tsx`: a schema already saved
+  (same `lineageId`, else same `entityId`, `schema-presets.ts`) asks **Replace** / **Keep both**
+  in `ImportConflictDialog`, as protocols do. A tree of another Linkr kind, or one whose
+  `minAppVersion` is above `LINKR_TARGET_VERSION`, is refused with a message.
+- `linkr-catalog.ts` reads `catalog.json` from `framagit.org/interhop/linkr/linkr-catalog`
+  (branch `main`) and a schema's files from its own repository, through the GitLab API v4
+  raw-file route (the one that allows cross-origin reads), and keeps `schema-preset` entries.
+
+Event table labels: the built-in presets say *Measurements*, *Labevents*…, Linkr's published
+schemas *Measurement*, *Lab events*… (`SD_TO_LINKR_EVENT_LABEL`). Exports to Linkr (a schema, a
+project's cohort) write Linkr's. When a protocol switches schema (`schema/use-apply-schema.ts`),
+each concept criterion is renamed to the label the new schema gives the same table
+(`remap-event-labels.ts`), so the cohort does not silently fall back to another table.
+
 ## SQL generation
 
 `lib/study-designer/sql-builder.ts` turns a protocol and its schema mapping into three scripts:
@@ -229,9 +332,9 @@ criterion type reaches the SQL yet (see the planning).
 The page is split in two, and the UI keeps the words apart:
 
 - **Backup** (*sauvegarde*): the whole protocol as a JSON file (`persistence.ts`,
-  `exportSingleProjectJson`; names in `backup.ts`). It is the only file Study Designer imports
-  back, so it is also how a protocol moves to another browser or to a colleague. The dashboard
-  card menu, the dashboard's storage band and the user menu (every protocol) offer it too.
+  `exportSingleProjectJson`; names in `backup.ts`). It is the only protocol file Study Designer
+  imports back, so it is also how a protocol moves to another browser or to a colleague. The
+  dashboard card menu, the dashboard's storage band and the user menu (every protocol) offer it too.
 - **Exports**: documents for people and other software, never read back.
 
 The protocol report (`lib/study-designer/report/`) is one self-contained HTML file: inline CSS
@@ -248,10 +351,19 @@ off-screen A4 frame, waits for `data-ready`, and opens the print dialog, where t
 Other exports, `lib/study-designer/export-*.ts`: Markdown, Word (`docx`), Word from a user template with
 placeholders (`export-template.ts`, loaded on demand; the placeholder list is in
 `template-placeholders.ts` so the export page does not load docxtemplater; the dialog picks a
-stored template, the last used one first, or a one-off file it can keep), Excel (summary, authors, variables,
-timeline, custom sections, data collection sheet), and a Linkr project ZIP (`export-linkr.ts`:
-`project.json`, README, the criteria converted to a Linkr cohort, the generated SQL scripts as IDE
-files).
+stored template, the last used one first, or a one-off file it can keep), Excel (summary, authors,
+variables, timeline, custom sections, data collection sheet), and a Linkr project ZIP.
+
+The **Linkr project** (`export-linkr.ts`) follows Linkr 2.4.7's layout (`LINKR_TARGET_VERSION`,
+named on the export card as "Format Linkr 2.4.7"): `entity.json` (`entityId` from the acronym,
+`type: "project"`, bilingual name and description, status, `readmeLang` for a French README,
+provenance with the protocol's `lineageId`, `appVersion` 2.4.7, `minAppVersion` 2.4.6),
+`README.md` (the Markdown export), `cohorts/<slug>.json` (the criteria as a Linkr cohort,
+`schemaVersion` 5: concept criteria get `eventTableLabels` under Linkr's labels and numeric ids,
+an id that is not a number is left out), `scripts/*.sql` with `scripts/_tree.json`, and Linkr's
+`.gitignore`. The unit tests run Linkr's import checks on it (`testing/linkr-validator.ts`,
+condensed from the format package's validator). A project carries no schema: in Linkr the
+mapping belongs to the database.
 
 ## i18n
 
@@ -263,9 +375,15 @@ the linkr-website monorepo). `getStudyDesignerLabels(locale)` is passed from the
 
 None at load. Only on a user's action:
 
-- concept set catalog and sets: `indicate-eu.github.io/data-dictionary-content`,
-  `raw.githubusercontent.com/indicate-eu/data-dictionary-content` (`concept-sets.ts`);
-- DOI metadata: `doi.org`, `api.crossref.org` (`reference-utils.ts`).
+- data dictionaries: `api.github.com` (the branch's head and file list) and
+  `raw.githubusercontent.com` (the files), when the user reads, installs or updates a dictionary
+  (`vocabularies/dictionary-source.ts`);
+- a set's resolved concepts: `raw.githubusercontent.com/<owner>/<repo>/<commit>/concept_sets_resolved/`,
+  when the user adds or opens a set in the protocol's picker (`concept-sets.ts`);
+- a concept set from a URL the user types (`concept-sets.ts`);
+- DOI metadata: `doi.org`, `api.crossref.org` (`reference-utils.ts`);
+- Linkr's catalog and the schemas it lists: `framagit.org/api/v4/projects/…` (`linkr-catalog.ts`),
+  on *Load catalog*, *Refresh* and *Install* in the Schemas section.
 
 ## Deployment
 

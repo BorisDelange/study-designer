@@ -7,7 +7,7 @@ import VariableDialog from "../variables/VariableDialog";
 import VariableTimeline from "../variables/VariableTimeline";
 import ConceptSetDetail from "../variables/ConceptSetDetail";
 import ConfirmDialog from "../ui/ConfirmDialog";
-import { fetchIndicateCatalog } from "@/lib/study-designer/concept-sets";
+import { listDictionaryConceptSets } from "@/lib/study-designer/vocabularies/vocab-db";
 import { generateId } from "@/lib/study-designer/defaults";
 import type { VariableDefinition, ConceptSet, TemporalAnchor, TemporalAnchorType, AnchorOccurrence } from "@/lib/study-designer/types";
 import { Plus, Trash2, GripVertical, X, LogIn, LogOut, DoorOpen, DoorClosed, Beaker, FileText, type LucideIcon } from "lucide-react";
@@ -370,12 +370,17 @@ export default function VariablesSection({ locale = "fr" }: { locale?: string })
 
   async function handleViewConcepts(variable: VariableDefinition) {
     setDetailVar(variable);
+    const inProtocol = activeProject?.conceptSets.find((s) => s.id === variable.conceptSetId);
+    if (inProtocol) {
+      setDetailConceptSet(inProtocol);
+      return;
+    }
     try {
-      const catalog = await fetchIndicateCatalog();
-      const set = catalog.find((s) => String(s.id) === variable.conceptSetId);
+      const installed = await listDictionaryConceptSets();
+      const set = installed.find((s) => s.set.id === variable.conceptSetId)?.set;
       if (set) setDetailConceptSet(set);
     } catch {
-      // silent fail
+      // No dictionary store in this browser: the detail shows the variable alone.
     }
   }
 

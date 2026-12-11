@@ -88,7 +88,7 @@ export default function AppContent({ locale }: { locale: string }) {
         <StudyDesignerHeader
           onToggleMobile={() => setMobileOpen((v) => !v)}
         />
-        <main className={cn("flex-1", isFullHeight ? "overflow-hidden" : "flex flex-col overflow-y-auto px-4 py-6 lg:px-8")}>
+        <div className={cn("flex-1", isFullHeight ? "overflow-hidden" : "flex flex-col overflow-y-auto px-4 py-6 lg:px-8")}>
           {isFullHeight ? (
             <SectionRouter locale={locale} />
           ) : (
@@ -96,7 +96,7 @@ export default function AppContent({ locale }: { locale: string }) {
               <SectionRouter locale={locale} />
             </div>
           )}
-        </main>
+        </div>
       </div>
     </div>
   );

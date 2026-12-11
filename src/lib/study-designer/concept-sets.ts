@@ -1,33 +1,5 @@
 import type { ConceptSet, ConceptSetItem } from "./types";
 
-// ── Dictionary Sources ──
-
-const INDICATE_PAGES_URL =
-  "https://indicate-eu.github.io/data-dictionary-content";
-
-const INDICATE_RAW_URL =
-  "https://raw.githubusercontent.com/indicate-eu/data-dictionary-content/main";
-
-const INDICATE_CATALOG_URL = `${INDICATE_PAGES_URL}/data.json`;
-
-export interface DictionarySource {
-  id: string;
-  nameKey: string;
-  descKey: string;
-  catalogUrl: string;
-  baseUrl: string;
-}
-
-export const DICTIONARY_SOURCES: DictionarySource[] = [
-  {
-    id: "indicate",
-    nameKey: "sd.dictionary.indicateName",
-    descKey: "sd.dictionary.indicateDesc",
-    catalogUrl: INDICATE_CATALOG_URL,
-    baseUrl: INDICATE_RAW_URL,
-  },
-];
-
 // ── Normalization ──
 
 export function normalizeConceptSet(raw: any): ConceptSet {
@@ -45,39 +17,7 @@ export function normalizeConceptSet(raw: any): ConceptSet {
   };
 }
 
-// ── Catalog fetching ──
-
-let catalogCache: ConceptSet[] | null = null;
-
-export async function fetchIndicateCatalog(): Promise<ConceptSet[]> {
-  if (catalogCache) return catalogCache;
-
-  const response = await fetch(INDICATE_CATALOG_URL);
-  if (!response.ok) throw new Error(`Failed to fetch catalog: ${response.status}`);
-
-  const data = await response.json();
-
-  const rawSets = Array.isArray(data)
-    ? data
-    : data.conceptSets || data.concept_sets || [];
-
-  const sets: ConceptSet[] = rawSets.map(normalizeConceptSet);
-
-  catalogCache = sets;
-  return sets;
-}
-
-export async function fetchDictionaryCatalog(source: DictionarySource): Promise<ConceptSet[]> {
-  const response = await fetch(source.catalogUrl);
-  if (!response.ok) throw new Error(`Failed to fetch catalog: ${response.status}`);
-
-  const data = await response.json();
-  const rawSets = Array.isArray(data)
-    ? data
-    : data.conceptSets || data.concept_sets || [];
-
-  return rawSets.map(normalizeConceptSet);
-}
+// ── Fetching ──
 
 export async function fetchConceptSetFromUrl(
   url: string,
@@ -92,9 +32,14 @@ export async function fetchConceptSetFromUrl(
 
 const resolvedCache = new Map<string, ConceptSetItem[]>();
 
+/**
+ * A set's resolved concepts, as INDICATE publishes them next to its concept sets
+ * (`<baseUrl>/concept_sets_resolved/<setId>.json`). `baseUrl` comes from the
+ * installed dictionary (`resolvedBaseUrl`).
+ */
 export async function fetchResolvedConcepts(
   setId: string,
-  baseUrl: string = INDICATE_RAW_URL,
+  baseUrl: string,
 ): Promise<ConceptSetItem[]> {
   const cacheKey = `${baseUrl}:${setId}`;
   const cached = resolvedCache.get(cacheKey);
@@ -193,8 +138,4 @@ export function getConceptSetOrganization(set: ConceptSet): string {
   const org = set.metadata?.organization;
   if (!org) return "";
   return typeof org === "string" ? org : org.name ?? "";
-}
-
-export function clearCatalogCache(): void {
-  catalogCache = null;
 }

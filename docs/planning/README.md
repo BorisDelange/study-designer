@@ -26,15 +26,20 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 |---|---|
 | The General information treatment (tiles with an icon and a hue per field, chips for categories, the period as a timeline, author cards) for the other sections | L |
 | Dates through Linkr's `DatePickerField` (its own calendar) instead of the browser's `<input type="date">` | S |
-| Move the remaining screens onto the Linkr primitives (`docs/ui-patterns.md`): hand-made overlays (`AnalysisDialog`, `VariableDialog`, `ConceptSetPicker`, `SchemaPresetsManager`, `MarkdownEditor`'s link dialog), raw `<input>`/`<button>` with `focus:ring-violet-*`, native `title=` tooltips, `text-xl` section titles | L |
+| Move the remaining screens onto the Linkr primitives (`docs/ui-patterns.md`): hand-made overlays (`AnalysisDialog`, `VariableDialog`, `ConceptSetPicker`, `MarkdownEditor`'s link dialog), the schema mapping editor's native `<select>`, raw `<input>`/`<button>` with `focus:ring-violet-*`, native `title=` tooltips, `text-xl` section titles | L |
 | Bring the card multi-selection of Linkr's list pages (`useCardSelection`, `BulkDeleteAction`) and its sort/filter toolbar (`ListPageToolbar`, status filter) to the dashboard | M |
 | Word and Markdown exports still describe a criterion by its type only; reuse `report/describe-criteria.ts` | S |
 | Generated SQL: a free-text criterion breaks the cohort query (`AND /* … */` with no condition); death, duration and care-site criteria produce nothing; period dates and text descriptions go in unescaped; an event anchor (`variable_event`) leaves its concept list empty (`IN (/* concept_set: … */)`) instead of reading the concept set's filtered view, and a care-unit anchor reads `vd.` without joining `visit_detail`. Pinned as is in `__snapshots__/sql-builder.test.ts.snap` | M |
 | Accessibility: `FormField`, `FormTextarea` and `FormSelect` now tie their label to the control; `MarkdownEditor` and the list fields (`FormList`) do not yet | S |
 | `astro check` in `typecheck` (`.astro` files are not checked today); ESLint | S |
-| Unit tests for the Linkr ZIP and Excel exports; a journey for editing criteria | M |
+| Unit tests for the Excel export; a journey for editing criteria | M |
+| Linkr exchange: a protocol's own schema is not in its Linkr project (Linkr keeps the mapping on the database); concept criteria with non-numeric ids (MIMIC drug names) are dropped from the Linkr cohort; a Linkr schema's notes, unit stays, joins and SQL expressions are kept for export but cannot be shown or edited here | M |
 | Word templates: a single downloaded `.docx` carries no lineage, so importing it back makes a new template; write the lineage into the document's custom properties to recognize it, as the library file does | S |
 | Word templates: drop files onto the templates page to import them; the built-in report as a read-only "Default" entry | S |
+| Vocabularies: a concept set's units (`dictionaryUnits` is stored, unused) as the protocol's recommended unit; resolve a set's descendants against the imported CONCEPT_ANCESTOR when the dictionary publishes no resolved list | M |
+| Vocabularies: a dictionary's ZIP import ignores `concept_sets_resolved/`, so its sets join a protocol with their expression's items only; GitLab/Framagit repositories need their ZIP (their API refuses a page from another site) | S |
+| Vocabularies: add an imported OHDSI concept to a hand-made concept set from the Concepts tab; CONCEPT_RELATIONSHIP / CONCEPT_ANCESTOR / CONCEPT_SYNONYM are not imported (size: a full ATHENA release is several GB once indexed) | M |
+| Vocabularies: ask for persistent storage (`navigator.storage.persist()`) before a large ATHENA import, so the browser does not evict it under disk pressure; test the import on Firefox and Safari with a full SNOMED | S |
 
 ### Phase 3: server mode
 

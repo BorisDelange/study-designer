@@ -1,5 +1,6 @@
 import type { StudyDesignerState, StudyProtocol } from "./types";
 import { createDefaultProtocol, createInitialState } from "./defaults";
+import { migrateSchemaPresets } from "./schema-presets";
 
 const STORAGE_KEY = "linkr-study-designer";
 const CURRENT_VERSION = 2;
@@ -61,6 +62,8 @@ export function loadState(): StudyDesignerState {
 
     // Run migrations on each project
     parsed.projects.forEach(migrateProject);
+    // Saved schemas from before lineages get one (no version bump: added fields).
+    parsed.customSchemaPresets = migrateSchemaPresets(parsed.customSchemaPresets);
 
     return parsed as StudyDesignerState;
   } catch {

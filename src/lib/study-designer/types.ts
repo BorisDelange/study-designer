@@ -379,9 +379,42 @@ export interface SchemaMapping {
 // ── Schema Presets (user-saved) ──
 
 export interface SchemaPresetSaved {
+  /** Local key. */
   id: string;
   label: string;
   mapping: SchemaMapping;
+  /** Readable identifier, Linkr's `entityId`: the name of its exported file. */
+  entityId: string;
+  /**
+   * Identity across browsers and with Linkr, as a protocol's `lineageId`: kept
+   * through renames, exports and imports, so importing the same schema again is
+   * recognized. A copy gets a new one.
+   */
+  lineageId: string;
+  /** For a copy: the lineage of the schema it was copied from. */
+  parentLineageId?: string | null;
+  description?: string;
+  /** Author-declared version, Linkr's `version` ("0.1.0"). */
+  version?: string;
+  createdAt?: string;
+  /** Who saved or imported it (the profile), as on protocols; an imported schema keeps its author. */
+  createdBy?: string;
+  createdByDetails?: AuthorDetails;
+  /**
+   * The Linkr files this schema was imported from. Study Designer edits only part
+   * of a Linkr mapping (no notes, unit stays, joins or SQL expressions), and never
+   * edits a saved schema's mapping, so an export gives these back as they came.
+   */
+  linkr?: LinkrPresetSource;
+}
+
+export interface LinkrPresetSource {
+  /** `entity.json`, as read (identity and provenance). */
+  manifest: Record<string, unknown>;
+  /** `mapping.json`, as read: format v1 or v2. */
+  mapping: Record<string, unknown>;
+  /** `schema.ddl`. */
+  ddl?: string;
 }
 
 // ── Regulatory ──
@@ -467,10 +500,22 @@ export interface ConceptSetMetadata {
   tags?: string[];
   organization?: string | { name?: string; url?: string };
   translations?: {
-    en?: { name: string; category: string; subcategory?: string };
-    fr?: { name: string; category: string; subcategory?: string };
+    en?: ConceptSetTranslation;
+    fr?: ConceptSetTranslation;
   };
   createdByDetails?: ConceptSetCreatorDetails;
+  /** Stable id across copies of a dictionary (INDICATE `metadata.uniqueId`). */
+  uniqueId?: string;
+  /** The dictionary repository the set comes from. */
+  sourceRepo?: string;
+}
+
+export interface ConceptSetTranslation {
+  name: string;
+  category: string;
+  subcategory?: string;
+  shortDescription?: string;
+  longDescription?: string;
 }
 
 export interface ConceptSet {
@@ -598,4 +643,5 @@ export type StudyDesignerAction =
   | { type: "LOAD_STATE"; state: StudyDesignerState }
   | { type: "ADD_SCHEMA_PRESET"; preset: SchemaPresetSaved }
   | { type: "UPDATE_SCHEMA_PRESET"; id: string; label: string }
+  | { type: "REPLACE_SCHEMA_PRESET"; preset: SchemaPresetSaved }
   | { type: "DELETE_SCHEMA_PRESET"; id: string };

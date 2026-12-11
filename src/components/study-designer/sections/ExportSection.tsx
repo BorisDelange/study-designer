@@ -17,6 +17,8 @@ import { Input } from "@/components/ui/input";
 import { DialogShell } from "@/components/ui/dialog-shell";
 import TemplateExportDialog from "../templates/TemplateExportDialog";
 import { exportToLinkrZip } from "@/lib/study-designer/export-linkr";
+import { LINKR_TARGET_VERSION } from "@/lib/study-designer/linkr-format";
+import { Badge } from "@/components/ui/badge";
 import {
   FileText,
   FileSpreadsheet,
@@ -63,7 +65,7 @@ const HUES = {
 } as const;
 type Hue = keyof typeof HUES;
 
-function ExportCard({ icon: Icon, hue, label, description, onClick }: { icon: LucideIcon; hue: Hue; label: string; description: string; onClick: () => void }) {
+function ExportCard({ icon: Icon, hue, label, description, badge, onClick }: { icon: LucideIcon; hue: Hue; label: string; description: string; badge?: string; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -74,7 +76,10 @@ function ExportCard({ icon: Icon, hue, label, description, onClick }: { icon: Lu
         <Icon size={20} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-foreground">{label}</span>
+        <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium text-foreground">
+          {label}
+          {badge && <Badge variant="outline">{badge}</Badge>}
+        </span>
         <span className="mt-0.5 block text-xs text-muted-foreground">{description}</span>
       </span>
     </button>
@@ -201,7 +206,7 @@ export default function ExportSection() {
 
   const exportLinkr = () =>
     run(async () => {
-      const { blob, filename } = await exportToLinkrZip(project, t);
+      const { blob, filename } = await exportToLinkrZip(project, t, { locale: document.documentElement.lang || "fr" });
       downloadBlob(blob, filename);
     });
 
@@ -286,7 +291,14 @@ export default function ExportSection() {
           <ExportCard icon={FileSpreadsheet} hue="emerald" label="Excel (.xlsx)" description={t("sd.export.excelDesc")} onClick={() => setExcelModalOpen(true)} />
           <ExportCard icon={FileUp} hue="violet" label={t("sd.export.template")} description={t("sd.export.templateDesc")} onClick={() => setTemplateOpen(true)} />
           <ExportCard icon={FileText} hue="slate" label="Markdown" description={t("sd.export.markdownDesc")} onClick={exportMarkdown} />
-          <ExportCard icon={FolderArchive} hue="cyan" label={t("sd.export.linkr")} description={t("sd.export.linkrDesc")} onClick={exportLinkr} />
+          <ExportCard
+            icon={FolderArchive}
+            hue="cyan"
+            label={t("sd.export.linkr")}
+            description={t("sd.export.linkrDesc")}
+            badge={t("sd.export.linkrFormat").replace("{version}", LINKR_TARGET_VERSION)}
+            onClick={exportLinkr}
+          />
         </div>
       </section>
 

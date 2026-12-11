@@ -5,14 +5,14 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeRaw from "rehype-raw";
 import {
-  fetchDictionaryCatalog,
   fetchResolvedConcepts,
   getConceptSetName,
   getConceptSetCategory,
   getConceptSetSubcategory,
   getConceptSetOrganization,
-  type DictionarySource,
 } from "@/lib/study-designer/concept-sets";
+import { fileStem, resolvedBaseUrl, type DataDictionary } from "@/lib/study-designer/vocabularies/dictionary-content";
+import { listDictionaryConceptSets } from "@/lib/study-designer/vocabularies/vocab-db";
 import type { ConceptSet, ConceptSetItem } from "@/lib/study-designer/types";
 import {
   X,
@@ -225,7 +225,9 @@ export default function ConceptSetPicker({
 
   // View state
   const [view, setView] = useState<"dictionaries" | "catalog">("dictionaries");
-  const [activeDictionary, setActiveDictionary] = useState<DictionarySource | null>(null);
+  const [activeDictionary, setActiveDictionary] = useState<DataDictionary | null>(null);
+  // Set id → the name of its resolved-concepts file (`concept_sets_resolved/<name>.json`).
+  const [resolvedKeys, setResolvedKeys] = useState<Map<string, string>>(new Map());
 
   // Catalog data
   const [catalog, setCatalog] = useState<ConceptSet[]>([]);
@@ -274,20 +276,32 @@ export default function ConceptSetPicker({
     }
   }, [open]);
 
-  // Load catalog when dictionary is selected
-  async function handleSelectDictionary(source: DictionarySource) {
-    setActiveDictionary(source);
+  // Load the dictionary's concept sets from this browser's store
+  async function handleSelectDictionary(dictionary: DataDictionary) {
+    setActiveDictionary(dictionary);
     setView("catalog");
     setLoading(true);
     setError("");
     try {
-      const sets = await fetchDictionaryCatalog(source);
-      setCatalog(sets);
+      const stored = await listDictionaryConceptSets(dictionary.id);
+      setCatalog(stored.map((s) => s.set));
+      setResolvedKeys(new Map(stored.map((s) => [s.set.id, fileStem(s.sourcePath)])));
     } catch (e: any) {
       setError(e.message || "Failed to load catalog");
     } finally {
       setLoading(false);
     }
+  }
+
+  /**
+   * The concepts a set brings to the protocol: its resolved list when the
+   * dictionary's repository publishes one (INDICATE's `concept_sets_resolved/`,
+   * fetched when the user adds or opens the set), else its expression's items.
+   */
+  async function conceptsOf(set: ConceptSet): Promise<ConceptSetItem[]> {
+    const base = activeDictionary ? resolvedBaseUrl(activeDictionary) : null;
+    if (!base) return set.expression.items;
+    return fetchResolvedConcepts(resolvedKeys.get(set.id) ?? set.id, base);
   }
 
   function handleBackToDictionaries() {
@@ -414,10 +428,7 @@ export default function ConceptSetPicker({
   async function handleAdd(set: ConceptSet) {
     setAddingIds((prev) => new Set(prev).add(set.id));
     try {
-      const resolved = await fetchResolvedConcepts(
-        set.id,
-        activeDictionary?.baseUrl,
-      );
+      const resolved = await conceptsOf(set);
       const enrichedSet: ConceptSet = {
         ...set,
         expression: { items: resolved },
@@ -468,10 +479,7 @@ export default function ConceptSetPicker({
       const set = catalog.find((s) => s.id === id);
       if (set && !alreadyAddedIds?.has(set.id)) {
         try {
-          const resolved = await fetchResolvedConcepts(
-            set.id,
-            activeDictionary?.baseUrl,
-          );
+          const resolved = await conceptsOf(set);
           onSelect({ ...set, expression: { items: resolved } });
         } catch {
           onSelect(set);
@@ -490,10 +498,7 @@ export default function ConceptSetPicker({
     setResolvedError("");
     setResolvedLoading(true);
     try {
-      const items = await fetchResolvedConcepts(
-        set.id,
-        activeDictionary?.baseUrl,
-      );
+      const items = await conceptsOf(set);
       setResolvedConcepts(items);
     } catch (e: any) {
       setResolvedError(e.message || "Failed to load");
@@ -536,7 +541,7 @@ export default function ConceptSetPicker({
                 ? t("sd.conceptSets.addFromCatalog")
                 : infoSet
                   ? getConceptSetName(infoSet, locale)
-                  : t("sd.dictionary.indicateName")}
+                  : activeDictionary?.name}
             </h3>
             {infoSet && infoSet.metadata?.reviewStatus && (
               <ReviewStatusBadge status={infoSet.metadata.reviewStatus} t={t} />
@@ -611,6 +616,7 @@ export default function ConceptSetPicker({
               <DictionarySelector
                 onSelectDictionary={handleSelectDictionary}
                 t={t}
+                locale={locale}
               />
             </div>
           )}

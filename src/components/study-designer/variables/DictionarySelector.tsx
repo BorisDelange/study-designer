@@ -1,35 +1,90 @@
-import { DICTIONARY_SOURCES, type DictionarySource } from "@/lib/study-designer/concept-sets";
-import { BookOpen } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BookMarked, ExternalLink } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { CardGrid } from "@/components/ui/card-grid";
+import { EmptyState } from "@/components/ui/empty-state";
+import type { DataDictionary } from "@/lib/study-designer/vocabularies/dictionary-content";
+import { listDictionaries } from "@/lib/study-designer/vocabularies/vocab-db";
 
 interface DictionarySelectorProps {
-  onSelectDictionary: (source: DictionarySource) => void;
+  onSelectDictionary: (dictionary: DataDictionary) => void;
   t: (key: string) => string;
+  locale: string;
 }
 
-export default function DictionarySelector({ onSelectDictionary, t }: DictionarySelectorProps) {
+/** The Vocabularies page's dictionaries section, manage tab. */
+function manageHref(locale: string): string {
+  return `${locale === "en" ? "/en" : ""}/vocabularies?section=dictionaries&tab=manage`;
+}
+
+/**
+ * The data dictionaries installed in this browser (Vocabularies page), to pick
+ * concept sets from. Installing, updating and deleting them happens there.
+ */
+export default function DictionarySelector({ onSelectDictionary, t, locale }: DictionarySelectorProps) {
+  const [dictionaries, setDictionaries] = useState<DataDictionary[] | null>(null);
+
+  useEffect(() => {
+    listDictionaries().then(setDictionaries).catch(() => setDictionaries([]));
+  }, []);
+
+  if (dictionaries === null) return null;
+
+  const manageLink = (
+    <Button asChild variant="outline">
+      <a href={manageHref(locale)} target="_blank" rel="noopener" className="no-underline">
+        {t("sd.dictionary.manage")}
+        <ExternalLink size={14} />
+      </a>
+    </Button>
+  );
+
+  if (dictionaries.length === 0) {
+    return (
+      <Card>
+        <EmptyState
+          icon={BookMarked}
+          title={t("sd.dictionary.noneInstalled")}
+          description={t("sd.dictionary.noneInstalledDesc")}
+          action={manageLink}
+        />
+      </Card>
+    );
+  }
+
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">{t("sd.dictionary.selectDictionary")}</p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {DICTIONARY_SOURCES.map((source) => (
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-sm text-muted-foreground">{t("sd.dictionary.selectDictionary")}</p>
+        {manageLink}
+      </div>
+      <CardGrid>
+        {dictionaries.map((d) => (
           <button
-            key={source.id}
-            onClick={() => onSelectDictionary(source)}
-            className="group flex flex-col items-start gap-3 rounded-lg border-2 border-dashed border-border p-5 text-left transition-colors hover:border-violet-400 hover:bg-violet-50/50 dark:hover:bg-violet-950/30"
+            key={d.id}
+            type="button"
+            onClick={() => onSelectDictionary(d)}
+            className="group rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-100 text-violet-600 dark:bg-violet-900/50 dark:text-violet-400 group-hover:bg-violet-200 dark:group-hover:bg-violet-900 transition-colors">
-              <BookOpen className="h-5 w-5" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-sm font-semibold text-foreground">{t(source.nameKey)}</h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">{t(source.descKey)}</p>
-            </div>
-            <span className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-violet-600 dark:text-violet-400 group-hover:underline">
-              {t("sd.dictionary.browse")} →
-            </span>
+            <Card className="h-full gap-0 px-5 py-5 transition-colors group-hover:bg-accent">
+              <div className="flex size-10 items-center justify-center rounded-lg bg-emerald-500/10">
+                <BookMarked size={20} className="text-emerald-600 dark:text-emerald-400" />
+              </div>
+              <h3 className="mt-3 text-sm font-semibold text-card-foreground">{d.name}</h3>
+              <p className="mt-1 truncate text-xs text-muted-foreground">
+                {d.sourceRepo ? d.sourceRepo.replace(/^https?:\/\//, "") : ""}
+              </p>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {t("sd.dictionary.setsCount").replace("{count}", String(d.conceptSetCount))}
+              </p>
+              <span className="mt-3 text-xs font-medium text-foreground group-hover:underline">
+                {t("sd.dictionary.browse")} →
+              </span>
+            </Card>
           </button>
         ))}
-      </div>
+      </CardGrid>
     </div>
   );
 }

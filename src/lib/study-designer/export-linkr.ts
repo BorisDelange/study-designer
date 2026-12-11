@@ -1,14 +1,43 @@
 import JSZip from "jszip";
 import type {
   StudyProtocol,
+  StudyStatus,
   CriteriaGroupNode,
   CriteriaTreeNode,
   CriterionNode,
   ConceptCriteriaConfig,
   CareSiteCriteriaConfig,
+  SchemaMapping,
 } from "./types";
 import { exportToMarkdown } from "./export-markdown";
 import { buildCohortSql, buildFilteredViewsSql, buildWideSql, type SqlMeta } from "./sql-builder";
+import { ENTITY_MANIFEST, linkrAuthorDetails, slugify, versionStamp, withProvenanceLast } from "./linkr-format";
+import { linkrEventLabel } from "./linkr-schema";
+
+/**
+ * A protocol as a Linkr project ZIP, in the layout Linkr 2.4.7 writes and reads
+ * (`LINKR_TARGET_VERSION`):
+ *   entity.json          — the project: entityId, type "project", name, description,
+ *                          provenance (lineageId…), appVersion, minAppVersion
+ *   README.md            — the protocol, as the Markdown export
+ *   cohorts/<key>.json   — the inclusion criteria as a Linkr cohort (schemaVersion 5)
+ *   scripts/_tree.json   — the generated SQL scripts, listed by path
+ *   scripts/*.sql
+ *   .gitignore           — Linkr's, keeping data files out of a repository
+ */
+
+/** Linkr's cohort `schemaVersion` (2.4.7, `CURRENT_SCHEMA_VERSION` in its cohort store). */
+export const LINKR_COHORT_SCHEMA_VERSION = 5;
+
+/** What Linkr's project export ignores in git: data files, never the protocol. */
+const LINKR_GITIGNORE = ["**/*.csv", "**/*.parquet", "**/*.pq", "**/*.xlsx", "**/*.xls", "**/*.edits.json", ".cache/"].join("\n") + "\n";
+
+const LINKR_STATUS: Record<StudyStatus, "draft" | "active" | "archived"> = {
+  draft: "draft",
+  submitted: "active",
+  approved: "active",
+  archived: "archived",
+};
 
 // ── Helpers ──
 
@@ -20,196 +49,196 @@ function stripMarkdown(text: string): string {
     .trim();
 }
 
-function timestamp(): string {
-  const d = new Date();
+function timestamp(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`;
 }
 
-function slugify(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "") || "project";
+/** The same text in both of Linkr's languages; `{}` when there is none. */
+function bilingual(text: string): Record<string, string> {
+  return text ? { en: text, fr: text } : {};
 }
+
+const json = (data: unknown) => JSON.stringify(data, null, 2);
 
 // ── Criteria tree conversion ──
 
-/** Map Study Designer valueOperator to linkr-v2 ValueFilter operator */
-function mapValueOperator(op: string): ">" | ">=" | "=" | "<=" | "<" | "between" {
-  const map: Record<string, ">" | ">=" | "=" | "<=" | "<" | "between"> = {
-    gt: ">", gte: ">=", eq: "=", lt: "<", lte: "<=", between: "between",
-  };
-  return map[op] || "=";
-}
+type LinkrValueOperator = ">" | ">=" | "=" | "<=" | "<" | "between";
+
+const VALUE_OPERATOR: Record<string, LinkrValueOperator> = {
+  gt: ">", gte: ">=", eq: "=", lt: "<", lte: "<=", between: "between",
+};
 
 /**
- * Convert a Study Designer criteria tree node to linkr-v2 format.
- * - Converts `concept` config (string IDs → numbers, valueOperator → valueFilters)
- * - Converts `care_site` config (items[] → values[])
- * - All other types (age, sex, death, period, duration, text) are compatible as-is
+ * A Study Designer criteria node in Linkr's shape:
+ * - concept: string ids → numbers (an id that is not a number, such as a MIMIC drug
+ *   name, cannot be one in Linkr and is left out), the event table as Linkr's
+ *   `eventTableLabels` under Linkr's label, the value operator → `valueFilters`,
+ *   the minimum count → `occurrenceCount`;
+ * - care site: items → `values`;
+ * - age, sex, death, period, duration, text: the same shape in both.
  */
-function convertNode(node: CriteriaTreeNode): CriteriaTreeNode {
+function convertNode(node: CriteriaTreeNode, schema: SchemaMapping): CriteriaTreeNode {
   if (node.kind === "group") {
-    return { ...node, children: node.children.map(convertNode) };
+    return { ...node, children: node.children.map((c) => convertNode(c, schema)) };
   }
 
-  // Convert concept criteria
   if (node.type === "concept") {
     const src = node.config as ConceptCriteriaConfig;
-    const conceptIds = src.conceptIds.map((id) => Number(id));
+    const conceptIds = src.conceptIds.map(Number).filter((n) => Number.isFinite(n));
     const conceptNames: Record<number, string> = {};
     for (const [k, v] of Object.entries(src.conceptNames)) {
-      conceptNames[Number(k)] = v;
+      if (Number.isFinite(Number(k))) conceptNames[Number(k)] = v;
     }
-
-    const valueFilters: { operator: string; value: number; value2?: number }[] = [];
+    const config: Record<string, unknown> = {};
+    // No table listed: Linkr searches every event table.
+    if (src.eventTableLabel) config.eventTableLabels = [linkrEventLabel(src.eventTableLabel, schema)];
+    config.conceptIds = conceptIds;
+    config.conceptNames = conceptNames;
     if (src.valueOperator) {
-      const filter: { operator: string; value: number; value2?: number } = {
-        operator: mapValueOperator(src.valueOperator),
+      const filter: { operator: LinkrValueOperator; value: number; value2?: number } = {
+        operator: VALUE_OPERATOR[src.valueOperator] ?? "=",
         value: src.valueMin ?? 0,
       };
-      if (src.valueOperator === "between" && src.valueMax != null) {
-        filter.value2 = src.valueMax;
-      }
-      valueFilters.push(filter);
+      if (src.valueOperator === "between" && src.valueMax != null) filter.value2 = src.valueMax;
+      config.valueFilters = [filter];
     }
-
-    const config: Record<string, unknown> = {
-      eventTableLabel: src.eventTableLabel,
-      conceptIds,
-      conceptNames,
-    };
-    if (valueFilters.length > 0) config.valueFilters = valueFilters;
     if (src.minOccurrences && src.minOccurrences > 1) {
       config.occurrenceCount = { operator: ">=", count: src.minOccurrences };
     }
-
     return { ...node, config } as CriterionNode;
   }
 
-  // Convert care_site criteria (items[] → values[])
   if (node.type === "care_site") {
     const src = node.config as CareSiteCriteriaConfig;
     return {
       ...node,
-      config: {
-        careSiteLevel: src.careSiteLevel,
-        values: src.items.map((item) => item.label || item.id),
-      },
+      config: { careSiteLevel: src.careSiteLevel, values: src.items.map((item) => item.label || item.id) },
     } as CriterionNode;
   }
 
-  // age, sex, death, period, duration, text — compatible as-is
   return node;
 }
 
-function convertCriteriaTree(tree: CriteriaGroupNode): CriteriaGroupNode {
-  const converted = convertNode(tree);
-  if (!converted || converted.kind !== "group") {
-    return { kind: "group", id: crypto.randomUUID(), operator: "AND", children: [], exclude: false, enabled: true };
-  }
-  return converted;
+export function convertCriteriaTree(tree: CriteriaGroupNode, schema: SchemaMapping): CriteriaGroupNode {
+  return convertNode(tree, schema) as CriteriaGroupNode;
 }
 
-// ── Main export ──
+// ── Files ──
 
+export interface LinkrProjectOptions {
+  /** Language of the README (the page's); Linkr records a non-English one. */
+  locale?: string;
+  now?: Date;
+}
+
+/** The protocol's name in Linkr: "ACRONYM — Title", or whichever exists. */
+function projectName(protocol: StudyProtocol, t: (key: string) => string): string {
+  const { acronym, title } = protocol.generalInfo;
+  if (acronym && title) return `${acronym} — ${title}`;
+  return acronym || title || protocol.name || t("sd.export.untitled");
+}
+
+/** Every file of the Linkr project, by path. */
+export function linkrProjectFiles(
+  protocol: StudyProtocol,
+  t: (key: string) => string,
+  options: LinkrProjectOptions = {},
+): Record<string, string> {
+  const now = (options.now ?? new Date()).toISOString();
+  const locale = options.locale ?? "fr";
+  const gi = protocol.generalInfo;
+  const name = projectName(protocol, t);
+  const files: Record<string, string> = {};
+
+  const summary = gi.description?.trim()
+    || stripMarkdown(protocol.objectives.primaryObjective || protocol.context.content || "").slice(0, 200);
+  const author = gi.authors.find((a) => a.firstName || a.lastName);
+  const authorName = author ? [author.firstName, author.lastName].filter(Boolean).join(" ") : "";
+
+  files[ENTITY_MANIFEST] = json({
+    entityId: slugify(gi.acronym || gi.title || protocol.name || "protocol"),
+    type: "project",
+    name: bilingual(name),
+    description: bilingual(summary),
+    shortDescription: bilingual(summary.slice(0, 200)),
+    config: {},
+    status: gi.status ? LINKR_STATUS[gi.status] : "draft",
+    // README.md holds the page's language; Linkr assumes English unless told.
+    ...(locale !== "en" ? { readmeLang: locale } : {}),
+    ...withProvenanceLast({
+      createdAt: protocol.createdAt || now,
+      // Whoever created the protocol (the profile it was signed with), else its first author.
+      ...(protocol.createdBy
+        ? {
+            createdBy: protocol.createdBy,
+            ...(protocol.createdByDetails ? { createdByDetails: linkrAuthorDetails(protocol.createdByDetails) } : {}),
+          }
+        : {}),
+      ...(!protocol.createdBy && authorName ? { createdBy: authorName } : {}),
+      ...(!protocol.createdBy && author
+        ? {
+            createdByDetails: {
+              firstName: author.firstName,
+              lastName: author.lastName,
+              ...(author.institution ? { affiliation: bilingual(author.institution) } : {}),
+              ...(author.profession ? { profession: bilingual(author.profession) } : {}),
+              ...(author.orcid ? { orcid: author.orcid } : {}),
+            },
+          }
+        : {}),
+      lineageId: protocol.lineageId,
+      parentLineageId: protocol.parentLineageId ?? null,
+      ...(gi.version ? { version: gi.version } : {}),
+    }),
+    ...versionStamp("project"),
+  });
+
+  files["README.md"] = exportToMarkdown(protocol, t);
+
+  const criteriaTree = convertCriteriaTree(protocol.criteria, protocol.schema);
+  if (criteriaTree.children.length > 0) {
+    const cohortName = gi.acronym || gi.title || t("sd.export.linkrCohortName");
+    files[`cohorts/${slugify(cohortName)}.json`] = json({
+      name: bilingual(cohortName),
+      description: {},
+      level: protocol.statisticalUnit || "patient",
+      criteriaTree,
+      customSql: null,
+      schemaVersion: LINKR_COHORT_SCHEMA_VERSION,
+      createdAt: protocol.createdAt || now,
+    });
+  }
+
+  const meta: SqlMeta = { acronym: gi.acronym, title: gi.title, version: gi.version };
+  const scripts = [
+    { path: "0_cohort.sql", sql: buildCohortSql(protocol.criteria, protocol.schema, protocol.statisticalUnit, meta) },
+    { path: "1_filtered_views.sql", sql: buildFilteredViewsSql(protocol.conceptSets, protocol.schema, protocol.statisticalUnit, meta) },
+    { path: "2_wide_format.sql", sql: buildWideSql(protocol.variables, protocol.schema, protocol.statisticalUnit, protocol.anchors, meta, protocol.conceptSets) },
+  ].filter((s) => s.sql.trim());
+  if (scripts.length > 0) {
+    for (const s of scripts) files[`scripts/${s.path}`] = s.sql;
+    // Keyed by path and sorted, as Linkr writes it; ids are derived on import.
+    files["scripts/_tree.json"] = json(
+      scripts
+        .map((s) => ({ path: s.path, type: "file", language: "sql", createdAt: "" }))
+        .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
+    );
+  }
+
+  files[".gitignore"] = LINKR_GITIGNORE;
+  return files;
+}
+
+/** The protocol as a Linkr project ZIP, ready to import in Linkr. */
 export async function exportToLinkrZip(
   protocol: StudyProtocol,
   t: (key: string) => string,
+  options: LinkrProjectOptions = {},
 ): Promise<{ blob: Blob; filename: string }> {
   const zip = new JSZip();
-  const now = new Date().toISOString();
-  const projectUid = crypto.randomUUID();
-
-  // ── project.json ──
-  const { generalInfo: gi } = protocol;
-  const projectName = gi.acronym
-    ? `${gi.acronym} — ${gi.title}`
-    : gi.title || t("sd.export.untitled");
-
-  const shortDesc = protocol.objectives.primaryObjective
-    ? stripMarkdown(protocol.objectives.primaryObjective).slice(0, 200)
-    : protocol.context.content
-      ? stripMarkdown(protocol.context.content).slice(0, 200)
-      : "";
-
-  const project = {
-    uid: projectUid,
-    name: { en: projectName, fr: projectName },
-    description: { en: shortDesc, fr: shortDesc },
-    shortDescription: {},
-    config: {},
-    ownerId: 1,
-    status: "active",
-    createdAt: protocol.createdAt || now,
-    updatedAt: now,
-    appVersion: "2.0.0",
-  };
-
-  zip.file("project.json", JSON.stringify(project, null, 2));
-
-  // ── README.md ──
-  const readme = exportToMarkdown(protocol, t);
-  zip.file("README.md", readme);
-
-  // ── _cohorts/cohort.json ──
-  const level = protocol.statisticalUnit || "patient";
-
-  const criteriaTree = convertCriteriaTree(protocol.criteria);
-
-  if (criteriaTree.children.length > 0) {
-    const cohort = {
-      id: crypto.randomUUID(),
-      projectUid,
-      name: "Study cohort",
-      description: "",
-      level,
-      criteriaTree,
-      schemaVersion: 4,
-      createdAt: now,
-      updatedAt: now,
-    };
-    zip.file("_cohorts/cohort.json", JSON.stringify(cohort, null, 2));
-  }
-
-  // ── SQL scripts (IDE files) ──
-  const meta: SqlMeta = { acronym: gi.acronym, title: gi.title, version: gi.version };
-  const scripts = [
-    { filename: "0_cohort.sql", sql: buildCohortSql(protocol.criteria, protocol.schema, protocol.statisticalUnit, meta) },
-    { filename: "1_filtered_views.sql", sql: buildFilteredViewsSql(protocol.conceptSets, protocol.schema, protocol.statisticalUnit, meta) },
-    { filename: "2_wide_format.sql", sql: buildWideSql(protocol.variables, protocol.schema, protocol.statisticalUnit, protocol.anchors, meta, protocol.conceptSets) },
-  ].filter((s) => s.sql.trim());
-
-  if (scripts.length > 0) {
-    const today = now.slice(0, 10);
-    const ideTree: Record<string, unknown>[] = [];
-
-    for (const s of scripts) {
-      const fileId = `file-${crypto.randomUUID().slice(0, 8)}`;
-      ideTree.push({
-        id: fileId,
-        projectUid,
-        name: s.filename,
-        type: "file",
-        parentId: null,
-        language: "sql",
-        createdAt: today,
-      });
-      zip.file(s.filename, s.sql);
-    }
-
-    zip.file("_ide_tree.json", JSON.stringify(ideTree, null, 2));
-  }
-
-  // ── .gitignore ──
-  zip.file(".gitignore", "_data/\n.cache/\n");
-
-  // ── Generate ZIP ──
+  for (const [path, content] of Object.entries(linkrProjectFiles(protocol, t, options))) zip.file(path, content);
   const blob = await zip.generateAsync({ type: "blob" });
-  const filename = `${slugify(projectName)}-${timestamp()}.zip`;
-
+  const filename = `${slugify(projectName(protocol, t))}-${timestamp(options.now ?? new Date())}.zip`;
   return { blob, filename };
 }

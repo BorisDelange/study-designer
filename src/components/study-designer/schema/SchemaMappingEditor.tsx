@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { FormField } from "../ui/FormField";
 import { SCHEMA_PRESETS, getPresetMapping } from "./SchemaPresets";
-import SchemaPresetsManager from "./SchemaPresetsManager";
+import { useApplySchema } from "./use-apply-schema";
+import { mappingOfPreset } from "@/lib/study-designer/schema-presets";
 import type {
   SchemaMapping,
   SchemaPresetId,
@@ -18,13 +19,18 @@ import {
   Settings,
 } from "lucide-react";
 
-export default function SchemaMappingEditor() {
+interface SchemaMappingEditorProps {
+  /** Opens the saved schemas (the tab beside this one). */
+  onManagePresets: () => void;
+}
+
+export default function SchemaMappingEditor({ onManagePresets }: SchemaMappingEditorProps) {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
+  const applySchema = useApplySchema();
   const readOnly = !state.editMode;
   const [expandedSections, setExpandedSections] = useState<
     Record<string, boolean>
   >({ patient: true, visit: true });
-  const [presetsManagerOpen, setPresetsManagerOpen] = useState(false);
 
   if (!activeProject) return null;
 
@@ -40,27 +46,8 @@ export default function SchemaMappingEditor() {
   }
 
   function handlePresetChange(presetId: string) {
-    // Check custom presets first
     const customPreset = state.customSchemaPresets.find((p) => p.id === presetId);
-    if (customPreset) {
-      const mapping = JSON.parse(JSON.stringify(customPreset.mapping));
-      mapping.presetId = customPreset.id;
-      mapping.presetLabel = customPreset.label;
-      dispatch({
-        type: "UPDATE_SECTION",
-        projectId: activeProject!.id,
-        section: "schema",
-        data: mapping,
-      });
-      return;
-    }
-    const preset = getPresetMapping(presetId as SchemaPresetId);
-    dispatch({
-      type: "UPDATE_SECTION",
-      projectId: activeProject!.id,
-      section: "schema",
-      data: preset,
-    });
+    applySchema(customPreset ? mappingOfPreset(customPreset) : getPresetMapping(presetId as SchemaPresetId));
   }
 
   function toggleSection(key: string) {
@@ -194,7 +181,7 @@ export default function SchemaMappingEditor() {
             </select>
             {!readOnly && (
               <button
-                onClick={() => setPresetsManagerOpen(true)}
+                onClick={onManagePresets}
                 className="shrink-0 rounded-md border border-input p-1.5 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
                 title={t("sd.schema.managePresets")}
               >
@@ -432,12 +419,6 @@ export default function SchemaMappingEditor() {
           </div>
         )}
       </div>
-
-      <SchemaPresetsManager
-        open={presetsManagerOpen}
-        onClose={() => setPresetsManagerOpen(false)}
-        currentSchema={schema}
-      />
     </div>
   );
 }

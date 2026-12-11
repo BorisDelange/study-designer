@@ -91,4 +91,12 @@ describe("local storage", () => {
     expect(reloaded.view).toBe("dashboard");
     expect(reloaded.projects).toHaveLength(2);
   });
+
+  it("gives schemas saved before lineages a lineage and a readable id", () => {
+    const state = loadState();
+    const mapping = state.projects[0].schema;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, customSchemaPresets: [{ id: "old-1", label: "Entrepôt", mapping }] }));
+    const [preset] = loadState().customSchemaPresets;
+    expect(preset).toMatchObject({ id: "old-1", label: "Entrepôt", lineageId: "old-1", entityId: "entrepot" });
+  });
 });

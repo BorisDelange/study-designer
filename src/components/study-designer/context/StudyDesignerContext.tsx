@@ -159,6 +159,12 @@ function studyDesignerReducer(
         ),
       };
 
+    case "REPLACE_SCHEMA_PRESET":
+      return {
+        ...state,
+        customSchemaPresets: state.customSchemaPresets.map((p) => (p.id === action.preset.id ? action.preset : p)),
+      };
+
     case "DELETE_SCHEMA_PRESET":
       return {
         ...state,

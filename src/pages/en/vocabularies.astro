@@ -1,0 +1,15 @@
+---
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import VocabulariesApp from "@/components/study-designer/vocabularies/VocabulariesApp";
+import { getStudyDesignerLabels } from "@/lib/i18n";
+
+const labels = getStudyDesignerLabels("en");
+---
+
+<BaseLayout
+  title="Vocabularies · Study Designer"
+  description="OHDSI vocabularies and data dictionaries, kept in your browser."
+  locale="en"
+>
+  <VocabulariesApp client:load labels={labels} locale="en" />
+</BaseLayout>

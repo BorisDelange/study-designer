@@ -15,7 +15,9 @@ import { CardGrid } from "@/components/ui/card-grid";
 import { CardMetaFooter } from "@/components/ui/card-meta-footer";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { SearchInput } from "@/components/ui/search-input";
+import { ListPageToolbar } from "@/components/ui/list-page-toolbar";
+import { EMPTY_PROJECT_QUERY, filterProjects, type ProjectQuery, type ProjectSortKey } from "@/lib/study-designer/project-filter";
+import { STATUS_STYLE } from "./ui/StatusPill";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import {
   DropdownMenu,
@@ -54,7 +56,7 @@ function cardAuthor(project: StudyProtocol): { name: string; details?: AuthorDet
 export default function ProjectDashboard({ locale }: { locale: string }) {
   const { state, dispatch, t } = useStudyDesigner();
   const professionLabel = (p: string | undefined) => (p ? (t(`sd.profession.${p}`).startsWith("sd.") ? p : t(`sd.profession.${p}`)) : undefined);
-  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState<ProjectQuery>(EMPTY_PROJECT_QUERY);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [editTarget, setEditTarget] = useState<string | null>(null);
   const [importError, setImportError] = useState(false);
@@ -62,12 +64,10 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
   const [conflicts, setConflicts] = useState<{ incoming: StudyProtocol; existing: StudyProtocol }[]>([]);
   const conflict = conflicts[0];
 
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  const filtered = state.projects.filter((p) => {
-    if (!words.length) return true;
-    const text = `${p.generalInfo?.acronym ?? ""} ${p.generalInfo?.title ?? ""} ${p.generalInfo?.description ?? ""} ${p.name ?? ""}`.toLowerCase();
-    return words.every((w) => text.includes(w));
-  });
+  const filtered = filterProjects(state.projects, query, locale);
+  // Only the values some protocol has are offered as filters.
+  const statusesHere = new Set(state.projects.map((p) => p.generalInfo?.status ?? ""));
+  const typesHere = new Set(state.projects.map((p) => p.generalInfo?.studyType ?? "").filter(Boolean));
 
   function handleCreate() {
     const baseName = t("sd.project.untitled");
@@ -154,12 +154,38 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
       </div>
 
       {state.projects.length > 0 && (
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder={t("sd.dashboard.search")}
-          clearLabel={t("sd.common.clear")}
-          className="mt-4"
+        <ListPageToolbar
+          searchQuery={query.search}
+          onSearchChange={(search) => setQuery((q) => ({ ...q, search }))}
+          searchPlaceholder={t("sd.dashboard.search")}
+          labels={{ filters: t("sd.common.filters"), sortBy: t("sd.common.sortBy"), clear: t("sd.common.clear") }}
+          filterGroups={[
+            {
+              key: "status",
+              label: t("sd.dashboard.filterStatus"),
+              options: (["draft", "submitted", "approved", "archived", ""] as const)
+                .filter((s) => statusesHere.has(s))
+                .map((s) => ({ value: s, label: s ? t(`sd.status.${s}`) : t("sd.dashboard.noStatus"), dotClass: s ? STATUS_STYLE[s].dot : "bg-muted-foreground/30" })),
+              selected: query.statuses,
+              onChange: (statuses) => setQuery((q) => ({ ...q, statuses })),
+            },
+            {
+              key: "studyType",
+              label: t("sd.dashboard.filterStudyType"),
+              options: [...typesHere].map((v) => ({ value: v, label: t(`sd.studyType.${v}`) })),
+              selected: query.studyTypes,
+              onChange: (studyTypes) => setQuery((q) => ({ ...q, studyTypes })),
+            },
+          ]}
+          sort={{
+            options: [
+              { key: "name", label: t("sd.dashboard.sortName") },
+              { key: "updatedAt", label: t("sd.dashboard.sortUpdated") },
+              { key: "createdAt", label: t("sd.dashboard.sortCreated") },
+            ],
+            value: query.sort,
+            onChange: (sort) => setQuery((q) => ({ ...q, sort: sort as { key: ProjectSortKey; dir: "asc" | "desc" } | null })),
+          }}
         />
       )}
 

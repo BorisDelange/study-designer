@@ -1,0 +1,161 @@
+import JSZip from "jszip";
+import { expect, openApp, test, waitForIsland } from "./fixtures";
+import type { Page } from "@playwright/test";
+
+/** Every journey here is network-free: dictionaries and ATHENA downloads come from files. */
+
+async function openVocabularies(page: Page, path = "/vocabularies") {
+  await page.goto(path);
+  await waitForIsland(page, "VocabulariesApp");
+}
+
+function conceptSetFile(id: number, name: string, nameFr: string, version = "1.0.0") {
+  return JSON.stringify({
+    id,
+    name,
+    version,
+    expression: {
+      items: [{ concept: { conceptId: 3027018, conceptName: "Heart rate", domainId: "Measurement", vocabularyId: "LOINC", conceptCode: "8867-4" }, includeDescendants: true }],
+    },
+    metadata: {
+      uniqueId: `uid-${id}`,
+      reviewStatus: "approved",
+      translations: {
+        en: { name, category: "Vital signs", subcategory: "Cardiovascular" },
+        fr: { name: nameFr, category: "Signes vitaux", subcategory: "Cardiovasculaire" },
+      },
+    },
+  });
+}
+
+async function dictionaryZip(): Promise<Buffer> {
+  const zip = new JSZip();
+  zip.file("my-dictionary-main/config.json", JSON.stringify({ title: "Test dictionary" }));
+  zip.file("my-dictionary-main/concept_sets/1.json", conceptSetFile(1, "Heart rate", "Fréquence cardiaque"));
+  zip.file("my-dictionary-main/concept_sets/2.json", conceptSetFile(2, "Respiratory rate", "Fréquence respiratoire"));
+  zip.file("my-dictionary-main/README.md", "not read");
+  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+}
+
+async function athenaZip(): Promise<Buffer> {
+  const zip = new JSZip();
+  zip.file(
+    "VOCABULARY.csv",
+    [
+      "vocabulary_id\tvocabulary_name\tvocabulary_reference\tvocabulary_version\tvocabulary_concept_id",
+      "None\tOMOP Standardized Vocabularies\tOMOP generated\tv5.0 27-FEB-26\t44819096",
+      "LOINC\tLogical Observation Identifiers Names and Codes (Regenstrief Institute)\thttp://loinc.org\tLOINC 2.80\t44819102",
+    ].join("\n"),
+  );
+  zip.file(
+    "CONCEPT.csv",
+    [
+      "concept_id\tconcept_name\tdomain_id\tvocabulary_id\tconcept_class_id\tstandard_concept\tconcept_code\tvalid_start_date\tvalid_end_date\tinvalid_reason",
+      "3027018\tHeart rate\tMeasurement\tLOINC\tClinical Observation\tS\t8867-4\t19700101\t20991231\t",
+      "3024171\tRespiratory rate\tMeasurement\tLOINC\tClinical Observation\tS\t9279-1\t19700101\t20991231\t",
+    ].join("\r\n"),
+  );
+  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+}
+
+test("vocabularies page: landing, sections and tabs in the URL", async ({ page }) => {
+  await openVocabularies(page);
+  await expect(page.getByRole("heading", { name: "Vocabulaires", level: 1 })).toBeVisible();
+
+  await page.getByRole("link", { name: /Vocabulaires OHDSI/ }).click();
+  await expect(page).toHaveURL(/\?section=ohdsi$/);
+  await expect(page.getByRole("heading", { name: "Vocabulaires OHDSI" })).toBeVisible();
+  await expect(page.getByText("Aucun vocabulaire")).toBeVisible();
+  await page.getByRole("tab", { name: "Gérer les vocabulaires" }).click();
+  await expect(page).toHaveURL(/section=ohdsi&tab=manage/);
+  await expect(page.getByRole("button", { name: "Importer depuis ATHENA" })).toBeVisible();
+
+  await page.reload();
+  await waitForIsland(page, "VocabulariesApp");
+  await expect(page.getByRole("tab", { name: "Gérer les vocabulaires" })).toHaveAttribute("aria-selected", "true");
+
+  await page.getByRole("main").getByRole("link", { name: "Vocabulaires", exact: true }).click();
+  await page.getByRole("link", { name: /Dictionnaires de données/ }).click();
+  await expect(page.getByText("Aucun jeu de concepts")).toBeVisible();
+  await page.getByRole("button", { name: "Gérer les dictionnaires" }).click();
+  await expect(page).toHaveURL(/section=dictionaries&tab=manage/);
+  // INDICATE is offered, not fetched: nothing is read until the user installs it.
+  await expect(page.getByText("INDICATE Data Dictionary")).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Vocabulaires", level: 1 })).toBeVisible();
+});
+
+test("vocabularies page in English", async ({ page }) => {
+  await openVocabularies(page, "/en/vocabularies");
+  await expect(page.getByRole("heading", { name: "Vocabularies", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Data dictionaries/ })).toBeVisible();
+});
+
+test("a data dictionary from a ZIP: preview, add, browse, pick in a protocol, delete", async ({ page }) => {
+  await openVocabularies(page, "/vocabularies?section=dictionaries&tab=manage");
+  await page.getByRole("button", { name: "Ajouter un dictionnaire" }).click();
+  const dialog = page.getByRole("dialog", { name: "Ajouter un dictionnaire" });
+  await dialog.getByRole("tab", { name: "Fichier ZIP" }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "Choisir un fichier ZIP" }).click();
+  await (await chooser).setFiles({ name: "my-dictionary-main.zip", mimeType: "application/zip", buffer: await dictionaryZip() });
+
+  await expect(dialog.getByText("2 ajouté(s)")).toBeVisible();
+  await expect(dialog.getByLabel("Nom")).toHaveValue("Test dictionary");
+  await dialog.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(page.getByTestId("dictionary-row")).toContainText("Test dictionary");
+  await expect(page.getByTestId("dictionary-row")).toContainText("2 jeux de concepts");
+
+  await page.getByRole("tab", { name: "Jeux de concepts" }).click();
+  await expect(page.getByText("2 sur 2 jeux de concepts")).toBeVisible();
+  await page.getByPlaceholder("Rechercher un jeu de concepts…").fill("respir");
+  await expect(page.getByText("1 sur 2 jeux de concepts")).toBeVisible();
+  await page.getByRole("button", { name: "Fréquence respiratoire" }).click();
+  const detail = page.getByRole("dialog", { name: "Fréquence respiratoire" });
+  await detail.getByRole("tab", { name: /Concepts/ }).click();
+  await expect(detail.getByText("8867-4")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // The protocol's concept set picker lists the installed dictionary.
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.getByRole("button", { name: /Jeux de concepts/ }).first().click();
+  await page.getByRole("button", { name: "Importer depuis un dictionnaire" }).click();
+  await page.getByRole("button", { name: /Test dictionary/ }).click();
+  await expect(page.getByText("Fréquence cardiaque")).toBeVisible();
+
+  await openVocabularies(page, "/vocabularies?section=dictionaries&tab=manage");
+  await page.getByRole("button", { name: "Supprimer le dictionnaire" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.getByTestId("dictionary-row")).toHaveCount(0);
+});
+
+test("an ATHENA download: import, search a concept, remove", async ({ page }) => {
+  await openVocabularies(page, "/vocabularies?section=ohdsi&tab=manage");
+  await page.getByRole("button", { name: "Importer depuis ATHENA" }).click();
+  const dialog = page.getByRole("dialog", { name: "Importer des vocabulaires" });
+  const chooser = page.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "Choisir les fichiers" }).click();
+  await (await chooser).setFiles({ name: "vocabulary_download_v5.zip", mimeType: "application/zip", buffer: await athenaZip() });
+
+  await expect(dialog.getByText("Version ATHENA : v5.0 27-FEB-26")).toBeVisible();
+  await expect(dialog.getByRole("checkbox")).toBeChecked();
+  await dialog.getByRole("button", { name: "Importer", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const row = page.getByRole("row", { name: /LOINC/ });
+  await expect(row).toContainText("LOINC 2.80");
+  await expect(row).toContainText("2");
+
+  await page.getByRole("tab", { name: "Concepts" }).click();
+  await page.getByPlaceholder("Rechercher par nom, code ou identifiant…").fill("heart");
+  await expect(page.getByRole("cell", { name: "Heart rate" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Respiratory rate" })).toHaveCount(0);
+  await page.getByPlaceholder("Rechercher par nom, code ou identifiant…").fill("9279-1");
+  await expect(page.getByRole("cell", { name: "Respiratory rate" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "Gérer les vocabulaires" }).click();
+  await page.getByRole("button", { name: "Supprimer le vocabulaire" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.getByText("Aucun vocabulaire")).toBeVisible();
+});

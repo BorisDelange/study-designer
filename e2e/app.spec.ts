@@ -384,3 +384,61 @@ test("sample size: Riley's prediction model criteria, their source, and the just
   await page.getByRole("button", { name: "Insérer le résultat" }).click();
   await expect(page.getByRole("textbox", { name: "Justification et calcul de la taille d'échantillon" })).toHaveValue(/Riley RD, et al\. BMJ 2020;368:m441/);
 });
+
+test("schemas: save, export for Linkr, import back, and install from the catalog", async ({ page }) => {
+  // The catalog is Linkr's, on framagit: answered here so the journey runs offline.
+  const repo = "https://framagit.org/interhop/linkr/linkr-public-content/database-schemas/demo-schema";
+  await page.route("https://framagit.org/api/v4/projects/**", async (route) => {
+    const url = decodeURIComponent(route.request().url());
+    const body = url.includes("linkr-catalog/repository/files/catalog.json")
+      ? { schemaVersion: 1, entries: [
+          { id: "demo-schema", type: "schema-preset", git: { url: repo, branch: "main" }, name: { en: "Demo schema", fr: "Schéma démo" }, description: { fr: "Pour le test" }, lineageId: "lin-demo", version: "0.1.0" },
+          { id: "a-project", type: "project", git: { url: repo, branch: "main" }, name: { en: "A project" }, description: {} },
+        ] }
+      : url.includes("demo-schema/repository/files/entity.json")
+        ? { entityId: "demo-schema", type: "schema-preset", name: { en: "Demo schema", fr: "Schéma démo" }, lineageId: "lin-demo", version: "0.1.0", appVersion: "2.4.7", minAppVersion: "2.4.3" }
+        : url.includes("demo-schema/repository/files/mapping.json")
+          ? { formatVersion: 2, patient: { from: { table: "person", alias: "p" }, fields: { patient_id: "p.person_id" } } }
+          : null;
+    await (body ? route.fulfill({ json: body }) : route.fulfill({ status: 404, body: "" }));
+  });
+
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.getByRole("button", { name: "Avancé" }).click();
+  await page.locator("aside").getByRole("button", { name: "Modèle et schéma" }).click();
+
+  await page.getByRole("tab", { name: /Schémas enregistrés/ }).click();
+  await expect(page.getByText("Aucun schéma enregistré")).toBeVisible();
+  await page.getByRole("button", { name: "Enregistrer le schéma actuel" }).click();
+  const save = page.getByRole("dialog", { name: "Enregistrer le schéma actuel" });
+  await save.getByLabel("Nom du schéma").fill("Mon OMOP");
+  await save.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("Mon OMOP", { exact: true })).toBeVisible();
+
+  const [zip] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Actions" }).click().then(() => page.getByRole("menuitem", { name: "Exporter pour Linkr" }).click()),
+  ]);
+  expect(zip.suggestedFilename()).toBe("mon-omop.zip");
+
+  // The same schema, imported back: recognized by its lineage.
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Importer" }).click();
+  await (await chooser).setFiles(await zip.path());
+  await page.getByRole("alertdialog", { name: "Ce schéma est déjà présent" }).getByRole("button", { name: "Garder les deux" }).click();
+  await expect(page.getByText("Mon OMOP (copie)", { exact: true })).toBeVisible();
+
+  // Nothing is fetched before the user asks.
+  await page.getByRole("tab", { name: /Catalogue/ }).click();
+  await page.getByRole("button", { name: "Charger le catalogue" }).click();
+  await expect(page.getByText("Schéma démo", { exact: true })).toBeVisible();
+  await expect(page.getByText("A project")).toHaveCount(0);
+  await page.getByRole("button", { name: "Installer" }).click();
+  await expect(page.getByRole("status")).toContainText("« Schéma démo » a été ajouté");
+  await expect(page.getByText("Installé", { exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Schémas enregistrés/ })).toContainText("3");
+
+  await page.locator("aside").getByRole("button", { name: /Sauvegarde et export/ }).click();
+  await expect(page.getByRole("button", { name: /Linkr/ })).toContainText("Format Linkr 2.4.7");
+});
