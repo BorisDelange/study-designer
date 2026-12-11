@@ -77,6 +77,8 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `CardMetaFooter` | The bottom strip of a card: author · date, each with a tooltip. Reduced from Linkr's (no user directory, no licence). |
 | `PageHeader` + `PageContainer` | Title, description and actions of a full page; `width="wide"` for card grids. |
 | `SearchInput` | A search box (`size="page"` above a list, `dense` in a panel). |
+| `BadgeEditor`, `BadgeStrip`, `ProtocolBadgeChip` (`study-designer/ui/ProtocolBadges`) | Linkr's badges: rounded chips in a preset colour. The editor shows the attached ones (removable), the other protocols' badges as one-click suggestions, and a new label with a colour swatch; Enter adds (`data-no-enter-submit`). Cards show a `BadgeStrip` beside the version. |
+| `VersionField` (`ui/version-field`) | A version (`major.minor.patch`) with one button per bump, each showing the version it gives, as Linkr's. `lib/semver.ts`. |
 | `ListPageToolbar` | A list page's row under its title: filters and sort in a popover (button with the count of active ones), then the search. Adapted from Linkr's; pure filtering in a `lib/` module (`project-filter.ts`). |
 | `EmptyState` | "Nothing here": `empty` for an empty collection, `filtered` for a search that matched nothing. |
 | `TruncatedText` | Text that may be cut: a tooltip appears only when it is. |
@@ -91,7 +93,7 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `Input`, `Textarea`, `Select`, `Label`, `Separator` | Form controls, as in Linkr. `Select` for a long list of choices. |
 | `Checkbox` | A yes/no option, tied to a `Label htmlFor`. Linkr's, unchanged. |
 | `FileDropZone` | The dashed "choose a file" area, click or drop. Linkr's, unchanged. |
-| `Tabs` | Linkr's, with one difference: the tab bar is centered over the page (Linkr's sits at the left), and it is as wide as its tabs. An icon at `size={14}` (`TabsTrigger className="gap-1.5 px-3"`), a count as `Badge variant="secondary"`. The chosen tab lives in the URL: `useUrlTab` (`src/hooks/use-url-tab.ts`), as in Linkr. |
+| `Tabs` | Linkr's, with two differences: the tab bar is centered over the page (Linkr's sits at the left), as wide as its tabs, with 16 px before its panel (Linkr: 8 px). An icon at `size={14}` (`TabsTrigger className="gap-1.5 px-3"`), a count as `Badge variant="secondary"`. The chosen tab lives in the URL: `useUrlTab` (`src/hooks/use-url-tab.ts`), as in Linkr. |
 | `StatusPill` (`study-designer/ui/`) | A protocol's status, everywhere it shows (cards, General information). |
 | `InfoTip` (`study-designer/ui/`) | An `Info` icon (14 px, muted, ghost `icon-xs` button) that explains what sits beside it, in a `Tooltip` on hover and keyboard focus. `variant="card"` for rich content (links, several paragraphs, as the sample-size calculator's sources). |
 | `SectionHeader`, `SubsectionHeader` (`study-designer/ui/`) | A section page's title (`h2`), or a card's or group's title inside it (`h3`), with its description in an `InfoTip`. |

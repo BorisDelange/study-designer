@@ -94,6 +94,17 @@ describe("linkrProjectFiles", () => {
     expect(validateProjectTree(linkrProjectFiles(p, t, { locale: "fr", now: NOW })).filter((i) => i.severity === "error")).toEqual([]);
   });
 
+  it("carries the protocol's badges, and no empty list", () => {
+    const p = protocol();
+    const files = linkrProjectFiles(p, t, { locale: "fr", now: NOW });
+    expect((JSON.parse(files["entity.json"]) as Obj).badges).toEqual([
+      { id: "badge-icu", label: "ICU", color: "violet" },
+      { id: "badge-prediction", label: "Prediction", color: "blue" },
+    ]);
+    p.badges = [];
+    expect(JSON.parse(linkrProjectFiles(p, t, { locale: "fr", now: NOW })["entity.json"])).not.toHaveProperty("badges");
+  });
+
   it("records no README language for an English page", () => {
     const manifest = JSON.parse(linkrProjectFiles(protocol(), t, { locale: "en", now: NOW })["entity.json"]) as Obj;
     expect(manifest).not.toHaveProperty("readmeLang");

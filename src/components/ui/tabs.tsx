@@ -15,7 +15,9 @@ function Tabs({
       data-orientation={orientation}
       orientation={orientation}
       className={cn(
-        "group/tabs flex gap-2 data-[orientation=horizontal]:flex-col",
+        // Study Designer leaves 16px between a horizontal tab bar and its panel
+        // (Linkr: 8px), so the bar reads apart from the cards under it.
+        "group/tabs flex gap-2 data-[orientation=horizontal]:flex-col data-[orientation=horizontal]:gap-4",
         className
       )}
       {...props}

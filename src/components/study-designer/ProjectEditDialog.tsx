@@ -4,12 +4,14 @@ import { DialogShell } from "@/components/ui/dialog-shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { StudyProtocol } from "@/lib/study-designer/types";
+import type { ProtocolBadge, StudyProtocol } from "@/lib/study-designer/types";
+import { badgeSuggestions } from "@/lib/study-designer/badges";
+import { BadgeEditor } from "./ui/ProtocolBadges";
 import { isAcronymTaken } from "@/lib/study-designer/project-names";
 
 /**
  * Edit what a protocol is called and what it is about: the acronym (its short name,
- * on cards and in the sidebar), the full title and a short description. The same
+ * on cards and in the sidebar), the full title, a short description and its badges. The same
  * fields are editable in General information; this dialog reaches them from the
  * dashboard card and the project menu without switching to edit mode.
  */
@@ -26,6 +28,7 @@ export default function ProjectEditDialog({
   const [acronym, setAcronym] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [badges, setBadges] = useState<ProtocolBadge[]>([]);
   const ids = useId();
 
   // Load the current values each time the dialog opens, so a cancelled edit leaves nothing behind.
@@ -34,6 +37,7 @@ export default function ProjectEditDialog({
     setAcronym(project.generalInfo?.acronym ?? "");
     setTitle(project.generalInfo?.title ?? "");
     setDescription(project.generalInfo?.description ?? "");
+    setBadges(project.badges ?? []);
   }, [open, project]);
 
   if (!project) return null;
@@ -42,7 +46,8 @@ export default function ProjectEditDialog({
   const unchanged =
     acronym === (project.generalInfo?.acronym ?? "") &&
     title === (project.generalInfo?.title ?? "") &&
-    description === (project.generalInfo?.description ?? "");
+    description === (project.generalInfo?.description ?? "") &&
+    JSON.stringify(badges) === JSON.stringify(project.badges ?? []);
 
   function save() {
     if (!project) return;
@@ -52,6 +57,9 @@ export default function ProjectEditDialog({
       section: "generalInfo",
       data: { ...project.generalInfo, acronym: acronym.trim(), title: title.trim(), description: description.trim() },
     });
+    if (JSON.stringify(badges) !== JSON.stringify(project.badges ?? [])) {
+      dispatch({ type: "UPDATE_SECTION", projectId: project.id, section: "badges", data: badges });
+    }
     onOpenChange(false);
   }
 
@@ -92,6 +100,7 @@ export default function ProjectEditDialog({
           rows={4}
         />
       </div>
+      <BadgeEditor value={badges} onChange={setBadges} suggestions={badgeSuggestions(state.projects, badges, project.id)} t={t} />
     </DialogShell>
   );
 }

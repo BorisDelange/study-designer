@@ -80,6 +80,15 @@ The footer (`Footer.astro`) renders `StatusBar`, a React island fed with `sd.foo
 app itself uses the `sd.*` label table through its context. UI components follow Linkr's: see
 [ui-patterns.md](ui-patterns.md).
 
+## Badges
+
+As in Linkr, a protocol carries `badges` (`ProtocolBadge`: id, free label, one of Linkr's preset
+colours), edited in the protocol's edit dialog, shown on its card and filtered on in the
+protocols page's toolbar (`lib/study-designer/badges.ts`). The labels of the other protocols are
+offered as suggestions, so tags converge on one spelling. The Linkr export writes them in
+`entity.json` when there are some. Linkr's badge categories (`Category::value`) are not carried
+yet.
+
 ## Profile and authoring
 
 After Linkr's front-only mode: the profile (first and last name, email, affiliation, profession,

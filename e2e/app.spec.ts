@@ -515,3 +515,46 @@ test("a section's description and a field's help sit behind info icons", async (
   await page.getByRole("button", { name: "À propos de ce champ" }).first().focus();
   await expect(page.getByRole("tooltip").filter({ hasText: "Monocentrique" })).toBeVisible();
 });
+
+test("badges: added in the edit dialog, suggested on another protocol, filtered on", async ({ page }) => {
+  await openApp(page);
+  const impact = page.getByRole("button", { name: "IMPACT", exact: true });
+  await expect(impact.getByTestId("badge-strip")).toContainText("ICU");
+
+  // A second protocol: the example's badges are offered in one click, a new one is typed.
+  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
+  const fresh = page.getByRole("button", { name: "Sans titre", exact: true });
+  await fresh.getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("menuitem", { name: "Modifier" }).click();
+  const dialog = page.getByRole("dialog", { name: "Modifier le protocole" });
+  await dialog.getByRole("button", { name: "Ajouter « ICU »" }).click();
+  await dialog.getByLabel("Badges").fill("Sepsis");
+  await dialog.getByLabel("Badges").press("Enter");
+  await dialog.getByLabel("Badges").fill("sepsis");
+  await expect(dialog.getByText("Ce protocole a déjà ce badge.")).toBeVisible();
+  await dialog.getByLabel("Badges").fill("");
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(fresh.getByTestId("badge-strip")).toHaveText(/ICU\s*Sepsis/);
+
+  // The filter button lists the badges in use.
+  await page.getByRole("button", { name: "Filtres" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Sepsis" }).click();
+  await page.keyboard.press("Escape");
+  await expect(fresh).toBeVisible();
+  await expect(impact).toHaveCount(0);
+});
+
+test("version: major, minor and patch buttons show the version they give", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.getByRole("button", { name: "Lecture" }).or(page.getByRole("button", { name: "Modifier" })).first().waitFor();
+  const version = page.getByRole("textbox", { name: "Version" });
+  if (!(await version.isVisible())) await page.getByRole("banner").getByRole("button", { name: "Modifier" }).click();
+  await expect(version).toHaveValue("1.0.0");
+  await page.getByRole("button", { name: /Mineur\s*1\.1\.0/ }).click();
+  await expect(version).toHaveValue("1.1.0");
+  await page.getByRole("button", { name: /Patch\s*1\.1\.1/ }).click();
+  await page.getByRole("button", { name: /Majeur\s*2\.0\.0/ }).click();
+  await expect(version).toHaveValue("2.0.0");
+});

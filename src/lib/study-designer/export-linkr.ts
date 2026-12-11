@@ -164,6 +164,8 @@ export function linkrProjectFiles(
     shortDescription: bilingual(summary.slice(0, 200)),
     config: {},
     status: gi.status ? LINKR_STATUS[gi.status] : "draft",
+    // Linkr writes badges only when there are some.
+    ...(protocol.badges?.length ? { badges: protocol.badges.map(({ id, label, color }) => ({ id, label, color })) } : {}),
     // README.md holds the page's language; Linkr assumes English unless told.
     ...(locale !== "en" ? { readmeLang: locale } : {}),
     ...withProvenanceLast({

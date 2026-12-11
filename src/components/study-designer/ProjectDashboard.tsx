@@ -18,6 +18,8 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { ListPageToolbar } from "@/components/ui/list-page-toolbar";
 import { EMPTY_PROJECT_QUERY, filterProjects, type ProjectQuery, type ProjectSortKey } from "@/lib/study-designer/project-filter";
 import { STATUS_STYLE } from "./ui/StatusPill";
+import { BadgeStrip } from "./ui/ProtocolBadges";
+import { badgeLabelsInUse } from "@/lib/study-designer/badges";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import {
   DropdownMenu,
@@ -176,6 +178,13 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
               selected: query.studyTypes,
               onChange: (studyTypes) => setQuery((q) => ({ ...q, studyTypes })),
             },
+            {
+              key: "badges",
+              label: t("sd.badges.title"),
+              options: badgeLabelsInUse(state.projects).map((label) => ({ value: label, label })),
+              selected: query.badges,
+              onChange: (badges) => setQuery((q) => ({ ...q, badges })),
+            },
           ]}
           sort={{
             options: [
@@ -276,8 +285,9 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
                       )}
                     </div>
                     <p className="mt-1 line-clamp-2 h-8 text-xs leading-4 text-muted-foreground">{description}</p>
-                    <div className="mt-1.5 flex h-5 items-center">
-                      <Badge variant="outline" className="font-mono">v{project.generalInfo?.version || "1.0.0"}</Badge>
+                    <div className="mt-1.5 flex h-5 min-w-0 items-center gap-1.5">
+                      <Badge variant="outline" className="shrink-0 font-mono">v{project.generalInfo?.version || "1.0.0"}</Badge>
+                      <BadgeStrip badges={project.badges ?? []} />
                     </div>
                   </div>
                   <CardMetaFooter

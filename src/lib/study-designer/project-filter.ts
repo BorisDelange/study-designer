@@ -1,3 +1,4 @@
+import { hasAnyBadge } from "./badges";
 import type { StudyProtocol } from "./types";
 
 /**
@@ -17,15 +18,18 @@ export interface ProjectQuery {
   statuses: string[];
   /** Study types to keep; empty keeps every protocol. */
   studyTypes: string[];
+  /** Badge labels: a protocol with any of them is kept; empty keeps every protocol. */
+  badges: string[];
   /** Null keeps the store's order (most recently changed first). */
   sort: ProjectSort | null;
 }
 
-export const EMPTY_PROJECT_QUERY: ProjectQuery = { search: "", statuses: [], studyTypes: [], sort: null };
+export const EMPTY_PROJECT_QUERY: ProjectQuery = { search: "", statuses: [], studyTypes: [], badges: [], sort: null };
 
 function searchText(p: StudyProtocol): string {
   const g = p.generalInfo;
-  return `${g?.acronym ?? ""} ${g?.title ?? ""} ${g?.description ?? ""} ${p.name ?? ""} ${p.createdBy ?? ""}`.toLowerCase();
+  const badges = (p.badges ?? []).map((b) => b.label).join(" ");
+  return `${g?.acronym ?? ""} ${g?.title ?? ""} ${g?.description ?? ""} ${p.name ?? ""} ${p.createdBy ?? ""} ${badges}`.toLowerCase();
 }
 
 function sortName(p: StudyProtocol): string {
@@ -37,6 +41,7 @@ export function filterProjects(projects: StudyProtocol[], query: ProjectQuery, l
   const kept = projects.filter((p) => {
     if (query.statuses.length && !query.statuses.includes(p.generalInfo?.status ?? "")) return false;
     if (query.studyTypes.length && !query.studyTypes.includes(p.generalInfo?.studyType ?? "")) return false;
+    if (!hasAnyBadge(p, query.badges)) return false;
     if (!words.length) return true;
     const text = searchText(p);
     return words.every((w) => text.includes(w));
@@ -55,5 +60,5 @@ export function filterProjects(projects: StudyProtocol[], query: ProjectQuery, l
 
 /** How many filters and sorts are on: the count on the toolbar's filter button. */
 export function activeQueryCount(query: ProjectQuery): number {
-  return query.statuses.length + query.studyTypes.length + (query.sort ? 1 : 0);
+  return query.statuses.length + query.studyTypes.length + query.badges.length + (query.sort ? 1 : 0);
 }

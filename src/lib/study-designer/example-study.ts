@@ -416,6 +416,10 @@ export function createExampleProtocol(): StudyProtocol {
   return {
     id: generateId(),
     lineageId: generateId(),
+    badges: [
+      { id: "badge-icu", label: "ICU", color: "violet" },
+      { id: "badge-prediction", label: "Prediction", color: "blue" },
+    ],
     name: "IMPACT — ICU Mortality Prediction",
     createdAt: now,
     updatedAt: now,

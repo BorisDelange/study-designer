@@ -50,6 +50,16 @@ export type StudyObjective =
   | "predictive"
   | "other";
 
+/** Linkr's preset badge colours. */
+export type BadgeColor = "blue" | "red" | "green" | "violet" | "amber" | "rose" | "cyan" | "slate";
+
+/** A tag on a protocol, Linkr's `ProjectBadge`: a free label and a colour. */
+export interface ProtocolBadge {
+  id: string;
+  label: string;
+  color: BadgeColor;
+}
+
 export type StudyStatus = "draft" | "submitted" | "approved" | "archived";
 
 export interface Author {
@@ -593,6 +603,8 @@ export interface StudyProtocol {
   /** Who created the protocol, a snapshot of their profile (`src/lib/user-profile.ts`), as in Linkr. */
   createdBy?: string;
   createdByDetails?: AuthorDetails;
+  /** Tags shown on the protocol's card and filtered on, as Linkr's badges. */
+  badges?: ProtocolBadge[];
   name: string;
   createdAt: string;
   updatedAt: string;

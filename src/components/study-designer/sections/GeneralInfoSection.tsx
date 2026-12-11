@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { EmptyValue, FactTile, IconSquare, STATUS_STYLE, StatusPill, ValueChip } from "./general-info/parts";
 import { StudyPeriodCard } from "./general-info/StudyPeriodCard";
 import AuthorsPanel from "./general-info/AuthorsPanel";
+import { VersionField } from "@/components/ui/version-field";
 
 const STUDY_TYPES: StudyType[] = [
   "retrospective_cohort",
@@ -229,7 +230,7 @@ export default function GeneralInfoSection({ locale }: { locale: string }) {
               {readOnly ? (
                 info.version ? <span className="font-mono">{info.version}</span> : <EmptyValue />
               ) : (
-                <Input id="sd-version" value={info.version} onChange={(e) => update({ version: e.target.value })} placeholder="1.0.0" className="w-32 font-mono" />
+                <VersionField id="sd-version" value={info.version} onChange={(version) => update({ version })} labels={{ major: t("sd.version.major"), minor: t("sd.version.minor"), patch: t("sd.version.patch") }} />
               )}
             </FactTile>
           </div>

@@ -39,6 +39,12 @@ describe("filtering the protocols page", () => {
     expect(names(filterProjects(all, { ...EMPTY_PROJECT_QUERY, sort: { key: "createdAt", dir: "asc" } }))).toEqual(["Sepsis 2", "IMPACT", "Sepsis 10"]);
   });
 
+  it("keeps the protocols with one of the chosen badges, and finds a badge by search", () => {
+    const tagged = { ...sepsis, badges: [{ id: "b", label: "ICU", color: "violet" as const }] };
+    expect(names(filterProjects([impact, tagged, sepsis2], { ...EMPTY_PROJECT_QUERY, badges: ["icu"] }))).toEqual(["Sepsis 10"]);
+    expect(names(filterProjects([impact, tagged, sepsis2], { ...EMPTY_PROJECT_QUERY, search: "icu" }))).toEqual(["Sepsis 10"]);
+  });
+
   it("counts the filters and the sort that are on", () => {
     expect(activeQueryCount(EMPTY_PROJECT_QUERY)).toBe(0);
     expect(activeQueryCount({ ...EMPTY_PROJECT_QUERY, statuses: ["draft", "approved"], sort: { key: "name", dir: "asc" } })).toBe(3);
