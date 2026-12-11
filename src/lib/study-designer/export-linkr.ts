@@ -10,7 +10,7 @@ import type {
   SchemaMapping,
 } from "./types";
 import { exportToMarkdown } from "./export-markdown";
-import { buildCohortSql, buildFilteredViewsSql, buildWideSql, type SqlMeta } from "./sql-builder";
+import { resolvedScripts } from "./scripts";
 import { ENTITY_MANIFEST, linkrAuthorDetails, slugify, versionStamp, withProvenanceLast } from "./linkr-format";
 import { linkrEventLabel } from "./linkr-schema";
 
@@ -212,12 +212,10 @@ export function linkrProjectFiles(
     });
   }
 
-  const meta: SqlMeta = { acronym: gi.acronym, title: gi.title, version: gi.version };
-  const scripts = [
-    { path: "0_cohort.sql", sql: buildCohortSql(protocol.criteria, protocol.schema, protocol.statisticalUnit, meta) },
-    { path: "1_filtered_views.sql", sql: buildFilteredViewsSql(protocol.conceptSets, protocol.schema, protocol.statisticalUnit, meta) },
-    { path: "2_wide_format.sql", sql: buildWideSql(protocol.variables, protocol.schema, protocol.statisticalUnit, protocol.anchors, meta, protocol.conceptSets) },
-  ].filter((s) => s.sql.trim());
+  // The Scripts page's files, as the user left them (`scripts.ts`).
+  const scripts = resolvedScripts(protocol)
+    .map((s) => ({ path: s.name, sql: s.sql }))
+    .filter((s) => s.sql.trim());
   if (scripts.length > 0) {
     for (const s of scripts) files[`scripts/${s.path}`] = s.sql;
     // Keyed by path and sorted, as Linkr writes it; ids are derived on import.

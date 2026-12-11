@@ -34,6 +34,12 @@ export function loadMonacoEditor(): Promise<MonacoEditorComponent> {
       getWorker: () => new EditorWorker(),
     };
     react.loader.config({ monaco });
+    // Monaco rejects its pending work (word highlights, hovers) with a "Canceled" error when
+    // the file it was for is closed or deleted: expected, and not worth an uncaught error.
+    window.addEventListener("unhandledrejection", (event) => {
+      const reason = event.reason as { name?: string; message?: string } | undefined;
+      if (reason?.name === "Canceled" && reason.message === "Canceled") event.preventDefault();
+    });
     return react.default as MonacoEditorComponent;
   })();
   editorPromise.catch(() => {

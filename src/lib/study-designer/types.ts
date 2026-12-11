@@ -672,6 +672,28 @@ export interface StudyProtocol {
   customSections: CustomSection[];
   /** The data collection table's own columns (identifiers, dates), in order. */
   dataCollection: DataCollectionSection;
+  /**
+   * The SQL files of the Scripts page, once the user added, renamed, deleted or edited
+   * one; absent while they are the three the protocol generates (`scripts.ts`).
+   */
+  scripts?: ProtocolScript[];
+}
+
+/** One of the SQL files the protocol generates. */
+export type GeneratedScriptKey = "cohort" | "filteredViews" | "wideFormat";
+
+/** A file of the Scripts page. */
+export interface ProtocolScript {
+  id: string;
+  /** The file name, with its extension (`0_cohort.sql`). */
+  name: string;
+  /** The generated file it is, if it is one. */
+  generated?: GeneratedScriptKey;
+  /**
+   * The user's SQL. Absent on a generated file the user has not edited: its SQL is
+   * then generated from the protocol each time.
+   */
+  sql?: string;
 }
 
 // ── App State ──

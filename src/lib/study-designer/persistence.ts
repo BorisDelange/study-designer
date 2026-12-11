@@ -2,6 +2,7 @@ import type { StudyDesignerState, StudyProtocol } from "./types";
 import { createDefaultProtocol, createInitialState } from "./defaults";
 import { adoptLegacyDataModels } from "./data-model-library";
 import { normalizeDataCollection } from "./data-collection";
+import { normalizeScripts } from "./scripts";
 import { isLegacyStudyFile, legacyToProtocol } from "./legacy-import";
 import { getStudyDesignerLabels } from "@/lib/i18n";
 
@@ -28,6 +29,12 @@ function migrateProject(p: any): void {
   // Protocols saved before the Data collection page get the default columns, which the
   // export page used to propose; a malformed column list is repaired.
   if (isPlainObject(p)) p.dataCollection = normalizeDataCollection(p.dataCollection);
+  // The Scripts page's files, once the user changed them; anything malformed is repaired.
+  if (isPlainObject(p) && "scripts" in p) {
+    const scripts = normalizeScripts(p.scripts);
+    if (scripts) p.scripts = scripts;
+    else delete p.scripts;
+  }
   fillMissingFields(p);
 }
 

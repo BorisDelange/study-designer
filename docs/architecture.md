@@ -382,7 +382,7 @@ sidebar's Advanced mode.
 | `references` | Bibliography: DOI lookup, BibTeX / RIS / pasted citations, Vancouver / APA / Harvard |
 | `custom-sections` | User-defined sections (advanced) |
 | `schema` | *Data model*: which data model the protocol uses (built-in or from the data models page), a summary of its tables, the full mapping read-only (advanced) |
-| `scripts` | Generated SQL in Monaco (advanced) |
+| `scripts` | The protocol's SQL files in Monaco (advanced): the three generated ones follow the protocol until edited; files can be added, renamed, deleted, and *Regenerate* goes back to the generated three (`scripts.ts`, stored in `protocol.scripts` once changed). The Linkr export writes them as they are |
 | `export` | JSON, ZIP, Word (built-in or from a template), Excel, Markdown, Linkr |
 
 ### Concept sets
