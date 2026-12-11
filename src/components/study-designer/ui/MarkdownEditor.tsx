@@ -6,105 +6,94 @@ import { cn } from "@/lib/utils";
 import { autoResize, FieldLabel } from "./FormField";
 import type { ReferenceItem } from "@/lib/study-designer/types";
 import {
+  Heading1,
   Heading2,
   Heading3,
   Bold,
   Italic,
+  Strikethrough,
   List,
   ListOrdered,
+  ListChecks,
+  Code,
+  Quote,
   Link as LinkIcon,
+  Image as ImageIcon,
+  Sigma,
+  Minus,
+  Table as TableIcon,
   BookOpen,
+  CircleHelp,
   Eye,
   Pencil,
 } from "lucide-react";
-
-// ── Markdown formatting ──
-
-type MarkdownFormat = "bold" | "italic" | "h2" | "h3" | "ul" | "ol" | "link";
-
-function getFormatTokens(format: MarkdownFormat) {
-  const m: Record<MarkdownFormat, { before: string; after: string; placeholder: string; newlinePrefix?: string }> = {
-    bold:   { before: "**", after: "**", placeholder: "bold text" },
-    italic: { before: "_", after: "_", placeholder: "italic text" },
-    h2:     { before: "", after: "", placeholder: "", newlinePrefix: "## " },
-    h3:     { before: "", after: "", placeholder: "", newlinePrefix: "### " },
-    ul:     { before: "", after: "", placeholder: "", newlinePrefix: "- " },
-    ol:     { before: "", after: "", placeholder: "", newlinePrefix: "1. " },
-    link:   { before: "[", after: "](url)", placeholder: "link text" },
-  };
-  return m[format];
-}
-
-function applyMarkdownFormat(
-  text: string,
-  start: number,
-  end: number,
-  format: MarkdownFormat,
-): { text: string; cursorStart: number; cursorEnd: number } {
-  const selected = text.substring(start, end);
-  const { before, after, placeholder, newlinePrefix } = getFormatTokens(format);
-
-  let replacement: string;
-  let cursorStart: number;
-  let cursorEnd: number;
-
-  if (newlinePrefix) {
-    if (selected) {
-      const prefixed = selected.split("\n").map((line) => `${newlinePrefix}${line}`).join("\n");
-      replacement = text.substring(0, start) + prefixed + text.substring(end);
-      cursorStart = start;
-      cursorEnd = start + prefixed.length;
-    } else {
-      const lineStart = text.lastIndexOf("\n", start - 1) + 1;
-      replacement = text.substring(0, lineStart) + newlinePrefix + text.substring(lineStart);
-      cursorStart = cursorEnd = lineStart + newlinePrefix.length + (start - lineStart);
-    }
-  } else if (format === "link") {
-    if (selected) {
-      const insert = `[${selected}](url)`;
-      replacement = text.substring(0, start) + insert + text.substring(end);
-      cursorStart = start + selected.length + 3;
-      cursorEnd = cursorStart + 3;
-    } else {
-      const insert = `[${placeholder}](url)`;
-      replacement = text.substring(0, start) + insert + text.substring(end);
-      cursorStart = start + 1;
-      cursorEnd = start + 1 + placeholder.length;
-    }
-  } else {
-    if (selected) {
-      replacement = text.substring(0, start) + before + selected + after + text.substring(end);
-      cursorStart = start + before.length;
-      cursorEnd = cursorStart + selected.length;
-    } else {
-      replacement = text.substring(0, start) + before + placeholder + after + text.substring(end);
-      cursorStart = start + before.length;
-      cursorEnd = cursorStart + placeholder.length;
-    }
-  }
-
-  return { text: replacement, cursorStart, cursorEnd };
-}
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useLabels } from "../context/StudyDesignerContext";
+import { applyMarkdownFormat, MARKDOWN_FORMAT_GROUPS, MARKDOWN_FORMATS, type MarkdownFormat } from "@/lib/study-designer/markdown-format";
 
 // ── Toolbar ──
 
-const toolbarGroups: { format: MarkdownFormat; icon: React.ReactNode; label: string }[][] = [
-  [
-    { format: "h2", icon: <Heading2 className="h-3.5 w-3.5" />, label: "Heading 2" },
-    { format: "h3", icon: <Heading3 className="h-3.5 w-3.5" />, label: "Heading 3" },
-  ],
-  [
-    { format: "bold", icon: <Bold className="h-3.5 w-3.5" />, label: "Bold" },
-    { format: "italic", icon: <Italic className="h-3.5 w-3.5" />, label: "Italic" },
-  ],
-  [
-    { format: "ul", icon: <List className="h-3.5 w-3.5" />, label: "Bullet list" },
-    { format: "ol", icon: <ListOrdered className="h-3.5 w-3.5" />, label: "Numbered list" },
-  ],
-  [
-    { format: "link", icon: <LinkIcon className="h-3.5 w-3.5" />, label: "Link" },
-  ],
-];
+const FORMAT_ICONS: Record<MarkdownFormat, React.ReactNode> = {
+  h1: <Heading1 className="h-3.5 w-3.5" />,
+  h2: <Heading2 className="h-3.5 w-3.5" />,
+  h3: <Heading3 className="h-3.5 w-3.5" />,
+  bold: <Bold className="h-3.5 w-3.5" />,
+  italic: <Italic className="h-3.5 w-3.5" />,
+  strikethrough: <Strikethrough className="h-3.5 w-3.5" />,
+  ul: <List className="h-3.5 w-3.5" />,
+  ol: <ListOrdered className="h-3.5 w-3.5" />,
+  checklist: <ListChecks className="h-3.5 w-3.5" />,
+  code: <Code className="h-3.5 w-3.5" />,
+  quote: <Quote className="h-3.5 w-3.5" />,
+  link: <LinkIcon className="h-3.5 w-3.5" />,
+  image: <ImageIcon className="h-3.5 w-3.5" />,
+  math_inline: <Sigma className="h-3.5 w-3.5" />,
+  math_block: <span className="text-[10px] font-bold leading-none">$$</span>,
+  footnote: <span className="text-[10px] font-bold leading-none">fn</span>,
+  hr: <Minus className="h-3.5 w-3.5" />,
+  table: <TableIcon className="h-3.5 w-3.5" />,
+};
+
+/** What each format looks like when typed, for the syntax help. */
+const FORMAT_SYNTAX: Record<MarkdownFormat, string> = {
+  h1: "# …", h2: "## …", h3: "### …",
+  bold: "**…**", italic: "_…_", strikethrough: "~~…~~",
+  ul: "- …", ol: "1. …", checklist: "- [ ] …",
+  code: "`…`", quote: "> …", link: "[…](https://…)", image: "![…](https://…)",
+  math_inline: "$x^2$", math_block: "$$ … $$",
+  footnote: "…[^1]   [^1]: …", hr: "---", table: "| … | … |",
+};
+
+/** The Markdown the toolbar writes, with what each piece does. */
+function MarkdownHelp({ t }: { t: (key: string) => string }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={t("sd.md.help")}
+          title={t("sd.md.help")}
+          className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+        >
+          <CircleHelp className="h-3.5 w-3.5" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 p-3">
+        <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">{t("sd.md.help")}</p>
+        <table className="w-full text-xs">
+          <tbody>
+            {MARKDOWN_FORMATS.map((f) => (
+              <tr key={f} className="border-b border-border/60 last:border-0">
+                <td className="py-1 pr-2 font-mono whitespace-nowrap">{FORMAT_SYNTAX[f]}</td>
+                <td className="py-1 text-muted-foreground">{t(`sd.md.${f}`)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 function ToolbarButton({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
   return (
@@ -112,6 +101,7 @@ function ToolbarButton({ icon, label, onClick }: { icon: React.ReactNode; label:
       type="button"
       onClick={onClick}
       title={label}
+      aria-label={label}
       className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
     >
       {icon}
@@ -125,10 +115,12 @@ function ReferenceDropdown({
   references,
   onInsert,
   onClose,
+  noReferences,
 }: {
   references: ReferenceItem[];
   onInsert: (index: number) => void;
   onClose: () => void;
+  noReferences: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -148,7 +140,7 @@ function ReferenceDropdown({
       className="absolute top-full left-0 z-50 mt-1 min-w-[200px] max-w-[320px] rounded-md border border-border bg-popover shadow-lg"
     >
       {sorted.length === 0 ? (
-        <div className="px-3 py-2 text-xs text-muted-foreground italic">No references</div>
+        <div className="px-3 py-2 text-xs text-muted-foreground italic">{noReferences}</div>
       ) : (
         <div className="max-h-[200px] overflow-y-auto py-1">
           {sorted.map((r, i) => {
@@ -179,12 +171,16 @@ function ReferenceDropdown({
 // paragraphs, so a page of context reads like a document rather than a form value.
 const markdownComponents = {
   h1: ({ children }: { children?: React.ReactNode }) => <h1 className="text-base font-bold mt-6 mb-2 first:mt-0 text-foreground">{children}</h1>,
-  h2: ({ children }: { children?: React.ReactNode }) => <h2 className="text-base font-bold mt-6 mb-2 first:mt-0 text-foreground">{children}</h2>,
+  // The footnotes' title comes as an `sr-only` h2: it keeps that class, read but not shown.
+  h2: ({ children, className, id }: { children?: React.ReactNode; className?: string; id?: string }) => <h2 id={id} className={cn("text-base font-bold mt-6 mb-2 first:mt-0 text-foreground", className)}>{children}</h2>,
   h3: ({ children }: { children?: React.ReactNode }) => <h3 className="text-sm font-semibold mt-5 mb-1.5 first:mt-0 text-foreground">{children}</h3>,
   h4: ({ children }: { children?: React.ReactNode }) => <h4 className="text-sm font-medium mt-4 mb-1 first:mt-0 text-foreground">{children}</h4>,
   // Body text at Linkr's README size (its `.prose`: 13px, line height 1.625), the same while editing.
   p: ({ children }: { children?: React.ReactNode }) => <p className="text-[13px] leading-relaxed my-3 first:mt-0 last:mb-0 text-justify hyphens-auto text-foreground">{children}</p>,
-  ul: ({ children }: { children?: React.ReactNode }) => <ul className="text-[13px] leading-relaxed list-disc pl-5 my-3 first:mt-0 last:mb-0 space-y-1">{children}</ul>,
+  // A checklist (`contains-task-list`) shows its boxes, not bullets.
+  ul: ({ children, className }: { children?: React.ReactNode; className?: string }) => (
+    <ul className={cn("text-[13px] leading-relaxed list-disc pl-5 my-3 first:mt-0 last:mb-0 space-y-1", className?.includes("contains-task-list") && "list-none pl-1")}>{children}</ul>
+  ),
   ol: ({ children }: { children?: React.ReactNode }) => <ol className="text-[13px] leading-relaxed list-decimal pl-5 my-3 first:mt-0 last:mb-0 space-y-1">{children}</ol>,
   li: ({ children }: { children?: React.ReactNode }) => <li className="text-[13px] leading-relaxed text-foreground">{children}</li>,
   a: ({ children, href }: { children?: React.ReactNode; href?: string }) => <a href={href} className="text-[13px] text-violet-600 dark:text-violet-400 underline">{children}</a>,
@@ -195,15 +191,56 @@ const markdownComponents = {
   table: ({ children }: { children?: React.ReactNode }) => <div className="overflow-x-auto my-1"><table className="text-[13px] border-collapse w-full">{children}</table></div>,
   th: ({ children }: { children?: React.ReactNode }) => <th className="border border-border px-2 py-1 bg-muted/50 text-left text-xs font-medium">{children}</th>,
   td: ({ children }: { children?: React.ReactNode }) => <td className="border border-border px-2 py-1 text-xs">{children}</td>,
+  hr: () => <hr className="my-4 border-border" />,
+  img: ({ src, alt }: { src?: string; alt?: string }) => <img src={src} alt={alt ?? ""} className="my-2 max-w-full rounded-md" />,
+  // A checklist item (GFM `- [ ]`): its box, read only.
+  input: ({ type, checked }: { type?: string; checked?: boolean }) =>
+    type === "checkbox" ? <input type="checkbox" checked={!!checked} readOnly disabled className="mr-1.5 align-middle accent-primary" /> : null,
+  // Footnotes (GFM `[^1]`): the notes at the end, smaller and apart.
+  section: ({ children, ...props }: { children?: React.ReactNode; className?: string }) => (
+    <section {...props} className={cn(props.className, "mt-4 border-t border-border pt-2 text-xs text-muted-foreground [&_ol]:text-xs [&_li]:text-xs [&_p]:text-xs")}>{children}</section>
+  ),
 };
 
 /** remark-breaks: a single line break typed in the editor stays a line break when read. */
 const REMARK_PLUGINS = [remarkGfm, remarkBreaks];
 
+/** A formula in the text: `$…$` or a `$$` block. */
+const HAS_MATH = /\$\$|\$[^$\n]+\$/;
+// KaTeX weighs ~300 KB: loaded the first time a text holds a formula, then kept.
+type MathPlugins = { remark: unknown; rehype: unknown };
+let mathPlugins: MathPlugins | null = null;
+
+function useMathPlugins(content: string): MathPlugins | null {
+  const [plugins, setPlugins] = useState<MathPlugins | null>(mathPlugins);
+  const wanted = HAS_MATH.test(content);
+  useEffect(() => {
+    if (plugins || !wanted) return;
+    let live = true;
+    void Promise.all([import("remark-math"), import("rehype-katex"), import("katex/dist/katex.min.css")]).then(([remark, rehype]) => {
+      mathPlugins = { remark: remark.default, rehype: rehype.default };
+      if (live) setPlugins(mathPlugins);
+    });
+    return () => {
+      live = false;
+    };
+  }, [plugins, wanted]);
+  return plugins;
+}
+
 function MarkdownPreview({ content, className }: { content: string; className?: string }) {
+  const t = useLabels();
+  const math = useMathPlugins(content);
   return (
     <div className={cn("max-w-none px-4 py-3", className)}>
-      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={markdownComponents as any}>{content || ""}</ReactMarkdown>
+      <ReactMarkdown
+        remarkPlugins={math ? [...REMARK_PLUGINS, math.remark as never] : REMARK_PLUGINS}
+        rehypePlugins={math ? [math.rehype as never] : []}
+        remarkRehypeOptions={{ footnoteLabel: t("sd.md.footnotes"), footnoteBackLabel: t("sd.md.footnoteBack") }}
+        components={markdownComponents as any}
+      >
+        {content || ""}
+      </ReactMarkdown>
     </div>
   );
 }
@@ -249,6 +286,7 @@ export function MarkdownEditor({
   minRows = 3,
   fill = false,
 }: MarkdownEditorProps) {
+  const t = useLabels();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [preview, setPreview] = useState(false);
   const [refMenuOpen, setRefMenuOpen] = useState(false);
@@ -325,11 +363,11 @@ export function MarkdownEditor({
       )}>
         {/* Toolbar */}
         <div className="flex flex-wrap items-center gap-0.5 border-b border-border px-1.5 py-1 bg-muted/30">
-          {toolbarGroups.map((group, gi) => (
+          {MARKDOWN_FORMAT_GROUPS.map((group, gi) => (
             <div key={gi} className="flex items-center">
               {gi > 0 && <span className="mx-0.5 h-4 w-px bg-border" />}
-              {group.map(({ format, icon, label: btnLabel }) => (
-                <ToolbarButton key={format} icon={icon} label={btnLabel} onClick={() => handleFormat(format)} />
+              {group.map((format) => (
+                <ToolbarButton key={format} icon={FORMAT_ICONS[format]} label={t(`sd.md.${format}`)} onClick={() => handleFormat(format)} />
               ))}
             </div>
           ))}
@@ -341,7 +379,7 @@ export function MarkdownEditor({
               <div className="relative">
                 <ToolbarButton
                   icon={<BookOpen className="h-3.5 w-3.5" />}
-                  label="Insert reference"
+                  label={t("sd.md.insertReference")}
                   onClick={() => setRefMenuOpen((v) => !v)}
                 />
                 {refMenuOpen && (
@@ -349,6 +387,7 @@ export function MarkdownEditor({
                     references={references}
                     onInsert={handleInsertRef}
                     onClose={() => setRefMenuOpen(false)}
+                    noReferences={t("sd.md.noReferences")}
                   />
                 )}
               </div>
@@ -359,9 +398,11 @@ export function MarkdownEditor({
           <span className="mx-0.5 h-4 w-px bg-border" />
           <ToolbarButton
             icon={preview ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            label={preview ? "Edit" : "Preview"}
+            label={preview ? t("sd.md.edit") : t("sd.md.preview")}
             onClick={() => setPreview((v) => !v)}
           />
+          <span className="ml-auto" />
+          <MarkdownHelp t={t} />
         </div>
 
         {/* Content */}

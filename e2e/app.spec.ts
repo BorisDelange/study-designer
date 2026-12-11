@@ -335,6 +335,29 @@ test("anchors: folding cards, expand or collapse all, added from the top", async
   await expect(cards.last().locator("button[aria-expanded]")).toHaveAttribute("aria-expanded", "true");
 });
 
+test("the Markdown editor: Linkr's toolbar, its syntax help, formulas, checklists and footnotes", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Contexte et justification" }).click();
+  const editor = page.getByRole("textbox", { name: "Contexte et justification" });
+  for (const name of ["Titre 1", "Barré", "Liste de cases à cocher", "Formule dans le texte", "Note de bas de page", "Tableau"]) {
+    await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Syntaxe Markdown" }).click();
+  await expect(page.getByRole("dialog")).toContainText("~~…~~");
+  await page.keyboard.press("Escape");
+
+  await editor.fill("Risk $p = 0.05$\n\n- [x] done\n\nClaim");
+  await editor.press("End");
+  await page.getByRole("button", { name: "Note de bas de page", exact: true }).click();
+  await expect(editor).toHaveValue("Risk $p = 0.05$\n\n- [x] done\n\nClaim[^1]\n\n[^1]: note");
+
+  await page.getByRole("button", { name: "Aperçu", exact: true }).click();
+  await expect(page.locator(".katex").first()).toBeVisible();
+  await expect(page.getByRole("checkbox", { checked: true })).toBeVisible();
+  await expect(page.locator("section.footnotes")).toContainText("note");
+});
+
 test("importing a backup of a renamed protocol recognizes it and can replace it", async ({ page }) => {
   await openApp(page);
   const card = page.getByRole("button", { name: "IMPACT", exact: true });
