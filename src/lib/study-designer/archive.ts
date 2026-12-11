@@ -1,6 +1,7 @@
 import JSZip from "jszip";
 import type { Authored } from "@/lib/user-profile";
 import { APP_VERSION } from "@/lib/version";
+import { getStudyDesignerLabels } from "@/lib/i18n";
 import {
   AUTHOR_LIBRARY_FORMAT,
   exportAuthorLibrary,
@@ -12,6 +13,7 @@ import { fileSlug } from "./backup";
 import { generateId } from "./defaults";
 import { linkrPresetFiles, parseLinkrPresetFiles, parsePresetJson, PresetImportError, readZipTextFiles } from "./linkr-preset-io";
 import { ENTITY_MANIFEST, LEGACY_MANIFEST } from "./linkr-format";
+import { isLegacyStudyFile } from "./legacy-import";
 import { exportSingleProjectJson, importProjectsJson } from "./persistence";
 import { projectDisplayName } from "./project-names";
 import { inspectDocx } from "./template-inspect";
@@ -262,9 +264,13 @@ export function parseArchiveManifest(raw: unknown): ArchiveManifest {
   };
 }
 
-/** Protocols of a backup file, migrated; anything that is not a protocol is dropped. */
-function readProtocols(text: string): StudyProtocol[] {
-  return importProjectsJson(text)
+/**
+ * Protocols of a backup file, migrated; anything that is not a protocol is dropped.
+ * A file of the previous Study Designer is converted too, its added labels in `lang`.
+ */
+function readProtocols(text: string, lang: string): StudyProtocol[] {
+  const labels = getStudyDesignerLabels(lang === "en" ? "en" : "fr");
+  return importProjectsJson(text, (key) => labels[key] ?? key)
     .filter((p) => isObj(p))
     .map((p) => (typeof p.id === "string" && p.id ? p : { ...p, id: generateId() }));
 }
@@ -290,7 +296,7 @@ async function readArchive(zip: JSZip, manifest: ArchiveManifest, now: Date, lan
       continue;
     }
     try {
-      contents.protocols.push(...readProtocols(await file.async("string")));
+      contents.protocols.push(...readProtocols(await file.async("string"), lang));
     } catch {
       problems.push({ kind: "protocols", name: entry.name || entry.path, problem: "unreadable" });
     }
@@ -367,8 +373,8 @@ async function readJsonFile(text: string, name: string, now: Date, lang: string)
     contents.authors = parseAuthorLibraryFile(text, now);
     return { source: "authors", contents, problems: [] };
   }
-  if (Array.isArray(parsed) || (isObj(parsed) && Array.isArray(parsed.projects))) {
-    contents.protocols = readProtocols(text);
+  if (Array.isArray(parsed) || (isObj(parsed) && Array.isArray(parsed.projects)) || isLegacyStudyFile(parsed)) {
+    contents.protocols = readProtocols(text, lang);
     return { source: "protocols", contents, problems: [] };
   }
   if (isObj(parsed) && parsed.format === ARCHIVE_FORMAT) {

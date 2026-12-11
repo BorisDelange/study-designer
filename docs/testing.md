@@ -23,6 +23,12 @@ migrations, exports. React components are not unit-tested; their behaviour is co
 - **Browser globals**: tests run in Node. Stub what the code reads (`vi.stubGlobal("localStorage",
   …)`, see `persistence.test.ts`) rather than switching the whole suite to a DOM environment.
 - **Labels**: `src/lib/i18n.test.ts` fails when a key exists in one locale only or a label is empty.
+- **Old files**: `persistence.test.ts` imports full backups written at version 1 (`ethics`) and 2,
+  so a migration change cannot break them. `legacy-import.test.ts` reads a file of the previous
+  Study Designer, `testing/legacy-study-file.json`: synthetic, invented content covering every
+  criterion type, `between`, string criteria, anchor indexes (one pointing nowhere), each
+  aggregate, time windows in mixed units, empty concepts and missing keys. Keep real protocols out
+  of fixtures; write a new synthetic case instead.
 
 `npm run test:watch` reruns on save.
 
@@ -35,7 +41,8 @@ The first run on a machine needs `npx playwright install chromium`.
 
 Covered today (`e2e/app.spec.ts`): the dashboard and its example study, the footer's version and
 source link, the editor filling the window with the sidebar down to the footer (Linkr's 32 px rows under *Menu*, or the protocol's acronym inside one, with the Simple / Advanced switch halfway), the open protocol's header chip menu (edit, backup, duplicate, delete back to the dashboard), a new protocol
-kept across a reload, the English site, saved schemas (save, export for Linkr, import back,
+kept across a reload, the English site, a file of the previous Study Designer imported from the
+dashboard (the synthetic fixture above), saved schemas (save, export for Linkr, import back,
 install from a mocked catalog). `e2e/templates.spec.ts`: Word templates created,
 imported several at once, edited, exported as one file and restored (conflicts included), and the
 export page (cards of one height, the Linkr format badge at the right) filling a stored template (the dialog sends to the templates page when there is none) and

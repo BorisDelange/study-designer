@@ -81,7 +81,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
       const file = (e.target as HTMLInputElement).files?.[0];
       if (!file) return;
       try {
-        const { fresh, conflicts } = partitionImport(state.projects, importProjectsJson(await file.text()));
+        const { fresh, conflicts } = partitionImport(state.projects, importProjectsJson(await file.text(), t));
         if (fresh.length) dispatch({ type: "IMPORT_PROJECTS", projects: fresh, replace: false });
         setConflicts(conflicts);
       } catch {

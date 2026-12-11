@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, openApp, test, waitForIsland } from "./fixtures";
 
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf-8"));
@@ -157,6 +158,25 @@ test("importing a file that is not a backup shows the error in red", async ({ pa
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId("protocol-card")).toHaveCount(1);
+});
+
+test("a file of the previous Study Designer imports as a protocol", async ({ page }) => {
+  await openApp(page);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Importer" }).click();
+  await (await chooser).setFiles(fileURLToPath(new URL("../src/lib/study-designer/testing/legacy-study-file.json", import.meta.url)));
+  await expect(page.getByTestId("protocol-card")).toHaveCount(2);
+  await page.getByRole("button", { name: "LEGACY-TEST", exact: true }).click();
+
+  const sidebar = page.locator("aside");
+  await sidebar.getByRole("button", { name: "Population et critères" }).click();
+  await expect(page.getByText("Critères d'inclusion", { exact: true })).toBeVisible();
+  await expect(page.getByText("Critères de non-inclusion", { exact: true })).toBeVisible();
+  const texts = await page.locator("textarea").evaluateAll((els) => els.map((el) => (el as HTMLTextAreaElement).value));
+  expect(texts).toContain("Invented free-text criterion");
+
+  await sidebar.getByRole("button", { name: "Variables et ancrages" }).click();
+  await expect(page.getByText("Var first", { exact: true })).toBeVisible();
 });
 
 test("importing a backup of a renamed protocol recognizes it and can replace it", async ({ page }) => {

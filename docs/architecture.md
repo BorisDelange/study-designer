@@ -170,7 +170,8 @@ whose lineage, or id, is already here is a conflict, asked about one at a time i
 copy with a new id and lineage, and an acronym that is not taken). The others are added as they
 are.
 
-JSON import accepts `{ version, projects }` or a bare array of projects. A first visit, or
+JSON import accepts `{ version, projects }` (versions 1 and 2), a bare array of projects, or a
+file of the previous Study Designer (see below). A first visit, or
 unreadable data, starts from `createInitialState()`: one example study (`example-study.ts`).
 
 Saved schemas (`customSchemaPresets`, see *Schemas*) carry the same identity, Linkr's: an
@@ -189,6 +190,57 @@ added since (`fillMissingFields`): the screens tolerated a missing field, the ex
 A protocol saved before the Data collection page gets the default columns, and a malformed
 column list is repaired (`normalizeDataCollection`, `data-collection.ts`; no version bump: an
 added field).
+
+### Files of the previous Study Designer
+
+Before this app, Study Designer was one page of the Linkr website (November 2025 to February
+2026, French only). `importProjectsJson` also reads its files, through `legacy-import.ts`, so every
+caller takes them: the dashboard's *Import*, and the *Versioning & export* page's Import, which
+recognizes them with `isLegacyStudyFile` and passes its language for the labels the conversion adds:
+
+- the saved file, `<acronym>_definition_<date>.json`: its whole state (`JSON.stringify(state)`):
+  `metadata`, `inclusion`, `exclusion`, `anchors`, `variables`, `analyses`, `secondaryObjectives`,
+  `secondaryEndpoints`, `primaryAnalysisConfig`. Earlier versions stored criteria as plain strings
+  and secondary objectives as `{ objective, endpoints }`; both are read;
+- its JSON export, `<acronym>_study_<date>.json` (`format_version`, `study`, `selection_criteria`,
+  `time_anchors`, 1-based ids), brought back to the saved file's shape first.
+
+Detection is structural (`isLegacyStudyFile`): an object without `projects` or `generalInfo`, with
+`metadata` (title or acronym) or two of the old lists. Anything else still fails with "Invalid
+import format". The file gives one protocol, with a new id and lineage, run through
+`migrateProject`. The labels the conversion adds come from the caller's `t` (French when none is
+passed); the file's own text is kept as written.
+
+| Previous version | Here |
+|---|---|
+| `metadata.title`, `acronym` | `generalInfo.title`, `acronym` (and `name`) |
+| `metadata.description` (its form called it *Contexte et justification*) | `context.content` |
+| `metadata.primary_objective`, `primary_endpoint` | `objectives.primaryObjective`, `primaryEndpoint` |
+| `metadata.sample_size` | `sampleSize.content` |
+| `metadata.statistical_unit` (free text) | `statisticalUnit: "patient"` when it says patient; otherwise the custom section |
+| `inclusion` | a criteria group *Inclusion criteria* (AND) |
+| `exclusion` | a group *Non-inclusion criteria*, OR and negated: NOT (A OR B …) |
+| `age` (`>=`, `<=`, `=`, `between`, in years) | `age` at admission, `min` / `max` (inclusive) |
+| `los` (same operators, hours, days, weeks) | `duration` of the hospital visit, hours or days (weeks × 7) |
+| `unit` (admission ward) | `care_site` at unit level, the ward's name as item |
+| `custom`, plain-string criteria | `text` |
+| `>` / `<`, age in months or days, the ward *Autre*, an unknown type | `text`, with the old page's own sentence ("Âge > 17 années") |
+| `anchors[]` `{ name, description }` | `anchors`, type `text` (free text) |
+| `variables[].time_anchor` (index into `anchors`) | `temporalAnchor`, the new anchor's id |
+| `time_window_start` / `_end` ("-0 hours", "+24 hours", "-∞") | `timeWindowStart` / `End` (before / after the anchor, empty = no limit), `timeWindowUnit`; two units become hours (seconds to days) or months (months, years) |
+| `aggregate_function` FIRST, LAST, MIN, MAX, MEAN, MEDIAN, COUNT, SUM, ANY | `first` … `sum`, ANY → `presence` |
+| `concept_id`, `concept_name`, `concept_category` | a sentence in the variable's `description`: the id is the old tool's own dictionary, not OMOP, so it is never a concept id here; the variable is a concept-set variable with no set yet |
+| `analyses[]` descriptive, linear / logistic regression, Kaplan-Meier, Cox | `table_1`, `linear_regression`, `logistic_regression`, `kaplan_meier`, `cox_regression`, variables by id |
+| prediction model with one algorithm | that algorithm's type (`random_forest`, `xgboost`…) |
+| other analyses (correlation, comparisons, several algorithms, *other*) | `other`, the old type and its variables written in the description |
+| `metadata.primary_analysis_type` + `primaryAnalysisConfig` | an analysis with `endpointType: "primary"` |
+| `secondaryObjectives`, `secondaryEndpoints` (and nested endpoints) | `objectives.secondaryObjectives`, `secondaryEndpoints` |
+
+What finds no place is not dropped. A variable's or an analysis's leftovers go to its description
+(a time window that cannot be put in one unit, an anchor index that points nowhere, an unknown
+key). The rest (statistical unit, main hypothesis, an endpoint's planned analysis, unknown keys,
+the list of variables to check) is listed in a custom section, *Imported from the previous
+version*, created only when needed (visible in Advanced mode and in every export).
 
 ### Word templates
 
@@ -483,7 +535,8 @@ The page is split in two, and the UI keeps the words apart:
 
 - **Backup** (*sauvegarde*): the whole protocol as a JSON file (`persistence.ts`,
   `exportSingleProjectJson`; names in `backup.ts`). It is the only protocol file Study Designer
-  imports back, so it is also how a protocol moves to another browser or to a colleague. The
+  imports back (besides the files of the previous version, see *Persistence*), so it is also how
+  a protocol moves to another browser or to a colleague. The
   dashboard card menu and the user menu (every protocol) offer it too, and the archive of
   everything (*Versioning & export*, below) holds one per protocol.
 - **Exports**: documents for people and other software, never read back.

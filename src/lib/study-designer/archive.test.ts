@@ -22,6 +22,7 @@ import { exportAuthorLibrary, newLibraryAuthor, parseAuthorLibraryFile } from ".
 import { createExampleProtocol } from "./example-study";
 import { buildLinkrPresetZip, parseLinkrPresetFiles } from "./linkr-preset-io";
 import { exportProjectsJson, importProjectsJson } from "./persistence";
+import legacyStudyFile from "./testing/legacy-study-file.json";
 import { createSchemaPreset } from "./schema-presets";
 import { newTemplate, packTemplateLibrary, unpackTemplateLibrary } from "./template-library";
 
@@ -230,6 +231,14 @@ describe("archive: the files other pages write", () => {
     const [p] = imported.contents.protocols;
     expect(p.regulatory).toBeDefined();
     expect(p.lineageId).toBe(p.id);
+  });
+
+  it("converts a file of the previous Study Designer, with labels in the page's language", async () => {
+    const imported = await read(text(JSON.stringify(legacyStudyFile)), "old-study.json");
+    expect(imported.source).toBe("protocols");
+    const [p] = imported.contents.protocols;
+    expect(p.generalInfo.acronym).toBe(legacyStudyFile.metadata.acronym);
+    expect(p.criteria.children.map((c) => (c.kind === "group" ? c.label : ""))).toContain("Inclusion criteria");
   });
 
   it("reads the author directory file", async () => {

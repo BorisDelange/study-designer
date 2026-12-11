@@ -91,6 +91,21 @@ describe("import / export", () => {
     ]);
   });
 
+  it("still imports a full backup written at version 1 (`ethics`) and at version 2", () => {
+    const protocol = createExampleProtocol();
+    const { regulatory, ...rest } = protocol;
+    const v1 = { version: 1, projects: [{ ...rest, ethics: regulatory }] };
+    const v2 = { version: 2, projects: [protocol] };
+    expect(importProjectsJson(JSON.stringify(v1))).toEqual([protocol]);
+    expect(importProjectsJson(JSON.stringify(v2))).toEqual([protocol]);
+  });
+
+  it("imports a file of the previous Study Designer as one protocol", () => {
+    const projects = importProjectsJson(JSON.stringify({ metadata: { title: "Old", acronym: "OLD" }, inclusion: [], exclusion: [] }));
+    expect(projects).toHaveLength(1);
+    expect(projects[0].generalInfo.acronym).toBe("OLD");
+  });
+
   it("rejects a file that holds no project list", () => {
     expect(() => importProjectsJson(JSON.stringify({ foo: 1 }))).toThrow("Invalid import format");
     expect(() => importProjectsJson("not json")).toThrow();

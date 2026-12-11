@@ -2,6 +2,8 @@ import type { StudyDesignerState, StudyProtocol } from "./types";
 import { createDefaultProtocol, createInitialState } from "./defaults";
 import { migrateSchemaPresets } from "./schema-presets";
 import { normalizeDataCollection } from "./data-collection";
+import { isLegacyStudyFile, legacyToProtocol } from "./legacy-import";
+import { getStudyDesignerLabels } from "@/lib/i18n";
 
 const STORAGE_KEY = "linkr-study-designer";
 const CURRENT_VERSION = 2;
@@ -100,13 +102,22 @@ export function exportProjectsJson(projects: StudyProtocol[]): string {
   return JSON.stringify({ version: CURRENT_VERSION, projects }, null, 2);
 }
 
-export function importProjectsJson(json: string): StudyProtocol[] {
+/**
+ * The protocols of a JSON file: a backup (`{ version, projects }`), a bare array of
+ * protocols, or a file of the previous Study Designer (`legacy-import.ts`), which
+ * gives one protocol. `t` labels what that conversion adds (criteria groups, notes,
+ * the custom section); French when omitted, the previous version's only language.
+ */
+export function importProjectsJson(json: string, t?: (key: string) => string): StudyProtocol[] {
   const parsed = JSON.parse(json);
   let projects: StudyProtocol[];
   if (parsed && Array.isArray(parsed.projects)) {
     projects = parsed.projects as StudyProtocol[];
   } else if (Array.isArray(parsed)) {
     projects = parsed as StudyProtocol[];
+  } else if (isLegacyStudyFile(parsed)) {
+    const labels = getStudyDesignerLabels("fr");
+    projects = [legacyToProtocol(parsed, t ?? ((key) => labels[key] ?? key))];
   } else {
     throw new Error("Invalid import format");
   }
