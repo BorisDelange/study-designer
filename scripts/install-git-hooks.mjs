@@ -9,6 +9,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const hooksDir = path.join(root, "scripts", "git-hooks");
 
 try {
+  // CI runs the checks itself, and its checkout may not let git config be written.
+  if (process.env.CI) process.exit(0);
   if (!existsSync(hooksDir) || !existsSync(path.join(root, ".git"))) process.exit(0);
   for (const f of readdirSync(hooksDir)) chmodSync(path.join(hooksDir, f), 0o755);
   execSync("git config core.hooksPath scripts/git-hooks", { cwd: root, stdio: "ignore" });

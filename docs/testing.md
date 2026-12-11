@@ -2,7 +2,7 @@
 
 | Tier | Proves | Run | When |
 |---|---|---|---|
-| Typecheck | the code is type-correct (`.ts`, `.tsx`; not `.astro` yet) | `npm run typecheck` | every push (hook), CI |
+| Typecheck | the code is type-correct (`.ts`, `.tsx`; not `.astro` yet). It runs `astro sync` first: Astro's generated types (`.astro/`, git-ignored) declare `import.meta.env` and the `?url` / `?worker` imports, and a fresh checkout (CI) has none | `npm run typecheck` | every push (hook), CI |
 | Unit | pure logic of `src/lib/`: SQL builder, persistence and migrations, exports, parsers, label parity | `npm test` | every push (hook), CI |
 | End-to-end | a user's journeys in Chromium, on the production build | `npm run test:e2e` | on demand, before merging into `main`, layout changes |
 
