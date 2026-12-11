@@ -189,7 +189,7 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
             <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <div className="min-w-0 flex-1">
               <p className="text-foreground">{t("sd.schema.imported").replace("{name}", notice.label)}</p>
-              {notice.partial && <p className="mt-0.5 text-xs text-muted-foreground">{t("sd.schema.importedPartial")}</p>}
+              {notice.partial && <p className="mt-0.5 whitespace-pre-line text-xs text-muted-foreground">{t("sd.schema.importedPartial")}</p>}
             </div>
             <Button variant="ghost" size="icon-xs" aria-label={t("sd.dialog.close")} onClick={presetImport.clearNotice}>
               <X size={14} />

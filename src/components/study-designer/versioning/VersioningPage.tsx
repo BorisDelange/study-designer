@@ -45,9 +45,9 @@ export default function VersioningPage({ t, locale }: VersioningPageProps) {
     <PageContainer width="4xl">
       <PageHeader title={t("sd.versioning.title")} description={t("sd.versioning.description")} />
 
-      {/* Where the data lives. Not a warning (nothing is wrong): a quiet muted band. */}
-      <div className="mt-6 flex items-start gap-3 rounded-lg border bg-muted/40 px-4 py-3">
-        <HardDrive size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
+      {/* Where the data lives, in orange: clearing the browser loses what was not exported. */}
+      <div role="note" className="mt-6 flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3">
+        <HardDrive size={16} className="mt-0.5 shrink-0 text-warning" />
         <div className="min-w-0">
           <p className="text-sm font-medium text-foreground">{t("sd.versioning.localTitle")}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">{t("sd.versioning.localMessage")}</p>

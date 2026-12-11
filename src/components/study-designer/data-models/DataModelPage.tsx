@@ -94,7 +94,7 @@ export default function DataModelPage({ model, listHref, onBack, onExport, onDel
           {partial && (
             <div role="note" className="mt-2 flex items-start gap-2 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-sm">
               <AlertTriangle size={16} className="mt-0.5 shrink-0 text-warning" />
-              <p>{t("sd.schema.importedPartial")}</p>
+              <p className="whitespace-pre-line">{t("sd.schema.importedPartial")}</p>
             </div>
           )}
           <section aria-labelledby="data-model-mapping-title" className="mt-6">

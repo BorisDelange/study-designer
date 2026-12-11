@@ -625,7 +625,7 @@ export const ui = {
     "sd.schema.conflictTitle": "Ce modèle de données est déjà présent",
     "sd.schema.conflictDesc": "« {name} » est déjà dans vos modèles de données. Le remplacer par la version importée, ou garder les deux ?",
     "sd.schema.imported": "« {name} » a été ajouté à vos modèles de données.",
-    "sd.schema.importedPartial": "Certaines parties de ce modèle de données (notes, séjours en unité, jointures, expressions SQL) ne s'affichent pas dans Study Designer. Elles sont conservées et réexportées telles quelles vers Linkr.",
+    "sd.schema.importedPartial": "Certaines parties de ce modèle de données (notes, séjours en unité, jointures, expressions SQL) ne s'affichent pas dans Study Designer.\nElles sont conservées et réexportées telles quelles vers Linkr.",
     "sd.schema.catalogTitle": "Catalogue Linkr",
     "sd.schema.catalogDesc": "Les modèles de données partagés par la communauté Linkr, dans le même catalogue que Linkr. Le charger contacte framagit.org ; il reste ensuite dans ce navigateur jusqu'à la prochaine actualisation.",
     "sd.schema.loadCatalog": "Charger le catalogue",
@@ -1428,6 +1428,8 @@ export const ui = {
     "sd.conceptSets.nameTaken": "Un autre jeu de concepts du protocole porte déjà ce nom.",
     "sd.conceptSets.untitled": "Nouveau jeu de concepts",
     "sd.project.create": "Créer",
+    "sd.versioning.fold": "Masquer les éléments",
+    "sd.versioning.unfold": "Afficher les éléments",
 },
   en: {
     "sd.nav.generalInfo": "General Information",
@@ -2047,7 +2049,7 @@ export const ui = {
     "sd.schema.conflictTitle": "This data model is already here",
     "sd.schema.conflictDesc": "“{name}” is already in your data models. Replace it with the imported version, or keep both?",
     "sd.schema.imported": "“{name}” was added to your data models.",
-    "sd.schema.importedPartial": "Some parts of this data model (notes, unit stays, joins, SQL expressions) are not shown in Study Designer. They are kept, and exported back to Linkr unchanged.",
+    "sd.schema.importedPartial": "Some parts of this data model (notes, unit stays, joins, SQL expressions) are not shown in Study Designer.\nThey are kept, and exported back to Linkr unchanged.",
     "sd.schema.catalogTitle": "Linkr catalog",
     "sd.schema.catalogDesc": "Data models shared by the Linkr community, from the same catalog as Linkr's. Loading it contacts framagit.org; it then stays in this browser until the next refresh.",
     "sd.schema.loadCatalog": "Load catalog",
@@ -2850,6 +2852,8 @@ export const ui = {
     "sd.conceptSets.nameTaken": "Another concept set of the protocol already has this name.",
     "sd.conceptSets.untitled": "New concept set",
     "sd.project.create": "Create",
+    "sd.versioning.fold": "Hide the elements",
+    "sd.versioning.unfold": "Show the elements",
 },
 } as const;
 

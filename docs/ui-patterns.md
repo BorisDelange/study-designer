@@ -224,8 +224,9 @@ General information is the model for a section page:
 - **App-level actions** (back up every protocol, reset) live in the user menu (the header's
   avatar), not on a page, as in Linkr. Backing up and restoring everything is the
   *Versioning & export* page (Linkr's versioning page, Export and Import tabs).
-- **Where the data lives** is said once, on *Versioning & export*, in a quiet muted band
-  (`bg-muted/40`, a `HardDrive` icon): nothing is wrong, so not Linkr's `NoticeBanner`.
+- **Where the data lives** is said once, on *Versioning & export*, in an orange band
+  (`border-warning/40 bg-warning/10`, a `HardDrive` icon): clearing the browser loses what was
+  not exported.
 - **Nothing before the stored data is read**: pages are server-rendered, and the server cannot read
   the browser's storage. A list that comes from it renders nothing until it is read (a store's
   `loaded`, or `null` state for IndexedDB), never its empty state first: that would flash

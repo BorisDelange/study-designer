@@ -56,15 +56,27 @@ test("versioning: export an archive with a section left out, restore it in anoth
   await expect(page.getByRole("checkbox", { name: /Modèles de données/ })).toBeDisabled();
   await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).toBeChecked();
 
-  // "None" and "All" at a section's right untick and tick its elements; leave the protocols out.
+  // "None" and "All" at a section's right untick and tick its elements; a section left out
+  // hides them, and its chevron shows them again.
   await page.getByRole("button", { name: "Aucun — Auteurs" }).click();
-  await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Aucun — Auteurs" })).toBeDisabled();
+  const unfold = page.getByRole("button", { name: "Afficher les éléments — Auteurs" });
+  await expect(unfold).toHaveAttribute("aria-expanded", "false");
+  await unfold.click();
+  await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).not.toBeChecked();
+  await page.getByRole("button", { name: "Masquer les éléments — Auteurs" }).click();
+  await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Auteurs (1)" }).click();
+  await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).toBeChecked();
+  // Unticking a section's only element keeps it in view.
+  await page.getByRole("checkbox", { name: "Ada Lovelace" }).click();
+  await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).not.toBeChecked();
   await page.getByRole("button", { name: "Tout — Auteurs" }).click();
   await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).toBeChecked();
-  await page.getByRole("button", { name: "Aucun — Protocoles" }).click();
+  await protocols.click();
   await expect(protocols).not.toBeChecked();
-  await expect(page.getByRole("checkbox", { name: "IMPACT" })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "IMPACT" })).toHaveCount(0);
   const archive = await download(page, () => page.getByRole("button", { name: "Télécharger l'archive" }).click());
   expect(archive.name).toMatch(/^study-designer-archive-\d{4}-\d{2}-\d{2}\.zip$/);
 

@@ -1,5 +1,5 @@
-import type { ComponentType } from "react";
-import { ClipboardList, FileSpreadsheet, FileText, UsersRound } from "lucide-react";
+import { useState, type ComponentType } from "react";
+import { ChevronDown, ClipboardList, FileSpreadsheet, FileText, UsersRound } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { TruncatedText } from "@/components/ui/truncated-text";
@@ -38,8 +38,9 @@ interface ArchiveSelectionListProps {
 /**
  * Linkr's export list (`WsExportTab`): one row per kind with its icon, its count and a
  * checkbox that takes or leaves every element, what the kind holds in a muted line,
- * then one checkbox per element. "All" / "None" at the row's right do the same as the
- * kind's checkbox, spelled out.
+ * then one checkbox per element, one per line. "All" / "None" at the row's right do the same
+ * as the kind's checkbox, spelled out. A chevron folds and unfolds a kind's elements;
+ * leaving a whole kind out folds it, taking it unfolds it.
  */
 export default function ArchiveSelectionList({
   idPrefix,
@@ -52,12 +53,25 @@ export default function ArchiveSelectionList({
   itemNote,
 }: ArchiveSelectionListProps) {
   const kinds = ARCHIVE_KINDS.filter((k) => !hideEmpty || contents[k].length > 0);
+  // A kind shows its elements while some are taken, unless the chevron said otherwise.
+  const [unfolded, setUnfolded] = useState<Partial<Record<ArchiveKind, boolean>>>({});
 
   function setKind(kind: ArchiveKind, keys: string[]) {
     onChange({ ...selection, [kind]: keys });
   }
 
+  const isOpen = (kind: ArchiveKind) => unfolded[kind] ?? selection[kind].length > 0;
+  const setOpen = (kind: ArchiveKind, open: boolean | undefined) => setUnfolded((prev) => ({ ...prev, [kind]: open }));
+
+  /** The whole kind taken or left out, from its checkbox or All / None: its elements show or hide with it. */
+  function setWholeKind(kind: ArchiveKind, keys: string[]) {
+    setKind(kind, keys);
+    setOpen(kind, undefined);
+  }
+
   function toggleItem(kind: ArchiveKind, key: string) {
+    // Unticking the last element keeps the list in view, under the pointer.
+    setOpen(kind, true);
     const picked = selection[kind];
     setKind(kind, picked.includes(key) ? picked.filter((k) => k !== key) : [...picked, key]);
   }
@@ -73,6 +87,8 @@ export default function ArchiveSelectionList({
         const all = !empty && items.every((i) => picked.has(archiveItemKey(i)));
         const some = items.some((i) => picked.has(archiveItemKey(i)));
         const sectionId = `${idPrefix}-${kind}`;
+        const listId = `${sectionId}-items`;
+        const open = !empty && isOpen(kind);
         return (
           <div key={kind} data-testid={`archive-section-${kind}`}>
             <div className="flex items-center gap-2 py-1">
@@ -80,7 +96,7 @@ export default function ArchiveSelectionList({
                 id={sectionId}
                 disabled={empty}
                 checked={all ? true : some ? "indeterminate" : false}
-                onCheckedChange={() => setKind(kind, all ? [] : items.map(archiveItemKey))}
+                onCheckedChange={() => setWholeKind(kind, all ? [] : items.map(archiveItemKey))}
               />
               <Label
                 htmlFor={sectionId}
@@ -97,7 +113,7 @@ export default function ArchiveSelectionList({
                 <div className="ml-auto flex items-center gap-1 text-xs">
                   <button
                     type="button"
-                    onClick={() => setKind(kind, items.map(archiveItemKey))}
+                    onClick={() => setWholeKind(kind, items.map(archiveItemKey))}
                     disabled={all}
                     aria-label={`${t("sd.versioning.selectAll")} — ${t(`sd.versioning.kind.${kind}`)}`}
                     className="rounded px-1.5 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
@@ -107,19 +123,29 @@ export default function ArchiveSelectionList({
                   <span aria-hidden className="text-muted-foreground/40">/</span>
                   <button
                     type="button"
-                    onClick={() => setKind(kind, [])}
+                    onClick={() => setWholeKind(kind, [])}
                     disabled={!some}
                     aria-label={`${t("sd.versioning.selectNone")} — ${t(`sd.versioning.kind.${kind}`)}`}
                     className="rounded px-1.5 py-0.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
                   >
                     {t("sd.versioning.selectNone")}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setOpen(kind, !open)}
+                    aria-expanded={open}
+                    aria-controls={listId}
+                    aria-label={`${t(open ? "sd.versioning.fold" : "sd.versioning.unfold")} — ${t(`sd.versioning.kind.${kind}`)}`}
+                    className="ml-1 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                  >
+                    <ChevronDown aria-hidden size={16} className={cn("transition-transform", open && "rotate-180")} />
+                  </button>
                 </div>
               )}
             </div>
             <p className="pb-1 pl-6 text-xs leading-relaxed text-muted-foreground/80">{t(`sd.versioning.kindDesc.${kind}`)}</p>
-            {!empty && (
-              <ul className="grid gap-x-4 gap-y-1 pb-1 pl-6 sm:grid-cols-2 lg:grid-cols-3">
+            {open && (
+              <ul id={listId} className="space-y-1 pb-1 pl-6">
                 {items.map((item) => {
                   const key = archiveItemKey(item);
                   const id = `${idPrefix}-item-${kind}-${key}`;
