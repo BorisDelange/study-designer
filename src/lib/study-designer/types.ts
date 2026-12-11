@@ -424,7 +424,7 @@ export interface SchemaPresetSaved {
   /** Author-declared version, Linkr's `version` ("0.1.0"). */
   version?: string;
   createdAt?: string;
-  /** Last change on the data models page (name, description, mapping). */
+  /** Last change, from when models could be edited in Study Designer; Linkr's own when it carries one. */
   updatedAt?: string;
   /** Who saved or imported it (the profile), as on protocols; an imported schema keeps its author. */
   createdBy?: string;
@@ -432,8 +432,8 @@ export interface SchemaPresetSaved {
   /**
    * The Linkr files this schema was imported from. Study Designer shows only part
    * of a Linkr mapping (no notes, unit stays, joins or SQL expressions), so an export
-   * gives these back as they came, until the mapping is edited on the data models
-   * page: the Linkr mapping is then dropped (`withMapping`), the manifest and DDL kept.
+   * gives these back as they came. A model edited in Study Designer before data
+   * models became read-only here has no `mapping` (it was dropped on the edit).
    */
   linkr?: LinkrPresetSource;
 }
@@ -441,7 +441,7 @@ export interface SchemaPresetSaved {
 export interface LinkrPresetSource {
   /** `entity.json`, as read (identity and provenance). */
   manifest: Record<string, unknown>;
-  /** `mapping.json`, as read: format v1 or v2. Absent once the mapping was edited here. */
+  /** `mapping.json`, as read: format v1 or v2. Absent when the mapping was edited in an older Study Designer. */
   mapping?: Record<string, unknown>;
   /** `schema.ddl`. */
   ddl?: string;

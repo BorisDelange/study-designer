@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { CheckCircle2, Database, Library, Plus, Search, Upload, X } from "lucide-react";
+import { useState } from "react";
+import { CheckCircle2, Database, Library, Search, Upload, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,74 +11,45 @@ import { SearchInput } from "@/components/ui/search-input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDataModelLibrary } from "@/hooks/use-data-model-library";
 import { useUrlTab } from "@/hooks/use-url-tab";
-import {
-  DEFAULT_DATA_MODEL_ID,
-  duplicateDataModel,
-  matchesDataModelSearch,
-  newDataModel,
-  renameDataModel,
-  sameMapping,
-  upsertDataModel,
-  withMapping,
-  type DataModelRef,
-} from "@/lib/study-designer/data-model-library";
-import { createDefaultSchema } from "@/lib/study-designer/defaults";
+import { matchesDataModelSearch } from "@/lib/study-designer/data-model-library";
 import { buildLinkrPresetZip, parsePresetFile } from "@/lib/study-designer/linkr-preset-io";
-import { fromLinkrMapping } from "@/lib/study-designer/linkr-schema";
 import { downloadBlob } from "@/lib/study-designer/persistence";
 import type { SchemaPresetSaved } from "@/lib/study-designer/types";
-import { stampAuthored } from "@/lib/user-profile";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { pickFiles } from "../templates/pick-files";
 import DataModelCard from "./DataModelCard";
-import DataModelEditDialog, { type DataModelDraft } from "./DataModelEditDialog";
+import DataModelViewer from "./DataModelViewer";
+import LinkrEditingNote from "./LinkrEditingNote";
 import SchemaCatalog from "./SchemaCatalog";
 import { usePresetImport } from "./use-preset-import";
 
 const TABS = ["models", "catalog"] as const;
 type DataModelsTab = (typeof TABS)[number];
 
-type Editing =
-  | { mode: "create" }
-  | { mode: "edit"; model: SchemaPresetSaved };
-
 interface DataModelsPageProps {
   t: (key: string) => string;
   locale: string;
 }
 
-/** True when a model from Linkr holds parts its edit here would drop from its Linkr export. */
-function linkrPartial(model: SchemaPresetSaved): boolean {
-  const mapping = model.linkr?.mapping;
-  return !!mapping && fromLinkrMapping(mapping, model.id, model.label).unsupported.length > 0;
-}
-
 /**
- * The user's data models (Linkr's schema presets), outside any protocol: created,
- * edited, imported, installed from Linkr's catalog (the second tab), exported for
- * Linkr, duplicated and deleted. Each protocol picks one in its Data model section,
- * or keeps the default OMOP CDM v5.4 mapping it starts on. On the list-page model of
- * the templates and authors pages.
+ * The user's data models (Linkr's schema presets), outside any protocol: installed
+ * from Linkr's catalog (the second tab) or imported from a Linkr export, read as
+ * Linkr shows them, exported back for Linkr, and deleted. They are made and edited in
+ * Linkr only, so the two apps do not each keep a mapping editor. Each protocol picks
+ * one in its Data model section, or keeps the default OMOP CDM v5.4 mapping it starts
+ * on. On the list-page model of the templates and authors pages.
  */
 export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
   const { models, save } = useDataModelLibrary();
   const [tab, setTab] = useUrlTab<DataModelsTab>({ key: "data-models", tabs: TABS, defaultTab: "models" });
   const [search, setSearch] = useState("");
-  const [editing, setEditing] = useState<Editing | null>(null);
+  const [viewing, setViewing] = useState<SchemaPresetSaved | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SchemaPresetSaved | null>(null);
   const [storageError, setStorageError] = useState(false);
   const presetImport = usePresetImport({ models, save, onStorageError: () => setStorageError(true), t });
   const notice = presetImport.notice;
 
   const mine = models.filter((m) => matchesDataModelSearch(m, search));
-  const defaultLabel = t("sd.dataModels.defaultName");
-  const starts = useMemo<DataModelRef[]>(
-    () => [
-      { id: DEFAULT_DATA_MODEL_ID, label: defaultLabel, mapping: createDefaultSchema() },
-      ...models.map((m) => ({ id: m.id, label: m.label, mapping: m.mapping })),
-    ],
-    [models, defaultLabel],
-  );
 
   function store(next: SchemaPresetSaved[]): boolean {
     try {
@@ -88,19 +59,6 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
       console.error("Saving the data models failed:", err);
       setStorageError(true);
       return false;
-    }
-  }
-
-  function handleSave(draft: DataModelDraft) {
-    if (!editing) return;
-    if (editing.mode === "create") {
-      store([...models, newDataModel(draft.label, draft.mapping, models, draft.description, stampAuthored())]);
-    } else if (editing.mode === "edit") {
-      const original = editing.model;
-      let next = renameDataModel(original, draft.label, draft.description);
-      // A rename alone keeps a Linkr model's own mapping file for its export.
-      if (!sameMapping(original.mapping, draft.mapping)) next = withMapping(next, draft.mapping);
-      store(upsertDataModel(models, next));
     }
   }
 
@@ -123,33 +81,20 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
     }
   }
 
-  function duplicate(source: SchemaPresetSaved) {
-    store([...models, duplicateDataModel(source, models, t("sd.project.copyLabel"), stampAuthored())]);
-  }
-
-  const initial: DataModelDraft =
-    editing?.mode === "edit"
-      ? { label: editing.model.label, description: editing.model.description ?? "", mapping: editing.model.mapping }
-      : { label: "", description: "", mapping: starts[0].mapping };
-
   return (
     <PageContainer width="wide">
       <PageHeader
         title={t("sd.dataModels.title")}
         description={t("sd.dataModels.description")}
         actions={
-          <>
-            <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={handleImport}>
-              <Upload size={14} />
-              {t("sd.dataModels.import")}
-            </Button>
-            <Button size="sm" className="gap-1 text-xs" onClick={() => setEditing({ mode: "create" })}>
-              <Plus size={14} />
-              {t("sd.dataModels.new")}
-            </Button>
-          </>
+          <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={handleImport}>
+            <Upload size={14} />
+            {t("sd.dataModels.import")}
+          </Button>
         }
       />
+
+      <LinkrEditingNote t={t} locale={locale} className="mt-4" />
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as DataModelsTab)} className="mt-6">
         <TabsList>
@@ -211,8 +156,7 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
                       model={m}
                       t={t}
                       locale={locale}
-                      onOpen={() => setEditing({ mode: "edit", model: m })}
-                      onDuplicate={() => duplicate(m)}
+                      onOpen={() => setViewing(m)}
                       onExport={() => handleExport(m)}
                       onDelete={() => setDeleteTarget(m)}
                     />
@@ -228,16 +172,7 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
         </TabsContent>
       </Tabs>
 
-      <DataModelEditDialog
-        open={editing !== null}
-        onOpenChange={(open) => { if (!open) setEditing(null); }}
-        mode={editing?.mode ?? "create"}
-        initial={initial}
-        starts={starts}
-        linkrPartial={editing?.mode === "edit" && linkrPartial(editing.model)}
-        onSave={handleSave}
-        t={t}
-      />
+      <DataModelViewer model={viewing} onClose={() => setViewing(null)} onExport={handleExport} t={t} locale={locale} />
 
       <ConfirmDialog
         open={deleteTarget !== null}

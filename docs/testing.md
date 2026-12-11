@@ -43,10 +43,13 @@ Covered today (`e2e/app.spec.ts`): the dashboard and its example study, the foot
 source link, the editor filling the window with the sidebar down to the footer (Linkr's 32 px rows under *Menu*, or the protocol's acronym inside one, with the Simple / Advanced switch halfway), the open protocol's header chip menu (edit, backup, duplicate, delete back to the dashboard), a new protocol
 kept across a reload, the English site, a file of the previous Study Designer imported from the
 dashboard (the synthetic fixture above). `e2e/data-models.spec.ts`: the Data models page (empty at first, pointing
-to the catalog; a new model from the default OMOP mapping, renamed, exported for Linkr and
-imported back as a copy, installed from a mocked catalog, deleted after asking, kept after a
-reload), a new protocol on the default OMOP CDM v5.4, then picking a model (the summary, the
-downloaded SQL reading its tables) and taking a later change of it (*Update*), a protocol saved
+to the catalog and to Linkr for editing, no way to create one; a Linkr preset ZIP built in the
+test imported, read in the viewer (overview, mapping, DDL, nothing editable), exported back with
+the parts Study Designer does not show, imported again as a copy, installed from a mocked
+catalog, deleted after asking, kept after a reload), a model edited in an older Study Designer
+still opening and exporting, a new protocol on the default OMOP CDM v5.4 (every column on
+demand), then picking a model (the summary, the downloaded SQL reading its tables) and taking a
+later version of it imported with *Replace* (*Update*), a protocol saved
 on a removed built-in model (OMOP CDM v5.3) keeping its mapping and saving it to the user's
 models, the English page. `e2e/templates.spec.ts`: Word templates created,
 imported several at once, edited, exported as one file and restored (conflicts included), and the
@@ -69,10 +72,11 @@ protocol and inheritance by a new one, repair of what cannot be read, and the da
 
 Unit tests of the data models (`data-model-library.test.ts`): storage and the move out of an
 older app state (also in `persistence.test.ts`, including a browser that refuses to store),
-create, duplicate, rename, an edited mapping replacing a Linkr one on export, search, comparing
-mappings, and which model a protocol uses (the untouched default, saved, changed since, its own,
+saving a protocol's mapping as a model, search, comparing mappings, and which model a protocol uses (the untouched default, saved, changed since, its own,
 missing, including the built-in models Study Designer no longer ships). Those older mappings
-come from `testing/legacy-mappings.ts` (MIMIC-IV, as protocols saved it).
+come from `testing/legacy-mappings.ts` (MIMIC-IV, as protocols saved it). The viewer's logic
+(`data-model-view.test.ts`): a mapping as Linkr's relations under the names an export writes,
+the tables it uses, the tables a DDL creates, the documentation link.
 
 Unit tests of the archive (`archive.test.ts`, `archive-import.test.ts`): the round trip of every
 kind, each element readable by its own page's parser, the manifest checks (other format, malformed

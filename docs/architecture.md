@@ -36,11 +36,11 @@ src/
 │       ├── criteria/             # Criteria tree + one form per criterion type
 │       ├── variables/            # Variables, concept set picker, dictionaries
 │       ├── templates/            # Templates page (its own island), edit dialog, export dialog
-│       ├── data-models/          # Data models page (its own island): cards, edit dialog, Linkr catalog, import
+│       ├── data-models/          # Data models page (its own island): cards, viewer, Linkr catalog, import
 │       ├── vocabularies/         # The Vocabularies page (its own island)
 │       ├── authors/              # Author directory page (its own island), picker, edit dialog
 │       ├── versioning/           # Versioning & export page (its own island): the archive's export and import
-│       ├── schema/               # Mapping editor, summary, applying a model to the protocol
+│       ├── schema/               # Mapping view (as Linkr's), summary, applying a model to the protocol
 │       ├── analysis/ sql/ timeline/ ui/
 └── lib/
     ├── i18n.ts               # Labels (fr, en) and locale helpers
@@ -382,7 +382,7 @@ sidebar's Advanced mode.
 | `regulatory` | Regulatory information |
 | `references` | Bibliography: DOI lookup, BibTeX / RIS / pasted citations, Vancouver / APA / Harvard |
 | `custom-sections` | User-defined sections (advanced) |
-| `schema` | *Data model*: which data model the protocol uses (the default OMOP CDM v5.4 or one from the data models page), a summary of its tables, the full mapping read-only (advanced) |
+| `schema` | *Data model*: which data model the protocol uses (the default OMOP CDM v5.4 or one from the data models page), a summary of its tables, the full mapping as Linkr shows it (advanced) |
 | `scripts` | The protocol's SQL files in Monaco (advanced): the three generated ones follow the protocol until edited; files can be added, renamed, deleted, and *Regenerate* goes back to the generated three (`scripts.ts`, stored in `protocol.scripts` once changed). The Linkr export writes them as they are |
 | `export` | JSON, ZIP, Word (built-in or from a template), Excel, Markdown, Linkr |
 
@@ -530,10 +530,16 @@ keeps patients, visits, event tables and concept dictionaries (`SchemaMapping`, 
 block per table, a subset of Linkr's mapping format v1). The SQL builder reads it. Data models
 are managed outside protocols, on their own page; each protocol picks one.
 
+**Read-only here: made and edited in Linkr.** Study Designer installs, imports, shows, exports
+and deletes data models, but does not create, edit or duplicate them, so that one mapping editor
+is maintained, Linkr's. The page and the viewer say so (`LinkrEditingNote`), with a link to
+Linkr's documentation on schemas (`linkrDataModelDocsUrl`, `data-model-view.ts`). Models created
+or edited in an earlier Study Designer stay as they are and read like the others.
+
 **No model ships with the app.** A new protocol starts on the OMOP CDM v5.4 mapping of
 `createDefaultSchema()` (`defaults.ts`, `presetId` `omop-5.4`), so its SQL works at once; every
 other model (OMOP CDM 5.3 and 5.4, MIMIC-III, MIMIC-IV…) comes from Linkr's catalog, an import or
-the user's own, so that each is maintained in one place, Linkr's. Study Designer shipped OMOP CDM
+a protocol's own mapping, so that each is maintained in one place, Linkr's. Study Designer shipped OMOP CDM
 5.4 and 5.3, MIMIC-IV and MIMIC-III as read-only built-in models until then: a protocol saved on
 one keeps its copy (`presetId` `omop-5.3`, `mimic-iv`, `mimic-iii`, still in `SchemaPresetId`, or
 an edited `omop-5.4`) and reads as a model this browser does not hold (below). The tests keep
@@ -549,26 +555,38 @@ tabs too.
 own island, sidebar entry after Templates, `Database` in sky, Linkr's colour for schema
 presets). Two tabs in `?tab=`:
 
-- **Data models**: the user's models (created, imported, installed from the catalog): a search,
-  then their cards. With none, an empty state points to the catalog tab (*Browse the Linkr
-  catalog*) and to *Import*. A card opens its edit dialog (`DataModelEditDialog`, a workbench:
-  name, description, the mapping in `schema/SchemaMappingEditor.tsx`). Its menu: edit, duplicate,
-  export for Linkr, delete (asks first; protocols keep their copy). *New data model* starts from
-  the default OMOP CDM v5.4 mapping or from one of the user's models. *Import* takes a Linkr
-  preset ZIP or a JSON file.
+- **Data models**: the user's models (imported, installed from the catalog, saved from a
+  protocol): a search, then their cards. With none, an empty state points to the catalog tab
+  (*Browse the Linkr catalog*) and to *Import*. A card opens its viewer (`DataModelViewer`, a
+  workbench). Its menu: open, export for Linkr, delete (asks first; protocols keep their copy).
+  *Import* takes a Linkr preset ZIP, or the JSON file an older Study Designer exported.
+- **The viewer** shows a model as Linkr's schema page does, read-only, in tabs: *Overview*
+  (figure cards: tables used, event tables, concept tables, the DDL's tables; *About*: description,
+  version, author and date; a warning when the model holds parts Study Designer does not show;
+  the note on Linkr), *Mapping* (`schema/DataModelMappingView.tsx`), *DDL* (the `schema.ddl` the
+  model came with, as text; absent when it has none). Its footer exports for Linkr. The mapping
+  view is Linkr's read-only mapping, rebuilt here (Linkr's is AGPL): tabs *All* / *Patients* /
+  *Stays* / *Concepts* / *Events* with a dot of the subject's colour, one block per relation with
+  a tinted header, its table, and its mapped columns under Linkr's contract names (`patient_id`,
+  `start_datetime`…, as `toLinkrMapping` writes them; `mappingRelations`), the gender values in
+  the patient block, the first dictionary marked *default*. Not shown, as Study Designer does not
+  hold them: Linkr's README, licence and versioning tabs, the DDL and mapping diagrams, a
+  relation's SQL, unit stays, notes, drugs apart from events (they are event tables here), an
+  event table's dictionary.
 - **Linkr catalog** (`SchemaCatalog.tsx`): the schema presets of Linkr's community catalog.
   Nothing is fetched until *Load catalog*; *Install* reads the model's files from its repository.
 
 **In a protocol** (`sections/SchemaSection.tsx`, *Data model*, advanced): a select of the
 user's models (`useApplySchema`; the current mapping first when it is not one of them), a link to
 the page, and a summary of the tables the
-SQL reads (`schema/DataModelSummary.tsx`), the full mapping read-only on demand. The protocol
+SQL reads (`schema/DataModelSummary.tsx`), every column on demand (the viewer's mapping view). The protocol
 keeps a copy of its model's mapping in `schema` (`presetId` names the model), which the SQL
 builder, the exports and its backups read: a protocol stays complete on another computer, and
 the data model of `StudyProtocol` is unchanged. `protocolDataModel` tells which model that is:
 
-- `library`, one of the user's models, *outdated* when the model changed since (a notice, and
-  *Update* takes the new mapping);
+- `library`, one of the user's models, *outdated* when the model changed since (a newer version
+  imported over it with *Replace*, or updated from the catalog: a notice, and *Update* takes the
+  new mapping);
 - `default`, the untouched OMOP CDM v5.4 mapping a new protocol starts on (`isDefaultMapping`),
   shown as *OMOP CDM v5.4 (default)* with a notice on where other models come from and a link
   to the catalog tab (`/data-models?tab=catalog`);
@@ -576,7 +594,9 @@ the data model of `StudyProtocol` is unchanged. `protocolDataModel` tells which 
 - `missing`, a model this browser does not hold (deleted, from a removed built-in, or the
   protocol came from elsewhere).
 
-The last two offer *Save to my data models*, which stores the copy as a model and links it.
+The last two offer *Save to my data models*, which stores the copy as a model and links it
+(no editor involved: `newDataModel`), so it can be found again, reused, or exported to Linkr to
+be edited there.
 
 Exchange with Linkr (`lib/study-designer/linkr-*.ts`):
 
@@ -594,9 +614,8 @@ Exchange with Linkr (`lib/study-designer/linkr-*.ts`):
   `{ label, mapping }` JSON Study Designer exported before. A model imported from Linkr keeps its
   files (`linkr`: manifest, mapping, DDL), so exporting it gives them back unchanged (author,
   organization, licence, DDL, the v1 or v2 mapping), with the current name, lineage and version
-  stamp. Editing its tables or columns on the data models page drops the Linkr mapping
-  (`withMapping`): the export then writes the edited one, without the parts Study Designer cannot
-  show (the edit dialog warns when there are some); the manifest and DDL stay. A rename keeps it.
+  stamp. A model edited in an earlier Study Designer has no Linkr mapping left (the edit dropped
+  it): its export writes its own mapping (`toLinkrMapping`), with the manifest and DDL it kept.
 - Importing (file or catalog) goes through `data-models/use-preset-import.tsx`: a model already saved
   (same `lineageId`, else same `entityId`, `schema-presets.ts`) asks **Replace** / **Keep both**
   in `ImportConflictDialog`, as protocols do. A tree of another Linkr kind, or one whose

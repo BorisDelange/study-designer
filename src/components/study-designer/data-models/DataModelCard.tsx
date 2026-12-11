@@ -1,4 +1,4 @@
-import { Copy, Database, Download, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Database, Download, Eye, MoreHorizontal, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -13,9 +13,8 @@ interface DataModelCardProps {
   model: SchemaPresetSaved;
   t: (key: string) => string;
   locale: string;
-  /** Opens the model to edit it. */
+  /** Opens the model to read it. */
   onOpen: () => void;
-  onDuplicate: () => void;
   onExport: () => void;
   onDelete: () => void;
 }
@@ -27,8 +26,8 @@ function tablesLine(mapping: SchemaMapping, t: (key: string) => string): string 
   return [s.patient, s.visit, events].filter(Boolean).join(" · ");
 }
 
-/** A data model: a click opens it to edit it; the "…" menu holds the rest. */
-export default function DataModelCard({ model, t, locale, onOpen, onDuplicate, onExport, onDelete }: DataModelCardProps) {
+/** A data model: a click opens it to read it; the "…" menu holds the rest. */
+export default function DataModelCard({ model, t, locale, onOpen, onExport, onDelete }: DataModelCardProps) {
   return (
     <Card
       data-testid="data-model-card"
@@ -74,12 +73,8 @@ export default function DataModelCard({ model, t, locale, onOpen, onDuplicate, o
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
                 <DropdownMenuItem onClick={onOpen}>
-                  <Pencil size={14} />
-                  {t("sd.dataModels.edit")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={onDuplicate}>
-                  <Copy size={14} />
-                  {t("sd.dataModels.duplicate")}
+                  <Eye size={14} />
+                  {t("sd.dataModels.open")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={onExport}>
                   <Download size={14} />

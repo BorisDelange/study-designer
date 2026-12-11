@@ -5,8 +5,9 @@ import type { SchemaMapping, SchemaPresetSaved } from "./types";
 
 /**
  * The user's data models (Linkr's schema presets): where a warehouse keeps patients,
- * visits, events and concepts. Managed on their own page (created, imported, or
- * installed from Linkr's catalog), chosen by each protocol, which keeps a copy of the
+ * visits, events and concepts. Made and edited in Linkr; Study Designer only reads
+ * them: installed from Linkr's catalog or imported from a Linkr export on their own
+ * page (or saved from a protocol's own mapping), chosen by each protocol, which keeps a copy of the
  * mapping (`StudyProtocol.schema`) for the SQL builder and for its backups to stay
  * complete on another computer. A new protocol starts on the default OMOP CDM v5.4
  * mapping (`createDefaultSchema`); the app ships no other model.
@@ -118,7 +119,7 @@ export function adoptStoredLegacyDataModels(): boolean {
   }
 }
 
-// ── Comparing and editing ──
+// ── Comparing and storing ──
 
 /** A value with its object keys sorted, so two mappings compare whatever their key order. */
 function canonical(value: unknown): unknown {
@@ -137,52 +138,7 @@ export function sameMapping(a: SchemaMapping, b: SchemaMapping): boolean {
   return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
 }
 
-/**
- * The model with a new mapping, edited on the data models page. A model imported
- * from Linkr then exports this mapping instead of the Linkr file it came with (whose
- * parts Study Designer cannot show are dropped); its manifest and DDL are kept.
- */
-export function withMapping(model: SchemaPresetSaved, mapping: SchemaMapping, now = new Date()): SchemaPresetSaved {
-  const next: SchemaPresetSaved = {
-    ...model,
-    mapping: { ...structuredClone(mapping), presetId: model.id as SchemaMapping["presetId"], presetLabel: model.label },
-    updatedAt: now.toISOString(),
-  };
-  if (model.linkr) {
-    const { mapping: _dropped, ...rest } = model.linkr;
-    next.linkr = rest;
-  }
-  return next;
-}
-
-/** The model under a new name and description; the mapping carries the name too. */
-export function renameDataModel(model: SchemaPresetSaved, label: string, description: string, now = new Date()): SchemaPresetSaved {
-  const { description: _old, ...rest } = model;
-  const trimmed = description.trim();
-  return {
-    ...rest,
-    label: label.trim(),
-    ...(trimmed ? { description: trimmed } : {}),
-    mapping: { ...model.mapping, presetLabel: label.trim() },
-    updatedAt: now.toISOString(),
-  };
-}
-
-/**
- * A copy of a model: a model of its own, with a new lineage that records where it
- * came from, and no Linkr files.
- */
-export function duplicateDataModel(
-  source: { label: string; mapping: SchemaMapping; description?: string; lineageId?: string },
-  models: SchemaPresetSaved[],
-  copyLabel: string,
-  authored?: Authored,
-): SchemaPresetSaved {
-  const copy = createSchemaPreset(`${source.label} (${copyLabel})`, source.mapping, models, source.description ?? "", authored);
-  return { ...copy, mapping: mappingOfPreset(copy), parentLineageId: source.lineageId ?? null };
-}
-
-/** A new model from a mapping (a protocol's own, or a blank start), its mapping named after it. */
+/** A new model from a protocol's own mapping, its mapping named after it. */
 export function newDataModel(
   label: string,
   mapping: SchemaMapping,
