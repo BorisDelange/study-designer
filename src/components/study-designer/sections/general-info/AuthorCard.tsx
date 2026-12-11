@@ -1,4 +1,5 @@
 import { Building2, Mail } from "lucide-react";
+import { TruncatedText } from "@/components/ui/truncated-text";
 import type { Author } from "@/lib/study-designer/types";
 import { cn } from "@/lib/utils";
 
@@ -50,7 +51,7 @@ export function AuthorCard({ author, t }: { author: Author; t: T }) {
         {initials(author)}
       </span>
       <div className="min-w-0 flex-1 space-y-1.5">
-        <p className="truncate text-sm font-medium text-foreground">{name}</p>
+        <TruncatedText text={name} className="text-sm font-medium text-foreground" />
         {(author.role || author.profession) && (
           <div className="flex flex-wrap gap-1.5">
             {author.role && (
@@ -62,10 +63,10 @@ export function AuthorCard({ author, t }: { author: Author; t: T }) {
           </div>
         )}
         {author.institution && (
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <Building2 size={12} className="shrink-0" />
-            <span className="truncate">{author.institution}</span>
-          </p>
+            <TruncatedText text={author.institution} />
+          </div>
         )}
         {(author.email || author.orcid) && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">

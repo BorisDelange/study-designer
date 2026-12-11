@@ -99,9 +99,9 @@ export default function TemplateCard({ template, inspection, t, locale, onEdit, 
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <p className="mt-2 line-clamp-2 h-8 text-xs leading-4 text-muted-foreground">{template.description}</p>
+          <TruncatedText text={template.description} lines={2} className="mt-2 h-8 text-xs leading-4 text-muted-foreground" />
           <div className="mt-1.5 flex h-5 min-w-0 items-center gap-1.5">
-            <Badge variant="outline" className="min-w-0 truncate font-mono">{template.fileName}</Badge>
+            <Badge variant="outline" className="min-w-0 font-mono"><TruncatedText text={template.fileName} /></Badge>
             <span className="shrink-0 text-[10px] text-muted-foreground">{formatFileSize(template.size, locale)}</span>
             {inspection.ok && inspection.placeholders.length > 0 && (
               <Badge variant="secondary" className="shrink-0">

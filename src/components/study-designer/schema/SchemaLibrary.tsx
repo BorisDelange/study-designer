@@ -157,7 +157,7 @@ export default function SchemaLibrary({ onImported, onImportFailed }: SchemaLibr
                   </DropdownMenu>
                 </div>
                 {preset.description && (
-                  <p className="line-clamp-2 text-xs text-muted-foreground">{preset.description}</p>
+                  <TruncatedText text={preset.description} lines={2} className="text-xs text-muted-foreground" />
                 )}
                 <div className="mt-auto flex items-center justify-end">
                   {inUse ? (

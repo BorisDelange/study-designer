@@ -1,4 +1,5 @@
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { TruncatedText } from "@/components/ui/truncated-text";
 import { SectionHeader } from "../ui/SectionHeader";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { FormField } from "../ui/FormField";
@@ -84,9 +85,7 @@ export default function CustomSectionsSection() {
                   <ChevronRight className="h-4 w-4" />
                 )}
               </button>
-              <span className="flex-1 text-sm font-medium text-foreground truncate">
-                {section.title || t("sd.customSections.sectionTitle")}
-              </span>
+              <TruncatedText text={section.title || t("sd.customSections.sectionTitle")} className="flex-1 text-sm font-medium text-foreground" />
               {!readOnly && (
                 <button
                   onClick={() => confirmDelete(section.title, () => removeSection(section.id))}

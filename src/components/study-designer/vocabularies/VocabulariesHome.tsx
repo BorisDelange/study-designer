@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent } from "react";
-import { ArrowRight, BookMarked, HardDrive, Library, type LucideIcon } from "lucide-react";
+import { ArrowRight, BookMarked, Library, type LucideIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/utils";
@@ -57,11 +57,6 @@ export default function VocabulariesHome() {
   return (
     <PageContainer width="4xl">
       <PageHeader title={t("sd.vocabularies.title")} description={t("sd.vocabularies.description")} />
-
-      <div className="mt-6 flex items-start gap-3 rounded-lg border bg-muted/40 px-4 py-3">
-        <HardDrive size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
-        <p className="text-xs text-muted-foreground">{t("sd.vocabularies.localNotice")}</p>
-      </div>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <EntryCard

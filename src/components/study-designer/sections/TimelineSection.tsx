@@ -1,11 +1,10 @@
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { SectionHeader } from "../ui/SectionHeader";
-import { FormField } from "../ui/FormField";
+import { FieldLabel, FormField } from "../ui/FormField";
 import { DateStepField } from "../ui/DateStepField";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { Button } from "@/components/ui/button";
 import { ColorButton } from "@/components/ui/color-button";
-import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { todayIso } from "@/lib/study-designer/date-shift";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
@@ -31,8 +30,8 @@ import { CSS } from "@dnd-kit/utilities";
 import { cn } from "@/lib/utils";
 
 const PHASE_COLORS = [
-  "#8b5cf6", // violet
   "#3b82f6", // blue
+  "#8b5cf6", // violet
   "#06b6d4", // cyan
   "#10b981", // emerald
   "#f59e0b", // amber
@@ -64,7 +63,7 @@ function SortablePhase({ phase, readOnly, locale, t, refs, onUpdate, onRemove }:
     <div ref={setNodeRef} style={style} className="rounded-lg border border-border bg-background p-4 space-y-3">
       <div className="flex items-start gap-2">
         {!readOnly && (
-          <button {...attributes} {...listeners} className="mt-8 cursor-grab text-muted-foreground hover:text-foreground active:cursor-grabbing">
+          <button {...attributes} {...listeners} className="mt-[38px] cursor-grab text-muted-foreground hover:text-foreground active:cursor-grabbing">
             <GripVertical className="h-4 w-4" />
           </button>
         )}
@@ -73,9 +72,10 @@ function SortablePhase({ phase, readOnly, locale, t, refs, onUpdate, onRemove }:
           <DateStepField label={t("sd.timeline.phaseStart")} value={phase.startDate} onChange={(v) => onUpdate(phase.id, { startDate: v })} readOnly={readOnly} t={t} locale={locale} />
           <DateStepField label={t("sd.timeline.phaseEnd")} value={phase.endDate} onChange={(v) => onUpdate(phase.id, { endDate: v })} readOnly={readOnly} t={t} locale={locale} />
           {!readOnly && (
-            <div className="space-y-1.5">
-              <Label>{t("sd.timeline.color")}</Label>
+            <div className="space-y-2">
+              <FieldLabel label={t("sd.timeline.color")} />
               <ColorButton
+                className="size-[38px]"
                 value={phase.color || PHASE_COLORS[0]}
                 onChange={(c) => onUpdate(phase.id, { color: c })}
                 palette={PHASE_COLORS}
@@ -92,7 +92,7 @@ function SortablePhase({ phase, readOnly, locale, t, refs, onUpdate, onRemove }:
             onClick={() => onRemove(phase.id)}
             aria-label={t("sd.timeline.deletePhase")}
             title={t("sd.timeline.deletePhase")}
-            className="mt-6 text-muted-foreground hover:text-destructive"
+            className="mt-8 text-muted-foreground hover:text-destructive"
           >
             <Trash2 size={14} />
           </Button>

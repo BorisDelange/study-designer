@@ -276,7 +276,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
                         <TruncatedText text={title} className="text-xs font-medium text-foreground/80" />
                       )}
                     </div>
-                    <p className="mt-1 line-clamp-2 h-8 text-xs leading-4 text-muted-foreground">{description}</p>
+                    <TruncatedText text={description} lines={2} className="mt-1 h-8 text-xs leading-4 text-muted-foreground" />
                     <div className="mt-1.5 flex h-5 min-w-0 items-center gap-1.5">
                       <Badge variant="outline" className="shrink-0 font-mono">v{project.generalInfo?.version || "1.0.0"}</Badge>
                       <BadgeStrip badges={project.badges ?? []} />

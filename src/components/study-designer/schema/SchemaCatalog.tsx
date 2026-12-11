@@ -142,9 +142,9 @@ export default function SchemaCatalog({ onImported, onImportFailed }: SchemaCata
                     </a>
                   </Button>
                 </div>
-                {text(entry.description) && <p className="line-clamp-3 text-xs text-muted-foreground">{text(entry.description)}</p>}
+                {text(entry.description) && <TruncatedText text={text(entry.description)} lines={3} className="text-xs text-muted-foreground" />}
                 <div className="mt-auto flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate text-xs text-muted-foreground">{by}</span>
+                  <TruncatedText text={by} className="text-xs text-muted-foreground" />
                   {tooNew ? (
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {t("sd.schema.catalogRequires").replace("{version}", entry.minAppVersion ?? "")}

@@ -38,6 +38,16 @@ export function autoResize(el: HTMLTextAreaElement) {
  * control, and screen readers announce it). The info button sits beside the
  * label, not inside it, so it does not become part of the field's name.
  */
+/** The look of a form field's input (38px high), shared so fields side by side line up. */
+export function fieldInputClass(error?: unknown): string {
+  return cn(
+    "w-full rounded-md border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1",
+    error
+      ? "border-destructive focus:border-destructive focus:ring-destructive"
+      : "border-border focus:border-violet-500 focus:ring-violet-500 dark:focus:border-violet-400 dark:focus:ring-violet-400",
+  );
+}
+
 export function FieldLabel({ label, info, htmlFor }: { label: string; info?: string; htmlFor?: string }) {
   return (
     <div className="flex items-center gap-1 text-sm font-medium text-foreground/80">
@@ -112,12 +122,7 @@ export function FormField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className={cn(
-          "w-full rounded-md border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1",
-          error
-            ? "border-destructive focus:border-destructive focus:ring-destructive"
-            : "border-border focus:border-violet-500 focus:ring-violet-500 dark:focus:border-violet-400 dark:focus:ring-violet-400",
-        )}
+        className={fieldInputClass(error)}
       />
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>

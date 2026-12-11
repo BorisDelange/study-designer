@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TruncatedText } from "@/components/ui/truncated-text";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { SectionHeader, SubsectionHeader } from "../ui/SectionHeader";
@@ -111,7 +112,7 @@ export default function AnalysisSection() {
                         {t(`sd.analysis.endpointType.${analysis.endpointType}`)}
                       </span>
                     )}
-                    <span className="text-sm font-medium text-foreground truncate">{analysis.name}</span>
+                    <TruncatedText text={analysis.name} className="text-sm font-medium text-foreground" />
                   </div>
                   {analysis.description && (
                     <p className="text-xs text-muted-foreground mt-1">{analysis.description}</p>

@@ -1,7 +1,6 @@
 import { useId } from "react";
 import { Minus, Plus } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { FieldLabel } from "./FormField";
+import { FieldLabel, fieldInputClass } from "./FormField";
 import { shiftIsoDate, type DateUnit } from "@/lib/study-designer/date-shift";
 import { cn } from "@/lib/utils";
 
@@ -45,9 +44,9 @@ export function DateStepField({
   }
 
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("space-y-2", className)}>
       <FieldLabel label={label} info={info} htmlFor={id} />
-      <Input id={id} type="date" value={value} onChange={(e) => onChange(e.target.value)} />
+      <input id={id} type="date" value={value} onChange={(e) => onChange(e.target.value)} className={fieldInputClass()} />
       <div className="flex flex-wrap gap-1" role="group" aria-label={label}>
         {UNITS.map((unit) => (
           <div key={unit} className="flex h-6 items-center rounded-md border bg-background text-xs text-muted-foreground">

@@ -510,8 +510,8 @@ export function createExampleProtocol(): StudyProtocol {
       projectStartDate: "2026-09-01",
       projectEndDate: "2027-06-30",
       phases: [
-        { id: "phase-approvals", name: "Protocol and approvals", startDate: "2026-09-01", endDate: "2026-10-31", description: "Protocol finalisation, data protection and ethics committee review.", color: "#8b5cf6", order: 0 },
-        { id: "phase-extraction", name: "Data extraction and quality control", startDate: "2026-11-01", endDate: "2027-01-31", description: "Cohort selection, variable extraction from the warehouse and data quality checks.", color: "#3b82f6", order: 1 },
+        { id: "phase-approvals", name: "Protocol and approvals", startDate: "2026-09-01", endDate: "2026-10-31", description: "Protocol finalisation, data protection and ethics committee review.", color: "#3b82f6", order: 0 },
+        { id: "phase-extraction", name: "Data extraction and quality control", startDate: "2026-11-01", endDate: "2027-01-31", description: "Cohort selection, variable extraction from the warehouse and data quality checks.", color: "#06b6d4", order: 1 },
         { id: "phase-analysis", name: "Statistical analysis", startDate: "2027-02-01", endDate: "2027-04-30", description: "Descriptive analysis, model development and internal validation.", color: "#10b981", order: 2 },
         { id: "phase-writing", name: "Writing and dissemination", startDate: "2027-05-01", endDate: "2027-06-30", description: "Manuscript, report to the data warehouse committee and release of the code.", color: "#f59e0b", order: 3 },
       ],

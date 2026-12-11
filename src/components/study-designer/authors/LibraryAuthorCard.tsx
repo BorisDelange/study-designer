@@ -93,16 +93,16 @@ export default function LibraryAuthorCard({ author, t, locale, onEdit, onDelete 
           </div>
           <div className="mt-2 space-y-1 text-xs text-muted-foreground">
             {author.institution && (
-              <p className="flex items-center gap-1.5">
+              <div className="flex min-w-0 items-center gap-1.5">
                 <Building2 size={12} className="shrink-0" />
-                <span className="truncate">{author.institution}</span>
-              </p>
+                <TruncatedText text={author.institution} />
+              </div>
             )}
             {author.email && (
-              <p className="flex items-center gap-1.5">
+              <div className="flex min-w-0 items-center gap-1.5">
                 <Mail size={12} className="shrink-0" />
-                <span className="truncate">{author.email}</span>
-              </p>
+                <TruncatedText text={author.email} />
+              </div>
             )}
             {author.orcid && (
               <p className="flex items-center gap-1.5 font-mono">
