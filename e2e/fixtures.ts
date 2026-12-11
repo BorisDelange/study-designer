@@ -27,4 +27,13 @@ export async function waitForIsland(page: Page, component: string): Promise<void
   await page.locator(`astro-island[component-url*="${component}"]:not([ssr])`).waitFor({ state: "attached" });
 }
 
+/** Creates a protocol from the dashboard: the dialog asks its acronym first, then the protocol opens. */
+export async function createProtocol(page: Page, acronym = "ESSAI"): Promise<void> {
+  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouveau protocole" });
+  await dialog.getByLabel("Sigle").fill(acronym);
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  await expect(page.locator("aside").first()).toBeVisible();
+}
+
 export { expect };

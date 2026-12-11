@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { expect, openApp, test, waitForIsland } from "./fixtures";
+import { createProtocol, expect, openApp, test, waitForIsland } from "./fixtures";
 
 async function openAuthors(page: Page): Promise<void> {
   await page.goto("/authors");
@@ -86,7 +86,7 @@ test("author directory: save from a protocol, add to another protocol, update it
 
   // Another protocol: both come from the directory in one go, without their role.
   await openApp(page);
-  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  await createProtocol(page);
   await page.getByRole("tab", { name: /Auteurs/ }).click();
   await page.getByRole("button", { name: "Ajouter depuis l'annuaire" }).click();
   const picker = page.getByRole("dialog", { name: "Ajouter depuis l'annuaire" });

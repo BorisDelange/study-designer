@@ -8,12 +8,17 @@ import type { ProtocolBadge, StudyProtocol } from "@/lib/study-designer/types";
 import { badgeSuggestions } from "@/lib/study-designer/badges";
 import { BadgeEditor } from "./ui/ProtocolBadges";
 import { isAcronymTaken } from "@/lib/study-designer/project-names";
+import { createDefaultProtocol } from "@/lib/study-designer/defaults";
+import { stampAuthored } from "@/lib/user-profile";
 
 /**
  * Edit what a protocol is called and what it is about: the acronym (its short name,
  * on cards and in the header chip), the full title, a short description and its badges. The same
  * fields are editable in General information; this dialog reaches them from the
  * dashboard card and the header chip's menu without switching to edit mode.
+ *
+ * With no `project`, it creates one: the acronym is asked first (required, unique), and
+ * the new protocol opens once created.
  */
 export default function ProjectEditDialog({
   project,
@@ -33,24 +38,32 @@ export default function ProjectEditDialog({
 
   // Load the current values each time the dialog opens, so a cancelled edit leaves nothing behind.
   useEffect(() => {
-    if (!open || !project) return;
-    setAcronym(project.generalInfo?.acronym ?? "");
-    setTitle(project.generalInfo?.title ?? "");
-    setDescription(project.generalInfo?.description ?? "");
-    setBadges(project.badges ?? []);
+    if (!open) return;
+    setAcronym(project?.generalInfo?.acronym ?? "");
+    setTitle(project?.generalInfo?.title ?? "");
+    setDescription(project?.generalInfo?.description ?? "");
+    setBadges(project?.badges ?? []);
   }, [open, project]);
 
-  if (!project) return null;
-
-  const taken = isAcronymTaken(state.projects, project.id, acronym);
+  const creating = project === null;
+  const taken = isAcronymTaken(state.projects, project?.id ?? "", acronym);
   const unchanged =
+    !creating &&
     acronym === (project.generalInfo?.acronym ?? "") &&
     title === (project.generalInfo?.title ?? "") &&
     description === (project.generalInfo?.description ?? "") &&
     JSON.stringify(badges) === JSON.stringify(project.badges ?? []);
 
+  function create() {
+    const created = { ...createDefaultProtocol(), ...stampAuthored() };
+    created.generalInfo = { ...created.generalInfo, acronym: acronym.trim(), title: title.trim(), description: description.trim() };
+    if (badges.length) created.badges = badges;
+    dispatch({ type: "CREATE_PROJECT", project: created });
+    onOpenChange(false);
+  }
+
   function save() {
-    if (!project) return;
+    if (!project) return create();
     dispatch({
       type: "UPDATE_SECTION",
       projectId: project.id,
@@ -69,11 +82,12 @@ export default function ProjectEditDialog({
       onOpenChange={onOpenChange}
       kind="form"
       className="sm:max-w-2xl"
-      title={t("sd.project.editTitle")}
+      title={t(creating ? "sd.dashboard.newProject" : "sd.project.editTitle")}
       description={t("sd.project.editDesc")}
       onConfirm={save}
-      confirmDisabled={taken || unchanged}
-      dirtyTracked
+      confirmLabel={creating ? t("sd.project.create") : undefined}
+      confirmDisabled={taken || unchanged || (creating && !acronym.trim())}
+      dirtyTracked={!creating}
     >
       <div className="space-y-1.5">
         <Label htmlFor={`${ids}-acronym`}>{t("sd.generalInfo.acronym")}</Label>
@@ -82,6 +96,7 @@ export default function ProjectEditDialog({
           value={acronym}
           onChange={(e) => setAcronym(e.target.value)}
           aria-invalid={taken || undefined}
+          aria-required={creating || undefined}
           autoFocus
         />
         {taken && <p className="text-xs text-destructive">{t("sd.project.duplicateAcronym")}</p>}
@@ -100,7 +115,7 @@ export default function ProjectEditDialog({
           rows={4}
         />
       </div>
-      <BadgeEditor value={badges} onChange={setBadges} suggestions={badgeSuggestions(state.projects, badges, project.id)} t={t} />
+      <BadgeEditor value={badges} onChange={setBadges} suggestions={badgeSuggestions(state.projects, badges, project?.id ?? "")} t={t} />
     </DialogShell>
   );
 }

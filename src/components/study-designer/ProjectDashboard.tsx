@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { ErrorDialog } from "@/components/ui/error-dialog";
-import { stampAuthored, type AuthorDetails } from "@/lib/user-profile";
+import type { AuthorDetails } from "@/lib/user-profile";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
-import { createDefaultProtocol } from "@/lib/study-designer/defaults";
 import ProjectMenu from "./ProjectMenu";
+import ProjectEditDialog from "./ProjectEditDialog";
 import { StatusPill } from "./ui/StatusPill";
 import { importProjectsJson } from "@/lib/study-designer/persistence";
 import type { StudyProtocol } from "@/lib/study-designer/types";
@@ -42,6 +42,8 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
   const professionLabel = (p: string | undefined) => (p ? (t(`sd.profession.${p}`).startsWith("sd.") ? p : t(`sd.profession.${p}`)) : undefined);
   const [query, setQuery] = useState<ProjectQuery>(EMPTY_PROJECT_QUERY);
   const [importError, setImportError] = useState(false);
+  // A new protocol is named in a dialog before it is created.
+  const [createOpen, setCreateOpen] = useState(false);
   // Imported protocols already here, asked about one at a time.
   const [conflicts, setConflicts] = useState<{ incoming: StudyProtocol; existing: StudyProtocol }[]>([]);
   const conflict = conflicts[0];
@@ -50,20 +52,6 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
   // Only the values some protocol has are offered as filters.
   const statusesHere = new Set(state.projects.map((p) => p.generalInfo?.status ?? ""));
   const typesHere = new Set(state.projects.map((p) => p.generalInfo?.studyType ?? "").filter(Boolean));
-
-  function handleCreate() {
-    const baseName = t("sd.project.untitled");
-    const existingNames = new Set(state.projects.map((p) => displayName(p, "").toLowerCase()));
-    let name = baseName;
-    let i = 2;
-    while (existingNames.has(name.toLowerCase())) {
-      name = `${baseName} ${i}`;
-      i++;
-    }
-    const project = { ...createDefaultProtocol(), ...stampAuthored() };
-    project.generalInfo.acronym = name;
-    dispatch({ type: "CREATE_PROJECT", project });
-  }
 
   function conflictDescription(c: (typeof conflicts)[number] | undefined): string {
     if (!c) return "";
@@ -102,7 +90,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
               <Upload size={14} />
               {t("sd.export.importJson")}
             </Button>
-            <Button size="sm" className="gap-1 text-xs" onClick={handleCreate}>
+            <Button size="sm" className="gap-1 text-xs" onClick={() => setCreateOpen(true)}>
               <Plus size={14} />
               {t("sd.dashboard.newProject")}
             </Button>
@@ -246,6 +234,8 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
           })}
         </CardGrid>
       )}
+
+      <ProjectEditDialog project={null} open={createOpen} onOpenChange={setCreateOpen} />
 
       <ImportConflictDialog
         open={conflict !== undefined}

@@ -218,6 +218,9 @@ General information is the model for a section page:
   (outline) then *New …* (primary) → `ListPageToolbar` (Linkr's: a filters button opening
   filters and sort in a popover, then the search) → `CardGrid` of cards, or an `EmptyState`.
   As in Linkr, the create button says **New protocol**, and a dialog it opens says *Create*.
+  Nothing is created before that dialog is confirmed: *New protocol* asks the acronym (required,
+  unique), title and description (`ProjectEditDialog` with no protocol, the same dialog as
+  *Edit*), then opens the new protocol.
 - **App-level actions** (back up every protocol, reset) live in the user menu (the header's
   avatar), not on a page, as in Linkr. Backing up and restoring everything is the
   *Versioning & export* page (Linkr's versioning page, Export and Import tabs).

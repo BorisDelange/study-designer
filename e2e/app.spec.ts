@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { expect, openApp, test, waitForIsland } from "./fixtures";
+import { createProtocol, expect, openApp, test, waitForIsland } from "./fixtures";
 
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf-8"));
 
@@ -28,15 +28,15 @@ test("footer: version linked to its commit, deployment mode and the source code 
 test("the user menu resets every protocol", async ({ page }) => {
   await openApp(page);
   await waitForIsland(page, "HeaderActions");
-  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  await createProtocol(page);
   await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
-  await expect(page.getByRole("button", { name: "Sans titre", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "ESSAI", exact: true })).toBeVisible();
 
   await page.getByRole("banner").getByRole("button", { name: "Menu utilisateur" }).click();
   await page.getByRole("menuitem", { name: "Réinitialiser" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
 
-  await expect(page.getByRole("button", { name: "Sans titre", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "ESSAI", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toBeVisible();
 });
 
@@ -96,17 +96,38 @@ test("the editor fills the window, sidebar from top to bottom beside the header 
   expect((await vocabularies.boundingBox())!.height).toBe(32);
 });
 
-test("a new protocol is kept after a reload", async ({ page }) => {
+test("a new protocol is named in a dialog before it is created", async ({ page }) => {
   await openApp(page);
-  await page.getByRole("button", { name: "Nouveau protocole" }).first().click();
+  const cards = await page.getByTestId("protocol-card").count();
+  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouveau protocole" });
+  await expect(dialog.getByLabel("Sigle")).toBeFocused();
+  // The acronym is required, and unique.
+  await expect(dialog.getByRole("button", { name: "Créer" })).toBeDisabled();
+  await dialog.getByLabel("Sigle").fill("impact");
+  await expect(dialog.getByText("Ce sigle est déjà utilisé par un autre protocole.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Créer" })).toBeDisabled();
+  // Cancelling creates nothing.
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect(page.getByTestId("protocol-card")).toHaveCount(cards);
+
+  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  await dialog.getByLabel("Sigle").fill("SEDA-ICU");
+  await dialog.getByLabel("Titre complet de l'étude").fill("Sédation en réanimation");
+  await dialog.getByLabel("Description").fill("Étude observationnelle de la sédation.");
+  await dialog.getByLabel("Sigle").press("Enter");
   await expect(page.locator("aside").first()).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("button", { name: "Menu du protocole SEDA-ICU" })).toBeVisible();
 
   // The URL names the protocol: a reload reopens it.
   await page.reload();
   await waitForIsland(page, "StudyDesignerApp");
-  await expect(page.getByRole("banner").getByRole("button", { name: "Menu du protocole Sans titre" })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("button", { name: "Menu du protocole SEDA-ICU" })).toBeVisible();
   await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
-  await expect(page.getByRole("button", { name: "Sans titre", exact: true })).toBeVisible();
+  const card = page.getByRole("button", { name: "SEDA-ICU", exact: true });
+  await expect(card).toContainText("Sédation en réanimation");
+  await expect(card).toContainText("Étude observationnelle de la sédation.");
+  await expect(page.getByTestId("protocol-card")).toHaveCount(cards + 1);
 });
 
 test("serves the English version under /en/", async ({ page }) => {
@@ -439,12 +460,12 @@ test("the profile signs the protocols you create, and you can add yourself as an
 
   await page.getByRole("link", { name: "Protocoles" }).click();
   await waitForIsland(page, "StudyDesignerApp");
-  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  await createProtocol(page);
   await page.getByRole("tab", { name: /Auteurs/ }).click();
   await page.getByRole("button", { name: "M'ajouter" }).click();
   await expect(page.getByRole("button", { name: "M'ajouter" })).toHaveCount(0);
   await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
-  const card = page.getByTestId("protocol-card").filter({ hasText: "Sans titre" });
+  const card = page.getByTestId("protocol-card").filter({ hasText: "ESSAI" });
   await expect(card).toContainText("Ada Lovelace");
 });
 
@@ -717,9 +738,9 @@ test("badges: added in the edit dialog, suggested on another protocol, filtered 
   await expect(impact.getByTestId("badge-strip")).toContainText("ICU");
 
   // A second protocol: the example's badges are offered in one click, a new one is typed.
-  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  await createProtocol(page);
   await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
-  const fresh = page.getByRole("button", { name: "Sans titre", exact: true });
+  const fresh = page.getByRole("button", { name: "ESSAI", exact: true });
   await fresh.getByRole("button", { name: "Actions" }).click();
   await page.getByRole("menuitem", { name: "Modifier" }).click();
   const dialog = page.getByRole("dialog", { name: "Modifier le protocole" });

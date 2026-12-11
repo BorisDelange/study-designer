@@ -40,7 +40,7 @@ migrations, exports. React components are not unit-tested; their behaviour is co
 The first run on a machine needs `npx playwright install chromium`.
 
 Covered today (`e2e/app.spec.ts`): the dashboard and its example study, the footer's version and
-source link, the editor filling the window with the sidebar down to the footer (Linkr's 32 px rows under *Menu*, or the protocol's acronym inside one, with the Simple / Advanced switch halfway), the open protocol's header chip menu (edit, backup, duplicate, delete back to the dashboard), a new protocol
+source link, the editor filling the window with the sidebar down to the footer (Linkr's 32 px rows under *Menu*, or the protocol's acronym inside one, with the Simple / Advanced switch halfway), the open protocol's header chip menu (edit, backup, duplicate, delete back to the dashboard), a new protocol named in its dialog (acronym required and unique, cancel creates nothing)
 kept across a reload, the English site, a file of the previous Study Designer imported from the
 dashboard (the synthetic fixture above). `e2e/data-models.spec.ts`: the Data models page (empty at first, pointing
 to the catalog and to Linkr for editing, no way to create one; a Linkr preset ZIP built in the

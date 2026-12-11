@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { expect, openApp, test } from "./fixtures";
+import { createProtocol, expect, openApp, test } from "./fixtures";
 
 /** Clicks what triggers a download and returns the downloaded file's name and text. */
 async function download(page: Page, trigger: () => Promise<void>): Promise<{ name: string; text: string }> {
@@ -78,7 +78,7 @@ test("report export: options asked first, kept per protocol, inherited by a new 
 
   // A new protocol starts from the choices last used.
   await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
-  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  await createProtocol(page);
   await openExportPage(page);
   await page.getByRole("button", { name: /^Rapport HTML/ }).click();
   await expect(sectionBreak).toBeChecked();

@@ -1427,6 +1427,7 @@ export const ui = {
     "sd.conceptSets.nameMissing": "Pas encore de nom dans cette langue",
     "sd.conceptSets.nameTaken": "Un autre jeu de concepts du protocole porte déjà ce nom.",
     "sd.conceptSets.untitled": "Nouveau jeu de concepts",
+    "sd.project.create": "Créer",
 },
   en: {
     "sd.nav.generalInfo": "General Information",
@@ -2848,6 +2849,7 @@ export const ui = {
     "sd.conceptSets.nameMissing": "No name in this language yet",
     "sd.conceptSets.nameTaken": "Another concept set of the protocol already has this name.",
     "sd.conceptSets.untitled": "New concept set",
+    "sd.project.create": "Create",
 },
 } as const;
 
