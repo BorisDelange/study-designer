@@ -156,6 +156,36 @@ test("versioning: elements already here go through one queue of conflicts", asyn
   await expect(page.getByRole("button", { name: "IMPACT (copie)", exact: true })).toBeVisible();
 });
 
+test("versioning: after a reset, the example protocol of an archive is recognized, not added twice", async ({ page }) => {
+  await openApp(page);
+  await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toBeVisible();
+  await page.waitForFunction(() => localStorage.getItem("linkr-study-designer") !== null);
+  await openVersioning(page);
+  const archive = await download(page, () => page.getByRole("button", { name: "Télécharger l'archive" }).click());
+
+  // Protocols reset: a new example takes the place of the one archived.
+  await page.goto("/settings");
+  await waitForIsland(page, "SettingsApp");
+  await page.getByRole("button", { name: "Aucun" }).click();
+  await page.getByRole("checkbox", { name: "Protocoles" }).click();
+  await page.getByRole("button", { name: "Réinitialiser" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
+  await expect(page.getByRole("status")).toBeVisible();
+  await openApp(page);
+  await expect(page.getByTestId("protocol-card")).toHaveCount(1);
+
+  await openVersioning(page);
+  await importFile(page, { name: archive.name, mimeType: "application/zip", buffer: archive.bytes });
+  await expect(page.getByRole("checkbox", { name: /^IMPACT déjà présent$/ })).toBeChecked();
+  await page.getByRole("button", { name: "Importer la sélection (1)" }).click();
+  const conflict = page.getByRole("alertdialog", { name: "Ce protocole est déjà présent" });
+  await conflict.getByRole("button", { name: "Remplacer" }).click();
+  await expect(page.getByTestId("import-summary")).toContainText("Importé : 1 protocole.");
+
+  await openApp(page);
+  await expect(page.getByTestId("protocol-card")).toHaveCount(1);
+});
+
 test("versioning: the English page", async ({ page }) => {
   await openVersioning(page, "/en/versioning?tab=import");
   await expect(page.getByRole("heading", { name: "Versioning & export" })).toBeVisible();

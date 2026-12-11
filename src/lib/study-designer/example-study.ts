@@ -407,6 +407,13 @@ function createExampleReferences(): ReferenceItem[] {
 
 // ── Main factory ──
 
+/**
+ * The example's lineage, the same in every browser and after every reset: an archive or a
+ * backup holding the example is then recognized as a version of the one here (a conflict to
+ * settle), not added beside it as a second IMPACT.
+ */
+export const EXAMPLE_LINEAGE_ID = "example-impact";
+
 export function createExampleProtocol(): StudyProtocol {
   const now = new Date().toISOString();
   const anchors = createExampleAnchors();
@@ -415,7 +422,7 @@ export function createExampleProtocol(): StudyProtocol {
 
   return {
     id: generateId(),
-    lineageId: generateId(),
+    lineageId: EXAMPLE_LINEAGE_ID,
     badges: [
       { id: "badge-icu", label: "ICU", color: "violet" },
       { id: "badge-prediction", label: "Prediction", color: "blue" },

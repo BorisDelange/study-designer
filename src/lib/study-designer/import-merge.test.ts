@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultProtocol } from "./defaults";
+import { createExampleProtocol } from "./example-study";
 import { asCopy, asReplacement, findExisting, partitionImport } from "./import-merge";
 import { exportSingleProjectJson, importProjectsJson } from "./persistence";
 
@@ -61,5 +62,16 @@ describe("asReplacement / asCopy", () => {
     expect(copy.parentLineageId).toBe(local.lineageId);
     expect(copy.generalInfo.acronym).toBe("IMPACT v2 (copie)");
     expect(findExisting([local], copy)).toBeUndefined();
+  });
+});
+
+describe("the example protocol", () => {
+  it("is recognized after a reset: a new example shares the lineage of the one archived", () => {
+    const archived = { ...createExampleProtocol(), updatedAt: "2026-01-01T00:00:00.000Z" };
+    const fresh = createExampleProtocol();
+    expect(fresh.id).not.toBe(archived.id);
+    const { fresh: added, conflicts } = partitionImport([fresh], [archived]);
+    expect(added).toEqual([]);
+    expect(conflicts).toEqual([{ incoming: archived, existing: fresh }]);
   });
 });

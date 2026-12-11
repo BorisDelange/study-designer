@@ -174,7 +174,9 @@ would misread needs a new migration step and a version bump of `CURRENT_VERSION`
 Each protocol has an `id` (its local key, in URLs) and a `lineageId`, Linkr's identity across
 browsers: minted once, kept through renames, backups and imports; a duplicate gets a new one and
 records its source in `parentLineageId`. A protocol saved before lineages takes its `id` as its
-lineage (the id travelled with its backups). Importing a backup (`import-merge.ts`): a protocol
+lineage (the id travelled with its backups). The example protocol's lineage is fixed
+(`EXAMPLE_LINEAGE_ID`), so the one an archive holds is recognized after a reset or in another
+browser, not added beside the new example. Importing a backup (`import-merge.ts`): a protocol
 whose lineage, or id, is already here is a conflict, asked about one at a time in Linkr's
 `ImportConflictDialog`: **Replace** (the file's version, under the local id) or **Keep both** (a
 copy with a new id and lineage, and an acronym that is not taken). The others are added as they
