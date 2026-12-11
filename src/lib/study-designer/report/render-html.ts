@@ -302,6 +302,7 @@ export function renderProtocolHtml(protocol: StudyProtocol, t: T, opts: ReportOp
   <div class="cover-eyebrow">${esc(t("sd.report.eyebrow"))}${studyType ? ` · ${esc(studyType)}` : ""}</div>
   <h1>${esc(title)}</h1>
   ${subtitle ? `<p class="cover-sub">${esc(subtitle)}</p>` : ""}
+  ${gi.description?.trim() ? `<p class="cover-desc">${esc(gi.description.trim())}</p>` : ""}
   ${authors.length ? `<p class="cover-who">${esc(authors.join(", "))}</p>` : ""}
   <div class="cover-rule"></div>
   ${sections.length ? `<nav class="toc"><div class="toc-title">${esc(t("sd.report.toc"))}</div><ol>${toc}</ol></nav>` : ""}

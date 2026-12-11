@@ -30,6 +30,7 @@ export function createDefaultGeneralInfo(): GeneralInfo {
   return {
     acronym: "",
     title: "",
+    description: "",
     authors: [],
     studyType: "",
     studyTypeOther: "",

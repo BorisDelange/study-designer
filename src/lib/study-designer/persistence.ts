@@ -11,6 +11,10 @@ function migrateProject(p: any): void {
     p.regulatory = p.ethics;
     delete p.ethics;
   }
+  // Added field, no version bump: protocols saved before it get an empty description.
+  if (p.generalInfo && typeof p.generalInfo.description !== "string") {
+    p.generalInfo.description = "";
+  }
 }
 
 export function loadState(): StudyDesignerState {

@@ -1,3 +1,5 @@
+import { isAcronymTaken } from "@/lib/study-designer/project-names";
+import { Textarea } from "@/components/ui/textarea";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { FormField, FormSelect } from "../ui/FormField";
 import { generateId } from "@/lib/study-designer/defaults";
@@ -201,9 +203,7 @@ export default function GeneralInfoSection({ locale }: { locale: string }) {
   const info = activeProject.generalInfo;
   const readOnly = !state.editMode;
 
-  const acronymDuplicate = info.acronym.trim() !== "" && state.projects.some(
-    (p) => p.id !== activeProject.id && p.generalInfo?.acronym?.trim().toLowerCase() === info.acronym.trim().toLowerCase(),
-  );
+  const acronymDuplicate = isAcronymTaken(state.projects, activeProject.id, info.acronym);
 
   function update(changes: Partial<GeneralInfo>) {
     dispatch({
@@ -274,6 +274,9 @@ export default function GeneralInfoSection({ locale }: { locale: string }) {
                   <p className="text-xs font-medium text-muted-foreground">{t("sd.generalInfo.acronym")}</p>
                   <p className="text-base font-semibold text-foreground">{info.acronym || <EmptyValue />}</p>
                   <p className="mt-1 text-sm text-muted-foreground">{info.title || <EmptyValue />}</p>
+                  {info.description && (
+                    <p className="mt-3 whitespace-pre-line border-t pt-3 text-sm leading-6 text-foreground/90">{info.description}</p>
+                  )}
                 </div>
               </div>
             ) : (
@@ -281,13 +284,23 @@ export default function GeneralInfoSection({ locale }: { locale: string }) {
                 <IconSquare icon={ClipboardList} hue="violet" />
                 <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[minmax(0,14rem)_1fr]">
                   <div className="space-y-1.5">
-                    <label htmlFor="sd-acronym" className="block text-xs font-medium text-muted-foreground">{t("sd.generalInfo.acronym")}</label>
+                    <label htmlFor="sd-acronym" className="block text-sm font-medium text-foreground/80">{t("sd.generalInfo.acronym")}</label>
                     <Input id="sd-acronym" value={info.acronym} onChange={(e) => update({ acronym: e.target.value })} aria-invalid={acronymDuplicate || undefined} />
                     {acronymDuplicate && <p className="text-xs text-destructive">{t("sd.project.duplicateAcronym")}</p>}
                   </div>
                   <div className="space-y-1.5">
-                    <label htmlFor="sd-title" className="block text-xs font-medium text-muted-foreground">{t("sd.generalInfo.studyTitle")}</label>
+                    <label htmlFor="sd-title" className="block text-sm font-medium text-foreground/80">{t("sd.generalInfo.studyTitle")}</label>
                     <Input id="sd-title" value={info.title} onChange={(e) => update({ title: e.target.value })} />
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <label htmlFor="sd-description" className="block text-sm font-medium text-foreground/80">{t("sd.generalInfo.description")}</label>
+                    <Textarea
+                      id="sd-description"
+                      value={info.description ?? ""}
+                      onChange={(e) => update({ description: e.target.value })}
+                      placeholder={t("sd.generalInfo.descriptionPlaceholder")}
+                      rows={3}
+                    />
                   </div>
                 </div>
               </div>

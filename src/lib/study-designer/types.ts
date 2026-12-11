@@ -65,6 +65,8 @@ export interface Author {
 export interface GeneralInfo {
   acronym: string;
   title: string;
+  /** A few lines on what the protocol is about; shown on its dashboard card and in reports. */
+  description: string;
   authors: Author[];
   studyType: StudyType | "";
   studyTypeOther: string;
@@ -572,7 +574,7 @@ export type StudyDesignerAction =
   | { type: "CREATE_PROJECT"; project: StudyProtocol }
   | { type: "DELETE_PROJECT"; projectId: string }
   | { type: "RENAME_PROJECT"; projectId: string; name: string }
-  | { type: "DUPLICATE_PROJECT"; projectId: string }
+  | { type: "DUPLICATE_PROJECT"; projectId: string; copyLabel: string; open?: boolean }
   | { type: "UPDATE_SECTION"; projectId: string; section: keyof StudyProtocol; data: unknown }
   | { type: "IMPORT_PROJECTS"; projects: StudyProtocol[]; replace: boolean }
   | { type: "SET_VIEW"; view: "dashboard" | "editor" }

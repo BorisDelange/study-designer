@@ -2,10 +2,11 @@ import { useState } from "react";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 import { createDefaultProtocol } from "@/lib/study-designer/defaults";
 import ConfirmDialog from "./ui/ConfirmDialog";
+import ProjectEditDialog from "./ProjectEditDialog";
 import { StatusPill } from "./ui/StatusPill";
 import { importProjectsJson, exportSingleProjectJson, downloadFile } from "@/lib/study-designer/persistence";
 import type { StudyProtocol } from "@/lib/study-designer/types";
-import { ClipboardList, Copy, Download, HardDrive, MoreHorizontal, Plus, Search, Trash2, Upload } from "lucide-react";
+import { ClipboardList, Copy, Download, HardDrive, MoreHorizontal, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -32,11 +33,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { backupFileName } from "@/lib/study-designer/backup";
+import { projectDisplayName as displayName } from "@/lib/study-designer/project-names";
 import { cardMenuTriggerClass } from "@/lib/utils";
-
-function displayName(project: StudyProtocol, fallback: string): string {
-  return project.generalInfo?.acronym || project.generalInfo?.title || project.name || fallback;
-}
 
 function firstAuthor(project: StudyProtocol): { name: string; detail: string } | null {
   const a = project.generalInfo?.authors?.find((x) => x.firstName || x.lastName);
@@ -51,12 +49,13 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
   const { state, dispatch, t } = useStudyDesigner();
   const [search, setSearch] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [editTarget, setEditTarget] = useState<string | null>(null);
   const [importError, setImportError] = useState(false);
 
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const filtered = state.projects.filter((p) => {
     if (!words.length) return true;
-    const text = `${p.generalInfo?.acronym ?? ""} ${p.generalInfo?.title ?? ""} ${p.name ?? ""}`.toLowerCase();
+    const text = `${p.generalInfo?.acronym ?? ""} ${p.generalInfo?.title ?? ""} ${p.generalInfo?.description ?? ""} ${p.name ?? ""}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
 
@@ -146,6 +145,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
             const name = displayName(project, t("sd.project.untitled"));
             const status = project.generalInfo?.status || "draft";
             const title = project.generalInfo?.title;
+            const description = project.generalInfo?.description;
             const author = firstAuthor(project);
 
             return (
@@ -190,11 +190,15 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                            <DropdownMenuItem onClick={() => setEditTarget(project.id)}>
+                              <Pencil size={14} />
+                              {t("sd.project.edit")}
+                            </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => handleBackup(project)}>
                               <Download size={14} />
                               {t("sd.backup.download")}
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => dispatch({ type: "DUPLICATE_PROJECT", projectId: project.id })}>
+                            <DropdownMenuItem onClick={() => dispatch({ type: "DUPLICATE_PROJECT", projectId: project.id, copyLabel: t("sd.project.copyLabel") })}>
                               <Copy size={14} />
                               {t("sd.dashboard.duplicate")}
                             </DropdownMenuItem>
@@ -212,9 +216,10 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
                     </div>
                     <div className="mt-2 h-4">
                       {title && title !== name && (
-                        <TruncatedText text={title} className="text-xs text-muted-foreground" />
+                        <TruncatedText text={title} className="text-xs font-medium text-foreground/80" />
                       )}
                     </div>
+                    <p className="mt-1 line-clamp-2 h-8 text-xs leading-4 text-muted-foreground">{description}</p>
                     <div className="mt-1.5 flex h-5 items-center">
                       <Badge variant="outline" className="font-mono">v{project.generalInfo?.version || "1.0.0"}</Badge>
                     </div>
@@ -233,6 +238,12 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
           })}
         </CardGrid>
       )}
+
+      <ProjectEditDialog
+        project={state.projects.find((p) => p.id === editTarget) ?? null}
+        open={editTarget !== null}
+        onOpenChange={(open) => { if (!open) setEditTarget(null); }}
+      />
 
       <ConfirmDialog
         open={deleteTarget !== null}

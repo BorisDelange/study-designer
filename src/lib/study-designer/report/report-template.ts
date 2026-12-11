@@ -523,6 +523,8 @@ body:not(.paged) #book { position:absolute; left:-10000px; top:0; visibility:hid
 .rpt .cover .cover-sub { font-size:19px; color:var(--blue-800); font-weight:var(--fw-medium);
   margin:0 0 14px; text-align:center; }
 .rpt .cover .cover-who { font-size:13px; color:var(--text-muted); margin:0; text-align:center; }
+.rpt .cover .cover-desc { font-size:13.5px; line-height:1.55; color:var(--text); max-width:130mm;
+  margin:0 0 14px; text-align:center; white-space:pre-line; text-wrap:pretty; }
 .cover-rule { width:60px; height:3px; background:var(--blue-700); margin:30px 0 34px; }
 .toc { width:100%; max-width:150mm; text-align:left; }
 .toc-title {

@@ -39,6 +39,13 @@ describe("import / export", () => {
     expect(project).toEqual({ id: "p", regulatory: { content: "IRB" } });
   });
 
+  it("gives protocols saved before the description field an empty one", () => {
+    const protocol = createExampleProtocol();
+    const { description: _, ...legacyInfo } = protocol.generalInfo;
+    const [project] = importProjectsJson(JSON.stringify({ version: 2, projects: [{ ...protocol, generalInfo: legacyInfo }] }));
+    expect(project.generalInfo.description).toBe("");
+  });
+
   it("rejects a file that holds no project list", () => {
     expect(() => importProjectsJson(JSON.stringify({ foo: 1 }))).toThrow("Invalid import format");
     expect(() => importProjectsJson("not json")).toThrow();

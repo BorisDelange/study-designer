@@ -1,0 +1,96 @@
+import { useEffect, useId, useState } from "react";
+import { useStudyDesigner } from "./context/StudyDesignerContext";
+import { DialogShell } from "@/components/ui/dialog-shell";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import type { StudyProtocol } from "@/lib/study-designer/types";
+import { isAcronymTaken } from "@/lib/study-designer/project-names";
+
+/**
+ * Edit what a protocol is called and what it is about: the acronym (its short name,
+ * on cards and in the sidebar), the full title and a short description. The same
+ * fields are editable in General information; this dialog reaches them from the
+ * dashboard card and the project menu without switching to edit mode.
+ */
+export default function ProjectEditDialog({
+  project,
+  open,
+  onOpenChange,
+}: {
+  project: StudyProtocol | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { state, dispatch, t } = useStudyDesigner();
+  const [acronym, setAcronym] = useState("");
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const ids = useId();
+
+  // Load the current values each time the dialog opens, so a cancelled edit leaves nothing behind.
+  useEffect(() => {
+    if (!open || !project) return;
+    setAcronym(project.generalInfo?.acronym ?? "");
+    setTitle(project.generalInfo?.title ?? "");
+    setDescription(project.generalInfo?.description ?? "");
+  }, [open, project]);
+
+  if (!project) return null;
+
+  const taken = isAcronymTaken(state.projects, project.id, acronym);
+  const unchanged =
+    acronym === (project.generalInfo?.acronym ?? "") &&
+    title === (project.generalInfo?.title ?? "") &&
+    description === (project.generalInfo?.description ?? "");
+
+  function save() {
+    if (!project) return;
+    dispatch({
+      type: "UPDATE_SECTION",
+      projectId: project.id,
+      section: "generalInfo",
+      data: { ...project.generalInfo, acronym: acronym.trim(), title: title.trim(), description: description.trim() },
+    });
+    onOpenChange(false);
+  }
+
+  return (
+    <DialogShell
+      open={open}
+      onOpenChange={onOpenChange}
+      kind="form"
+      title={t("sd.project.editTitle")}
+      description={t("sd.project.editDesc")}
+      onConfirm={save}
+      confirmDisabled={taken || unchanged}
+      dirtyTracked
+    >
+      <div className="space-y-1.5">
+        <Label htmlFor={`${ids}-acronym`}>{t("sd.generalInfo.acronym")}</Label>
+        <Input
+          id={`${ids}-acronym`}
+          value={acronym}
+          onChange={(e) => setAcronym(e.target.value)}
+          aria-invalid={taken || undefined}
+          autoFocus
+        />
+        {taken && <p className="text-xs text-destructive">{t("sd.project.duplicateAcronym")}</p>}
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${ids}-title`}>{t("sd.generalInfo.studyTitle")}</Label>
+        <Input id={`${ids}-title`} value={title} onChange={(e) => setTitle(e.target.value)} />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${ids}-description`}>{t("sd.generalInfo.description")}</Label>
+        <Textarea
+          id={`${ids}-description`}
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder={t("sd.generalInfo.descriptionPlaceholder")}
+          rows={4}
+        />
+      </div>
+    </DialogShell>
+  );
+}

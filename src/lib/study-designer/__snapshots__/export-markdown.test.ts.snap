@@ -3,6 +3,8 @@
 exports[`exportToMarkdown > renders the example study stably 1`] = `
 "# IMPACT — ICU Mortality Prediction And Clinical Trajectories
 
+> Retrospective ICU cohort: predict in-hospital mortality from the demographic and physiological data collected during the first 24 hours of admission.
+
 **Study type**: Retrospective cohort
 **Study objective**: Predictive (machine learning)
 **Period**: 2026-09-01 — 2027-06-30

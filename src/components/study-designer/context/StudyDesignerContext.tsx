@@ -16,6 +16,7 @@ import type {
 import { clearState, downloadFile, exportProjectsJson, loadState, saveState } from "@/lib/study-designer/persistence";
 import { STUDY_DESIGNER_EVENTS } from "@/lib/study-designer/app-events";
 import { allBackupFileName } from "@/lib/study-designer/backup";
+import { copyAcronym } from "@/lib/study-designer/project-names";
 import {
   createInitialState,
   generateId,
@@ -76,16 +77,19 @@ function studyDesignerReducer(
       if (!source) return state;
       const displayLabel =
         source.generalInfo?.acronym || source.generalInfo?.title || source.name || "Protocol";
+      const copy: StudyProtocol = JSON.parse(JSON.stringify(source));
       const dup: StudyProtocol = {
-        ...JSON.parse(JSON.stringify(source)),
+        ...copy,
         id: generateId(),
-        name: `${displayLabel} (copy)`,
+        name: `${displayLabel} (${action.copyLabel})`,
+        generalInfo: { ...copy.generalInfo, acronym: copyAcronym(state.projects, copy.generalInfo?.acronym ?? "", action.copyLabel) },
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       };
       return {
         ...state,
         projects: [...state.projects, dup],
+        ...(action.open ? { activeProjectId: dup.id, view: "editor" as const } : {}),
       };
     }
 

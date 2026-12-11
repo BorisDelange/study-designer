@@ -37,6 +37,10 @@ export function exportToMarkdown(
   const heading = gi.acronym ? `${gi.acronym} — ${gi.title}` : gi.title;
   lines.push(`# ${heading || t("sd.export.untitled")}`);
   lines.push("");
+  if (gi.description?.trim()) {
+    lines.push(`> ${gi.description.trim().split("\n").join("\n> ")}`);
+    lines.push("");
+  }
 
   // Metadata
   if (gi.studyType) {

@@ -394,6 +394,9 @@ export function createExampleProtocol(): StudyProtocol {
     generalInfo: {
       acronym: "IMPACT",
       title: "ICU Mortality Prediction And Clinical Trajectories",
+      description:
+        "Retrospective ICU cohort: predict in-hospital mortality from the demographic and " +
+        "physiological data collected during the first 24 hours of admission.",
       authors: [],
       studyType: "retrospective_cohort",
       studyTypeOther: "",
