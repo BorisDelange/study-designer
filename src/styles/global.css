@@ -7,7 +7,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Theme tokens are Linkr's (apps/web/src/index.css): keep the two in step. */
 :root {
+  color-scheme: light;
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.129 0.042 264.695);
@@ -24,6 +26,8 @@
   --accent: oklch(0.968 0.007 247.896);
   --accent-foreground: oklch(0.208 0.042 265.755);
   --destructive: oklch(0.577 0.245 27.325);
+  --warning: oklch(0.666 0.179 58.318);
+  --warning-foreground: oklch(0.555 0.163 48.998);
   --border: oklch(0.929 0.013 255.508);
   --input: oklch(0.929 0.013 255.508);
   --ring: oklch(0.704 0.04 256.788);
@@ -43,6 +47,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: oklch(0.129 0.042 264.695);
   --foreground: oklch(0.984 0.003 247.858);
   --card: oklch(0.208 0.042 265.755);
@@ -58,6 +63,8 @@
   --accent: oklch(0.279 0.041 260.031);
   --accent-foreground: oklch(0.984 0.003 247.858);
   --destructive: oklch(0.704 0.191 22.216);
+  --warning: oklch(0.769 0.188 70.08);
+  --warning-foreground: oklch(0.828 0.189 84.429);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.551 0.027 264.364);
@@ -99,6 +106,8 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -129,6 +138,20 @@
   a,
   summary {
     cursor: pointer;
+  }
+}
+
+/* A dialog is a short focused form, so its labels and subtitle sit at 13px —
+   the size `Input`, `Textarea`, `Select` and `Button` already use — instead of
+   the 12px dense scale pages use. Applied by `DialogContent` to the two slots
+   that carry that text; `text-xs` itself keeps meaning 12px everywhere. (Linkr's.) */
+@utility dialog-form-scale {
+  & [data-slot="label"] {
+    font-size: 0.8125rem;
+  }
+  & [data-slot="dialog-description"] {
+    font-size: 0.8125rem;
+    line-height: 1.15rem;
   }
 }
 
