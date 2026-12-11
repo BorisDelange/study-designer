@@ -5,7 +5,6 @@ import {
   DATA_MODEL_LIBRARY_KEY,
   adoptLegacyDataModels,
   adoptStoredLegacyDataModels,
-  duplicateDataModel,
   isDefaultMapping,
   loadDataModelLibrary,
   mappingSummary,
@@ -13,15 +12,13 @@ import {
   newDataModel,
   parseDataModelLibrary,
   protocolDataModel,
-  renameDataModel,
   sameMapping,
   saveDataModelLibrary,
   serializeDataModelLibrary,
   upsertDataModel,
-  withMapping,
 } from "./data-model-library";
-import { linkrPresetFiles, parseLinkrPresetFiles } from "./linkr-preset-io";
-import { mappingOfPreset } from "./schema-presets";
+import { parseLinkrPresetFiles } from "./linkr-preset-io";
+import { mappingOfPreset, presetAsReplacement } from "./schema-presets";
 import { legacyMimicIv } from "./testing/legacy-mappings";
 
 const APP_STATE_KEY = "linkr-study-designer";
@@ -95,7 +92,7 @@ describe("storage", () => {
   });
 });
 
-describe("editing", () => {
+describe("storing", () => {
   it("names a new model's mapping after it", () => {
     const m = newDataModel("  Entrepôt  ", omop(), []);
     expect(m.label).toBe("Entrepôt");
@@ -109,41 +106,6 @@ describe("editing", () => {
     expect(m.parentLineageId).toBeNull();
     expect(sameMapping(m.mapping, createDefaultSchema())).toBe(true);
     expect(isDefaultMapping(m.mapping)).toBe(false);
-  });
-
-  it("duplicates a saved model, recording its lineage", () => {
-    const source = newDataModel("Entrepôt", omop(), []);
-    const copy = duplicateDataModel(source, [source], "copy");
-    expect(copy.parentLineageId).toBe(source.lineageId);
-    expect(copy.entityId).toBe("entrepot-copy");
-    expect(copy.lineageId).not.toBe(source.lineageId);
-  });
-
-  it("renames a model and its mapping, and clears an emptied description", () => {
-    const m = { ...newDataModel("Old", omop(), [], "a description"), linkr: { manifest: { entityId: "old" }, mapping: { formatVersion: 2 } } };
-    const renamed = renameDataModel(m, "New", "  ", new Date("2026-01-02T00:00:00Z"));
-    expect(renamed).toMatchObject({ label: "New", updatedAt: "2026-01-02T00:00:00.000Z" });
-    expect(renamed.mapping.presetLabel).toBe("New");
-    expect(renamed.description).toBeUndefined();
-    // A rename keeps the Linkr files: the export still gives them back.
-    expect(renamed.linkr?.mapping).toEqual({ formatVersion: 2 });
-  });
-
-  it("an edited mapping replaces the Linkr mapping on export, the manifest and DDL kept", () => {
-    const files = {
-      "entity.json": JSON.stringify({ entityId: "demo", type: "schema-preset", name: { en: "Demo" }, lineageId: "lin-demo", author: { name: "Ada" } }),
-      "mapping.json": JSON.stringify({ formatVersion: 2, patient: { from: { table: "person", alias: "p" }, fields: { patient_id: "p.person_id" } }, note: { from: { table: "note" } } }),
-      "schema.ddl": "CREATE TABLE person (person_id int);",
-    };
-    const { preset } = parseLinkrPresetFiles(files, "en");
-    const edited = withMapping(preset, { ...preset.mapping, visitTable: { ...preset.mapping.visitTable, table: "visit_occurrence" } });
-    expect(edited.mapping.presetId).toBe(preset.id);
-    expect(edited.linkr?.mapping).toBeUndefined();
-    const out = linkrPresetFiles(edited);
-    expect(JSON.parse(out["mapping.json"]).note).toBeUndefined();
-    expect(out["mapping.json"]).toContain("visit_occurrence");
-    expect(out["schema.ddl"]).toBe(files["schema.ddl"]);
-    expect(JSON.parse(out["entity.json"])).toMatchObject({ lineageId: "lin-demo", author: { name: "Ada" } });
   });
 
   it("replaces a model of the same id, else adds it", () => {
@@ -192,9 +154,13 @@ describe("protocolDataModel", () => {
   it("recognizes a model of the library, renamed or changed since", () => {
     const copy = mappingOfPreset(saved);
     expect(protocolDataModel(copy, [saved])).toMatchObject({ kind: "library", outdated: false });
-    const renamed = renameDataModel(saved, "Renamed", "");
-    expect(protocolDataModel(copy, [renamed])).toMatchObject({ kind: "library", outdated: false, model: { label: "Renamed" } });
-    const changed = withMapping(saved, { ...saved.mapping, eventTables: {} });
+    expect(protocolDataModel(copy, [{ ...saved, label: "Renamed" }])).toMatchObject({ kind: "library", outdated: false, model: { label: "Renamed" } });
+    // A newer version imported over it ("Replace", or a catalog update).
+    const { preset: incoming } = parseLinkrPresetFiles({
+      "entity.json": JSON.stringify({ entityId: "entrepot", type: "schema-preset", name: { en: "Entrepôt" }, lineageId: saved.lineageId, version: "0.2.0" }),
+      "mapping.json": JSON.stringify({ formatVersion: 2, patient: { from: { table: "person", alias: "p" }, fields: { patient_id: "p.person_id" } } }),
+    }, "en");
+    const changed = presetAsReplacement(incoming, saved);
     const status = protocolDataModel(copy, [changed]);
     expect(status).toMatchObject({ kind: "library", outdated: true });
     expect(status.kind === "library" && status.model.mapping.eventTables).toEqual({});

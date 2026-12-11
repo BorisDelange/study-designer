@@ -34,48 +34,100 @@ async function mockCatalog(page: Page) {
   });
 }
 
-test("data models: create, rename, export for Linkr, import back, install from the catalog, delete", async ({ page }) => {
+/** A Linkr schema preset export, as Linkr writes it: made and edited in Linkr. */
+async function linkrPresetZip(version: string, patientSchema: string): Promise<{ name: string; mimeType: string; buffer: Buffer }> {
+  const zip = new JSZip();
+  zip.file("entity.json", JSON.stringify({
+    entityId: "entrepot-chu", type: "schema-preset", name: { fr: "Entrepôt du CHU", en: "Hospital warehouse" },
+    description: { fr: "L'entrepôt de réanimation" }, lineageId: "lin-chu", version, createdBy: "Ada Lovelace",
+    createdAt: "2026-01-02T00:00:00Z", appVersion: "2.4.7", minAppVersion: "2.4.3",
+  }));
+  zip.file("mapping.json", JSON.stringify({
+    formatVersion: 2,
+    patient: {
+      from: { schema: patientSchema, table: "person", alias: "p" },
+      fields: { patient_id: "p.person_id", birth_date: "p.birth_datetime", gender_source_value: "p.gender_source_value" },
+      genderValues: { male: "M", female: "F" },
+    },
+    visit: { from: { table: "visit_occurrence", alias: "v" }, fields: { visit_id: "v.visit_occurrence_id", patient_id: "v.person_id", start_datetime: "v.visit_start_datetime" } },
+    concepts: [{ key: "concept", from: { table: "concept", alias: "d" }, fields: { concept_id: "d.concept_id", concept_name: "d.concept_name" } }],
+    events: [{ label: "Measurement", from: { table: "measurement", alias: "e" }, fields: { patient_id: "e.person_id", concept_id: "e.measurement_concept_id", start_datetime: "e.measurement_datetime" } }],
+    // A part Study Designer does not show: kept, and exported back as it came.
+    note: { from: { table: "note", alias: "n" }, fields: { note_id: "n.note_id" } },
+  }));
+  zip.file("schema.ddl", "CREATE TABLE person (person_id bigint);\nCREATE TABLE measurement (measurement_id bigint);\n");
+  return { name: "entrepot-chu.zip", mimeType: "application/zip", buffer: await zip.generateAsync({ type: "nodebuffer" }) };
+}
+
+async function importFile(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Importer" }).first().click();
+  await (await chooser).setFiles(file);
+}
+
+test("data models: read-only, imported from Linkr, viewed as in Linkr, exported back, installed from the catalog, deleted", async ({ page }) => {
   await mockCatalog(page);
   await openDataModels(page);
   await expect(page.getByRole("heading", { name: "Modèles de données", level: 1 })).toBeVisible();
   await expect(page.getByTestId("app-sidebar").getByRole("link", { name: "Modèles de données" })).toHaveAttribute("aria-current", "page");
-  // No model ships with the app: the empty page points to Linkr's catalog and to import.
+  // No model ships with the app, and none is made here: the page points to Linkr, its catalog and import.
   await expect(page.getByText("Aucun modèle de données enregistré")).toBeVisible();
   await expect(page.getByTestId("data-model-card")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Nouveau modèle de données" })).toHaveCount(0);
+  await expect(page.getByRole("note")).toContainText("se créent et se modifient dans Linkr");
+  const docs = page.getByRole("link", { name: "Documentation de Linkr" });
+  await expect(docs).toHaveAttribute("href", "https://linkr.interhop.org/docs/warehouse/schemas/");
+  await expect(docs).toHaveAttribute("target", "_blank");
   await expect(page.getByRole("button", { name: "Importer" })).toHaveCount(2);
   await page.getByRole("button", { name: "Parcourir le catalogue Linkr" }).click();
   await expect(page.getByRole("tab", { name: /Catalogue Linkr/ })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: /Modèles de données/ }).click();
 
-  // A new model, from the default OMOP 5.4, its patient table in another schema.
-  await page.getByRole("button", { name: "Nouveau modèle de données" }).click();
-  const create = page.getByRole("dialog", { name: "Nouveau modèle de données" });
-  await expect(create.getByRole("combobox", { name: "Partir de" })).toHaveText("OMOP CDM v5.4 (défaut)");
-  await create.getByLabel("Nom du modèle de données").fill("Entrepôt CHU");
-  await create.getByLabel("Nom de la table").first().fill("cdm.person");
-  await create.getByRole("button", { name: "Créer" }).click();
-  await expect(card(page, "Entrepôt CHU")).toBeVisible();
-
-  // Renamed in its edit dialog; Save waits for a change.
-  await card(page, "Entrepôt CHU").click();
-  const edit = page.getByRole("dialog", { name: "Modifier le modèle de données" });
-  await expect(edit.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
-  await edit.getByLabel("Nom du modèle de données").fill("Entrepôt du CHU");
-  await edit.getByRole("button", { name: "Enregistrer" }).click();
+  // Imported from a Linkr export.
+  await importFile(page, await linkrPresetZip("1.0.0", "cdm"));
+  await expect(page.getByRole("status")).toContainText("« Entrepôt du CHU » a été ajouté à vos modèles de données");
   await expect(card(page, "Entrepôt du CHU")).toBeVisible();
 
-  // Exported for Linkr, then imported back: recognized by its lineage.
+  // Read as Linkr shows it: an overview, the mapping relation by relation, the DDL. Nothing to edit.
+  await card(page, "Entrepôt du CHU").click();
+  const viewer = page.getByRole("dialog", { name: "Entrepôt du CHU" });
+  await expect(viewer).toContainText("L'entrepôt de réanimation");
+  await expect(viewer).toContainText("Ada Lovelace");
+  await expect(viewer).toContainText("v1.0.0");
+  await expect(viewer.getByRole("note").first()).toContainText("ne s'affichent pas dans Study Designer");
+  await expect(viewer.getByRole("link", { name: "Documentation de Linkr" })).toHaveAttribute("target", "_blank");
+  await expect(viewer.getByRole("button", { name: "Modifier" })).toHaveCount(0);
+  await expect(viewer.getByRole("textbox")).toHaveCount(0);
+
+  await viewer.getByRole("tab", { name: "Correspondance" }).click();
+  const patient = viewer.getByRole("group", { name: "Table patient" });
+  await expect(patient).toContainText("cdm.person");
+  await expect(patient).toContainText("birth_date");
+  await expect(patient).toContainText("birth_datetime");
+  await expect(viewer.getByRole("group", { name: "Measurement" })).toContainText("measurement_concept_id");
+  await viewer.getByRole("tab", { name: "Événements" }).click();
+  await expect(viewer.getByRole("group", { name: "Table patient" })).toBeHidden();
+  await expect(viewer.getByRole("group", { name: "Measurement" })).toBeVisible();
+  await viewer.getByRole("tab", { name: "DDL" }).click();
+  await expect(viewer.getByTestId("data-model-ddl")).toContainText("CREATE TABLE measurement");
+
+  // Exported back for Linkr: what Study Designer does not show comes back unchanged.
   const pending = page.waitForEvent("download");
-  await cardMenu(page, "Entrepôt du CHU", "Exporter pour Linkr");
+  await viewer.getByRole("button", { name: "Exporter pour Linkr" }).click();
   const zip = await pending;
   expect(zip.suggestedFilename()).toBe("entrepot-chu.zip");
   const files = await JSZip.loadAsync(readFileSync((await zip.path())!));
-  // Linkr writes a schema-qualified table as its schema and table.
-  expect(JSON.parse(await files.file("mapping.json")!.async("string")).patient.from).toMatchObject({ schema: "cdm", table: "person" });
+  expect(JSON.parse(await files.file("mapping.json")!.async("string")).note.from.table).toBe("note");
+  expect(await files.file("schema.ddl")!.async("string")).toContain("CREATE TABLE person");
+  await viewer.getByRole("button", { name: "Fermer" }).first().click();
 
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Importer" }).click();
-  await (await chooser).setFiles((await zip.path())!);
+  // The card's menu: open, export, delete; no edit or duplicate.
+  await card(page, "Entrepôt du CHU").getByRole("button", { name: "Actions" }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Ouvrir", "Exporter pour Linkr", "Supprimer"]);
+  await page.keyboard.press("Escape");
+
+  // The same export again: recognized by its lineage.
+  await importFile(page, await linkrPresetZip("1.0.0", "cdm"));
   await page.getByRole("alertdialog", { name: "Ce modèle de données est déjà présent" }).getByRole("button", { name: "Garder les deux" }).click();
   await expect(card(page, "Entrepôt du CHU (copie)")).toBeVisible();
 
@@ -102,6 +154,34 @@ test("data models: create, rename, export for Linkr, import back, install from t
   await expect(card(page, "Modèle démo")).toBeVisible();
 });
 
+test("data models: a model edited before they became read-only still opens and exports", async ({ page }) => {
+  await openDataModels(page);
+  // As an older Study Designer stored a model made and edited here: no Linkr files.
+  await page.evaluate(() => {
+    const mapping = {
+      presetId: "m-old", presetLabel: "Ancien modèle",
+      patientTable: { table: "patients", idColumn: "subject_id", birthDateColumn: "", birthYearColumn: "anchor_year", genderColumn: "gender", deathDateColumn: "dod" },
+      visitTable: { table: "admissions", idColumn: "hadm_id", patientIdColumn: "subject_id", startDateColumn: "admittime", endDateColumn: "dischtime", careSiteColumn: "" },
+      eventTables: { Labevents: { table: "labevents", conceptIdColumn: "itemid", valueColumn: "valuenum", valueStringColumn: "", dateColumn: "charttime", patientIdColumn: "subject_id", visitIdColumn: "hadm_id" } },
+      conceptTables: [],
+      genderValues: { male: "M", female: "F", unknown: "" },
+    };
+    localStorage.setItem("linkr-sd-data-models", JSON.stringify({ version: 1, models: [{ id: "m-old", label: "Ancien modèle", mapping, entityId: "ancien-modele", lineageId: "lin-old", version: "0.1.0", updatedAt: "2026-03-01T00:00:00Z" }] }));
+  });
+  await openDataModels(page);
+  await card(page, "Ancien modèle").click();
+  const viewer = page.getByRole("dialog", { name: "Ancien modèle" });
+  await expect(viewer.getByRole("tab", { name: "DDL" })).toHaveCount(0);
+  await viewer.getByRole("tab", { name: "Correspondance" }).click();
+  await expect(viewer.getByRole("group", { name: "Labevents" })).toContainText("valuenum");
+  await expect(viewer.getByRole("region", { name: "Concepts" })).toContainText("Aucune.");
+
+  const pending = page.waitForEvent("download");
+  await viewer.getByRole("button", { name: "Exporter pour Linkr" }).click();
+  const files = await JSZip.loadAsync(readFileSync((await (await pending).path())!));
+  expect(JSON.parse(await files.file("mapping.json")!.async("string")).patient.from.table).toBe("patients");
+});
+
 async function openDataModelSection(page: Page) {
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
@@ -110,7 +190,7 @@ async function openDataModelSection(page: Page) {
   await expect(page.getByRole("heading", { name: "Modèle de données", level: 2 })).toBeVisible();
 }
 
-test("data models: a protocol picks one, shows its tables, its SQL follows, and takes a later change", async ({ page }) => {
+test("data models: a protocol picks one, shows its tables, its SQL follows, and takes a later version", async ({ page }) => {
   // A new protocol reads the default OMOP CDM v5.4, and says where other models come from.
   await openDataModelSection(page);
   const select = page.getByRole("combobox", { name: "Modèle de données utilisé" });
@@ -119,13 +199,12 @@ test("data models: a protocol picks one, shows its tables, its SQL follows, and 
   await expect(page.getByRole("link", { name: "Parcourir le catalogue Linkr" })).toHaveAttribute("href", "/data-models?tab=catalog");
   await expect(page.getByRole("link", { name: "Gérer les modèles de données" })).toHaveAttribute("href", "/data-models");
   await expect(page.getByTestId("data-model-summary")).toContainText("person");
+  // Every column on demand, as Linkr shows a mapping.
+  await page.getByRole("button", { name: "Voir toutes les colonnes" }).click();
+  await expect(page.getByRole("group", { name: "Table visite" })).toContainText("visit_start_date");
 
   await openDataModels(page);
-  await page.getByRole("button", { name: "Nouveau modèle de données" }).click();
-  const create = page.getByRole("dialog", { name: "Nouveau modèle de données" });
-  await create.getByLabel("Nom du modèle de données").fill("Entrepôt du CHU");
-  await create.getByLabel("Nom de la table").first().fill("cdm.person");
-  await create.getByRole("button", { name: "Créer" }).click();
+  await importFile(page, await linkrPresetZip("1.0.0", "cdm"));
   await expect(card(page, "Entrepôt du CHU")).toBeVisible();
 
   await openDataModelSection(page);
@@ -142,12 +221,11 @@ test("data models: a protocol picks one, shows its tables, its SQL follows, and 
   const sql = await Promise.all(Object.values(scripts.files).filter((f) => !f.dir).map((f) => f.async("string")));
   expect(sql.join("\n")).toContain("cdm.person");
 
-  // The model changes on its page: the protocol says so and takes the change on request.
+  // A later version, edited in Linkr, replaces it: the protocol says so and takes it on request.
   await openDataModels(page);
-  await card(page, "Entrepôt du CHU").click();
-  const edit = page.getByRole("dialog", { name: "Modifier le modèle de données" });
-  await edit.getByLabel("Nom de la table").first().fill("warehouse.person");
-  await edit.getByRole("button", { name: "Enregistrer" }).click();
+  await importFile(page, await linkrPresetZip("1.1.0", "warehouse"));
+  await page.getByRole("alertdialog", { name: "Ce modèle de données est déjà présent" }).getByRole("button", { name: "Remplacer" }).click();
+  await expect(page.getByRole("status")).toContainText("« Entrepôt du CHU » a été ajouté");
 
   await openDataModelSection(page);
   await expect(page.getByRole("status")).toContainText("« Entrepôt du CHU » a changé");
@@ -198,4 +276,6 @@ test("data models: the English page", async ({ page }) => {
   await expect(page.getByText("Your warehouse's tables, to generate the protocols' SQL.")).toBeVisible();
   await expect(page.getByText("No saved data models")).toBeVisible();
   await expect(page.getByRole("button", { name: "Browse the Linkr catalog" })).toBeVisible();
+  await expect(page.getByRole("note")).toContainText("Data models are created and edited in Linkr.");
+  await expect(page.getByRole("link", { name: "Linkr documentation" })).toHaveAttribute("href", "https://linkr.interhop.org/en/docs/warehouse/schemas/");
 });

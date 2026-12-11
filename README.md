@@ -20,7 +20,7 @@ To dig deeper into HDWs and study design, see the [Understanding health data war
 - Variable definitions with temporal anchors and time windows
 - Statistical analysis plan (Table 1, regressions, survival, etc.)
 - Sample size, missing data, regulatory information
-- Data models: OMOP CDM v5.4 by default, others (OMOP CDM v5.3, MIMIC-III / IV…) installed from the Linkr catalog, imported or written by hand
+- Data models: OMOP CDM v5.4 by default, others (OMOP CDM v5.3, MIMIC-III / IV…) installed from the Linkr catalog or imported from Linkr, where they are made and edited; shown read-only, as in Linkr
 - Auto-generated SQL preview from criteria + schema mapping
 - Multi-format export: JSON, ZIP, Word, Excel, Markdown
 - Bilingual: French (default) and English

@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { mappingSummary } from "@/lib/study-designer/data-model-library";
 import type { SchemaMapping } from "@/lib/study-designer/types";
-import SchemaMappingEditor from "./SchemaMappingEditor";
+import DataModelMappingView from "./DataModelMappingView";
 
 interface DataModelSummaryProps {
   mapping: SchemaMapping;
@@ -14,7 +14,7 @@ const empty = (t: (key: string) => string) => <span className="text-muted-foregr
 
 /**
  * A data model in a few lines: the tables the SQL reads, then every column on demand
- * (the mapping, read-only).
+ * (the mapping, as Linkr shows it).
  */
 export default function DataModelSummary({ mapping, t }: DataModelSummaryProps) {
   const [details, setDetails] = useState(false);
@@ -56,7 +56,7 @@ export default function DataModelSummary({ mapping, t }: DataModelSummaryProps) 
         {details ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         {t("sd.dataModels.showColumns")}
       </Button>
-      {details && <SchemaMappingEditor value={mapping} t={t} />}
+      {details && <DataModelMappingView mapping={mapping} t={t} />}
     </div>
   );
 }

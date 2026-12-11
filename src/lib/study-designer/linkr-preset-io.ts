@@ -123,7 +123,7 @@ export function linkrPresetFiles(preset: SchemaPresetSaved): Record<string, stri
     mapping = rest;
     ddl ??= typeof inlineDdl === "string" ? inlineDdl : undefined;
   } else {
-    // Made here, or a Linkr mapping edited on the data models page (`withMapping`).
+    // Saved from a protocol, or a Linkr mapping edited in an older Study Designer.
     mapping = toLinkrMapping(preset.mapping);
   }
 
