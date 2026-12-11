@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { InfoTip } from "../../ui/InfoTip";
@@ -34,11 +34,23 @@ export function NumberField({ field, label, value, onChange, info, className }: 
   );
 }
 
-export function FieldGroup({ title, info, children, className }: { title: string; info?: string; children: ReactNode; className?: string }) {
+type GroupIcon = ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>;
+
+/** A group's heading: an icon and a semibold title, so it reads apart from the fields' labels. */
+export function GroupHeading({ icon: Icon, children }: { icon: GroupIcon; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+      <Icon size={15} aria-hidden className="shrink-0 text-violet-500" />
+      {children}
+    </span>
+  );
+}
+
+export function FieldGroup({ title, icon, info, children, className }: { title: string; icon: GroupIcon; info?: string; children: ReactNode; className?: string }) {
   return (
     <section className={cn("space-y-3", className)}>
       <div className="flex items-center gap-1">
-        <h3 className="text-sm font-medium text-foreground">{title}</h3>
+        <h3><GroupHeading icon={icon}>{title}</GroupHeading></h3>
         {info && <FieldInfo text={info} />}
       </div>
       {children}

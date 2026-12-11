@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Binary, Calculator, ChartLine, Crosshair, Grid3x3, Hourglass, Percent, Scale, type LucideIcon } from "lucide-react";
+import { Binary, Calculator, ChartLine, ClipboardList, Crosshair, Gauge, Grid3x3, Hourglass, Percent, Scale, Sigma, Target, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -21,7 +21,7 @@ import {
   type SampleSizeMethod,
 } from "@/lib/study-designer/sample-size-methods";
 import { CalculatorResult, ResultHeadline } from "./CalculatorResult";
-import { FieldGroup, NumberField, ReferencesInfo, fieldGrid } from "./parts";
+import { FieldGroup, GroupHeading, NumberField, ReferencesInfo, fieldGrid } from "./parts";
 import { FieldInfo } from "../../ui/FormField";
 
 type Inputs = Record<FieldKey, string>;
@@ -126,7 +126,7 @@ export function SampleSizeCalculator({ t, onInsert }: SampleSizeCalculatorProps)
     <div id="sd-ss-calculator" className="space-y-6 rounded-lg border border-border bg-card p-4">
           <div className="space-y-2">
             <div className="flex items-center gap-1">
-              <Label htmlFor="sd-ss-method">{t("sd.sampleSize.method")}</Label>
+              <Label htmlFor="sd-ss-method"><GroupHeading icon={Sigma}>{t("sd.sampleSize.method")}</GroupHeading></Label>
               <FieldInfo text={`${t(`sd.sampleSize.method.${METHOD_KEYS[method]}Hint`)}\n\n${t("sd.sampleSize.whichMethod")}`} />
               <span className="ml-auto"><ReferencesInfo t={t} /></span>
             </div>
@@ -151,13 +151,13 @@ export function SampleSizeCalculator({ t, onInsert }: SampleSizeCalculatorProps)
             </div>
           </div>
 
-          <FieldGroup title={t("sd.sampleSize.studyInputs")}>
+          <FieldGroup title={t("sd.sampleSize.studyInputs")} icon={ClipboardList}>
             <div className={fieldGrid}>{fields.main.map((f) => renderField(f))}</div>
           </FieldGroup>
 
           {fields.r2cs && (
             // The choice and its value as wide as two fields above, on the same grid.
-            <FieldGroup title={t("sd.sampleSize.field.r2Source")} info={t("sd.sampleSize.r2Advice")}>
+            <FieldGroup title={t("sd.sampleSize.field.r2Source")} icon={Gauge} info={t("sd.sampleSize.r2Advice")}>
               <div className={fieldGrid}>
                 <Select value={source} onValueChange={handleSourceChange}>
                   <SelectTrigger aria-label={t("sd.sampleSize.field.r2Source")} className="w-full sm:col-span-2"><SelectValue /></SelectTrigger>
@@ -175,7 +175,7 @@ export function SampleSizeCalculator({ t, onInsert }: SampleSizeCalculatorProps)
             </FieldGroup>
           )}
 
-          <FieldGroup title={t("sd.sampleSize.targets")}>
+          <FieldGroup title={t("sd.sampleSize.targets")} icon={Target}>
             <div className={fieldGrid}>{fields.targets.map((f) => renderField(f))}</div>
           </FieldGroup>
 
