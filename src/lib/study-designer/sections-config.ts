@@ -25,4 +25,4 @@ export const SECTIONS: SectionNavItem[] = [
  * Sections made of one long text: while editing, their editor takes the full height
  * of the page instead of growing with its content.
  */
-export const FILL_SECTIONS: ReadonlySet<string> = new Set(["context", "missing-data", "regulatory"]);
+export const FILL_SECTIONS: ReadonlySet<string> = new Set(["context", "data-sources", "missing-data", "regulatory"]);

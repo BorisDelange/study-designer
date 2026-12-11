@@ -3,6 +3,7 @@ import { SectionHeader } from "../ui/SectionHeader";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import { FormSelect } from "../ui/FormField";
 import type { DataSourcesSection as DataSourcesData } from "@/lib/study-designer/types";
+import { cn } from "@/lib/utils";
 
 export default function DataSourcesSection() {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
@@ -26,10 +27,13 @@ export default function DataSourcesSection() {
     { value: "multicentric", label: t("sd.dataSources.multicentric") },
   ];
 
+  // Editing, the description takes the rest of the page's height (see FILL_SECTIONS).
+  const fill = !readOnly;
+
   return (
-    <div className="space-y-6">
+    <div className={cn("space-y-6", fill && "flex flex-1 flex-col")}>
       <SectionHeader title={t("sd.dataSources.title")} description={t("sd.dataSources.desc")} />
-      <div className="rounded-lg border border-border bg-card p-6 space-y-4">
+      <div className={cn("rounded-lg border border-border bg-card p-6 space-y-4", fill && "flex flex-1 flex-col")}>
         <FormSelect
           label={t("sd.dataSources.studyDesign")}
           info={t("sd.dataSources.studyDesignInfo")}
@@ -39,7 +43,7 @@ export default function DataSourcesSection() {
           placeholder="—"
           readOnly={readOnly}
         />
-        <MarkdownEditor label={t("sd.dataSources.description")} info={t("sd.dataSources.descriptionInfo")} value={data.description} onChange={(v) => update({ description: v })} readOnly={readOnly} references={refs} minRows={8} />
+        <MarkdownEditor label={t("sd.dataSources.description")} info={t("sd.dataSources.descriptionInfo")} value={data.description} onChange={(v) => update({ description: v })} readOnly={readOnly} references={refs} fill={fill} minRows={8} />
       </div>
     </div>
   );

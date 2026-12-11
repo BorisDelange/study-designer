@@ -17,17 +17,6 @@ export function normalizeConceptSet(raw: any): ConceptSet {
   };
 }
 
-// ── Fetching ──
-
-export async function fetchConceptSetFromUrl(
-  url: string,
-): Promise<ConceptSet> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Failed to fetch: ${response.status}`);
-  const raw = await response.json();
-  return normalizeConceptSet(raw);
-}
-
 // ── Resolved concepts ──
 
 const resolvedCache = new Map<string, ConceptSetItem[]>();

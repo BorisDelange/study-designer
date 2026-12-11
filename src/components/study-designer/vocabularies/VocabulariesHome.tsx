@@ -27,11 +27,13 @@ function EntryCard({ section, icon: Icon, tint, title, description, count, openL
   return (
     <a href={`?section=${section}`} onClick={open} className="group rounded-xl no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Card className="h-full gap-0 px-5 py-5 transition-colors group-hover:bg-accent">
-        <div className={cn("flex size-10 items-center justify-center rounded-lg", tint)}>
-          <Icon size={20} />
+        <div className="flex items-center gap-3">
+          <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", tint)}>
+            <Icon size={20} />
+          </div>
+          <h2 className="text-sm font-semibold text-card-foreground">{title}</h2>
         </div>
-        <h2 className="mt-4 text-sm font-semibold text-card-foreground">{title}</h2>
-        <p className="mt-1 flex-1 text-xs leading-5 text-muted-foreground">{description}</p>
+        <p className="mt-3 flex-1 text-xs leading-5 text-muted-foreground">{description}</p>
         <div className="mt-4 flex items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">{count}</span>
           <span className="inline-flex items-center gap-1 text-xs font-medium text-foreground">

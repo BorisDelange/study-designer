@@ -8,7 +8,7 @@ import ConceptItemsTable from "./concept-sets/ConceptItemsTable";
 import ConceptItemDialog from "./concept-sets/ConceptItemDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { fetchConceptSetFromUrl, getConceptSetName } from "@/lib/study-designer/concept-sets";
+import { getConceptSetName } from "@/lib/study-designer/concept-sets";
 import { createEmptyConceptItem, removeConceptItem, saveConceptItem } from "@/lib/study-designer/concept-set-items";
 import type { ConceptSet, ConceptSetItem } from "@/lib/study-designer/types";
 import UcumUnitPicker from "../ui/UcumUnitPicker";
@@ -16,8 +16,6 @@ import {
   Plus,
   Trash2,
   Download,
-  Link,
-  Loader2,
   ArrowLeft,
   Search,
 } from "lucide-react";
@@ -26,11 +24,7 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [urlInput, setUrlInput] = useState("");
-  const [urlLoading, setUrlLoading] = useState(false);
-  const [urlError, setUrlError] = useState("");
   const [manualName, setManualName] = useState("");
-  const [showUrlForm, setShowUrlForm] = useState(false);
   const [showManualForm, setShowManualForm] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [nameFilter, setNameFilter] = useState("");
@@ -68,22 +62,6 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
     }
   }
 
-  async function handleUrlImport() {
-    if (!urlInput.trim()) return;
-    setUrlLoading(true);
-    setUrlError("");
-    try {
-      const set = await fetchConceptSetFromUrl(urlInput.trim());
-      addConceptSet(set);
-      setUrlInput("");
-      setShowUrlForm(false);
-    } catch (e: any) {
-      setUrlError(e.message || "Import failed");
-    } finally {
-      setUrlLoading(false);
-    }
-  }
-
   function handleManualCreate() {
     if (!manualName.trim()) return;
     const newSet: ConceptSet = {
@@ -114,10 +92,11 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
     <div className="space-y-6">
       <SectionHeader title={t("sd.conceptSets.title")} description={t("sd.conceptSets.desc")} />
 
-      {/* Action buttons at TOP */}
+      {/* Adding sets, at the top right. Sets from a URL are not added here: data
+          dictionaries are installed on the Vocabularies page. */}
       {!readOnly && (
         <div className="space-y-3">
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button size="sm" className="gap-1 text-xs" onClick={() => setPickerOpen(true)}>
               <Download size={14} />
               {t("sd.conceptSets.addFromCatalog")}
@@ -126,41 +105,13 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
               variant="outline"
               size="sm"
               className="gap-1 text-xs"
-              aria-pressed={showUrlForm}
-              onClick={() => { setShowUrlForm(!showUrlForm); setShowManualForm(false); }}
-            >
-              <Link size={14} />
-              {t("sd.conceptSets.addFromUrl")}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-1 text-xs"
               aria-pressed={showManualForm}
-              onClick={() => { setShowManualForm(!showManualForm); setShowUrlForm(false); }}
+              onClick={() => setShowManualForm(!showManualForm)}
             >
               <Plus size={14} />
               {t("sd.conceptSets.addManual")}
             </Button>
           </div>
-
-          {showUrlForm && (
-            <div className="flex items-center gap-2 rounded-md border border-border p-3">
-              <Input
-                value={urlInput}
-                onChange={(e) => setUrlInput(e.target.value)}
-                placeholder={t("sd.conceptSets.urlPlaceholder")}
-                aria-label={t("sd.conceptSets.addFromUrl")}
-                className="flex-1"
-                onKeyDown={(e) => e.key === "Enter" && handleUrlImport()}
-              />
-              <Button size="sm" className="gap-1 text-xs" onClick={handleUrlImport} disabled={urlLoading || !urlInput.trim()}>
-                {urlLoading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-                {t("sd.conceptSets.urlImport")}
-              </Button>
-              {urlError && <span className="text-xs text-destructive">{urlError}</span>}
-            </div>
-          )}
 
           {showManualForm && (
             <div className="flex items-center gap-2 rounded-md border border-border p-3">

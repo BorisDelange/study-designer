@@ -306,7 +306,7 @@ sidebar's Advanced mode.
 | `context` | Background and rationale (Markdown) |
 | `objectives` | Primary and secondary objectives (Markdown) |
 | `data-sources` | Data sources description |
-| `concept-sets` | Concept sets, OHDSI format, from an installed data dictionary (Vocabularies page), a URL, or hand-made. A set's concepts are a `DataTable`; each is edited in a dialog (name, OMOP domain, vocabulary, code, class, standard, exclude / descendants / mapped). Pure logic in `concept-set-items.ts` |
+| `concept-sets` | Concept sets, OHDSI format, from an installed data dictionary (Vocabularies page) or hand-made; sets are not fetched from a URL here, dictionaries are installed on the Vocabularies page. A set's concepts are a `DataTable`; each is edited in a dialog (name, OMOP domain, vocabulary, code, class, standard, exclude / descendants / mapped). Pure logic in `concept-set-items.ts` |
 | `criteria` | Inclusion / exclusion tree |
 | `sample-size` | Sample size justification, with a calculator (see *Sample size calculator*) |
 | `variables` | Variables, temporal anchors, time windows, aggregates |
@@ -538,7 +538,6 @@ None at load. Only on a user's action:
   (`vocabularies/dictionary-source.ts`);
 - a set's resolved concepts: `raw.githubusercontent.com/<owner>/<repo>/<commit>/concept_sets_resolved/`,
   when the user adds or opens a set in the protocol's picker (`concept-sets.ts`);
-- a concept set from a URL the user types (`concept-sets.ts`);
 - DOI metadata: `doi.org`, `api.crossref.org` (`reference-utils.ts`);
 - Linkr's catalog and the schemas it lists: `framagit.org/api/v4/projects/…` (`linkr-catalog.ts`),
   on *Load catalog*, *Refresh* and *Install* in the Schemas section.
