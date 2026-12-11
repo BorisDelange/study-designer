@@ -6,8 +6,8 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 | Concern | Choice |
 |---|---|
-| Site | Astro 5, static output: the app (`/`, `/en/`), the Vocabularies page (`/vocabularies`, `/en/vocabularies`), the templates page (`/templates`, `/en/templates`), the author directory (`/authors`, `/en/authors`), Versioning & export (`/versioning`, `/en/versioning`), the profile and the About pages |
-| App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); the Vocabularies (`VocabulariesApp`), templates, author directory and versioning pages are islands of their own |
+| Site | Astro 5, static output: the app (`/`, `/en/`), the Vocabularies page (`/vocabularies`, `/en/vocabularies`), the templates page (`/templates`, `/en/templates`), the data models page (`/data-models`, `/en/data-models`), the author directory (`/authors`, `/en/authors`), Versioning & export (`/versioning`, `/en/versioning`), the profile and the About pages |
+| App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); the Vocabularies (`VocabulariesApp`), templates, data models, author directory and versioning pages are islands of their own |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`), OKLCH tokens in `src/styles/global.css`, dark mode via `.dark` on `<html>` |
 | Components | shadcn/ui pattern: Radix primitives + `class-variance-authority` + `cn()` (`src/lib/utils.ts`) |
 | Editors | `@monaco-editor/react` (SQL, loaded on demand), react-markdown + remark-gfm + rehype-raw |
@@ -19,7 +19,7 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 ```
 src/
-├── pages/                    # index, vocabularies, templates, authors, versioning, profile, about (FR) and the same under en/
+├── pages/                    # index, vocabularies, templates, data-models, authors, versioning, profile, about (FR) and the same under en/
 ├── layouts/BaseLayout.astro  # HTML shell, theme bootstrap, navbar, footer
 ├── components/
 │   ├── layout/               # AppSidebar (+ sidebar-parts), Navbar, NavbarMobile, HeaderActions, Footer, StatusBar
@@ -36,10 +36,12 @@ src/
 │       ├── criteria/             # Criteria tree + one form per criterion type
 │       ├── variables/            # Variables, concept set picker, dictionaries
 │       ├── templates/            # Templates page (its own island), edit dialog, export dialog
+│       ├── data-models/          # Data models page (its own island): cards, edit dialog, Linkr catalog, import
 │       ├── vocabularies/         # The Vocabularies page (its own island)
 │       ├── authors/              # Author directory page (its own island), picker, edit dialog
 │       ├── versioning/           # Versioning & export page (its own island): the archive's export and import
-│       ├── analysis/ schema/ sql/ timeline/ ui/
+│       ├── schema/               # Mapping editor, summary, built-in models, applying a model to the protocol
+│       ├── analysis/ sql/ timeline/ ui/
 └── lib/
     ├── i18n.ts               # Labels (fr, en) and locale helpers
     ├── version.ts            # App version, commit, source URL
@@ -57,7 +59,7 @@ scrolls inside its own panes. Inline scripts apply the theme (`localStorage.them
 `prefers-color-scheme`) and the sidebar's width (`--sd-sidebar-w`) before paint.
 
 **Sidebar** (`layout/AppSidebar.tsx`, an island on every page): the logo and the collapse button
-(Linkr's `PanelLeft`) at the top, the site's pages (Protocols, Authors, Vocabularies, Templates, Versioning & export)
+(Linkr's `PanelLeft`) at the top, the site's pages (Protocols, Authors, Vocabularies, Templates, Data models, Versioning & export)
 under a *Menu* label, About at the bottom. Its rows and label are Linkr's (`layout/sidebar-parts.tsx`,
 shared with the protocol's sections and the mobile menus; see ui-patterns.md). It can be
 dragged from 52 px (an icon rail, labels in tooltips) to 440 px; released under 180 px it snaps to
@@ -128,7 +130,8 @@ sets `PUBLIC_API_URL`, as Linkr decides with `VITE_API_URL`) and the source code
 
 One `useReducer` in `context/StudyDesignerContext.tsx`, typed by `StudyDesignerAction`
 (`lib/study-designer/types.ts`). The state holds every project, the active project and section,
-the view (`dashboard` | `editor`), the edit mode and the user's saved schema presets. Sections are
+the view (`dashboard` | `editor`) and the edit mode. The data models live outside it (see *Data
+models*). Sections are
 controlled components: they read the active project and dispatch `UPDATE_SECTION` with the
 section key and its new value. Labels come from the same context: `t(key)` returns the key itself
 when a label is missing.
@@ -174,16 +177,20 @@ JSON import accepts `{ version, projects }` (versions 1 and 2), a bare array of 
 file of the previous Study Designer (see below). A first visit, or
 unreadable data, starts from `createInitialState()`: one example study (`example-study.ts`).
 
-Saved schemas (`customSchemaPresets`, see *Schemas*) carry the same identity, Linkr's: an
-`entityId` (readable, the name of the exported file) and a `lineageId`. One saved before that
-takes its `id` as lineage and its label as `entityId` on load (`migrateSchemaPresets`, no version
-bump: added fields).
+Data models (see *Data models*) carry the same identity, Linkr's: an `entityId` (readable, the
+name of the exported file) and a `lineageId`. One saved before that takes its `id` as lineage and
+its label as `entityId` on load (`migrateSchemaPresets`, no version bump: added fields). They were
+the state's `customSchemaPresets` until they got their own page: `loadState` moves that list to
+`linkr-sd-data-models` (`adoptLegacyDataModels`; a library already stored there wins) and drops
+it from the state, unless the browser refuses to store it, so nothing is lost. The data models
+page does the same move on its first visit (`adoptStoredLegacyDataModels`). No version bump: the
+protocols are unchanged, and the move is decided on the field's presence.
 
 Vocabularies and data dictionaries live in IndexedDB, not in this state (see *Vocabularies*).
 
 Other keys: `theme`, `linkr-sd-advanced-mode` (sidebar Simple / Advanced),
 `linkr-sd-sidebar-width`, `linkr-sd-profile` (the user's profile), `linkr-sd-last-template` (the template last used for an
-export), `linkr-sd-concept-columns` (the columns shown in a concept set's table, `useColumnVisibility`), `linkr-sd-authors` (the author directory).
+export), `linkr-sd-concept-columns` (the columns shown in a concept set's table, `useColumnVisibility`), `linkr-sd-authors` (the author directory), `linkr-sd-data-models` (the data models). *Reset* in the user menu clears the protocols and the data models, as it did when the models were in the state.
 
 Loading and importing also give a protocol saved by an older version the sections and fields
 added since (`fillMissingFields`): the screens tolerated a missing field, the exports did not.
@@ -300,14 +307,14 @@ Templates) follows Linkr's workspace versioning page (`AppVersioningPage`, `WsEx
 client-only: no Git tab, since there is no server and no network call the user did not ask
 for. A muted band says everything stays in this browser; two tabs, in `?tab=` (`useUrlTab`):
 
-- **Export**: one row per kind (Protocols, Authors, Word templates, Schemas) with its icon, its
+- **Export**: one row per kind (Protocols, Authors, Word templates, Data models) with its icon, its
   count and a checkbox, a line saying what the kind holds, then a checkbox per element. Every
   non-empty kind is ticked; an empty one is greyed. *Download the archive* writes one ZIP.
   Vocabularies and data dictionaries are left out (hundreds of MB; reinstalled from their source),
   and the page says so.
 - **Import**: pick or drop a file. The archive, and the files the other pages write: a protocol
   backup (one or several, or a bare list), the author directory file, the templates library ZIP,
-  a plain ZIP of `.docx`, a single `.docx`, a Linkr schema preset ZIP, a schema JSON. What it holds
+  a plain ZIP of `.docx`, a single `.docx`, a Linkr schema preset ZIP, a data model JSON. What it holds
   is listed by kind with everything ticked, elements already here marked *already here*. *Import
   the selection* adds the new elements, then asks about each element already here, across kinds,
   in one queue of `ImportConflictDialog` (**Replace** / **Keep both** / Cancel, each kind with its
@@ -315,8 +322,9 @@ for. A muted band says everything stays in this browser; two tabs, in `?tab=` (`
   `ErrorDialog`; a summary ends it (what was imported, by kind; what was left as it was).
 
 The page reads and writes every store itself (`lib/study-designer/archive-store.ts`): protocols
-and saved schemas in the app's state (`loadState` / `storeState`), the directory in
-`linkr-sd-authors`, templates in IndexedDB. A protocol app open in another tab keeps its own copy
+in the app's state (`loadState` / `storeState`), the directory in `linkr-sd-authors`, the data
+models in `linkr-sd-data-models`, templates in IndexedDB. Built-in data models are not in the
+archive: they come with the app. A protocol app open in another tab keeps its own copy
 of the state in memory and saves it on its next change: an import made meanwhile is overwritten
 there (reload that tab).
 
@@ -369,7 +377,7 @@ sidebar's Advanced mode.
 | `regulatory` | Regulatory information |
 | `references` | Bibliography: DOI lookup, BibTeX / RIS / pasted citations, Vancouver / APA / Harvard |
 | `custom-sections` | User-defined sections (advanced) |
-| `schema` | Database schema mapping (OMOP / MIMIC presets), saved schemas shared with Linkr, Linkr's catalog (advanced) |
+| `schema` | *Data model*: which data model the protocol uses (built-in or from the data models page), a summary of its tables, the full mapping read-only (advanced) |
 | `scripts` | Generated SQL in Monaco (advanced) |
 | `export` | JSON, ZIP, Word (built-in or from a template), Excel, Markdown, Linkr |
 
@@ -476,19 +484,46 @@ text, and that text is what the protocol keeps.
 
 An info icon beside the calculator's title cites the sources, with a link to the paper's DOI.
 
-## Schemas
+## Data models
 
-A protocol's `schema` (`SchemaMapping`, `types.ts`) says where its warehouse keeps patients,
-visits, event tables and concept dictionaries; the SQL builder reads it. It is one block per
-table, a subset of Linkr's mapping format v1. The section has three tabs (`?tab=`):
+A data model (Linkr's *schema preset*; *modèle de données* in French) says where a warehouse
+keeps patients, visits, event tables and concept dictionaries (`SchemaMapping`, `types.ts`: one
+block per table, a subset of Linkr's mapping format v1). The SQL builder reads it. Data models
+are managed outside protocols, on their own page; each protocol picks one.
 
-- **Mapping** (`schema/SchemaMappingEditor.tsx`): the protocol's own copy, from a built-in preset
-  (`schema/SchemaPresets.ts`), a saved schema, or edited by hand.
-- **Saved schemas** (`schema/SchemaLibrary.tsx`): schemas kept in this browser for every
-  protocol, on the model of Linkr's schema presets. Save the current mapping, rename, delete
-  (confirmed), use for this protocol, export for Linkr, import.
-- **Catalog** (`schema/SchemaCatalog.tsx`): the schemas of Linkr's community catalog. Nothing is
-  fetched until *Load catalog*; *Install* reads the schema's files from its repository.
+**Storage** (`lib/study-designer/data-model-library.ts`, `hooks/use-data-model-library.ts`):
+`localStorage` `linkr-sd-data-models`, `{ version: 1, models }` (`SchemaPresetSaved[]`), read as
+the author directory is (`useSyncExternalStore`, a window event and the `storage` event), so the
+data models page and the protocol app read one store and follow each other's changes, across
+tabs too. Built-in models (OMOP CDM 5.4 and 5.3, MIMIC-IV, MIMIC-III;
+`schema/SchemaPresets.ts`) are not stored: they come with the app, read-only.
+
+**The page** (`/data-models`, `/en/data-models`; `components/study-designer/data-models/`, its
+own island, sidebar entry after Templates, `Database` in sky, Linkr's colour for schema
+presets). Two tabs in `?tab=`:
+
+- **Data models**: a search, then *My data models* (cards; an empty state when there are none)
+  and *Built-in models*. A card opens its edit dialog (`DataModelEditDialog`, a workbench: name,
+  description, the mapping in `schema/SchemaMappingEditor.tsx`); a built-in one opens read-only.
+  Its menu: edit or view, duplicate, export for Linkr, delete (asks first; protocols keep their
+  copy). *New data model* starts from a built-in or saved model. *Import* takes a Linkr preset ZIP
+  or a JSON file.
+- **Linkr catalog** (`SchemaCatalog.tsx`): the schema presets of Linkr's community catalog.
+  Nothing is fetched until *Load catalog*; *Install* reads the model's files from its repository.
+
+**In a protocol** (`sections/SchemaSection.tsx`, *Data model*, advanced): a select of the
+built-in and saved models (`useApplySchema`), a link to the page, and a summary of the tables the
+SQL reads (`schema/DataModelSummary.tsx`), the full mapping read-only on demand. The protocol
+keeps a copy of its model's mapping in `schema` (`presetId` names the model), which the SQL
+builder, the exports and its backups read: a protocol stays complete on another computer, and
+the data model of `StudyProtocol` is unchanged. `protocolDataModel` tells which model that is:
+
+- a built-in or saved one, *outdated* when the model changed since (a notice, and *Update* takes
+  the new mapping);
+- `custom`, a mapping edited in the protocol before models had their page;
+- `missing`, a model this browser does not hold (deleted, or the protocol came from elsewhere).
+
+The last two offer *Save to my data models*, which stores the copy as a model and links it.
 
 Exchange with Linkr (`lib/study-designer/linkr-*.ts`):
 
@@ -503,11 +538,13 @@ Exchange with Linkr (`lib/study-designer/linkr-*.ts`):
   as `unsupported`; the import notice says so.
 - `linkr-preset-io.ts` reads and writes Linkr's preset folder (`entity.json`, `mapping.json`,
   `schema.ddl`; `<entityId>.zip`), also the older `preset.json` with the mapping inline, and the
-  `{ label, mapping }` JSON Study Designer exported before. A schema imported from Linkr keeps its
-  files (`linkr`: manifest, mapping, DDL) and Study Designer never edits a saved schema's mapping,
-  so exporting it gives them back unchanged (author, organization, licence, DDL, the v1 or v2
-  mapping), with the current name, lineage and version stamp.
-- Importing (file or catalog) goes through `schema/use-preset-import.tsx`: a schema already saved
+  `{ label, mapping }` JSON Study Designer exported before. A model imported from Linkr keeps its
+  files (`linkr`: manifest, mapping, DDL), so exporting it gives them back unchanged (author,
+  organization, licence, DDL, the v1 or v2 mapping), with the current name, lineage and version
+  stamp. Editing its tables or columns on the data models page drops the Linkr mapping
+  (`withMapping`): the export then writes the edited one, without the parts Study Designer cannot
+  show (the edit dialog warns when there are some); the manifest and DDL stay. A rename keeps it.
+- Importing (file or catalog) goes through `data-models/use-preset-import.tsx`: a model already saved
   (same `lineageId`, else same `entityId`, `schema-presets.ts`) asks **Replace** / **Keep both**
   in `ImportConflictDialog`, as protocols do. A tree of another Linkr kind, or one whose
   `minAppVersion` is above `LINKR_TARGET_VERSION`, is refused with a message.
@@ -593,7 +630,7 @@ None at load. Only on a user's action:
   when the user adds or opens a set in the protocol's picker (`concept-sets.ts`);
 - DOI metadata: `doi.org`, `api.crossref.org` (`reference-utils.ts`);
 - Linkr's catalog and the schemas it lists: `framagit.org/api/v4/projects/…` (`linkr-catalog.ts`),
-  on *Load catalog*, *Refresh* and *Install* in the Schemas section.
+  on *Load catalog*, *Refresh* and *Install* on the Data models page.
 
 ## Deployment
 

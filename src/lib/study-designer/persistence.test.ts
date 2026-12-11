@@ -7,6 +7,7 @@ import {
   loadState,
   saveState,
 } from "./persistence";
+import { DATA_MODEL_LIBRARY_KEY, parseDataModelLibrary } from "./data-model-library";
 
 const STORAGE_KEY = "linkr-study-designer";
 
@@ -144,11 +145,40 @@ describe("local storage", () => {
     expect(loadState().projects[0].dataCollection.columns).toHaveLength(8);
   });
 
-  it("gives schemas saved before lineages a lineage and a readable id", () => {
+  it("moves the data models of an older state to their own key, with a lineage and a readable id", () => {
     const state = loadState();
     const mapping = state.projects[0].schema;
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, customSchemaPresets: [{ id: "old-1", label: "Entrepôt", mapping }] }));
-    const [preset] = loadState().customSchemaPresets;
-    expect(preset).toMatchObject({ id: "old-1", label: "Entrepôt", lineageId: "old-1", entityId: "entrepot" });
+    const loaded = loadState();
+    expect("customSchemaPresets" in loaded).toBe(false);
+    const [model] = parseDataModelLibrary(localStorage.getItem(DATA_MODEL_LIBRARY_KEY));
+    expect(model).toMatchObject({ id: "old-1", label: "Entrepôt", lineageId: "old-1", entityId: "entrepot" });
+    // Saved again, the state no longer carries them; the library keeps them.
+    saveState(loaded);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).customSchemaPresets).toBeUndefined();
+    expect(parseDataModelLibrary(localStorage.getItem(DATA_MODEL_LIBRARY_KEY))).toHaveLength(1);
+  });
+
+  it("keeps the library already stored over an older state's list", () => {
+    const state = loadState();
+    const mapping = state.projects[0].schema;
+    localStorage.setItem(DATA_MODEL_LIBRARY_KEY, JSON.stringify({ version: 1, models: [{ id: "new", label: "Newer", mapping, entityId: "newer", lineageId: "lin-new" }] }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, customSchemaPresets: [{ id: "old-1", label: "Older", mapping }] }));
+    expect("customSchemaPresets" in loadState()).toBe(false);
+    expect(parseDataModelLibrary(localStorage.getItem(DATA_MODEL_LIBRARY_KEY)).map((m) => m.label)).toEqual(["Newer"]);
+  });
+
+  it("keeps an older state's data models when the browser refuses to store them elsewhere", () => {
+    const state = loadState();
+    const mapping = state.projects[0].schema;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, customSchemaPresets: [{ id: "old-1", label: "Entrepôt", mapping }] }));
+    const storage = localStorage;
+    const setItem = storage.setItem.bind(storage);
+    storage.setItem = (k: string, v: string) => {
+      if (k === DATA_MODEL_LIBRARY_KEY) throw new Error("QuotaExceededError");
+      setItem(k, v);
+    };
+    const loaded = loadState() as unknown as { customSchemaPresets?: unknown[] };
+    expect(loaded.customSchemaPresets).toHaveLength(1);
   });
 });

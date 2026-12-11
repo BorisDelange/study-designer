@@ -1,73 +1,183 @@
-import { useUrlTab } from "@/hooks/use-url-tab";
-import { useStudyDesigner } from "../context/StudyDesignerContext";
-import { SectionHeader } from "../ui/SectionHeader";
-import SchemaMappingEditor from "../schema/SchemaMappingEditor";
-import SchemaLibrary from "../schema/SchemaLibrary";
-import SchemaCatalog from "../schema/SchemaCatalog";
-import { usePresetImport } from "../schema/use-preset-import";
+import { useState } from "react";
+import { AlertTriangle, Database, RefreshCw, Save, Settings2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Bookmark, CheckCircle2, Library, Table2, X } from "lucide-react";
+import { Card } from "@/components/ui/card";
+import { DialogShell } from "@/components/ui/dialog-shell";
+import { ErrorDialog } from "@/components/ui/error-dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useDataModelLibrary } from "@/hooks/use-data-model-library";
+import { getLocalizedPath, languages, type Locale } from "@/lib/i18n";
+import { newDataModel, protocolDataModel } from "@/lib/study-designer/data-model-library";
+import { mappingOfPreset } from "@/lib/study-designer/schema-presets";
+import { stampAuthored } from "@/lib/user-profile";
+import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { SectionHeader, SubsectionHeader } from "../ui/SectionHeader";
+import DataModelSummary from "../schema/DataModelSummary";
+import { SCHEMA_PRESETS, builtInDataModel, getPresetMapping } from "../schema/SchemaPresets";
+import { useApplySchema } from "../schema/use-apply-schema";
 
-const SCHEMA_TABS = ["mapping", "saved", "catalog"] as const;
-type SchemaTab = (typeof SCHEMA_TABS)[number];
+/** The value the select shows for a mapping that is not one of the listed models. */
+const CURRENT = "__current";
 
+function dataModelsPageHref(): string {
+  const lang = document.documentElement.lang;
+  return getLocalizedPath("/data-models", (lang in languages ? lang : "fr") as Locale);
+}
+
+/**
+ * The data model the protocol uses: one of the built-in models or of the library,
+ * managed on the data models page. The protocol keeps a copy of its mapping (what
+ * the SQL and its backups read); when the model changed since, it can take the new one.
+ */
 export default function SchemaSection() {
   const { activeProject, state, t } = useStudyDesigner();
-  const [tab, setTab] = useUrlTab<SchemaTab>({ key: `schema:${activeProject?.id}`, tabs: SCHEMA_TABS, defaultTab: "mapping" });
-  const presetImport = usePresetImport();
-  const savedCount = state.customSchemaPresets.length;
-  const notice = presetImport.notice;
+  const { models, save } = useDataModelLibrary();
+  const applySchema = useApplySchema();
+  const [saveName, setSaveName] = useState<string | null>(null);
+  const [storageError, setStorageError] = useState(false);
+
+  if (!activeProject) return null;
+  const schema = activeProject.schema;
+  const editMode = state.editMode;
+  const current = protocolDataModel(schema, models, builtInDataModel);
+  const listed = current.kind === "built-in" || current.kind === "library";
+  const name = listed
+    ? current.model.label
+    : current.kind === "custom"
+      ? t("sd.dataModels.customName")
+      : schema.presetLabel || t("sd.dataModels.customName");
+
+  function choose(id: string) {
+    if (id === CURRENT) return;
+    const saved = models.find((m) => m.id === id);
+    applySchema(saved ? mappingOfPreset(saved) : getPresetMapping(id as (typeof SCHEMA_PRESETS)[number]["id"]));
+  }
+
+  function saveToLibrary() {
+    const label = saveName?.trim();
+    if (!label) return;
+    const model = newDataModel(label, schema, models, "", stampAuthored());
+    try {
+      save([...models, model]);
+    } catch (err) {
+      console.error("Saving the data models failed:", err);
+      setStorageError(true);
+      return;
+    }
+    applySchema(model.mapping);
+    setSaveName(null);
+  }
 
   return (
     <div className="space-y-6">
       <SectionHeader title={t("sd.schema.title")} description={t("sd.schema.desc")} />
 
-      {/* The protocol's mapping, the schemas saved in this browser (shared with
-          Linkr through its export format), and Linkr's catalog of schemas. */}
-      <Tabs value={tab} onValueChange={(v) => setTab(v as SchemaTab)}>
-        <TabsList>
-          <TabsTrigger value="mapping" className="gap-1.5 px-3">
-            <Table2 size={14} />
-            {t("sd.schema.tabMapping")}
-          </TabsTrigger>
-          <TabsTrigger value="saved" className="gap-1.5 px-3">
-            <Bookmark size={14} />
-            {t("sd.schema.tabSaved")}
-            {savedCount > 0 && <Badge variant="secondary" className="px-1.5">{savedCount}</Badge>}
-          </TabsTrigger>
-          <TabsTrigger value="catalog" className="gap-1.5 px-3">
-            <Library size={14} />
-            {t("sd.schema.tabCatalog")}
-          </TabsTrigger>
-        </TabsList>
-
-        {notice && (
-          <div role="status" className="mt-4 flex items-start gap-2 rounded-lg border bg-card p-3 text-sm">
-            <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            <div className="min-w-0 flex-1">
-              <p className="text-foreground">{t("sd.schema.imported").replace("{name}", notice.label)}</p>
-              {notice.partial && <p className="mt-0.5 text-xs text-muted-foreground">{t("sd.schema.importedPartial")}</p>}
+      <Card className="gap-4 p-4">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-sky-500/10">
+              <Database size={20} className="text-sky-600 dark:text-sky-400" />
             </div>
-            <Button variant="ghost" size="icon-xs" aria-label={t("sd.dialog.close")} onClick={presetImport.clearNotice}>
-              <X size={14} />
-            </Button>
+            <div className="min-w-0 flex-1 space-y-1">
+              <Label htmlFor="sd-protocol-data-model" className="text-muted-foreground">{t("sd.dataModels.protocolModel")}</Label>
+              {editMode ? (
+                <Select value={listed ? current.model.id : CURRENT} onValueChange={choose}>
+                  <SelectTrigger id="sd-protocol-data-model" className="w-full max-w-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {!listed && <SelectItem value={CURRENT}>{name}</SelectItem>}
+                    <SelectGroup>
+                      <SelectLabel>{t("sd.dataModels.builtInGroup")}</SelectLabel>
+                      {SCHEMA_PRESETS.map((p) => <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>)}
+                    </SelectGroup>
+                    {models.length > 0 && (
+                      <>
+                        <SelectSeparator />
+                        <SelectGroup>
+                          <SelectLabel>{t("sd.dataModels.mineGroup")}</SelectLabel>
+                          {models.map((m) => <SelectItem key={m.id} value={m.id}>{m.label}</SelectItem>)}
+                        </SelectGroup>
+                      </>
+                    )}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <p id="sd-protocol-data-model" className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
+                  {name}
+                  {current.kind === "built-in" && <Badge variant="secondary">{t("sd.dataModels.builtIn")}</Badge>}
+                </p>
+              )}
+            </div>
+          </div>
+          <Button variant="outline" className="shrink-0 gap-1" asChild>
+            <a href={dataModelsPageHref()}>
+              <Settings2 size={14} />
+              {t("sd.dataModels.manage")}
+            </a>
+          </Button>
+        </div>
+
+        {listed && current.outdated && (
+          <div role="status" className="flex flex-col gap-2 rounded-md border border-warning/40 bg-warning/5 p-3 text-sm sm:flex-row sm:items-center">
+            <AlertTriangle size={16} className="shrink-0 text-warning" />
+            <p className="min-w-0 flex-1">{t("sd.dataModels.outdated").replace("{name}", current.model.label)}</p>
+            {editMode && (
+              <Button variant="outline" className="shrink-0 gap-1" onClick={() => applySchema(current.model.mapping)}>
+                <RefreshCw size={14} />
+                {t("sd.dataModels.takeUpdate")}
+              </Button>
+            )}
           </div>
         )}
+        {!listed && (
+          <div role="status" className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3 text-sm sm:flex-row sm:items-center">
+            <p className="min-w-0 flex-1 text-muted-foreground">
+              {t(current.kind === "custom" ? "sd.dataModels.customNotice" : "sd.dataModels.missingNotice")}
+            </p>
+            {editMode && (
+              <Button
+                variant="outline"
+                className="shrink-0 gap-1"
+                onClick={() => setSaveName(current.kind === "missing" && schema.presetLabel ? schema.presetLabel : activeProject.generalInfo.acronym || activeProject.name)}
+              >
+                <Save size={14} />
+                {t("sd.dataModels.saveToLibrary")}
+              </Button>
+            )}
+          </div>
+        )}
+      </Card>
 
-        <TabsContent value="mapping">
-          <SchemaMappingEditor onManagePresets={() => setTab("saved")} />
-        </TabsContent>
-        <TabsContent value="saved">
-          <SchemaLibrary onImported={presetImport.receive} onImportFailed={presetImport.fail} />
-        </TabsContent>
-        <TabsContent value="catalog">
-          <SchemaCatalog onImported={presetImport.receive} onImportFailed={presetImport.fail} />
-        </TabsContent>
-      </Tabs>
+      <Card className="gap-4 p-4">
+        <SubsectionHeader title={t("sd.dataModels.summaryTitle")} description={t("sd.dataModels.summaryDesc")} />
+        <DataModelSummary mapping={schema} t={t} />
+      </Card>
 
-      {presetImport.dialogs}
+      <DialogShell
+        open={saveName !== null}
+        onOpenChange={(open) => { if (!open) setSaveName(null); }}
+        title={t("sd.dataModels.saveToLibrary")}
+        onConfirm={saveToLibrary}
+        confirmLabel={t("sd.dialog.save")}
+        confirmDisabled={!saveName?.trim()}
+        cancelLabel={t("sd.dialog.cancel")}
+      >
+        <div className="space-y-2">
+          <Label htmlFor="sd-data-model-save-name">{t("sd.dataModels.name")}</Label>
+          <Input id="sd-data-model-save-name" autoFocus value={saveName ?? ""} onChange={(e) => setSaveName(e.target.value)} />
+        </div>
+      </DialogShell>
+
+      <ErrorDialog
+        open={storageError}
+        onClose={() => setStorageError(false)}
+        title={t("sd.dataModels.errorTitle")}
+        message={t("sd.dataModels.storageError")}
+      />
     </div>
   );
 }

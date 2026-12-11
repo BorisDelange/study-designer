@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -18,9 +17,13 @@ import {
 } from "@/lib/study-designer/linkr-catalog";
 import { LINKR_TARGET_VERSION, isAppTooOld } from "@/lib/study-designer/linkr-format";
 import { parseLinkrPresetFiles, pickLocalized, type ImportedPreset } from "@/lib/study-designer/linkr-preset-io";
+import type { SchemaPresetSaved } from "@/lib/study-designer/types";
 import { Check, Database, Download, ExternalLink, Library, Loader2, RefreshCw, Search } from "lucide-react";
 
 interface SchemaCatalogProps {
+  /** The library, to mark what is installed. */
+  models: SchemaPresetSaved[];
+  t: (key: string) => string;
   onImported: (imported: ImportedPreset) => void;
   onImportFailed: (err: unknown) => void;
 }
@@ -29,12 +32,11 @@ interface SchemaCatalogProps {
 let loadedEntries: CatalogEntry[] | null = null;
 
 /**
- * The schemas of Linkr's community catalog (the same catalog as Linkr's, filtered
- * to schemas). Nothing is fetched until the user asks; an install reads the
- * schema's files from its repository and saves it like an imported file.
+ * The data models of Linkr's community catalog (the same catalog as Linkr's, filtered
+ * to schema presets). Nothing is fetched until the user asks; an install reads the
+ * model's files from its repository and saves it like an imported file.
  */
-export default function SchemaCatalog({ onImported, onImportFailed }: SchemaCatalogProps) {
-  const { state, t } = useStudyDesigner();
+export default function SchemaCatalog({ models, t, onImported, onImportFailed }: SchemaCatalogProps) {
   const [entries, setEntries] = useState<CatalogEntry[] | null>(loadedEntries);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -117,7 +119,7 @@ export default function SchemaCatalog({ onImported, onImportFailed }: SchemaCata
       ) : (
         <CardGrid>
           {visible.map((entry) => {
-            const installed = state.customSchemaPresets.find((p) => entry.lineageId && p.lineageId === entry.lineageId);
+            const installed = models.find((p) => entry.lineageId && p.lineageId === entry.lineageId);
             const outdated = !!installed && !!entry.version && installed.version !== entry.version;
             const tooNew = isAppTooOld(entry.minAppVersion, LINKR_TARGET_VERSION);
             const by = entry.author?.name || text(entry.organization?.name);

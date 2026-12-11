@@ -262,3 +262,9 @@ export function getPresetMapping(presetId: SchemaPresetId): SchemaMapping {
       };
   }
 }
+
+/** A built-in data model by id (read-only, shipped with the app); null for any other id. */
+export function builtInDataModel(id: string): { id: string; label: string; mapping: SchemaMapping } | null {
+  const preset = SCHEMA_PRESETS.find((p) => p.id === id);
+  return preset ? { id: preset.id, label: preset.label, mapping: getPresetMapping(preset.id) } : null;
+}

@@ -16,6 +16,7 @@ import type {
 } from "@/lib/study-designer/types";
 import { clearState, downloadFile, exportProjectsJson, loadState, saveState } from "@/lib/study-designer/persistence";
 import { STUDY_DESIGNER_EVENTS } from "@/lib/study-designer/app-events";
+import { clearDataModelLibrary } from "@/lib/study-designer/data-model-library";
 import { allBackupFileName } from "@/lib/study-designer/backup";
 import { copyAcronym } from "@/lib/study-designer/project-names";
 import { applyRoute, localeBase, parseRoute, pathForState, takeRedirectedPath } from "@/lib/study-designer/routes";
@@ -149,29 +150,6 @@ function studyDesignerReducer(
     case "LOAD_STATE":
       return action.state;
 
-    case "ADD_SCHEMA_PRESET":
-      return { ...state, customSchemaPresets: [...state.customSchemaPresets, action.preset] };
-
-    case "UPDATE_SCHEMA_PRESET":
-      return {
-        ...state,
-        customSchemaPresets: state.customSchemaPresets.map((p) =>
-          p.id === action.id ? { ...p, label: action.label } : p,
-        ),
-      };
-
-    case "REPLACE_SCHEMA_PRESET":
-      return {
-        ...state,
-        customSchemaPresets: state.customSchemaPresets.map((p) => (p.id === action.preset.id ? action.preset : p)),
-      };
-
-    case "DELETE_SCHEMA_PRESET":
-      return {
-        ...state,
-        customSchemaPresets: state.customSchemaPresets.filter((p) => p.id !== action.id),
-      };
-
     default:
       return state;
   }
@@ -207,7 +185,6 @@ export function StudyDesignerProvider({
     sidebarCollapsed: false,
     view: "dashboard",
     editMode: false,
-    customSchemaPresets: [],
   });
   const [hydrated, setHydrated] = useState(false);
 
@@ -267,6 +244,8 @@ export function StudyDesignerProvider({
       downloadFile(exportProjectsJson(projectsRef.current), allBackupFileName(), "application/json");
     const resetAll = () => {
       clearState();
+      // The data models were part of the app's state before they had their own page.
+      clearDataModelLibrary();
       dispatch({ type: "RESET_ALL" });
     };
     window.addEventListener(STUDY_DESIGNER_EVENTS.backupAll, backupAll);

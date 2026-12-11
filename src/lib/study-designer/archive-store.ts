@@ -1,13 +1,14 @@
 import { emptyContents, type ArchiveContents } from "./archive";
 import { upsertContents } from "./archive-import";
 import { loadAuthorLibrary, saveAuthorLibrary } from "./author-library";
+import { loadDataModelLibrary, saveDataModelLibrary } from "./data-model-library";
 import { loadState, storeState } from "./persistence";
 import { listTemplates, saveTemplates } from "./template-store";
 
 /**
  * Where each kind lives in this browser, for the versioning page (its own island,
- * outside the protocol app): protocols and saved schemas in the app's state
- * (`persistence.ts`), the author directory in its own key, templates in IndexedDB.
+ * outside the protocol app): protocols in the app's state (`persistence.ts`), the
+ * author directory and the data models in their own keys, templates in IndexedDB.
  * Thin on purpose: the logic is in `archive.ts` and `archive-import.ts`.
  */
 
@@ -18,16 +19,18 @@ export async function loadLocalContents(): Promise<ArchiveContents> {
     protocols: state.projects,
     authors: loadAuthorLibrary(),
     templates: await listTemplates(),
-    schemas: state.customSchemaPresets ?? [],
+    schemas: loadDataModelLibrary(),
   };
 }
 
 /** Writes the elements (same id: replaced, else added). Throws when the browser refuses to store. */
 export async function writeLocalChanges(changes: ArchiveContents): Promise<void> {
-  if (changes.protocols.length || changes.schemas.length) {
+  if (changes.protocols.length) {
     const state = loadState();
-    const merged = upsertContents({ ...emptyContents(), protocols: state.projects, schemas: state.customSchemaPresets ?? [] }, changes);
-    storeState({ ...state, projects: merged.protocols, customSchemaPresets: merged.schemas });
+    storeState({ ...state, projects: upsertContents({ ...emptyContents(), protocols: state.projects }, changes).protocols });
+  }
+  if (changes.schemas.length) {
+    saveDataModelLibrary(upsertContents({ ...emptyContents(), schemas: loadDataModelLibrary() }, changes).schemas);
   }
   if (changes.authors.length) {
     saveAuthorLibrary(upsertContents({ ...emptyContents(), authors: loadAuthorLibrary() }, changes).authors);

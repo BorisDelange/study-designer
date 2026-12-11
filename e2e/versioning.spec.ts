@@ -38,8 +38,8 @@ test("versioning: export an archive with a section left out, restore it in anoth
   await newLibraryAuthor(page, "Ada", "Lovelace");
   await page.goto("/templates");
   await waitForIsland(page, "TemplateLibraryApp");
-  await page.getByRole("button", { name: "Nouveau modèle" }).click();
-  await expect(page.getByRole("button", { name: "Modèle de départ", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Nouveau template" }).click();
+  await expect(page.getByRole("button", { name: "Template de départ", exact: true })).toBeVisible();
 
   // The sidebar leads to the page, after Templates.
   await page.getByRole("link", { name: "Versioning et export" }).click();
@@ -52,8 +52,8 @@ test("versioning: export an archive with a section left out, restore it in anoth
   const protocols = page.getByRole("checkbox", { name: "Protocoles (1)" });
   await expect(protocols).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Auteurs (1)" })).toBeChecked();
-  await expect(page.getByRole("checkbox", { name: "Modèles Word (1)" })).toBeChecked();
-  await expect(page.getByRole("checkbox", { name: /Schémas/ })).toBeDisabled();
+  await expect(page.getByRole("checkbox", { name: "Templates Word (1)" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /Modèles de données/ })).toBeDisabled();
   await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).toBeChecked();
 
   // Leave the protocols out.
@@ -67,10 +67,10 @@ test("versioning: export an archive with a section left out, restore it in anoth
   expect(manifest).toMatchObject({ format: "study-designer-archive", version: 1 });
   expect(manifest.contents.protocols).toEqual([]);
   expect(manifest.contents.authors.map((e: { name: string }) => e.name)).toEqual(["Ada Lovelace"]);
-  expect(manifest.contents.templates.map((e: { name: string }) => e.name)).toEqual(["Modèle de départ"]);
+  expect(manifest.contents.templates.map((e: { name: string }) => e.name)).toEqual(["Template de départ"]);
   const files = Object.keys(zip.files).filter((f) => !zip.files[f].dir);
   expect(files.some((f) => f.startsWith("protocols/"))).toBe(false);
-  expect(files).toEqual(expect.arrayContaining(["authors/ada-lovelace.json", "templates/manifest.json", "templates/modele-de-depart.docx"]));
+  expect(files).toEqual(expect.arrayContaining(["authors/ada-lovelace.json", "templates/manifest.json", "templates/template-de-depart.docx"]));
 
   // Another browser: nothing of this is there yet.
   const context = await browser.newContext();
@@ -80,10 +80,10 @@ test("versioning: export an archive with a section left out, restore it in anoth
   await importFile(other, { name: archive.name, mimeType: "application/zip", buffer: archive.bytes });
   await expect(other.getByText("Archive de Study Designer")).toBeVisible();
   await expect(other.getByRole("checkbox", { name: "Auteurs (1)" })).toBeChecked();
-  await expect(other.getByRole("checkbox", { name: "Modèles Word (1)" })).toBeChecked();
+  await expect(other.getByRole("checkbox", { name: "Templates Word (1)" })).toBeChecked();
   await expect(other.getByTestId("archive-section-protocols")).toHaveCount(0);
   await other.getByRole("button", { name: "Importer la sélection (2)" }).click();
-  await expect(other.getByTestId("import-summary")).toContainText("Importé : 1 auteur, 1 modèle.");
+  await expect(other.getByTestId("import-summary")).toContainText("Importé : 1 auteur, 1 template.");
 
   await other.getByRole("tab", { name: "Export" }).click();
   await expect(other.getByRole("checkbox", { name: "Auteurs (1)" })).toBeChecked();
@@ -93,7 +93,7 @@ test("versioning: export an archive with a section left out, restore it in anoth
   await expect(other.getByRole("button", { name: "Ada Lovelace", exact: true })).toBeVisible();
   await other.goto("/templates");
   await waitForIsland(other, "TemplateLibraryApp");
-  await expect(other.getByRole("button", { name: "Modèle de départ", exact: true })).toBeVisible();
+  await expect(other.getByRole("button", { name: "Template de départ", exact: true })).toBeVisible();
   await context.close();
 });
 

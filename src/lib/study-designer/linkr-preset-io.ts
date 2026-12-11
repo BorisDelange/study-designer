@@ -117,12 +117,13 @@ export function linkrPresetFiles(preset: SchemaPresetSaved): Record<string, stri
   };
 
   let mapping: Obj;
-  let ddl: string | undefined;
-  if (source) {
+  let ddl = source?.ddl;
+  if (source?.mapping) {
     const { presetId: _pid, presetLabel: _pl2, description: _desc, templateId: _tpl, ddl: inlineDdl, ...rest } = source.mapping;
     mapping = rest;
-    ddl = source.ddl ?? (typeof inlineDdl === "string" ? inlineDdl : undefined);
+    ddl ??= typeof inlineDdl === "string" ? inlineDdl : undefined;
   } else {
+    // Made here, or a Linkr mapping edited on the data models page (`withMapping`).
     mapping = toLinkrMapping(preset.mapping);
   }
 

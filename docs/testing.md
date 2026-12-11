@@ -42,8 +42,11 @@ The first run on a machine needs `npx playwright install chromium`.
 Covered today (`e2e/app.spec.ts`): the dashboard and its example study, the footer's version and
 source link, the editor filling the window with the sidebar down to the footer (Linkr's 32 px rows under *Menu*, or the protocol's acronym inside one, with the Simple / Advanced switch halfway), the open protocol's header chip menu (edit, backup, duplicate, delete back to the dashboard), a new protocol
 kept across a reload, the English site, a file of the previous Study Designer imported from the
-dashboard (the synthetic fixture above), saved schemas (save, export for Linkr, import back,
-install from a mocked catalog). `e2e/templates.spec.ts`: Word templates created,
+dashboard (the synthetic fixture above). `e2e/data-models.spec.ts`: the Data models page (a built-in
+model shown read-only, a new model, renamed, exported for Linkr and imported back as a copy,
+installed from a mocked catalog, deleted after asking, kept after a reload), a protocol picking
+it (the summary, the downloaded SQL reading its tables) and taking a later change of it
+(*Update*), the English page. `e2e/templates.spec.ts`: Word templates created,
 imported several at once, edited, exported as one file and restored (conflicts included), and the
 export page (cards of one height, the Linkr format badge at the right) filling a stored template (the dialog sends to the templates page when there is none) and
 the placeholder list copied from the templates page. `e2e/vocabularies.spec.ts`: the Vocabularies page's
@@ -53,6 +56,11 @@ built in the test, with no network. `e2e/data-collection.spec.ts`: the Data coll
 a column, a taken name refused, drag to reorder, example ids in the preview, the column menu,
 delete after confirming, read mode), the Excel export's data collection header read back with
 ExcelJS, and the columns kept after a reload. `e2e/versioning.spec.ts`: the Versioning & export page, reached from the sidebar: an archive exported with one kind unticked (its ZIP's manifest and folders checked), imported in a fresh browser context and its elements found on their pages; an archive imported back where it came from (conflicts across kinds, one kept as a copy, one cancelled, the summary), a file it does not read, a protocol backup recognized; the English page.
+
+Unit tests of the data models (`data-model-library.test.ts`): storage and the move out of an
+older app state (also in `persistence.test.ts`, including a browser that refuses to store),
+create, duplicate, rename, an edited mapping replacing a Linkr one on export, search, comparing
+mappings, and which model a protocol uses (built-in, saved, changed since, its own, missing).
 
 Unit tests of the archive (`archive.test.ts`, `archive-import.test.ts`): the round trip of every
 kind, each element readable by its own page's parser, the manifest checks (other format, malformed

@@ -1,6 +1,6 @@
 import type { StudyDesignerState, StudyProtocol } from "./types";
 import { createDefaultProtocol, createInitialState } from "./defaults";
-import { migrateSchemaPresets } from "./schema-presets";
+import { adoptLegacyDataModels } from "./data-model-library";
 import { normalizeDataCollection } from "./data-collection";
 import { isLegacyStudyFile, legacyToProtocol } from "./legacy-import";
 import { getStudyDesignerLabels } from "@/lib/i18n";
@@ -68,8 +68,13 @@ export function loadState(): StudyDesignerState {
 
     // Run migrations on each project
     parsed.projects.forEach(migrateProject);
-    // Saved schemas from before lineages get one (no version bump: added fields).
-    parsed.customSchemaPresets = migrateSchemaPresets(parsed.customSchemaPresets);
+    // Data models (saved schemas) were kept in this state before they had their own
+    // key (`data-model-library.ts`): moved there, then dropped from it. Kept while the
+    // browser refuses to store them, so nothing is lost. No version bump: the
+    // protocols are unchanged, and the move is decided on the field's presence.
+    if ("customSchemaPresets" in parsed && adoptLegacyDataModels(parsed.customSchemaPresets)) {
+      delete parsed.customSchemaPresets;
+    }
 
     return parsed as StudyDesignerState;
   } catch {
