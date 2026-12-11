@@ -1,9 +1,17 @@
 import { useStudyDesigner } from "../context/StudyDesignerContext";
-import { FormField, FormSelect, FormDate } from "../ui/FormField";
+import { FormField, FormSelect } from "../ui/FormField";
 import { generateId } from "@/lib/study-designer/defaults";
 import type { GeneralInfo, Author, StudyType, StudyObjective, StudyStatus } from "@/lib/study-designer/types";
-import { Plus, Trash2, GripVertical } from "lucide-react";
+import { Plus, Trash2, GripVertical, ClipboardList, FlaskConical, Compass, CircleDot, Tag, FileText, Users } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { EmptyValue, FactTile, IconSquare, STATUS_STYLE, StatusPill, ValueChip } from "./general-info/parts";
+import { StudyPeriodCard } from "./general-info/StudyPeriodCard";
+import { AuthorCard, initials } from "./general-info/AuthorCard";
 import {
   DndContext,
   closestCenter,
@@ -44,41 +52,18 @@ function SortableAuthorCard({
   };
 
   const fullName = `${author.firstName} ${author.lastName}`.trim();
-  const professionLabel = author.profession ? t(`sd.profession.${author.profession}`) : "";
-  const roleInstitution = [author.role, professionLabel, author.institution].filter(Boolean).join(" — ");
 
-  // Compact read-only view
   if (readOnly) {
     return (
-      <div ref={setNodeRef} style={style} className="flex items-center gap-3 rounded-md border border-border px-4 py-2.5">
-        <span className="text-sm font-medium text-foreground">
-          {fullName || t("sd.generalInfo.authorName")}
-        </span>
-        {roleInstitution && (
-          <>
-            <span className="text-muted-foreground/30">|</span>
-            <span className="text-xs text-muted-foreground">{roleInstitution}</span>
-          </>
-        )}
-        {author.email && (
-          <>
-            <span className="text-muted-foreground/30">|</span>
-            <a href={`mailto:${author.email}`} className="text-xs text-violet-600 dark:text-violet-400 hover:underline">{author.email}</a>
-          </>
-        )}
-        {author.orcid && (
-          <>
-            <span className="text-muted-foreground/30">|</span>
-            <a href={`https://orcid.org/${author.orcid}`} target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground font-mono hover:underline">{author.orcid}</a>
-          </>
-        )}
+      <div ref={setNodeRef} style={style}>
+        <AuthorCard author={author} t={t} />
       </div>
     );
   }
 
   // Full edit view
   return (
-    <div ref={setNodeRef} style={style} className="rounded-md border border-border p-4 space-y-3">
+    <div ref={setNodeRef} style={style} className="rounded-xl border bg-card p-4 space-y-3 shadow-sm">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <button
@@ -89,16 +74,16 @@ function SortableAuthorCard({
           >
             <GripVertical className="h-4 w-4" />
           </button>
+          <span className="flex size-7 items-center justify-center rounded-full bg-violet-500/15 text-xs font-semibold text-violet-700 dark:text-violet-300" aria-hidden>
+            {initials(author)}
+          </span>
           <span className="text-sm font-medium text-foreground">
             {fullName || t("sd.generalInfo.authorName")}
           </span>
         </div>
-        <button
-          onClick={() => onRemove(author.id)}
-          className="rounded p-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
+        <Button variant="ghost" size="icon-sm" onClick={() => onRemove(author.id)} aria-label={t("sd.dashboard.delete")} className="text-muted-foreground hover:text-destructive">
+          <Trash2 size={14} />
+        </Button>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <FormField
@@ -155,8 +140,62 @@ function SortableAuthorCard({
   );
 }
 
-export default function GeneralInfoSection() {
+const STUDY_TYPES: StudyType[] = [
+  "retrospective_cohort",
+  "prospective_cohort",
+  "case_control",
+  "nested_case_control",
+  "cross_sectional",
+  "randomized_controlled_trial",
+  "other",
+];
+const STUDY_OBJECTIVES: StudyObjective[] = ["descriptive", "etiological", "prognostic", "diagnostic", "therapeutic", "predictive", "other"];
+const STATUSES: StudyStatus[] = ["draft", "submitted", "approved", "archived"];
+
+/** A choice among a few short values, as a row of chips: every option is visible, the chosen one coloured. */
+function ChipChoice<V extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  selectedClass,
+}: {
+  options: { value: V; label: string }[];
+  value: string;
+  onChange: (v: V) => void;
+  label: string;
+  selectedClass: (v: V) => string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
+      {options.map((o) => {
+        const selected = o.value === value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={() => onChange(o.value)}
+            className={cn(
+              "rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              selected ? cn("border-transparent", selectedClass(o.value)) : "text-muted-foreground hover:bg-accent hover:text-foreground",
+            )}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export default function GeneralInfoSection({ locale }: { locale: string }) {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor),
+  );
   if (!activeProject) return null;
 
   const info = activeProject.generalInfo;
@@ -164,11 +203,6 @@ export default function GeneralInfoSection() {
 
   const acronymDuplicate = info.acronym.trim() !== "" && state.projects.some(
     (p) => p.id !== activeProject.id && p.generalInfo?.acronym?.trim().toLowerCase() === info.acronym.trim().toLowerCase(),
-  );
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor),
   );
 
   function update(changes: Partial<GeneralInfo>) {
@@ -181,11 +215,7 @@ export default function GeneralInfoSection() {
   }
 
   function updateAuthor(id: string, changes: Partial<Author>) {
-    update({
-      authors: info.authors.map((a) =>
-        a.id === id ? { ...a, ...changes } : a,
-      ),
-    });
+    update({ authors: info.authors.map((a) => (a.id === id ? { ...a, ...changes } : a)) });
   }
 
   function addAuthor() {
@@ -210,176 +240,168 @@ export default function GeneralInfoSection() {
     update({ authors: arrayMove(info.authors, oldIndex, newIndex) });
   }
 
-  const studyTypeOptions: { value: StudyType; label: string }[] = [
-    { value: "retrospective_cohort", label: t("sd.studyType.retrospective_cohort") },
-    { value: "prospective_cohort", label: t("sd.studyType.prospective_cohort") },
-    { value: "case_control", label: t("sd.studyType.case_control") },
-    { value: "nested_case_control", label: t("sd.studyType.nested_case_control") },
-    { value: "cross_sectional", label: t("sd.studyType.cross_sectional") },
-    { value: "randomized_controlled_trial", label: t("sd.studyType.randomized_controlled_trial") },
-    { value: "other", label: t("sd.studyType.other") },
-  ];
-
-  const studyObjectiveOptions: { value: StudyObjective; label: string }[] = [
-    { value: "descriptive", label: t("sd.studyObjective.descriptive") },
-    { value: "etiological", label: t("sd.studyObjective.etiological") },
-    { value: "prognostic", label: t("sd.studyObjective.prognostic") },
-    { value: "diagnostic", label: t("sd.studyObjective.diagnostic") },
-    { value: "therapeutic", label: t("sd.studyObjective.therapeutic") },
-    { value: "predictive", label: t("sd.studyObjective.predictive") },
-    { value: "other", label: t("sd.studyObjective.other") },
-  ];
-
-  const statusOptions: { value: StudyStatus; label: string }[] = [
-    { value: "draft", label: t("sd.status.draft") },
-    { value: "submitted", label: t("sd.status.submitted") },
-    { value: "approved", label: t("sd.status.approved") },
-    { value: "archived", label: t("sd.status.archived") },
-  ];
+  const typeLabel = info.studyType === "other" && info.studyTypeOther ? info.studyTypeOther : info.studyType ? t(`sd.studyType.${info.studyType}`) : "";
+  const objectiveLabel =
+    info.studyObjective === "other" && info.studyObjectiveOther ? info.studyObjectiveOther : info.studyObjective ? t(`sd.studyObjective.${info.studyObjective}`) : "";
 
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-xl font-bold text-foreground">
-          {t("sd.generalInfo.title")}
-        </h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          {t("sd.generalInfo.desc")}
-        </p>
+        <h2 className="text-xl font-bold text-foreground">{t("sd.generalInfo.title")}</h2>
+        <p className="text-sm text-muted-foreground mt-1">{t("sd.generalInfo.desc")}</p>
       </div>
 
       <Tabs defaultValue="details">
-        <TabsList className="w-full justify-center">
-          <TabsTrigger value="details">{t("sd.generalInfo.tabDetails")}</TabsTrigger>
-          <TabsTrigger value="authors">{t("sd.generalInfo.tabAuthors")}</TabsTrigger>
+        <TabsList className="w-full">
+          <TabsTrigger value="details" className="flex-1 gap-1.5">
+            <FileText size={14} />
+            {t("sd.generalInfo.tabDetails")}
+          </TabsTrigger>
+          <TabsTrigger value="authors" className="flex-1 gap-1.5">
+            <Users size={14} />
+            {t("sd.generalInfo.tabAuthors")}
+            {info.authors.length > 0 && <Badge variant="secondary" className="px-1.5">{info.authors.length}</Badge>}
+          </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="details">
-          <div className="rounded-lg border border-border bg-card p-6 space-y-4">
-            <FormField
-              label={t("sd.generalInfo.acronym")}
-              value={info.acronym}
-              onChange={(v) => update({ acronym: v })}
-              readOnly={readOnly}
-              error={acronymDuplicate ? t("sd.project.duplicateAcronym") : undefined}
-            />
-            <FormField
-              label={t("sd.generalInfo.studyTitle")}
-              value={info.title}
-              onChange={(v) => update({ title: v })}
-              readOnly={readOnly}
-            />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <FormSelect
-                  label={t("sd.generalInfo.studyType")}
-                  value={info.studyType}
-                  onChange={(v) => update({ studyType: v as StudyType })}
-                  options={studyTypeOptions}
-                  placeholder="—"
-                  readOnly={readOnly}
-                />
-                {info.studyType === "other" && !readOnly && (
-                  <FormField
-                    label={t("sd.generalInfo.studyTypeOther")}
-                    value={info.studyTypeOther}
-                    onChange={(v) => update({ studyTypeOther: v })}
-                    readOnly={readOnly}
-                  />
-                )}
+        <TabsContent value="details" className="space-y-3">
+          {/* Identity: what the protocol is called, and where it stands. */}
+          <div className="rounded-xl border bg-card p-4 shadow-sm">
+            {readOnly ? (
+              <div className="flex items-start gap-3">
+                <IconSquare icon={ClipboardList} hue="violet" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium text-muted-foreground">{t("sd.generalInfo.acronym")}</p>
+                  <p className="text-base font-semibold text-foreground">{info.acronym || <EmptyValue />}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{info.title || <EmptyValue />}</p>
+                </div>
               </div>
-              <div className="space-y-2">
-                <FormSelect
-                  label={t("sd.generalInfo.studyObjective")}
-                  value={info.studyObjective}
-                  onChange={(v) => update({ studyObjective: v as StudyObjective })}
-                  options={studyObjectiveOptions}
-                  placeholder="—"
-                  readOnly={readOnly}
-                />
-                {info.studyObjective === "other" && !readOnly && (
-                  <FormField
-                    label={t("sd.generalInfo.studyObjectiveOther")}
-                    value={info.studyObjectiveOther}
-                    onChange={(v) => update({ studyObjectiveOther: v })}
-                    readOnly={readOnly}
-                  />
-                )}
+            ) : (
+              <div className="flex items-start gap-3">
+                <IconSquare icon={ClipboardList} hue="violet" />
+                <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[minmax(0,14rem)_1fr]">
+                  <div className="space-y-1.5">
+                    <label htmlFor="sd-acronym" className="block text-xs font-medium text-muted-foreground">{t("sd.generalInfo.acronym")}</label>
+                    <Input id="sd-acronym" value={info.acronym} onChange={(e) => update({ acronym: e.target.value })} aria-invalid={acronymDuplicate || undefined} />
+                    {acronymDuplicate && <p className="text-xs text-destructive">{t("sd.project.duplicateAcronym")}</p>}
+                  </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="sd-title" className="block text-xs font-medium text-muted-foreground">{t("sd.generalInfo.studyTitle")}</label>
+                    <Input id="sd-title" value={info.title} onChange={(e) => update({ title: e.target.value })} />
+                  </div>
+                </div>
               </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FormDate
-                label={t("sd.generalInfo.startDate")}
-                value={info.startDate}
-                onChange={(v) => update({ startDate: v })}
-                readOnly={readOnly}
-              />
-              <FormDate
-                label={t("sd.generalInfo.endDate")}
-                value={info.endDate}
-                onChange={(v) => update({ endDate: v })}
-                readOnly={readOnly}
-              />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <FormField
-                label={t("sd.generalInfo.version")}
-                value={info.version}
-                onChange={(v) => update({ version: v })}
-                placeholder="1.0.0"
-                readOnly={readOnly}
-              />
-              <FormSelect
-                label={t("sd.generalInfo.status")}
-                value={info.status}
-                onChange={(v) => update({ status: v as StudyStatus })}
-                options={statusOptions}
-                placeholder="—"
-                readOnly={readOnly}
-              />
-            </div>
+            )}
           </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FactTile icon={FlaskConical} hue="blue" label={t("sd.generalInfo.studyType")} htmlFor={readOnly ? undefined : "sd-study-type"}>
+              {readOnly ? (
+                typeLabel ? <ValueChip hue="blue">{typeLabel}</ValueChip> : <EmptyValue />
+              ) : (
+                <div className="space-y-2">
+                  <Select value={info.studyType || undefined} onValueChange={(v) => update({ studyType: v as StudyType })}>
+                    <SelectTrigger id="sd-study-type" size="sm">
+                      <SelectValue placeholder="—" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {STUDY_TYPES.map((v) => (
+                        <SelectItem key={v} value={v}>{t(`sd.studyType.${v}`)}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {info.studyType === "other" && (
+                    <Input
+                      value={info.studyTypeOther}
+                      onChange={(e) => update({ studyTypeOther: e.target.value })}
+                      placeholder={t("sd.generalInfo.studyTypeOther")}
+                      aria-label={t("sd.generalInfo.studyTypeOther")}
+                    />
+                  )}
+                </div>
+              )}
+            </FactTile>
+
+            <FactTile icon={Compass} hue="amber" label={t("sd.generalInfo.studyObjective")}>
+              {readOnly ? (
+                objectiveLabel ? <ValueChip hue="amber">{objectiveLabel}</ValueChip> : <EmptyValue />
+              ) : (
+                <div className="space-y-2">
+                  <ChipChoice
+                    label={t("sd.generalInfo.studyObjective")}
+                    options={STUDY_OBJECTIVES.map((v) => ({ value: v, label: t(`sd.studyObjective.${v}`) }))}
+                    value={info.studyObjective}
+                    onChange={(v) => update({ studyObjective: v })}
+                    selectedClass={() => "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"}
+                  />
+                  {info.studyObjective === "other" && (
+                    <Input
+                      value={info.studyObjectiveOther}
+                      onChange={(e) => update({ studyObjectiveOther: e.target.value })}
+                      placeholder={t("sd.generalInfo.studyObjectiveOther")}
+                      aria-label={t("sd.generalInfo.studyObjectiveOther")}
+                    />
+                  )}
+                </div>
+              )}
+            </FactTile>
+
+            <FactTile icon={CircleDot} hue="rose" label={t("sd.generalInfo.status")}>
+              {readOnly ? (
+                info.status ? <StatusPill status={info.status} label={t(`sd.status.${info.status}`)} /> : <EmptyValue />
+              ) : (
+                <ChipChoice
+                  label={t("sd.generalInfo.status")}
+                  options={STATUSES.map((v) => ({ value: v, label: t(`sd.status.${v}`) }))}
+                  value={info.status}
+                  onChange={(v) => update({ status: v })}
+                  selectedClass={(v) => STATUS_STYLE[v].pill}
+                />
+              )}
+            </FactTile>
+
+            <FactTile icon={Tag} hue="slate" label={t("sd.generalInfo.version")} htmlFor={readOnly ? undefined : "sd-version"}>
+              {readOnly ? (
+                info.version ? <span className="font-mono">{info.version}</span> : <EmptyValue />
+              ) : (
+                <Input id="sd-version" value={info.version} onChange={(e) => update({ version: e.target.value })} placeholder="1.0.0" className="w-32 font-mono" />
+              )}
+            </FactTile>
+          </div>
+
+          <StudyPeriodCard
+            startDate={info.startDate}
+            endDate={info.endDate}
+            onChange={update}
+            readOnly={readOnly}
+            locale={locale}
+            t={t}
+          />
         </TabsContent>
 
         <TabsContent value="authors">
-          <div className="rounded-lg border border-border bg-card p-6 space-y-4">
+          <div className="space-y-3">
             {info.authors.length === 0 && (
-              <p className="text-sm text-muted-foreground italic">
-                {readOnly ? "—" : t("sd.generalInfo.noAuthors")}
-              </p>
+              <div className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
+                {t("sd.generalInfo.noAuthors")}
+              </div>
             )}
 
-            <DndContext
-              sensors={sensors}
-              collisionDetection={closestCenter}
-              modifiers={[restrictToVerticalAxis]}
-              onDragEnd={handleDragEnd}
-            >
-              <SortableContext
-                items={info.authors.map((a) => a.id)}
-                strategy={verticalListSortingStrategy}
-              >
-                {info.authors.map((author) => (
-                  <SortableAuthorCard
-                    key={author.id}
-                    author={author}
-                    readOnly={readOnly}
-                    onUpdate={updateAuthor}
-                    onRemove={removeAuthor}
-                    t={t}
-                  />
-                ))}
+            <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={handleDragEnd}>
+              <SortableContext items={info.authors.map((a) => a.id)} strategy={verticalListSortingStrategy}>
+                <div className={cn(readOnly ? "grid gap-3 sm:grid-cols-2" : "space-y-3")}>
+                  {info.authors.map((author) => (
+                    <SortableAuthorCard key={author.id} author={author} readOnly={readOnly} onUpdate={updateAuthor} onRemove={removeAuthor} t={t} />
+                  ))}
+                </div>
               </SortableContext>
             </DndContext>
 
             {!readOnly && (
-              <button
-                onClick={addAuthor}
-                className="inline-flex items-center gap-1 rounded-md px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-              >
-                <Plus className="h-3 w-3" />
+              <Button variant="outline" size="sm" className="gap-1.5" onClick={addAuthor}>
+                <Plus size={14} />
                 {t("sd.generalInfo.addAuthor")}
-              </button>
+              </Button>
             )}
           </div>
         </TabsContent>

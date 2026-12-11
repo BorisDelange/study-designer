@@ -1,0 +1,77 @@
+import { Building2, Mail } from "lucide-react";
+import type { Author } from "@/lib/study-designer/types";
+import { cn } from "@/lib/utils";
+
+type T = (key: string) => string;
+
+/** Avatar colours, picked from the name so an author keeps theirs across renders and pages. */
+const AVATAR = [
+  "bg-violet-500/15 text-violet-700 dark:text-violet-300",
+  "bg-blue-500/15 text-blue-700 dark:text-blue-300",
+  "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  "bg-rose-500/15 text-rose-700 dark:text-rose-300",
+  "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300",
+];
+
+function avatarClass(name: string): string {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return AVATAR[h % AVATAR.length];
+}
+
+export function initials(a: Pick<Author, "firstName" | "lastName">): string {
+  return ((a.firstName.trim()[0] ?? "") + (a.lastName.trim()[0] ?? "")).toUpperCase() || "?";
+}
+
+/** An author in read mode: avatar, name, role and profession as chips, then how to reach them. */
+export function AuthorCard({ author, t }: { author: Author; t: T }) {
+  const name = `${author.firstName} ${author.lastName}`.trim() || t("sd.generalInfo.authorName");
+  return (
+    <div className="flex items-start gap-3 rounded-xl border bg-card p-4 shadow-sm">
+      <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold", avatarClass(name))} aria-hidden>
+        {initials(author)}
+      </span>
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <p className="truncate text-sm font-medium text-foreground">{name}</p>
+        {(author.role || author.profession) && (
+          <div className="flex flex-wrap gap-1.5">
+            {author.role && (
+              <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-950 dark:text-violet-300">{author.role}</span>
+            )}
+            {author.profession && (
+              <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-secondary-foreground">{t(`sd.profession.${author.profession}`)}</span>
+            )}
+          </div>
+        )}
+        {author.institution && (
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Building2 size={12} className="shrink-0" />
+            <span className="truncate">{author.institution}</span>
+          </p>
+        )}
+        {(author.email || author.orcid) && (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            {author.email && (
+              <a href={`mailto:${author.email}`} className="flex min-w-0 items-center gap-1.5 text-muted-foreground hover:text-foreground hover:underline">
+                <Mail size={12} className="shrink-0" />
+                <span className="truncate">{author.email}</span>
+              </a>
+            )}
+            {author.orcid && (
+              <a
+                href={`https://orcid.org/${author.orcid}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 font-mono text-muted-foreground hover:text-foreground hover:underline"
+              >
+                <span className="rounded-sm bg-[#a6ce39] px-1 text-[9px] font-bold text-white" aria-hidden>iD</span>
+                {author.orcid}
+              </a>
+            )}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

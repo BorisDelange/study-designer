@@ -9,20 +9,28 @@ import {
   downloadFile,
   downloadBlob,
 } from "@/lib/study-designer/persistence";
+import { backupFileName, fileSlug } from "@/lib/study-designer/backup";
+import { APP_VERSION } from "@/lib/version";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { DialogShell } from "@/components/ui/dialog-shell";
 import { TEMPLATE_PLACEHOLDERS } from "@/lib/study-designer/export-template";
 import { exportToLinkrZip } from "@/lib/study-designer/export-linkr";
 import {
   FileText,
   FileSpreadsheet,
   FileDown,
-  FileJson,
   FileUp,
   FolderArchive,
-  X,
   Upload,
   Trash2,
   Plus,
   GripVertical,
+  Globe,
+  Printer,
+  Download,
+  ShieldCheck,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -43,15 +51,35 @@ import {
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
 
-type IconColor = "blue" | "indigo" | "emerald" | "amber" | "violet";
+/** Icon squares tinted as on Linkr's cards (`size-10 rounded-lg bg-<hue>-500/10`). */
+const HUES = {
+  red: "bg-red-500/10 text-red-600 dark:text-red-400",
+  sky: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+  blue: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
+  emerald: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  slate: "bg-slate-500/10 text-slate-600 dark:text-slate-400",
+  violet: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+  cyan: "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400",
+} as const;
+type Hue = keyof typeof HUES;
 
-const iconColorClasses: Record<IconColor, { bg: string; text: string }> = {
-  blue: { bg: "bg-blue-100 dark:bg-blue-900/50", text: "text-blue-600 dark:text-blue-400" },
-  indigo: { bg: "bg-indigo-100 dark:bg-indigo-900/50", text: "text-indigo-600 dark:text-indigo-400" },
-  emerald: { bg: "bg-emerald-100 dark:bg-emerald-900/50", text: "text-emerald-600 dark:text-emerald-400" },
-  amber: { bg: "bg-amber-100 dark:bg-amber-900/50", text: "text-amber-600 dark:text-amber-400" },
-  violet: { bg: "bg-violet-100 dark:bg-violet-900/50", text: "text-violet-600 dark:text-violet-400" },
-};
+function ExportCard({ icon: Icon, hue, label, description, onClick }: { icon: LucideIcon; hue: Hue; label: string; description: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-start gap-3 rounded-xl border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", HUES[hue])}>
+        <Icon size={20} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium text-foreground">{label}</span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">{description}</span>
+      </span>
+    </button>
+  );
+}
 
 interface DcColumnEditable {
   id: string;
@@ -87,29 +115,25 @@ function SortableColumnRow({
         <GripVertical className="h-3.5 w-3.5" />
       </button>
       <div className="flex-1 min-w-0">
-        <input
-          type="text"
+        <Input
           value={col.label}
           onChange={(e) => onUpdate(col.id, "label", e.target.value)}
           placeholder={t("sd.export.columnLabel")}
-          className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+          aria-label={t("sd.export.columnLabel")}
         />
       </div>
       <div className="w-48 shrink-0">
-        <input
-          type="text"
+        <Input
           value={col.name}
           onChange={(e) => onUpdate(col.id, "name", e.target.value)}
           placeholder={t("sd.export.columnName")}
-          className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-xs font-mono text-foreground placeholder:text-muted-foreground focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+          aria-label={t("sd.export.columnName")}
+          className="font-mono"
         />
       </div>
-      <button
-        onClick={() => onDelete(col.id)}
-        className="rounded p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0"
-      >
-        <Trash2 className="h-3.5 w-3.5" />
-      </button>
+      <Button variant="ghost" size="icon-sm" onClick={() => onDelete(col.id)} aria-label={t("sd.dashboard.delete")} className="text-muted-foreground hover:text-destructive">
+        <Trash2 size={14} />
+      </Button>
     </div>
   );
 }
@@ -134,84 +158,75 @@ export default function ExportSection() {
   const [templateExporting, setTemplateExporting] = useState(false);
   const [excelModalOpen, setExcelModalOpen] = useState(false);
   const [dcColumns, setDcColumns] = useState<DcColumnEditable[]>(() => getDefaultColumns(t));
+  const [error, setError] = useState<string | null>(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor),
+  );
 
   if (!activeProject) return null;
+  const project = activeProject;
+  const displayName = project.generalInfo.acronym || project.generalInfo.title || project.name || "protocol";
+  const stem = fileSlug(displayName);
 
-  async function handleExport(format: string) {
-    if (!activeProject) return;
+  /** Runs an export; a failure is shown in a dialog rather than lost in the console. */
+  async function run(action: () => Promise<void> | void, message = t("sd.export.error")) {
     try {
-      const filename = (activeProject.name || "protocol").replace(/[—–]/g, "-").replace(/[^\w\s\-().]/g, "").replace(/\s+/g, " ").trim();
-      switch (format) {
-        case "json": {
-          const json = exportSingleProjectJson(activeProject);
-          downloadFile(json, `${filename}.json`, "application/json");
-          break;
-        }
-        case "markdown": {
-          const md = exportToMarkdown(activeProject, t);
-          downloadFile(md, `${filename}.md`, "text/markdown");
-          break;
-        }
-        case "word": {
-          const blob = await exportToWord(activeProject, t);
-          downloadBlob(blob, `${filename}.docx`);
-          break;
-        }
-      }
+      await action();
     } catch (err) {
       console.error("Export failed:", err);
-      alert(t("sd.export.error"));
+      setError(message);
     }
   }
 
+  async function reportHtml(): Promise<string> {
+    const { renderProtocolHtml } = await import("@/lib/study-designer/report/render-html");
+    const locale = document.documentElement.lang || "fr";
+    return renderProtocolHtml(project, t, { locale, generatedAt: new Date(), appVersion: APP_VERSION });
+  }
+
+  const backup = () => downloadFile(exportSingleProjectJson(project), backupFileName(displayName), "application/json");
+
+  const exportPdf = () =>
+    run(async () => {
+      const [{ printHtml }, html] = await Promise.all([import("@/lib/study-designer/report/print"), reportHtml()]);
+      await printHtml(html);
+    });
+
+  const exportHtml = () => run(async () => downloadFile(await reportHtml(), `${stem}.html`, "text/html"));
+
+  const exportWord = () => run(async () => downloadBlob(await exportToWord(project, t), `${stem}.docx`));
+
+  const exportMarkdown = () => run(() => downloadFile(exportToMarkdown(project, t), `${stem}.md`, "text/markdown"));
+
+  const exportLinkr = () =>
+    run(async () => {
+      const { blob, filename } = await exportToLinkrZip(project, t);
+      downloadBlob(blob, filename);
+    });
+
   async function handleExcelExport() {
-    if (!activeProject) return;
-    try {
-      const filename = (activeProject.name || "protocol").replace(/[—–]/g, "-").replace(/[^\w\s\-().]/g, "").replace(/\s+/g, " ").trim();
+    await run(async () => {
       const columns: DataCollectionColumn[] = dcColumns
         .filter((c) => c.name.trim())
         .map((c) => ({ label: c.label, name: c.name.trim() }));
-      const blob = await exportToExcel(activeProject, t, columns);
-      downloadBlob(blob, `${filename}.xlsx`);
+      downloadBlob(await exportToExcel(project, t, columns), `${stem}.xlsx`);
       setExcelModalOpen(false);
-    } catch (err) {
-      console.error("Export failed:", err);
-      alert(t("sd.export.error"));
-    }
+    });
   }
 
   async function handleTemplateExport() {
-    if (!activeProject || !templateFile) return;
+    if (!templateFile) return;
     setTemplateExporting(true);
-    try {
+    await run(async () => {
       const { exportFromTemplate } = await import("@/lib/study-designer/export-template");
-      const arrayBuffer = await templateFile.arrayBuffer();
-      const blob = await exportFromTemplate(activeProject, t, arrayBuffer);
-      const filename = (activeProject.name || "protocol")
-        .replace(/[—–]/g, "-")
-        .replace(/[^\w\s\-().]/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
-      downloadBlob(blob, `${filename}.docx`);
+      const blob = await exportFromTemplate(project, t, await templateFile.arrayBuffer());
+      downloadBlob(blob, `${stem}.docx`);
       setTemplateOpen(false);
       setTemplateFile(null);
-    } catch (err) {
-      console.error("Template export failed:", err);
-      alert(t("sd.export.templateError"));
-    } finally {
-      setTemplateExporting(false);
-    }
-  }
-
-  async function handleLinkrExport() {
-    if (!activeProject) return;
-    try {
-      const { blob, filename } = await exportToLinkrZip(activeProject, t);
-      downloadBlob(blob, filename);
-    } catch (err) {
-      console.error("Export failed:", err);
-      alert(t("sd.export.error"));
-    }
+    }, t("sd.export.templateError"));
+    setTemplateExporting(false);
   }
 
   function updateColumn(id: string, field: "label" | "name", value: string) {
@@ -226,11 +241,6 @@ export default function ExportSection() {
     setDcColumns((prev) => [...prev, { id: uid(), label: "", name: "" }]);
   }
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor),
-  );
-
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
     if (over && active.id !== over.id) {
@@ -242,263 +252,125 @@ export default function ExportSection() {
     }
   }
 
-  const ExportButton = ({
-    format,
-    icon: Icon,
-    label,
-    description,
-    color,
-    onClick,
-  }: {
-    format?: string;
-    icon: React.ComponentType<{ className?: string }>;
-    label: string;
-    description: string;
-    color: IconColor;
-    onClick?: () => void;
-  }) => {
-    const colors = iconColorClasses[color];
-    return (
-      <button
-        onClick={onClick ?? (() => format && handleExport(format))}
-        className="flex items-start gap-3 w-full rounded-lg border border-border bg-card p-4 hover:border-violet-300 hover:shadow-md transition-all text-left"
-      >
-        <div className={cn("rounded-lg p-2", colors.bg)}>
-          <Icon className={cn("h-5 w-5", colors.text)} />
-        </div>
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-foreground">
-            {label}
-          </p>
-          <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
-        </div>
-      </button>
-    );
-  };
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div>
-        <h2 className="text-xl font-bold text-foreground">
-          {t("sd.export.title")}
-        </h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          {t("sd.export.desc")}
-        </p>
+        <h2 className="text-xl font-bold text-foreground">{t("sd.export.title")}</h2>
+        <p className="text-sm text-muted-foreground mt-1">{t("sd.export.desc")}</p>
       </div>
 
-      {/* Export current project */}
-      <div className="space-y-3">
-        <h3 className="text-sm font-semibold text-foreground">
-          {t("sd.export.currentProject")}
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <ExportButton
-            format="json"
-            icon={FileJson}
-            label="JSON"
-            description={t("sd.export.jsonDesc")}
-            color="blue"
-          />
-          <ExportButton
-            format="word"
-            icon={FileDown}
-            label="Word (.docx)"
-            description={t("sd.export.wordDesc")}
-            color="indigo"
-          />
-          <ExportButton
-            icon={FileSpreadsheet}
-            label="Excel (.xlsx)"
-            description={t("sd.export.excelDesc")}
-            color="emerald"
-            onClick={() => setExcelModalOpen(true)}
-          />
-          <ExportButton
-            format="markdown"
-            icon={FileText}
-            label="Markdown"
-            description={t("sd.export.markdownDesc")}
-            color="amber"
-          />
-          <ExportButton
-            icon={FileUp}
-            label={t("sd.export.template")}
-            description={t("sd.export.templateDesc")}
-            color="violet"
-            onClick={() => setTemplateOpen(true)}
-          />
-          <ExportButton
-            icon={FolderArchive}
-            label={t("sd.export.linkr")}
-            description={t("sd.export.linkrDesc")}
-            color="blue"
-            onClick={handleLinkrExport}
-          />
+      {/* Backup: the one file Study Designer reads back. Kept apart from the
+          exports, which are documents for people and other software. */}
+      <section className="space-y-3" aria-labelledby="sd-backup-title">
+        <h3 id="sd-backup-title" className="text-sm font-semibold text-foreground">{t("sd.export.backupTitle")}</h3>
+        <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-sm sm:flex-row sm:items-center">
+          <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", HUES.emerald)}>
+            <ShieldCheck size={20} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium text-foreground">{t("sd.export.backupHeading")}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{t("sd.export.backupDesc")}</p>
+          </div>
+          <Button size="sm" className="gap-1.5 shrink-0" onClick={backup}>
+            <Download size={14} />
+            {t("sd.backup.download")}
+          </Button>
         </div>
-      </div>
+      </section>
 
-      {/* Excel data collection modal */}
-      {excelModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setExcelModalOpen(false)}>
-          <div
-            className="w-full max-w-xl mx-4 max-h-[85vh] flex flex-col rounded-xl border border-border bg-card shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
-              <h3 className="text-lg font-semibold text-foreground">
-                {t("sd.export.dataCollectionTitle")}
-              </h3>
-              <button
-                onClick={() => setExcelModalOpen(false)}
-                className="rounded p-1 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      <section className="space-y-3" aria-labelledby="sd-export-title">
+        <div>
+          <h3 id="sd-export-title" className="text-sm font-semibold text-foreground">{t("sd.export.documentsTitle")}</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t("sd.export.documentsDesc")}</p>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <ExportCard icon={Printer} hue="red" label={t("sd.export.pdf")} description={t("sd.export.pdfDesc")} onClick={exportPdf} />
+          <ExportCard icon={Globe} hue="sky" label={t("sd.export.html")} description={t("sd.export.htmlDesc")} onClick={exportHtml} />
+          <ExportCard icon={FileDown} hue="blue" label="Word (.docx)" description={t("sd.export.wordDesc")} onClick={exportWord} />
+          <ExportCard icon={FileSpreadsheet} hue="emerald" label="Excel (.xlsx)" description={t("sd.export.excelDesc")} onClick={() => setExcelModalOpen(true)} />
+          <ExportCard icon={FileUp} hue="violet" label={t("sd.export.template")} description={t("sd.export.templateDesc")} onClick={() => setTemplateOpen(true)} />
+          <ExportCard icon={FileText} hue="slate" label="Markdown" description={t("sd.export.markdownDesc")} onClick={exportMarkdown} />
+          <ExportCard icon={FolderArchive} hue="cyan" label={t("sd.export.linkr")} description={t("sd.export.linkrDesc")} onClick={exportLinkr} />
+        </div>
+      </section>
 
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
-              <p className="text-xs text-muted-foreground">
-                {t("sd.export.dataCollectionDesc")}
-              </p>
+      <DialogShell
+        open={excelModalOpen}
+        onOpenChange={setExcelModalOpen}
+        kind="settings"
+        title={t("sd.export.dataCollectionTitle")}
+        description={t("sd.export.dataCollectionDesc")}
+        onConfirm={handleExcelExport}
+        confirmLabel={t("sd.export.exportAction")}
+        cancelLabel={t("sd.cancel")}
+        noEnterSubmit
+      >
+        <div className="max-h-[50vh] space-y-2 overflow-y-auto pr-1">
+          <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={handleDragEnd}>
+            <SortableContext items={dcColumns.map((c) => c.id)} strategy={verticalListSortingStrategy}>
+              <div className="space-y-2">
+                {dcColumns.map((col) => (
+                  <SortableColumnRow key={col.id} col={col} onUpdate={updateColumn} onDelete={deleteColumn} t={t} />
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
+          <Button variant="ghost" size="sm" className="gap-1.5" onClick={addColumn}>
+            <Plus size={14} />
+            {t("sd.export.addColumn")}
+          </Button>
+        </div>
+      </DialogShell>
 
-              {/* Column list */}
-              <DndContext
-                sensors={sensors}
-                collisionDetection={closestCenter}
-                modifiers={[restrictToVerticalAxis]}
-                onDragEnd={handleDragEnd}
-              >
-                <SortableContext items={dcColumns.map((c) => c.id)} strategy={verticalListSortingStrategy}>
-                  <div className="space-y-2">
-                    {dcColumns.map((col) => (
-                      <SortableColumnRow
-                        key={col.id}
-                        col={col}
-                        onUpdate={updateColumn}
-                        onDelete={deleteColumn}
-                        t={t}
-                      />
-                    ))}
-                  </div>
-                </SortableContext>
-              </DndContext>
-
-              {/* Add column */}
-              <button
-                onClick={addColumn}
-                className="flex items-center gap-1.5 text-xs text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 transition-colors"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                {t("sd.export.addColumn")}
-              </button>
-            </div>
-
-            {/* Footer */}
-            <div className="flex justify-end gap-2 px-6 py-4 border-t border-border shrink-0">
-              <button
-                onClick={() => setExcelModalOpen(false)}
-                className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-              >
-                {t("sd.cancel")}
-              </button>
-              <button
-                onClick={handleExcelExport}
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 transition-colors"
-              >
-                {t("sd.export.excel")}
-              </button>
+      <DialogShell
+        open={templateOpen}
+        onOpenChange={(open) => { setTemplateOpen(open); if (!open) setTemplateFile(null); }}
+        kind="form"
+        title={t("sd.export.templateTitle")}
+        onConfirm={handleTemplateExport}
+        confirmLabel={t("sd.export.exportAction")}
+        confirmDisabled={!templateFile}
+        busy={templateExporting}
+        cancelLabel={t("sd.cancel")}
+      >
+        <div className="space-y-4">
+          <div>
+            <p className="mb-1.5 text-xs font-medium text-foreground">{t("sd.export.templateUpload")}</p>
+            <label className="flex h-28 w-full cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed transition-colors hover:bg-accent/50">
+              <Upload size={20} className="mb-1.5 text-muted-foreground" />
+              <span className="text-xs text-muted-foreground">
+                {templateFile ? templateFile.name : t("sd.export.templateDragOrClick")}
+              </span>
+              <input type="file" accept=".docx" className="hidden" onChange={(e) => setTemplateFile(e.target.files?.[0] || null)} />
+            </label>
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs font-medium text-foreground">{t("sd.export.templatePlaceholders")}</p>
+            <div className="max-h-48 overflow-y-auto rounded-lg border bg-muted/30 p-3">
+              <table className="w-full text-xs">
+                <tbody>
+                  {TEMPLATE_PLACEHOLDERS.map((p) => (
+                    <tr key={p.tag}>
+                      <td className="whitespace-nowrap py-0.5 pr-3 align-baseline font-mono text-violet-600 dark:text-violet-400">[[{p.tag}]]</td>
+                      <td className="py-0.5 align-baseline text-muted-foreground">{t(p.descKey)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
-      )}
+      </DialogShell>
 
-      {/* Template modal */}
-      {templateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => { setTemplateOpen(false); setTemplateFile(null); }}>
-          <div
-            className="w-full max-w-lg mx-4 max-h-[85vh] flex flex-col rounded-xl border border-border bg-card shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
-              <h3 className="text-lg font-semibold text-foreground">
-                {t("sd.export.templateTitle")}
-              </h3>
-              <button
-                onClick={() => { setTemplateOpen(false); setTemplateFile(null); }}
-                className="rounded p-1 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
-              {/* Upload zone */}
-              <div>
-                <p className="text-sm font-medium text-foreground mb-1.5">
-                  {t("sd.export.templateUpload")}
-                </p>
-                <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-border rounded-lg cursor-pointer hover:border-violet-400 hover:bg-violet-50/50 dark:hover:bg-violet-900/10 transition-colors">
-                  <Upload className="h-6 w-6 text-muted-foreground mb-1.5" />
-                  <span className="text-xs text-muted-foreground">
-                    {templateFile ? templateFile.name : t("sd.export.templateDragOrClick")}
-                  </span>
-                  <input
-                    type="file"
-                    accept=".docx"
-                    className="hidden"
-                    onChange={(e) => setTemplateFile(e.target.files?.[0] || null)}
-                  />
-                </label>
-              </div>
-
-              {/* Placeholder reference */}
-              <div>
-                <p className="text-xs font-medium text-foreground mb-1.5">
-                  {t("sd.export.templatePlaceholders")}
-                </p>
-                <div className="max-h-48 overflow-y-auto rounded-lg border border-border bg-muted/30 p-3">
-                  <table className="w-full text-xs">
-                    <tbody>
-                      {TEMPLATE_PLACEHOLDERS.map((p) => (
-                        <tr key={p.tag}>
-                          <td className="pr-3 py-0.5 align-baseline whitespace-nowrap font-mono text-violet-600 dark:text-violet-400">
-                            [[{p.tag}]]
-                          </td>
-                          <td className="py-0.5 align-baseline text-muted-foreground">
-                            {t(p.descKey)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="flex justify-end gap-2 px-6 py-4 border-t border-border shrink-0">
-              <button
-                onClick={() => { setTemplateOpen(false); setTemplateFile(null); }}
-                className="rounded-lg px-4 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-              >
-                {t("sd.cancel")}
-              </button>
-              <button
-                onClick={handleTemplateExport}
-                disabled={!templateFile || templateExporting}
-                className="rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-              >
-                {templateExporting ? t("sd.export.exporting") : t("sd.export.exportAction")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* No confirm action: the footer is a single Close button. */}
+      <DialogShell
+        open={error !== null}
+        onOpenChange={(open) => { if (!open) setError(null); }}
+        title={t("sd.export.errorTitle")}
+        description={error ?? ""}
+      >
+        {null}
+      </DialogShell>
     </div>
   );
 }

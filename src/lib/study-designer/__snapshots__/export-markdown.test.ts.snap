@@ -1,0 +1,249 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`exportToMarkdown > renders the example study stably 1`] = `
+"# IMPACT — ICU Mortality Prediction And Clinical Trajectories
+
+**Study type**: Retrospective cohort
+**Study objective**: Predictive (machine learning)
+**Period**: 2026-09-01 — 2027-06-30
+**Version**: 1.0.0
+**Status**: Draft
+
+---
+
+## Table of contents
+
+- [Context & Rationale](#context-rationale)
+- [Objectives](#objectives)
+- [Data Source](#data-source)
+- [Population & Criteria](#population-criteria)
+- [Concept Sets](#concept-sets)
+- [Variables & Anchors](#variables-anchors)
+- [Sample Size](#sample-size)
+- [Missing Data](#missing-data)
+- [Statistical Analyses](#statistical-analyses)
+- [Regulatory](#regulatory)
+- [References](#references)
+
+---
+
+## Context & Rationale
+
+In-hospital mortality remains a major challenge in intensive care units (ICUs). Early identification of patients at high risk of death could enable timely interventions and improve resource allocation. The MIMIC-IV database [1] provides de-identified clinical data from Beth Israel Deaconess Medical Center (Boston, USA), mapped to the OMOP Common Data Model v5.4, enabling standardized and reproducible research.
+
+Numerous scoring systems (APACHE, SAPS, SOFA) have been developed, but machine learning approaches using routinely collected electronic health record data may offer improved predictive performance [2][3].
+
+This study uses the MIMIC-IV Demo dataset [1] as a proof-of-concept to build a mortality prediction model from the first 24 hours of ICU admission data. By focusing on measurements available early in the ICU stay, the model aims to support clinical decision-making at a time when interventions can have the greatest impact [2].
+
+Previous work has demonstrated that machine learning models can outperform traditional severity scores for ICU mortality prediction [3]. Using standardized OMOP concept sets from the INDICATE data dictionary ensures that the approach is reproducible across different OMOP-compliant data sources.
+
+## Objectives
+
+### Primary objective
+
+Develop and evaluate a predictive model for **in-hospital mortality** among ICU patients using demographic and physiological data collected during the **first 24 hours** of hospital admission.
+
+### Primary endpoint
+
+**In-hospital mortality**: binary outcome defined as death occurring between hospital admission and discharge + 1 day, identified via the OMOP \`death\` table linked to \`visit_occurrence\` date ranges.
+
+### Secondary objectives
+
+- Compare the performance of logistic regression and machine learning approaches (decision tree, random forest)
+- Identify the most important predictive features among vital signs and laboratory measurements
+- Assess model calibration and discrimination (ROC-AUC, Brier score)
+
+### Secondary endpoints
+
+- Model discrimination (area under the ROC curve)
+- Model calibration (Hosmer-Lemeshow test, calibration plot)
+- Feature importance ranking
+
+## Data Source
+
+**Study design**: Monocentric
+
+**MIMIC-IV Demo** (v2.2) — a freely accessible subset of 100 patients from the MIMIC-IV database, Beth Israel Deaconess Medical Center, Boston, USA.
+
+The data is mapped to the **OMOP Common Data Model v5.4** and includes the following tables: \`person\`, \`visit_occurrence\`, \`measurement\`, \`death\`, \`concept\`, \`care_site\`.
+
+Concept sets are sourced from the **INDICATE Data Dictionary**, a standardized ICU variable catalog developed by the INDICATE consortium (EU-funded federated ICU data infrastructure).
+
+## Population & Criteria
+
+- **AND**:
+  - Age
+  - Length of stay
+  - Free text
+
+## Concept Sets
+
+### Heart rate
+
+- Heart rate (LOINC: 8867-4)
+- Heart rate (SNOMED: 364075005)
+- Heart rate --resting (LOINC: 40443-4)
+- Heart rate by Pulse oximetry (LOINC: 8889-8)
+- Heart rate by Noninvasive (LOINC: 76477-9)
+- Heart rate Intra arterial line by Invasive (LOINC: 60978-4)
+
+### Systolic arterial pressure
+
+- Systolic blood pressure (LOINC: 8480-6)
+- Systolic blood pressure (SNOMED: 271649006)
+- Systolic arterial pressure (SNOMED: 72313002)
+- Invasive Systolic blood pressure (LOINC: 76215-3)
+- Invasive systolic arterial pressure (SNOMED: 251071003)
+- Non-invasive systolic arterial pressure (SNOMED: 251070002)
+- Systolic blood pressure by Noninvasive (LOINC: 76534-7)
+
+### Mean arterial pressure
+
+- Mean blood pressure (LOINC: 8478-0)
+- Mean blood pressure (SNOMED: 6797001)
+- Mean arterial pressure (SNOMED: 1285244000)
+- Invasive Mean blood pressure (LOINC: 76214-6)
+- Invasive mean arterial pressure (SNOMED: 251075007)
+- Non-invasive mean arterial pressure (SNOMED: 251074006)
+- Mean blood pressure by Noninvasive (LOINC: 76536-2)
+
+### Body temperature
+
+- Body temperature (LOINC: 8310-5)
+- Core body temperature (SNOMED: 276885007)
+- Core body temperature (LOINC: 8329-5)
+- Body temperature - oral (LOINC: 8331-1)
+- Body temperature - rectal (LOINC: 8332-9)
+- Body temperature - axillary (LOINC: 8328-7)
+- Body temperature - tympanic membrane (LOINC: 8333-7)
+
+### Respiratory rate
+
+- Respiratory rate (LOINC: 9279-1)
+- Respiratory rate (SNOMED: 86290005)
+- Respiratory rate --resting (LOINC: 9281-7)
+- Rate of spontaneous respiration (SNOMED: 250810003)
+- Respiratory rate by Acoustic measurement (LOINC: 76172-6)
+- Respiratory rate by Pulse oximetry.plethysmograph (LOINC: 76270-8)
+
+### ABG lactate
+
+- Lactate [Mass/volume] in Arterial blood (LOINC: 30242-2)
+- Lactate [Moles/volume] in Arterial blood (LOINC: 2518-9)
+
+### Plasma creatinine
+
+- Creatinine [Mass/volume] in Serum or Plasma (LOINC: 2160-0)
+- Creatinine [Moles/volume] in Serum or Plasma (LOINC: 14682-9)
+- Creatinine [Mass/volume] in Blood (LOINC: 38483-4)
+- Creatinine [Moles/volume] in Blood (LOINC: 59826-8)
+- Creatinine [Moles/volume] in Serum, Plasma or Blood (LOINC: 77140-2)
+- Creatinine [Moles/volume] in Venous blood (LOINC: 101475-2)
+
+### Plasma glucose
+
+- Glucose [Mass/volume] in Blood (LOINC: 2339-0)
+- Glucose [Mass/volume] in Arterial blood (LOINC: 41651-1)
+- Glucose [Mass/volume] in Venous blood (LOINC: 41652-9)
+- Glucose [Mass/volume] in Capillary blood (LOINC: 32016-8)
+- Glucose [Moles/volume] in Blood (LOINC: 15074-8)
+- Glucose [Moles/volume] in Serum or Plasma (LOINC: 14749-6)
+- Glucose [Moles/volume] in Venous blood (LOINC: 39480-9)
+- Glucose [Moles/volume] in Capillary blood by Glucometer (LOINC: 14743-9)
+- Glucose [Moles/volume] in Mixed venous blood (LOINC: 100746-7)
+
+### ABG hemoglobin
+
+- Hemoglobin [Mass/volume] in Arterial blood (LOINC: 30313-1)
+- Hemoglobin [Mass/volume] in Arterial blood by Oximetry (LOINC: 14775-1)
+- Hemoglobin [Moles/volume] in Arterial blood (LOINC: 75928-2)
+
+### Fraction of inspired oxygen (FiO2)
+
+- Inhaled oxygen concentration (LOINC: 3150-0)
+- Inspired oxygen concentration (SNOMED: 250774007)
+- Oxygen/Inspired gas Respiratory system --on ventilator (LOINC: 19996-8)
+- Oxygen/Inspired gas Respiratory system by O2 Analyzer --on ventilator (LOINC: 19995-0)
+- Oxygen/Total gas setting [Volume Fraction] Ventilator (LOINC: 19994-3)
+
+### ABG PaO2
+
+- Oxygen [Partial pressure] in Arterial blood (LOINC: 2703-7)
+- Oxygen [Partial pressure] adjusted to patient's actual temperature in Arterial blood (LOINC: 19255-9)
+- Oxygen [Partial pressure] in Arterial cord blood (LOINC: 28648-4)
+
+## Variables & Anchors
+
+| Identifier | Variable name | Data type | Unit (variable) | Temporal anchor | Time window | Aggregate function |
+|---|---|---|---|---|---|---|
+| age | Age | Continuous | years | Hospital admission |  |  |
+| sex | Sex | Categorical |  | Hospital admission |  |  |
+| length_of_stay | Length of stay | Continuous | days | Hospital admission |  |  |
+| in_hospital_mortality | In-hospital mortality | Binary |  | Hospital admission |  |  |
+| heart_rate_mean | Heart rate (mean) | Continuous | bpm | Hospital admission | 0 → 24 hours | Mean |
+| systolic_bp_mean | Systolic BP (mean) | Continuous | mmHg | Hospital admission | 0 → 24 hours | Mean |
+| mean_arterial_pressure_mean | Mean arterial pressure (mean) | Continuous | mmHg | Hospital admission | 0 → 24 hours | Mean |
+| temperature_mean | Temperature (mean) | Continuous | °C | Hospital admission | 0 → 24 hours | Mean |
+| respiratory_rate_mean | Respiratory rate (mean) | Continuous | /min | Hospital admission | 0 → 24 hours | Mean |
+| heart_rate_min | Heart rate (min) | Continuous | bpm | Hospital admission | 0 → 24 hours | Minimum |
+| systolic_bp_min | Systolic BP (min) | Continuous | mmHg | Hospital admission | 0 → 24 hours | Minimum |
+| heart_rate_max | Heart rate (max) | Continuous | bpm | Hospital admission | 0 → 24 hours | Maximum |
+| temperature_max | Temperature (max) | Continuous | °C | Hospital admission | 0 → 24 hours | Maximum |
+| lactate_first | Lactate (first) | Continuous | mmol/L | Hospital admission | 0 → 24 hours | First |
+| creatinine_first | Creatinine (first) | Continuous | mg/dL | Hospital admission | 0 → 24 hours | First |
+| glucose_first | Glucose (first) | Continuous | mg/dL | Hospital admission | 0 → 24 hours | First |
+| hemoglobin_first | Hemoglobin (first) | Continuous | g/dL | Hospital admission | 0 → 24 hours | First |
+| fio2_max | FiO2 (max) | Continuous | % | Hospital admission | 0 → 24 hours | Maximum |
+| pao2_first | PaO2 (first) | Continuous | mmHg | Hospital admission | 0 → 24 hours | First |
+
+## Sample Size
+
+The MIMIC-IV Demo dataset contains **100 unique patients** and **242 ICU visits**. The observed mortality rate is approximately **5.4%** (13 deaths).
+
+This sample size is sufficient for a demonstration project but would need to be expanded for a production model. The full MIMIC-IV database (~70,000 ICU stays) could be used for validation.
+
+## Missing Data
+
+Missing data is expected for laboratory values not routinely measured in all patients. The analysis will:
+
+1. Report the proportion of missing values for each variable
+2. Assess whether missingness is associated with the outcome (MNAR analysis)
+3. Use **multiple imputation** (MICE) as the primary strategy for handling missing data
+4. Perform a **complete case analysis** as sensitivity analysis
+
+## Statistical Analyses
+
+### Baseline characteristics
+
+**Analysis type**: Table 1 (descriptive) — **Endpoint type**: Primary endpoint
+
+Summary of demographic and clinical characteristics at admission, stratified by in-hospital mortality
+
+### Mortality prediction model
+
+**Analysis type**: Logistic regression — **Endpoint type**: Primary endpoint
+
+Multivariable logistic regression predicting in-hospital mortality from first 24h physiological measurements
+
+- **Outcome variable**: In-hospital mortality
+- **Covariates**: Age, Sex, Heart rate (mean), Systolic BP (mean), Mean arterial pressure (mean), Temperature (mean), Respiratory rate (mean), Heart rate (min), Systolic BP (min), Heart rate (max), Temperature (max), Lactate (first), Creatinine (first), Glucose (first), Hemoglobin (first), FiO2 (max), PaO2 (first)
+
+### Software and tools
+
+**R** (≥ 4.3) with tidyverse, DuckDB, glm
+
+**Python** (≥ 3.10) with scikit-learn, pandas, matplotlib
+
+## Regulatory
+
+This study uses the **MIMIC-IV Demo** dataset, which contains de-identified data and is publicly available under the PhysioNet Credentialed Health Data Use Agreement.
+
+No ethics committee approval is required for research using this de-identified, publicly available dataset. The original MIMIC-IV study was approved by the IRB of Beth Israel Deaconess Medical Center.
+
+## References
+
+1. Johnson AEW, Bulgarelli L, Shen L, et al. MIMIC-IV, a freely accessible electronic health record dataset. *Scientific Data*. 10(1). 1. (2023). doi:10.1038/s41597-022-01899-x
+2. Hyland SL, Faltys M, Hüser M, et al. Early prediction of circulatory failure in the intensive care unit using machine learning. *Nature Medicine*. 26(3). 364-373. (2020). doi:10.1038/s41591-020-0789-4
+3. Pirracchio R, Petersen ML, Carone M, et al. Mortality prediction in intensive care units with the Super ICU Learner Algorithm (SICULA): a population-based study. *The Lancet Respiratory Medicine*. 3(1). 42-52. (2015). doi:10.1016/S2213-2600(14)70239-5
+"
+`;

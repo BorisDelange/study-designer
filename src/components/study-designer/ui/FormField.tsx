@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useId } from "react";
 import { cn } from "@/lib/utils";
 import { Plus, X, HelpCircle, GripVertical } from "lucide-react";
 import {
@@ -24,7 +24,12 @@ export function autoResize(el: HTMLTextAreaElement) {
   el.style.height = el.scrollHeight + "px";
 }
 
-export function FieldLabel({ label, tooltip }: { label: string; tooltip?: string }) {
+/**
+ * A field's name, tied to its control by `htmlFor` (clicking it focuses the
+ * control, and screen readers announce it). The help button sits beside the
+ * label, not inside it, so it does not become part of the field's name.
+ */
+export function FieldLabel({ label, tooltip, htmlFor }: { label: string; tooltip?: string; htmlFor?: string }) {
   const [show, setShow] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -46,8 +51,8 @@ export function FieldLabel({ label, tooltip }: { label: string; tooltip?: string
   }, [show]);
 
   return (
-    <label className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-      {label}
+    <div className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+      <label htmlFor={htmlFor}>{label}</label>
       {tooltip && (
         <span ref={ref} className="relative inline-flex">
           <button
@@ -71,7 +76,7 @@ export function FieldLabel({ label, tooltip }: { label: string; tooltip?: string
           )}
         </span>
       )}
-    </label>
+    </div>
   );
 }
 
@@ -105,6 +110,7 @@ export function FormField({
   readOnly,
   error,
 }: FormFieldProps) {
+  const id = useId();
   if (readOnly) {
     return (
       <div className={cn("space-y-1", className)}>
@@ -116,8 +122,9 @@ export function FormField({
 
   return (
     <div className={cn("space-y-1.5", className)}>
-      <FieldLabel label={label} tooltip={tooltip} />
+      <FieldLabel label={label} tooltip={tooltip} htmlFor={id} />
       <input
+        id={id}
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -156,6 +163,7 @@ export function FormTextarea({
   readOnly,
 }: FormTextareaProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const id = useId();
 
   useEffect(() => {
     if (textareaRef.current) autoResize(textareaRef.current);
@@ -172,8 +180,9 @@ export function FormTextarea({
 
   return (
     <div className={cn("space-y-1.5", className)}>
-      <FieldLabel label={label} tooltip={tooltip} />
+      <FieldLabel label={label} tooltip={tooltip} htmlFor={id} />
       <textarea
+        id={id}
         ref={textareaRef}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -206,6 +215,7 @@ export function FormSelect({
   className,
   readOnly,
 }: FormSelectProps) {
+  const id = useId();
   if (readOnly) {
     const selected = options.find((o) => o.value === value);
     return (
@@ -218,8 +228,9 @@ export function FormSelect({
 
   return (
     <div className={cn("space-y-1.5", className)}>
-      <FieldLabel label={label} tooltip={tooltip} />
+      <FieldLabel label={label} tooltip={tooltip} htmlFor={id} />
       <select
+        id={id}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-violet-500 focus:outline-none focus:ring-1 focus:ring-violet-500 dark:focus:border-violet-400 dark:focus:ring-violet-400"

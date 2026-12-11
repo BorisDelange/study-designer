@@ -13,7 +13,9 @@ import type {
   StudyDesignerAction,
   StudyProtocol,
 } from "@/lib/study-designer/types";
-import { loadState, saveState } from "@/lib/study-designer/persistence";
+import { clearState, downloadFile, exportProjectsJson, loadState, saveState } from "@/lib/study-designer/persistence";
+import { STUDY_DESIGNER_EVENTS } from "@/lib/study-designer/app-events";
+import { allBackupFileName } from "@/lib/study-designer/backup";
 import {
   createInitialState,
   generateId,
@@ -189,8 +191,35 @@ export function StudyDesignerProvider({
     if (!hydrated) return;
     clearTimeout(saveTimeoutRef.current);
     saveTimeoutRef.current = setTimeout(() => saveState(state), 300);
-    return () => clearTimeout(saveTimeoutRef.current);
+    // A reload or a closed tab inside the debounce window would otherwise lose the last edit.
+    const flush = () => {
+      clearTimeout(saveTimeoutRef.current);
+      saveState(state);
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      clearTimeout(saveTimeoutRef.current);
+      window.removeEventListener("pagehide", flush);
+    };
   }, [state, hydrated]);
+
+  // Actions sent by the footer's settings menu (see app-events.ts).
+  const projectsRef = useRef(state.projects);
+  projectsRef.current = state.projects;
+  useEffect(() => {
+    const backupAll = () =>
+      downloadFile(exportProjectsJson(projectsRef.current), allBackupFileName(), "application/json");
+    const resetAll = () => {
+      clearState();
+      dispatch({ type: "RESET_ALL" });
+    };
+    window.addEventListener(STUDY_DESIGNER_EVENTS.backupAll, backupAll);
+    window.addEventListener(STUDY_DESIGNER_EVENTS.resetAll, resetAll);
+    return () => {
+      window.removeEventListener(STUDY_DESIGNER_EVENTS.backupAll, backupAll);
+      window.removeEventListener(STUDY_DESIGNER_EVENTS.resetAll, resetAll);
+    };
+  }, []);
 
   const t = useCallback((key: string) => labels[key] || key, [labels]);
 

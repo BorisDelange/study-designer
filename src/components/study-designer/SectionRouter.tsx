@@ -22,7 +22,7 @@ export default function SectionRouter({ locale }: { locale: string }) {
 
   switch (state.activeSectionId) {
     case "general-info":
-      return <GeneralInfoSection />;
+      return <GeneralInfoSection locale={locale} />;
     case "context":
       return <ContextSection />;
     case "objectives":
@@ -56,6 +56,6 @@ export default function SectionRouter({ locale }: { locale: string }) {
     case "export":
       return <ExportSection />;
     default:
-      return <GeneralInfoSection />;
+      return <GeneralInfoSection locale={locale} />;
   }
 }
