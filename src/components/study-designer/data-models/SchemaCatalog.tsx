@@ -15,6 +15,7 @@ import {
   type CatalogEntry,
   type LocalizedValue,
 } from "@/lib/study-designer/linkr-catalog";
+import { formatCatalogDate, loadStoredCatalog, storeCatalog, type StoredCatalog } from "@/lib/study-designer/linkr-catalog-store";
 import { LINKR_TARGET_VERSION, isAppTooOld } from "@/lib/study-designer/linkr-format";
 import { parseLinkrPresetFiles, pickLocalized, type ImportedPreset } from "@/lib/study-designer/linkr-preset-io";
 import type { SchemaPresetSaved } from "@/lib/study-designer/types";
@@ -28,16 +29,15 @@ interface SchemaCatalogProps {
   onImportFailed: (err: unknown) => void;
 }
 
-/** Kept for the session, so coming back to the tab does not fetch the catalog again. */
-let loadedEntries: CatalogEntry[] | null = null;
-
 /**
  * The data models of Linkr's community catalog (the same catalog as Linkr's, filtered
- * to schema presets). Nothing is fetched until the user asks; an install reads the
- * model's files from its repository and saves it like an imported file.
+ * to schema presets). Nothing is fetched until the user asks; the catalog last loaded
+ * is kept in this browser (`linkr-catalog-store.ts`) and shown on the next visit with
+ * its date, until *Refresh*. An install reads the model's files from its repository
+ * and saves it like an imported file.
  */
 export default function SchemaCatalog({ models, t, onImported, onImportFailed }: SchemaCatalogProps) {
-  const [entries, setEntries] = useState<CatalogEntry[] | null>(loadedEntries);
+  const [catalog, setCatalog] = useState<StoredCatalog | null>(() => loadStoredCatalog());
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [installing, setInstalling] = useState<string | null>(null);
@@ -49,12 +49,13 @@ export default function SchemaCatalog({ models, t, onImported, onImportFailed }:
     setLoading(true);
     setLoadError(null);
     try {
-      loadedEntries = await fetchSchemaCatalog();
-      setEntries(loadedEntries);
+      const next = { fetchedAt: new Date().toISOString(), entries: await fetchSchemaCatalog() };
+      storeCatalog(next);
+      setCatalog(next);
     } catch (err) {
       setLoadError(t(err instanceof CatalogError && err.kind === "unsupported-version"
         ? "sd.schema.catalogTooNew"
-        : "sd.schema.catalogError"));
+        : catalog ? "sd.schema.catalogRefreshError" : "sd.schema.catalogError"));
     } finally {
       setLoading(false);
     }
@@ -71,7 +72,7 @@ export default function SchemaCatalog({ models, t, onImported, onImportFailed }:
     }
   }
 
-  if (entries === null) {
+  if (catalog === null) {
     return (
       <Card>
         <EmptyState
@@ -89,6 +90,7 @@ export default function SchemaCatalog({ models, t, onImported, onImportFailed }:
     );
   }
 
+  const entries = catalog.entries;
   const visible = filterCatalog(entries, search, text);
 
   return (
@@ -100,11 +102,18 @@ export default function SchemaCatalog({ models, t, onImported, onImportFailed }:
             linkr-catalog
           </a>
         </p>
-        <Button variant="outline" className="gap-1 shrink-0" onClick={load} disabled={loading}>
-          {loading ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-          {t("sd.schema.catalogRefresh")}
-        </Button>
+        <div className="flex shrink-0 items-center gap-3">
+          <p className="text-xs text-muted-foreground" aria-live="polite" data-testid="catalog-fetched-at">
+            {t("sd.schema.catalogFetchedAt").replace("{date}", formatCatalogDate(catalog.fetchedAt, lang))}
+          </p>
+          <Button variant="outline" className="gap-1" onClick={load} disabled={loading} aria-busy={loading}>
+            {loading ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+            {t("sd.schema.catalogRefresh")}
+          </Button>
+        </div>
       </div>
+
+      {loadError && <p role="alert" className="text-xs text-destructive">{loadError}</p>}
 
       {entries.length > 0 && (
         <SearchInput value={search} onChange={setSearch} placeholder={t("sd.schema.catalogSearch")} clearLabel={t("sd.common.clear")} />

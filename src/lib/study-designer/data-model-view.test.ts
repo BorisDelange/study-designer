@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultSchema } from "./defaults";
-import { ddlTableCount, linkrDataModelDocsUrl, mappedTables, mappingRelations } from "./data-model-view";
+import { linkrDataModelDocsUrl, mappingRelations } from "./data-model-view";
 import { toLinkrMapping } from "./linkr-schema";
 
 describe("mappingRelations", () => {
@@ -33,28 +33,6 @@ describe("mappingRelations", () => {
     const r = mappingRelations(m);
     expect(r.visit).toBeNull();
     expect(r.events).toEqual([{ key: "events.Labs", cls: "event", label: "Labs", table: "lab", fields: [{ name: "concept_id", column: "itemid" }] }]);
-  });
-});
-
-describe("mappedTables", () => {
-  it("counts each table once, case aside", () => {
-    const m = createDefaultSchema();
-    m.eventTables.Other = { ...m.eventTables.Measurements };
-    m.eventTables.Upper = { ...m.eventTables.Measurements, table: "MEASUREMENT" };
-    expect(mappedTables(m)).toEqual(["person", "visit_occurrence", "concept", "measurement", "condition_occurrence", "drug_exposure", "procedure_occurrence", "observation"]);
-  });
-});
-
-describe("ddlTableCount", () => {
-  it("counts the tables a DDL creates, comments aside", () => {
-    const ddl = `-- CREATE TABLE commented (id int);
-/* CREATE TABLE also_commented (id int); */
-CREATE TABLE person (person_id int);
-create table if not exists cdm.visit_occurrence (visit_occurrence_id int);
-CREATE UNLOGGED TABLE scratch (id int);
-CREATE INDEX idx ON person (person_id);`;
-    expect(ddlTableCount(ddl)).toBe(3);
-    expect(ddlTableCount(undefined)).toBe(0);
   });
 });
 

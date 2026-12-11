@@ -13,7 +13,7 @@ interface DataModelCardProps {
   model: SchemaPresetSaved;
   t: (key: string) => string;
   locale: string;
-  /** Opens the model to read it. */
+  /** Opens the model's page. */
   onOpen: () => void;
   onExport: () => void;
   onDelete: () => void;
@@ -26,11 +26,12 @@ function tablesLine(mapping: SchemaMapping, t: (key: string) => string): string 
   return [s.patient, s.visit, events].filter(Boolean).join(" · ");
 }
 
-/** A data model: a click opens it to read it; the "…" menu holds the rest. */
+/** A data model: a click opens its page; the "…" menu holds the rest. */
 export default function DataModelCard({ model, t, locale, onOpen, onExport, onDelete }: DataModelCardProps) {
   return (
     <Card
       data-testid="data-model-card"
+      data-model-id={model.id}
       role="button"
       tabIndex={0}
       aria-label={model.label}
