@@ -167,8 +167,8 @@ Protocol templates only.
 
 - **The list** (the site's sidebar, as the protocols' dashboard): cards (name, description,
   version, author, date, how many protocols use it, its formats), *New* (from the default or a
-  copy), *Import*, a *Catalog* tab (below). The default template is the first card, marked
-  *Built-in*, read-only.
+  copy), *Import* (a ZIP, a git repository or a catalog, in one dialog). The default template is
+  the first card, marked *Built-in*, editable and reset.
 - **An open template is laid out as an open protocol** (decided 2026-12-12): the sidebar becomes
   the template's own, the one its protocols will have, and is edited in place. From top to bottom:
   *← Templates*, the template's name (a chip with its menu: edit, duplicate, export, delete),
@@ -279,7 +279,11 @@ Each step leaves the app working, and the default template keeps today's screens
 8. **Catalogs**: entity format aligned with Linkr, reading Linkr's catalogs, installing. Then, with
    server mode, publishing and Git. L. *Built 2026-12-12*: the entity folder (`entity.json`,
    `template.json`, `README.md`, `exports/`), the Catalog tab reading any Linkr catalog's
-   `protocol-template` entries and installing them. *Left*: the type on Linkr's side
+   `protocol-template` entries and installing them. *Built 2026-12-12, second pass*: Linkr's
+   layout, a Catalog page (templates and data models, the catalogs of this browser, added and
+   removed, public ones) and an import dialog (ZIP, Git, catalog) on the protocols', templates' and
+   data models' pages; Git and installs read a public repository's archive from GitLab's API, so
+   they work client-only (Linkr needs its server for both). *Left*: the type on Linkr's side
    (`linkr-format`, catalog entry types; protocols as `study-protocol`), publishing with server mode.
 
 ## Decided

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import JSZip from "jszip";
-import { expect, openApp, test, waitForIsland } from "./fixtures";
+import { expect, gitArchive, openApp, test, waitForIsland } from "./fixtures";
 
 async function openTemplates(page: Page): Promise<void> {
   await page.goto("/templates");
@@ -143,6 +143,7 @@ test("templates: the default one built in, changed then reset; a new one designe
   await expect(card(page, "Appel régional")).toHaveCount(0);
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Importer" }).click();
+  await page.getByRole("button", { name: /^Déposez un fichier ici/ }).click();
   await (await chooser).setFiles({ name: zip.name, mimeType: "application/zip", buffer: zip.bytes });
   await expect(card(page, "Appel régional")).toBeVisible();
 });
@@ -228,19 +229,22 @@ test("the Word templates of before move into a template of their own", async ({ 
   await expect(page.getByRole("textbox", { name: "Nom de l'export" })).toHaveValue("CPP Ouest");
 });
 
-test("the catalog tab: nothing fetched until asked, then a shared template installed", async ({ page }) => {
+test("importing a template: from its git repository, or from the catalog, nothing fetched until asked", async ({ page }) => {
   const requests: string[] = [];
-  const template = {
-    id: "chu",
-    lineageId: "lin-shared",
-    version: "1.0.0",
-    name: { fr: "Template partagé", en: "Shared template" },
-    description: {},
-    groups: [{ id: "study", label: { fr: "Étude", en: "Study" }, hue: "blue" }],
-    sections: [
-      { kind: "builtin", id: "general-info", group: "study" },
-      { kind: "builtin", id: "export", group: "study" },
-    ],
+  const shared = (lineageId: string, name: string) => {
+    const template = {
+      id: lineageId,
+      lineageId,
+      version: "1.0.0",
+      name: { fr: name, en: name },
+      description: {},
+      groups: [{ id: "study", label: { fr: "Étude", en: "Study" }, hue: "blue" }],
+      sections: [
+        { kind: "builtin", id: "general-info", group: "study" },
+        { kind: "builtin", id: "export", group: "study" },
+      ],
+    };
+    return JSON.stringify({ template, versions: [{ version: "1.0.0", publishedAt: "", template }] });
   };
   await page.route("https://framagit.org/**", async (route) => {
     const url = decodeURIComponent(route.request().url());
@@ -250,19 +254,42 @@ test("the catalog tab: nothing fetched until asked, then a shared template insta
         json: { schemaVersion: 1, entries: [{ id: "shared", type: "protocol-template", git: { url: "https://framagit.org/org/shared", branch: "main" }, name: { fr: "Template partagé" }, description: { fr: "Pour tous" }, lineageId: "lin-shared", version: "1.0.0" }] },
       });
     }
-    if (url.includes("org/shared/repository/files/template.json")) return route.fulfill({ json: { template, versions: [{ version: "1.0.0", publishedAt: "", template }] } });
+    if (url.includes("org/shared/repository/archive.zip?sha=main")) return route.fulfill({ contentType: "application/zip", body: await gitArchive({ "template.json": shared("lin-shared", "Template partagé") }) });
+    // A repository holding several templates, one per folder, at a tag.
+    if (url.includes("org/calls/repository/archive.zip?sha=v2")) return route.fulfill({ contentType: "application/zip", body: await gitArchive({ "README.md": "Calls", "anr/template.json": shared("lin-anr", "Appel ANR"), "phrc/template.json": shared("lin-phrc", "Appel PHRC") }) });
     return route.fulfill({ status: 404, body: "" });
   });
 
   await openTemplates(page);
-  await page.getByRole("tab", { name: "Catalogue" }).click();
-  await expect(page.getByText("Templates partagés")).toBeVisible();
-  expect(requests).toEqual([]);
-  await page.getByRole("button", { name: "Charger le catalogue" }).click();
-  await page.getByRole("button", { name: "Installer" }).click();
-  await expect(page.getByText("Installé")).toBeVisible();
-  await page.getByRole("tab", { name: "Mes templates" }).click();
+  await page.getByRole("button", { name: "Importer" }).click();
+  const dialog = page.getByRole("dialog", { name: "Importer un template" });
+  await expect(dialog.getByRole("tab")).toHaveText(["Fichier ZIP", "Depuis Git", "Depuis le catalogue"]);
+
+  // From Git: a public repository, its tag and the folder holding the template.
+  await dialog.getByRole("tab", { name: "Depuis Git" }).click();
+  await dialog.getByLabel("Adresse du dépôt").fill("https://framagit.org/org/missing");
+  await dialog.getByRole("button", { name: "Importer depuis Git" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Dépôt, branche ou dossier introuvable");
+  await dialog.getByLabel("Adresse du dépôt").fill("https://framagit.org/org/calls.git");
+  await dialog.getByLabel("Branche ou tag").fill("v2");
+  await dialog.getByLabel("Dossier").fill("phrc");
+  await dialog.getByRole("button", { name: "Importer depuis Git" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(card(page, "Appel PHRC")).toBeVisible();
+  await expect(card(page, "Appel ANR")).toHaveCount(0);
+
+  // From the catalog.
+  await page.getByRole("button", { name: "Importer" }).click();
+  await dialog.getByRole("tab", { name: "Depuis le catalogue" }).click();
+  await expect(dialog.getByText("Catalogue non chargé")).toBeVisible();
+  expect(requests.some((u) => u.includes("linkr-catalog"))).toBe(false);
+  await dialog.getByRole("button", { name: "Charger le catalogue" }).click();
+  await dialog.getByRole("button", { name: "Installer" }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(card(page, "Template partagé")).toContainText("v1.0.0");
+  await page.getByRole("button", { name: "Importer" }).click();
+  await dialog.getByRole("tab", { name: "Depuis le catalogue" }).click();
+  await expect(dialog.getByText("Installé")).toBeVisible();
 });
 
 test("the default template: nothing fetched until asked, then a newer version from its repository, reset after", async ({ page }) => {

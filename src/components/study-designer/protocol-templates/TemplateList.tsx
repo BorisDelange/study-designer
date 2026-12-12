@@ -8,7 +8,6 @@ import { CardMetaFooter } from "@/components/ui/card-meta-footer";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorDialog } from "@/components/ui/error-dialog";
-import { ImportConflictDialog } from "@/components/ui/import-conflict-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { SearchInput } from "@/components/ui/search-input";
 import { TruncatedText } from "@/components/ui/truncated-text";
@@ -20,36 +19,25 @@ import { downloadBlob, readStoredProtocols } from "@/lib/study-designer/persiste
 import { DEFAULT_TEMPLATE, DEFAULT_TEMPLATE_ID, localizedText, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
 import {
   currentVersion,
+  defaultTemplateEntry,
   newLibraryTemplate,
+  ownTemplates,
   packTemplate,
-  partitionTemplateImport,
   protocolsUsing,
-  templateAsCopy,
-  templateAsReplacement,
   templateCopyName,
   templateZipName,
-  unpackTemplates,
-  upsertLibraryTemplate,
   type LibraryTemplate,
-  type TemplateImportConflict, defaultTemplateEntry, ownTemplates } from "@/lib/study-designer/protocol-template-library";
+} from "@/lib/study-designer/protocol-template-library";
+import { TEMPLATE_ENTRY_TYPE } from "@/lib/study-designer/linkr-catalog";
+import { fetchEntryZip } from "@/lib/study-designer/git-import";
 import ConfirmDialog from "../ui/ConfirmDialog";
-import { pickFiles } from "../templates/pick-files";
+import ImportDialog from "../catalog/ImportDialog";
 import NewTemplateDialog from "./NewTemplateDialog";
-import TemplateCatalog from "./TemplateCatalog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useUrlTab } from "@/hooks/use-url-tab";
 import { goToTemplate } from "./template-url";
-import { loadExportFiles, releaseExportFiles, storeExportFiles } from "./template-files";
+import { loadExportFiles, releaseExportFiles } from "./template-files";
+import { copyLabels, templateEntryState, useTemplateImport } from "./use-template-import";
 
 type T = (key: string) => string;
-
-const LIST_TABS = ["mine", "catalog"] as const;
-type ListTab = (typeof LIST_TABS)[number];
-
-/** The "copy" word in both languages, for the names of copies. */
-export function copyLabels(): { fr: string; en: string } {
-  return { fr: "copie", en: "copy" };
-}
 
 /** A template's formats, as its card lists them. */
 function formats(template: ProtocolTemplate): string[] {
@@ -67,11 +55,10 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
   const [search, setSearch] = useState("");
   const [newOpen, setNewOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [conflicts, setConflicts] = useState<{ conflict: TemplateImportConflict; files: Map<string, ArrayBuffer> }[]>([]);
+  const [importOpen, setImportOpen] = useState(false);
+  const templateImport = useTemplateImport({ templates, save, t, locale });
   const [error, setError] = useState<string | null>(null);
   const protocols = useMemo(() => (loaded ? readStoredProtocols() : []), [loaded]);
-  const conflict = conflicts[0];
-  const [tab, setTab] = useUrlTab({ key: "templates-list", tabs: LIST_TABS, defaultTab: "mine" });
 
   // The default template first: the app's, or as the user changed it.
   const defaults = defaultTemplateEntry(templates);
@@ -108,37 +95,6 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
     if (missing.length) setError(t("sd.ptpl.exportMissingFiles"));
   }
 
-  async function handleImport() {
-    const [file] = await pickFiles({ accept: ".zip,application/zip" });
-    if (!file) return;
-    let read: Awaited<ReturnType<typeof unpackTemplates>>;
-    try {
-      read = await unpackTemplates(await file.arrayBuffer());
-    } catch {
-      setError(t("sd.ptpl.notATemplate"));
-      return;
-    }
-    const { fresh, conflicts: found } = partitionTemplateImport(
-      templates,
-      read.map((r) => r.entry),
-    );
-    guard(async () => {
-      for (const r of read) await storeExportFiles(r.files);
-      if (fresh.length) save([...templates, ...fresh]);
-      setConflicts(found.map((c) => ({ conflict: c, files: read.find((r) => r.entry === c.incoming)?.files ?? new Map() })));
-    });
-  }
-
-  /** A template from a catalog: added with its Word files, or asked about when already here. */
-  function install(entry: LibraryTemplate, files: Map<string, ArrayBuffer>) {
-    const { fresh, conflicts: found } = partitionTemplateImport(templates, [entry]);
-    guard(async () => {
-      await storeExportFiles(files);
-      if (fresh.length) save([...templates, ...fresh]);
-      setConflicts(found.map((c) => ({ conflict: c, files })));
-    });
-  }
-
   const deleteTarget = templates.find((e) => e.template.id === deleteId);
 
   return (
@@ -149,7 +105,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
           description={t("sd.ptpl.description")}
           actions={
             <>
-              <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={handleImport} disabled={!loaded}>
+              <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setImportOpen(true)} disabled={!loaded}>
                 <Upload size={14} />
                 {t("sd.ptpl.import")}
               </Button>
@@ -161,15 +117,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
           }
         />
 
-        <Tabs value={tab} onValueChange={(v) => setTab(v as ListTab)} className="mt-6">
-          <TabsList variant="line" className="self-start!">
-            <TabsTrigger value="mine">{t("sd.ptpl.tabMine")}</TabsTrigger>
-            <TabsTrigger value="catalog">{t("sd.ptpl.tabCatalog")}</TabsTrigger>
-          </TabsList>
-          <TabsContent value="catalog">
-            <TemplateCatalog templates={templates} onInstall={install} t={t} locale={locale} />
-          </TabsContent>
-          <TabsContent value="mine">
+        <div className="mt-6">
         <SearchInput value={search} onChange={setSearch} placeholder={t("sd.ptpl.search")} clearLabel={t("sd.common.clear")} />
 
         {!loaded ? null : shown.length === 0 ? (
@@ -279,8 +227,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
           </CardGrid>
         )}
 
-          </TabsContent>
-        </Tabs>
+        </div>
       </PageContainer>
 
       <NewTemplateDialog
@@ -316,23 +263,28 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
         variant="destructive"
       />
 
-      <ImportConflictDialog
-        open={conflict !== undefined}
-        onOpenChange={(open) => {
-          if (!open) setConflicts((c) => c.slice(1));
+      <ImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title={t("sd.ptpl.importTitle")}
+        accept=".zip,application/zip"
+        hint={t("sd.ptpl.importHint")}
+        onFile={async (file) => templateImport.receive(await file.arrayBuffer())}
+        catalog={{
+          type: TEMPLATE_ENTRY_TYPE,
+          stateOf: (entry) => templateEntryState(templates, entry),
+          onInstall: async (entry) => {
+            try {
+              await templateImport.receive(await (await fetchEntryZip(entry)).arrayBuffer());
+            } catch {
+              setError(t("sd.ptpl.catalogInstallError"));
+            }
+          },
         }}
-        title={t("sd.ptpl.conflictTitle")}
-        description={conflict ? t("sd.ptpl.conflictDesc").replace("{name}", localizedText(conflict.conflict.incoming.template.name, locale)) : ""}
-        cancelLabel={t("sd.dialog.cancel")}
-        duplicateLabel={t("sd.import.keepBoth")}
-        overwriteLabel={t("sd.import.overwrite")}
-        onDuplicate={() => {
-          if (conflict) guard(() => save([...templates, templateAsCopy(conflict.conflict.incoming, templates, copyLabels())]));
-        }}
-        onOverwrite={() => {
-          if (conflict) guard(() => save(upsertLibraryTemplate(templates, templateAsReplacement(conflict.conflict.incoming, conflict.conflict.existing))));
-        }}
+        t={t}
+        locale={locale}
       />
+      {templateImport.dialogs}
 
       <ErrorDialog open={error !== null} onClose={() => setError(null)} title={t("sd.ptpl.errorTitle")} message={error ?? ""} />
     </div>

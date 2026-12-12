@@ -20,10 +20,10 @@ import { useApplySchema } from "../schema/use-apply-schema";
 /** The value the select shows for a mapping that is not one of the user's models. */
 const CURRENT = "__current";
 
-function dataModelsPageHref(tab?: "catalog"): string {
-  const lang = document.documentElement.lang;
-  const path = getLocalizedPath("/data-models", (lang in languages ? lang : "fr") as Locale);
-  return tab ? `${path}?tab=${tab}` : path;
+function dataModelsPageHref(catalog?: boolean): string {
+  const lang = (document.documentElement.lang in languages ? document.documentElement.lang : "fr") as Locale;
+  // The catalog's data models: the Catalog page, opened on them.
+  return catalog ? `${getLocalizedPath("/catalog", lang)}?type=schema-preset` : getLocalizedPath("/data-models", lang);
 }
 
 /**
@@ -131,7 +131,7 @@ export default function SchemaSection() {
           <div role="status" className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3 text-sm sm:flex-row sm:items-center">
             <p className="min-w-0 flex-1 text-muted-foreground">{t("sd.dataModels.defaultNotice")}</p>
             <Button variant="outline" className="shrink-0 gap-1" asChild>
-              <a href={dataModelsPageHref("catalog")}>
+              <a href={dataModelsPageHref(true)}>
                 <Library size={14} />
                 {t("sd.dataModels.openCatalog")}
               </a>

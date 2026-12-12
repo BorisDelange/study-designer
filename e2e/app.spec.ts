@@ -223,6 +223,7 @@ test("export page: a backup that imports back, and a self-contained HTML report"
   await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Importer" }).click();
+  await page.getByRole("button", { name: /^Déposez un fichier ici/ }).click();
   await (await chooser).setFiles(await backup.path());
   await page.getByRole("alertdialog", { name: "Ce protocole est déjà présent" }).getByRole("button", { name: "Garder les deux" }).click();
   await expect(page.getByTestId("protocol-card")).toHaveCount(2);
@@ -233,6 +234,7 @@ test("importing a file that is not a backup shows the error in red", async ({ pa
   await openApp(page);
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Importer" }).click();
+  await page.getByRole("button", { name: /^Déposez un fichier ici/ }).click();
   await (await chooser).setFiles({ name: "notes.json", mimeType: "application/json", buffer: Buffer.from("{\"hello\": 1}") });
   const dialog = page.getByRole("dialog", { name: "Erreur d'import" });
   const alert = dialog.getByTestId("error-dialog").getByRole("alert");
@@ -256,6 +258,7 @@ test("a file of the previous Study Designer imports as a protocol", async ({ pag
   await openApp(page);
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Importer" }).click();
+  await page.getByRole("button", { name: /^Déposez un fichier ici/ }).click();
   await (await chooser).setFiles(fileURLToPath(new URL("../src/lib/study-designer/testing/legacy-study-file.json", import.meta.url)));
   await expect(page.getByTestId("protocol-card")).toHaveCount(2);
   await page.getByRole("button", { name: "LEGACY-TEST", exact: true }).click();
@@ -410,6 +413,7 @@ test("importing a backup of a renamed protocol recognizes it and can replace it"
 
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Importer" }).click();
+  await page.getByRole("button", { name: /^Déposez un fichier ici/ }).click();
   await (await chooser).setFiles(await backup.path());
   const dialog = page.getByRole("alertdialog", { name: "Ce protocole est déjà présent" });
   await expect(dialog).toContainText("« RENAMED »");

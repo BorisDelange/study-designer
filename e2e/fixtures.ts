@@ -1,3 +1,4 @@
+import JSZip from "jszip";
 import { test as base, expect, type Page } from "@playwright/test";
 
 /** Every journey fails on an uncaught exception in the page. */
@@ -37,3 +38,10 @@ export async function createProtocol(page: Page, acronym = "ESSAI"): Promise<voi
 }
 
 export { expect };
+
+/** A repository as GitLab's API serves it (`repository/archive.zip`): every file under one `<repo>-<ref>-<sha>/` folder. */
+export async function gitArchive(files: Record<string, string | Buffer>): Promise<Buffer> {
+  const zip = new JSZip();
+  for (const [path, data] of Object.entries(files)) zip.file(`repo-main-0123abc/${path}`, data);
+  return zip.generateAsync({ type: "nodebuffer" });
+}

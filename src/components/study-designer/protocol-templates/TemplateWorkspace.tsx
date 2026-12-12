@@ -33,7 +33,7 @@ import TemplateSummary from "./TemplateSummary";
 import TemplatePageView from "./TemplatePageView";
 import TemplateSettingsPanel from "./TemplateSettingsPanel";
 import EditJsonDialog from "./EditJsonDialog";
-import { copyLabels } from "./TemplateList";
+import { copyLabels } from "./use-template-import";
 import { goToTemplate } from "./template-url";
 import { loadExportFiles, releaseExportFiles } from "./template-files";
 import StructureDialogs from "./StructureDialogs";

@@ -5,8 +5,6 @@ import {
   fetchTemplateFiles,
   isEntryOfType,
   TEMPLATE_ENTRY_TYPE,
-  fetchSchemaCatalog,
-  fetchSchemaFiles,
   filterCatalog,
   parseGitUrl,
   rawFileUrl,
@@ -53,8 +51,10 @@ describe("parseGitUrl / rawFileUrl", () => {
   });
 });
 
-describe("fetchSchemaCatalog", () => {
-  it("keeps the schema entries only, and drops malformed ones", async () => {
+describe("fetchCatalogEntries", () => {
+  const COMMUNITY = parseGitUrl("https://framagit.org/interhop/linkr/linkr-catalog")!;
+
+  it("gives the entries as written; the caller keeps the types it reads", async () => {
     const catalog = {
       schemaVersion: 1,
       entries: [
@@ -64,42 +64,16 @@ describe("fetchSchemaCatalog", () => {
         { type: "schema-preset" },
       ],
     };
-    const entries = await fetchSchemaCatalog(fakeFetch({ [catalogUrl]: JSON.stringify(catalog) }));
-    expect(entries.map((e) => e.id)).toEqual(["omop-cdm-5-4"]);
+    const entries = await fetchCatalogEntries(COMMUNITY, fakeFetch({ [catalogUrl]: JSON.stringify(catalog) }));
+    expect(entries.filter((e) => isEntryOfType(e, "schema-preset")).map((e) => (e as CatalogEntry).id)).toEqual(["omop-cdm-5-4"]);
   });
 
   it("refuses a newer catalog format, and says when the network or the file fails", async () => {
-    await expect(fetchSchemaCatalog(fakeFetch({ [catalogUrl]: JSON.stringify({ schemaVersion: 2, entries: [] }) })))
+    await expect(fetchCatalogEntries(COMMUNITY, fakeFetch({ [catalogUrl]: JSON.stringify({ schemaVersion: 2, entries: [] }) })))
       .rejects.toMatchObject({ kind: "unsupported-version" });
-    await expect(fetchSchemaCatalog(fakeFetch({ [catalogUrl]: "<html>" }))).rejects.toMatchObject({ kind: "malformed" });
-    await expect(fetchSchemaCatalog(fakeFetch({}))).rejects.toMatchObject({ kind: "not-found" });
-    await expect(fetchSchemaCatalog(async () => { throw new TypeError("offline"); })).rejects.toBeInstanceOf(CatalogError);
-  });
-});
-
-describe("fetchSchemaFiles", () => {
-  const source = parseGitUrl(SCHEMA.git.url, "main")!;
-
-  it("reads entity.json, mapping.json and, when there is one, schema.ddl", async () => {
-    const calls: string[] = [];
-    const files = await fetchSchemaFiles(SCHEMA, fakeFetch({
-      [rawFileUrl(source, "entity.json")]: "{}",
-      [rawFileUrl(source, "mapping.json")]: "{ }",
-    }, calls));
-    expect(files).toEqual({ "entity.json": "{}", "mapping.json": "{ }" });
-    expect(calls).toHaveLength(3);
-  });
-
-  it("reads from the entry's subfolder, and fails without a mapping", async () => {
-    const entry = { ...SCHEMA, git: { ...SCHEMA.git, subdir: "schemas/omop" } };
-    const files = await fetchSchemaFiles(entry, fakeFetch({
-      [rawFileUrl(source, "schemas/omop/entity.json")]: "{}",
-      [rawFileUrl(source, "schemas/omop/mapping.json")]: "{}",
-      [rawFileUrl(source, "schemas/omop/schema.ddl")]: "CREATE TABLE person ();",
-    }));
-    expect(files["schema.ddl"]).toBe("CREATE TABLE person ();");
-    await expect(fetchSchemaFiles(SCHEMA, fakeFetch({ [rawFileUrl(source, "entity.json")]: "{}" })))
-      .rejects.toMatchObject({ kind: "not-found" });
+    await expect(fetchCatalogEntries(COMMUNITY, fakeFetch({ [catalogUrl]: "<html>" }))).rejects.toMatchObject({ kind: "malformed" });
+    await expect(fetchCatalogEntries(COMMUNITY, fakeFetch({}))).rejects.toMatchObject({ kind: "not-found" });
+    await expect(fetchCatalogEntries(COMMUNITY, async () => { throw new TypeError("offline"); })).rejects.toBeInstanceOf(CatalogError);
   });
 });
 

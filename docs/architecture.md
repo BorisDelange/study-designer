@@ -36,7 +36,8 @@ src/
 │       ├── criteria/             # Criteria tree + one form per criterion type
 │       ├── variables/            # Variables, concept set picker, dictionaries
 │       ├── templates/            # Templates page (its own island), edit dialog, export dialog
-│       ├── data-models/          # Data models page (its own island): cards, a model's page, Linkr catalog, import
+│       ├── data-models/          # Data models page (its own island): cards, a model's page, import
+│       ├── catalog/              # Catalog page (its own island), the catalogs' settings, the import dialog (ZIP, Git, catalog)
 │       ├── vocabularies/         # The Vocabularies page (its own island)
 │       ├── authors/              # People directory page (its own island), picker, edit dialog
 │       ├── versioning/           # Versioning & export page (its own island): the archive's export and import
@@ -87,8 +88,8 @@ tutorials, the language, the theme, then the user's avatar, whose menu holds the
 provider): tabs *Badges* (the badge categories, see *Badges*) and *Reset*. *Reset* (`ResetPanel.tsx`, `lib/study-designer/reset.ts`)
 lists each kind this browser holds, one per line, all ticked at first: protocols (the example
 comes back), authors, templates (IndexedDB), data models, vocabularies and dictionaries
-(IndexedDB), the profile, and preferences (every other `linkr-sd-*` key and `theme`; the Linkr
-catalog is kept, it is public data). After a confirmation, it clears them and reloads the page
+(IndexedDB), the profile, and preferences (every other `linkr-sd-*` key and `theme`, the
+catalogs added among them; the catalogs' last loads are kept, they are public data). After a confirmation, it clears them and reloads the page
 with `?reset=done`, which says so once. A database held open by another tab stops the reset with
 a message. The About page is static Astro, its text in `components/about/About{Fr,En}.astro`.
 
@@ -230,8 +231,8 @@ export), `linkr-sd-concept-columns` (the columns shown in a concept set's table,
 `linkr-sd-concept-set-columns` (the columns shown in the protocol's table of concept sets),
 `linkr-sd-sidebar-closed-groups` (the protocol sidebar's folded section groups), `linkr-sd-authors`
 (the author directory), `linkr-sd-data-models` (the data models), `linkr-sd-badge-categories`
-(the badge categories, see *Badges*), `linkr-sd-linkr-catalog` (the
-Linkr catalog last loaded and when, see *Data models*), `linkr-sd-report-options` (the
+(the badge categories, see *Badges*), `linkr-sd-catalogs` (the catalogs this browser reads, see
+*Catalog*), `linkr-sd-catalog-cache:<id>` (each catalog's last load and when), `linkr-sd-report-options` (the
 report export's options, per protocol, see *Exports*). *Reset*, on the Settings page, clears
 the kinds ticked (see *Settings*).
 
@@ -369,11 +370,11 @@ escaped and the long texts rendered from their Markdown; the template's body and
 sanitized (no script, frame, form or event attribute, no `javascript:` address, nothing fetched
 from another site), as the result opens in the app's origin.
 
-**Catalogs.** The list page's *Catalog* tab reads a Linkr catalog (its `catalog.json`; the
-community one, or a GitLab repository the user names) and lists its entries of type
-`protocol-template`; *Install* reads the template's files from its repository and adds it as an
-import does (Replace or Keep both when its lineage is here). Linkr's catalog lists no protocol
-template yet: the type is to be added to Linkr's `linkr-format` and catalog entry types, and
+**Import and catalogs.** *Import* opens the import dialog (see *Catalog*): a ZIP, a git
+repository, or a catalog's entries of type `protocol-template`; each adds the template as a picked
+ZIP does (`use-template-import.tsx`: Replace or Keep both when its lineage is here). Linkr's
+catalog lists no protocol template yet: the type is to be added to Linkr's `linkr-format` and
+catalog entry types, and
 publishing (a push) needs a git token, so it waits for server mode; client-only, *Export* gives the
 folder to commit by hand.
 
@@ -831,13 +832,14 @@ tabs too.
 
 **The page** (`/data-models`, `/en/data-models`; `components/study-designer/data-models/`, its
 own island, sidebar entry after Templates, `Database` in sky, Linkr's colour for schema
-presets). Two tabs in `?tab=`:
+presets):
 
-- **Data models**: the user's models (imported, installed from the catalog, saved from a
-  protocol): a search, then their cards. With none, an empty state points to the catalog tab
-  (*Browse the Linkr catalog*) and to *Import*. A card (click, Enter or Space) opens the model's
+- **Data models**: the user's models (imported, installed from a catalog, saved from a
+  protocol): a search, then their cards. With none, an empty state points to the import
+  dialog, on its catalog tab (*Browse the Linkr catalog*) or its file tab (*Import*). A card (click, Enter or Space) opens the model's
   page. Its menu: open, export for Linkr, delete (asks first; protocols keep their copy).
-  *Import* takes a Linkr preset ZIP, or the JSON file an older Study Designer exported.
+  *Import* (the import dialog, see *Catalog*) takes a Linkr preset ZIP, or the JSON file an older
+  Study Designer exported, a git repository holding a preset, or a catalog's `schema-preset`.
 - **A model's page** (`DataModelPage.tsx`) is the same island at `?model=<short id>`
   (`lib/study-designer/data-model-routes.ts`: the first 8 characters of the id, longer only if
   two models share them, as protocols are named; a readable id such as an older model's stays
@@ -857,15 +859,6 @@ presets). Two tabs in `?tab=`:
   hold them: Linkr's README, licence and versioning tabs, the DDL and mapping diagrams, a
   relation's SQL, unit stays, notes, drugs apart from events (they are event tables here), an
   event table's dictionary.
-- **Linkr catalog** (`SchemaCatalog.tsx`): the schema presets of Linkr's community catalog.
-  Nothing is fetched until *Load catalog*; *Install* reads the model's files from its repository.
-  The catalog loaded is kept in this browser (`lib/study-designer/linkr-catalog-store.ts`,
-  `localStorage` `linkr-sd-linkr-catalog`, `{ version: 1, fetchedAt, entries }`) and shown on the
-  next visit without a fetch, with *Last refreshed: <date and time>* beside *Refresh*, which
-  fetches it again. A refresh that fails keeps the catalog shown and says so under the bar. A
-  stored catalog that cannot be read (not JSON, another version, no date) is ignored: the tab
-  offers *Load catalog* again. A browser that refuses to store it shows it until the page is left.
-  *Reset* does not clear it: it is public data, not the user's.
 
 **In a protocol** (`sections/SchemaSection.tsx`, *Data model*, advanced): a select of the
 user's models (`useApplySchema`; the current mapping first when it is not one of them), a link to
@@ -880,7 +873,7 @@ the data model of `StudyProtocol` is unchanged. `protocolDataModel` tells which 
   new mapping);
 - `default`, the untouched OMOP CDM v5.4 mapping a new protocol starts on (`isDefaultMapping`),
   shown as *OMOP CDM v5.4 (default)* with a notice on where other models come from and a link
-  to the catalog tab (`/data-models?tab=catalog`). It is the select's current item while the
+  to the Catalog page, on its data models (`/catalog?type=schema-preset`). It is the select's current item while the
   protocol is on it, never an option to go back to: OMOP CDM v5.4 comes from the catalog like
   any other model;
 - `custom`, a mapping edited in the protocol before models had their page;
@@ -913,9 +906,47 @@ Exchange with Linkr (`lib/study-designer/linkr-*.ts`):
   (same `lineageId`, else same `entityId`, `schema-presets.ts`) asks **Replace** / **Keep both**
   in `ImportConflictDialog`, as protocols do. A tree of another Linkr kind, or one whose
   `minAppVersion` is above `LINKR_TARGET_VERSION`, is refused with a message.
-- `linkr-catalog.ts` reads `catalog.json` from `framagit.org/interhop/linkr/linkr-catalog`
-  (branch `main`) and a schema's files from its own repository, through the GitLab API v4
-  raw-file route (the one that allows cross-origin reads), and keeps `schema-preset` entries.
+- `linkr-catalog.ts` reads a catalog's `catalog.json` through the GitLab API v4 raw-file route
+  (the one that allows cross-origin reads); an install reads the model's repository as a ZIP
+  (`git-import.ts`, see *Catalog*).
+
+### Catalog
+
+**The page** (`/catalog`, `/en/catalog`; `components/study-designer/catalog/`, its own island,
+sidebar entry before *Versioning & export*, Linkr's `Store` icon), as Linkr's Catalog page: the
+catalog shown, picked among this browser's, with a button opening their settings; *Last
+refreshed: <date and time>* and *Refresh*; then its entries of the types Study Designer installs
+(`protocol-template`, `schema-preset`; others are dropped), filtered by type (*All*, *Protocol
+templates*, *Data models*, `?type=` picks one) and searched, each a card (type, version,
+licence, status, author, its repository) with *Install*, *Update* (installed at another version,
+by lineage) or *Installed*. Nothing is fetched until *Load the catalog*. An install reads the
+entry's repository and adds it as an import does, asking when it is already here.
+
+**Catalogs** (`lib/study-designer/catalog-sources.ts`, unit tested; the settings dialog
+`CatalogSourcesDialog.tsx`), Linkr's catalog settings: Linkr's community catalog
+(`framagit.org/interhop/linkr/linkr-catalog`, branch `main`) by default, and any public GitLab
+repository holding a `catalog.json` the user adds (name, address, branch; an address already
+listed or not https is refused). Edited or removed (after asking) in place; the community one
+can be removed and put back. A catalog added, or pointed elsewhere, becomes the one shown and is
+loaded at once, as in Linkr. Kept in `localStorage` `linkr-sd-catalogs`
+(`{ version: 1, sources, activeId }`); each catalog's last load in
+`linkr-sd-catalog-cache:<id>` (`{ version: 1, url, branch, fetchedAt, entries }`), forgotten when
+the catalog points elsewhere, ignored when unreadable (the page offers to load it again). A
+refresh that fails keeps the catalog shown and says so. Private repositories wait for server
+mode: Linkr reads them with a token kept on the server.
+
+**The import dialog** (`ImportDialog.tsx`), Linkr's: *ZIP file* (picked or dropped), *From Git*
+and, for a kind a catalog lists, *From the catalog* (the same browser, on that type). Protocols
+(*Import* on the dashboard: no catalog type for them in Linkr), templates and data models use it.
+*From Git* takes a repository's address (page, clone or `/-/tree/…` URL), a branch, tag or commit,
+and the folder holding the entity. Unlike Linkr's client-only mode, which needs its server to
+clone, it works with no server: GitLab's API serves a repository as one ZIP
+(`repository/archive.zip`, with `access-control-allow-origin: *`), read by `git-import.ts`
+(unit tested), its top folder and the folder named stripped, and imported as a picked file is
+(a protocol's `protocol.json` and `attachments/`, a template's `template.json`, a preset's
+`entity.json` and `mapping.json`). Public repositories only, up to 50 MB; a missing one, a
+private one, a branch or a folder not found say so in the dialog. A catalog install reads its
+entry's repository the same way, at its branch and `subdir`.
 
 Event table labels: the default mapping (and the MIMIC models older protocols keep) say
 *Measurements*, *Labevents*…, Linkr's published
@@ -1063,15 +1094,13 @@ None at load. Only on a user's action:
 - a set's resolved concepts: `raw.githubusercontent.com/<owner>/<repo>/<commit>/concept_sets_resolved/`,
   when the user adds or opens a set in the protocol's picker (`concept-sets.ts`);
 - DOI metadata: `doi.org`, `api.crossref.org` (`reference-utils.ts`);
-- Linkr's catalog and the schemas it lists: `framagit.org/api/v4/projects/…` (`linkr-catalog.ts`),
-  on *Load catalog*, *Refresh* and *Install* on the Data models page. The catalog loaded is
-  kept in the browser (`linkr-sd-linkr-catalog`), so a later visit shows it without a call
-  until *Refresh*.
-- a catalog's protocol templates: the same API, on the catalog's repository the user names (the
-  community one by default) and the template's own repository (`template.json`, `entity.json`,
-  `README.md`, its Word files), on *Load catalog*, *Refresh* and *Install* in the Templates page's
-  Catalog tab (`fetchCatalogEntries`, `fetchTemplateFiles`). Nothing is kept: the next visit asks
-  again.
+- a catalog's `catalog.json`: `<host>/api/v4/projects/…/repository/files/catalog.json/raw`
+  (`linkr-catalog.ts`), the community catalog on `framagit.org` or one the user added, on *Load
+  the catalog* and *Refresh* (the Catalog page, the import dialogs), and once when a catalog is
+  added or pointed elsewhere. Its last load is kept in the browser, so a later visit shows it
+  without a call until *Refresh*.
+- a repository's files: `<host>/api/v4/projects/…/repository/archive.zip` (`git-import.ts`), on
+  *Install* (a catalog entry's repository) and *Import from Git* (the address the user typed).
 - the default template's repository: the same API, on its main branch, on *Check for updates* in
   the default template's Versions tab (`defaultTemplateRepository`); a newer version is installed
   in its place on *Install*, kept until *Reset* (`asDefaultTemplate`).

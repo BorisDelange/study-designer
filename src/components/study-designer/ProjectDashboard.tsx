@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { adoptProtocolTemplates } from "@/lib/study-designer/protocol-template-library";
 import { personAffiliation } from "@/lib/study-designer/person";
 import { ErrorDialog } from "@/components/ui/error-dialog";
+import ImportDialog from "./catalog/ImportDialog";
 import type { AuthorDetails } from "@/lib/user-profile";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 import ProjectMenu from "./ProjectMenu";
@@ -47,6 +48,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
   const [query, setQuery] = useState<ProjectQuery>(EMPTY_PROJECT_QUERY);
   const { categories } = useBadgeCategories();
   const [importError, setImportError] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   // A new protocol is named in a dialog before it is created.
   const [createOpen, setCreateOpen] = useState(false);
   // Imported protocols already here, asked about one at a time.
@@ -68,29 +70,22 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
     return localName === fileName ? text : `${text} ${t("sd.import.conflictRenamed").replace("{name}", localName)}`;
   }
 
-  function handleImport() {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".zip,.json";
-    input.onchange = async (e) => {
-      const file = (e.target as HTMLInputElement).files?.[0];
-      if (!file) return;
-      try {
-        const { projects, files } = await readBackupFile(await file.arrayBuffer(), t);
-        importedFiles.current = files;
-        // A protocol's template the library lacks joins it, so new protocols can use it.
-        adoptProtocolTemplates(projects);
-        const { fresh, conflicts } = partitionImport(state.projects, projects);
-        if (fresh.length) {
-          await storeAttachmentBytes(fresh, files);
-          dispatch({ type: "IMPORT_PROJECTS", projects: fresh, replace: false });
-        }
-        setConflicts(conflicts);
-      } catch {
-        setImportError(true);
+  /** A backup: picked, dropped, or a repository's files (`protocol.json` and its attachments). */
+  async function importFile(file: File) {
+    try {
+      const { projects, files } = await readBackupFile(await file.arrayBuffer(), t);
+      importedFiles.current = files;
+      // A protocol's template the library lacks joins it, so new protocols can use it.
+      adoptProtocolTemplates(projects);
+      const { fresh, conflicts } = partitionImport(state.projects, projects);
+      if (fresh.length) {
+        await storeAttachmentBytes(fresh, files);
+        dispatch({ type: "IMPORT_PROJECTS", projects: fresh, replace: false });
       }
-    };
-    input.click();
+      setConflicts(conflicts);
+    } catch {
+      setImportError(true);
+    }
   }
 
   return (
@@ -100,7 +95,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
         description={t("sd.dashboard.description")}
         actions={
           <>
-            <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={handleImport}>
+            <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setImportOpen(true)}>
               <Upload size={14} />
               {t("sd.export.importJson")}
             </Button>
@@ -273,6 +268,17 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
             .then(() => dispatch({ type: "REPLACE_PROJECT", project: replacement }))
             .catch(() => setImportError(true));
         }}
+      />
+
+      <ImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title={t("sd.dashboard.importTitle")}
+        accept=".zip,.json"
+        hint={t("sd.dashboard.importHint")}
+        onFile={importFile}
+        t={t}
+        locale={locale}
       />
 
       <ErrorDialog

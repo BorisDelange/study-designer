@@ -52,6 +52,7 @@ test("attachments: added to the protocol, shown in a text, carried by its backup
 
   const importChooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Importer" }).click();
+  await page.getByRole("button", { name: /^Déposez un fichier ici/ }).click();
   await (await importChooser).setFiles(await backup.path());
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
   await nav.getByRole("button", { name: "Pièces jointes" }).click();

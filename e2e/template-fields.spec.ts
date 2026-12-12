@@ -18,6 +18,7 @@ test("a template's own page: its fields edited in tabs, read back, kept on reloa
   await openApp(page);
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Importer" }).click();
+  await page.getByRole("button", { name: /^Déposez un fichier ici/ }).click();
   await (await chooser).setFiles({ name: "fund.json", mimeType: "application/json", buffer: Buffer.from(BACKUP) });
   await page.getByRole("button", { name: "FUND", exact: true }).click();
 

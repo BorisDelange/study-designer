@@ -8,7 +8,8 @@ const stored = [
   "linkr-sd-profile",
   "linkr-sd-protocol-templates",
   "linkr-sd-word-templates-moved",
-  "linkr-sd-linkr-catalog",
+  "linkr-sd-catalog-cache:community",
+  "linkr-sd-catalogs",
   "linkr-sd-sidebar-width",
   "linkr-sd-report-options",
   "theme",
@@ -23,14 +24,14 @@ describe("keysToReset", () => {
     expect(keysToReset(["profile"], stored)).toEqual(["linkr-sd-profile"]);
   });
 
-  it("takes as preferences the app's other keys and the theme, not the kinds' nor the catalog's", () => {
-    expect(keysToReset(["preferences"], stored)).toEqual(["linkr-sd-sidebar-width", "linkr-sd-report-options", "theme"]);
+  it("takes as preferences the app's other keys (the catalogs added among them) and the theme, not the kinds' nor the catalogs' loads", () => {
+    expect(keysToReset(["preferences"], stored)).toEqual(["linkr-sd-catalogs", "linkr-sd-sidebar-width", "linkr-sd-report-options", "theme"]);
   });
 
-  it("never touches another site's key or the Linkr catalog", () => {
+  it("never touches another site's key or a catalog's last load", () => {
     const all = keysToReset(RESET_SCOPES, stored);
     expect(all).not.toContain("someone-else");
-    expect(all).not.toContain("linkr-sd-linkr-catalog");
+    expect(all).not.toContain("linkr-sd-catalog-cache:community");
     expect(all).toHaveLength(stored.length - 2);
   });
 });

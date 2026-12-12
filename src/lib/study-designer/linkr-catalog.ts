@@ -3,9 +3,9 @@
  *
  * The catalog is a git repository on framagit.org (`linkr-catalog`) whose
  * `catalog.json` lists shared entities (projects, schemas, rule sets…), each with
- * the git repository it lives in. Study Designer lists its schemas only, and
- * installs one by reading its files (`entity.json`, `mapping.json`,
- * `schema.ddl`) from that repository.
+ * the git repository it lives in. Study Designer lists its protocol templates and
+ * schemas (`catalog-sources.ts`), and installs one by reading its repository
+ * (`git-import.ts`).
  *
  * Every file is read through the GitLab API v4 raw-file route: unlike `/-/raw/`,
  * it answers with `access-control-allow-origin: *`, so a static site can read it
@@ -47,7 +47,7 @@ export interface CatalogEntry {
   lineageId?: string;
 }
 
-export type CatalogErrorKind = "network" | "not-found" | "malformed" | "unsupported-version" | "unsupported-host";
+export type CatalogErrorKind = "network" | "not-found" | "malformed" | "unsupported-version" | "unsupported-host" | "too-large";
 
 export class CatalogError extends Error {
   readonly kind: CatalogErrorKind;
@@ -99,14 +99,6 @@ async function fetchText(source: GitSource, file: string, fetchFn: Fetch): Promi
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
-/**
- * The catalog's schema entries. The file is outside data: an entry without an
- * id, of another type, or whose repository is not https is dropped.
- */
-export async function fetchSchemaCatalog(fetchFn: Fetch = (u) => fetch(u)): Promise<CatalogEntry[]> {
-  return (await fetchCatalogEntries(parseGitUrl(DEFAULT_CATALOG_URL, DEFAULT_CATALOG_BRANCH)!, fetchFn)).filter(isSchemaEntry);
-}
-
 /** An entry of `type` this code can list and install: an id, that type, an https repository. */
 export function isEntryOfType(e: unknown, type: string): e is CatalogEntry {
   return isObj(e) && typeof e.id === "string" && e.type === type && isObj(e.git) && typeof e.git.url === "string" && /^https:\/\//i.test(e.git.url) && (e.badges === undefined || Array.isArray(e.badges));
@@ -117,7 +109,7 @@ export const TEMPLATE_ENTRY_TYPE = "protocol-template";
 
 /**
  * Every entry of a catalog (`catalog.json` at the root of its repository): Linkr's community
- * catalog, or one the user names (an organisation's). Checked as `fetchSchemaCatalog` checks it.
+ * catalog, or one the user names (an organisation's). Its entries are checked by the caller (`isEntryOfType`).
  */
 export async function fetchCatalogEntries(source: GitSource, fetchFn: Fetch = (u) => fetch(u)): Promise<unknown[]> {
   let catalog: unknown;
@@ -179,31 +171,6 @@ export async function fetchTemplateFiles(entry: CatalogEntry, fetchFn: Fetch = (
     if (bytes) out[`exports/${id}.docx`] = bytes;
   }
   return out;
-}
-
-/** A schema entry this code can list and install: an id, the schema type, an https repository. */
-export function isSchemaEntry(e: unknown): e is CatalogEntry {
-  return isEntryOfType(e, "schema-preset");
-}
-
-/**
- * A schema's files from its repository: `entity.json` and `mapping.json`
- * (required), `schema.ddl` (when it has one).
- */
-export async function fetchSchemaFiles(entry: CatalogEntry, fetchFn: Fetch = (u) => fetch(u)): Promise<Record<string, string>> {
-  const source = parseGitUrl(entry.git.url, entry.git.branch);
-  if (!source) throw new CatalogError("unsupported-host");
-  const prefix = entry.git.subdir ? `${entry.git.subdir.replace(/^\/+|\/+$/g, "")}/` : "";
-  const read = (file: string) => fetchText(source, `${prefix}${file}`, fetchFn);
-  const [manifest, mapping, ddl] = await Promise.all([
-    read("entity.json"),
-    read("mapping.json"),
-    read("schema.ddl").catch((e) => {
-      if (e instanceof CatalogError && e.kind === "not-found") return undefined;
-      throw e;
-    }),
-  ]);
-  return { "entity.json": manifest, "mapping.json": mapping, ...(ddl !== undefined ? { "schema.ddl": ddl } : {}) };
 }
 
 /** Entries whose name, description, author, organization or badges hold every word of `query`. */

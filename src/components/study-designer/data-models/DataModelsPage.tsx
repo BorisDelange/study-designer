@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Database, Library, Search, Upload, X } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CardGrid } from "@/components/ui/card-grid";
@@ -8,25 +7,29 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { SearchInput } from "@/components/ui/search-input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDataModelLibrary } from "@/hooks/use-data-model-library";
 import { navigate, useLocation } from "@/hooks/use-location";
-import { useUrlTab } from "@/hooks/use-url-tab";
 import { matchesDataModelSearch } from "@/lib/study-designer/data-model-library";
 import { dataModelHref, modelParamOf, resolveDataModel } from "@/lib/study-designer/data-model-routes";
 import { buildLinkrPresetZip, parsePresetFile } from "@/lib/study-designer/linkr-preset-io";
+import { fetchEntryZip } from "@/lib/study-designer/git-import";
+import type { CatalogEntry } from "@/lib/study-designer/linkr-catalog";
 import { downloadBlob } from "@/lib/study-designer/persistence";
 import type { SchemaPresetSaved } from "@/lib/study-designer/types";
 import ConfirmDialog from "../ui/ConfirmDialog";
-import { pickFiles } from "../templates/pick-files";
+import ImportDialog, { type ImportSource } from "../catalog/ImportDialog";
+import type { EntryInstallState } from "../catalog/CatalogBrowser";
 import DataModelCard from "./DataModelCard";
 import DataModelPage from "./DataModelPage";
 import LinkrEditingNote from "./LinkrEditingNote";
-import SchemaCatalog from "./SchemaCatalog";
 import { usePresetImport } from "./use-preset-import";
 
-const TABS = ["models", "catalog"] as const;
-type DataModelsTab = (typeof TABS)[number];
+/** A catalog entry against the library: here (same lineage) at its version, at another, or not here. */
+export function schemaEntryState(models: SchemaPresetSaved[], entry: CatalogEntry): EntryInstallState {
+  const installed = models.find((p) => entry.lineageId && p.lineageId === entry.lineageId);
+  if (!installed) return "new";
+  return entry.version && installed.version !== entry.version ? "update" : "installed";
+}
 
 interface DataModelsPageProps {
   t: (key: string) => string;
@@ -34,8 +37,8 @@ interface DataModelsPageProps {
 }
 
 /**
- * The user's data models (Linkr's schema presets), outside any protocol: installed
- * from Linkr's catalog (the second tab) or imported from a Linkr export, read as
+ * The user's data models (Linkr's schema presets), outside any protocol: imported from a
+ * Linkr export, a git repository or a Linkr catalog (the import dialog, or the Catalog page), read as
  * Linkr shows them (each on its own page, `?model=`), exported back for Linkr, and deleted. They are made and edited in
  * Linkr only, so the two apps do not each keep a mapping editor. Each protocol picks
  * one in its Data model section, or keeps the default OMOP CDM v5.4 mapping it starts
@@ -43,7 +46,7 @@ interface DataModelsPageProps {
  */
 export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
   const { models, loaded, save } = useDataModelLibrary();
-  const [tab, setTab] = useUrlTab<DataModelsTab>({ key: "data-models", tabs: TABS, defaultTab: "models" });
+  const [importFrom, setImportFrom] = useState<ImportSource | null>(null);
   const [search, setSearch] = useState("");
   const location = useLocation();
   const modelParam = modelParamOf(location);
@@ -85,9 +88,7 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
     }
   }
 
-  async function handleImport() {
-    const [file] = await pickFiles({ accept: ".zip,application/zip,.json,application/json" });
-    if (!file) return;
+  async function importFile(file: File) {
     try {
       presetImport.receive(await parsePresetFile(file, locale));
     } catch (err) {
@@ -124,6 +125,29 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
       />
 
       {presetImport.dialogs}
+
+      <ImportDialog
+        open={importFrom !== null}
+        onOpenChange={(open) => !open && setImportFrom(null)}
+        initialSource={importFrom ?? "zip"}
+        title={t("sd.dataModels.importTitle")}
+        accept=".zip,application/zip,.json,application/json"
+        hint={t("sd.dataModels.importHint")}
+        onFile={importFile}
+        catalog={{
+          type: "schema-preset",
+          stateOf: (entry) => schemaEntryState(models, entry),
+          onInstall: async (entry) => {
+            try {
+              await importFile(await fetchEntryZip(entry));
+            } catch (err) {
+              presetImport.fail(err);
+            }
+          },
+        }}
+        t={t}
+        locale={locale}
+      />
 
       <ErrorDialog
         open={storageError}
@@ -162,7 +186,7 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
         title={t("sd.dataModels.title")}
         description={t("sd.dataModels.description")}
         actions={
-          <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={handleImport}>
+          <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setImportFrom("zip")}>
             <Upload size={14} />
             {t("sd.dataModels.import")}
           </Button>
@@ -171,18 +195,7 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
 
       <LinkrEditingNote t={t} locale={locale} className="mt-4" />
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as DataModelsTab)} className="mt-6">
-        <TabsList>
-          <TabsTrigger value="models" className="gap-1.5 px-3">
-            <Database size={14} />
-            {t("sd.dataModels.tabModels")}
-            <Badge variant="secondary" className="px-1.5">{models.length}</Badge>
-          </TabsTrigger>
-          <TabsTrigger value="catalog" className="gap-1.5 px-3">
-            <Library size={14} />
-            {t("sd.schema.catalogTitle")}
-          </TabsTrigger>
-        </TabsList>
+      <div className="mt-6 space-y-4">
 
         {notice && (
           <div role="status" className="mt-2 flex items-start gap-2 rounded-lg border bg-card p-3 text-sm">
@@ -197,7 +210,6 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
           </div>
         )}
 
-        <TabsContent value="models" className="space-y-6">
           {models.length === 0 ? (
             <Card>
               <EmptyState
@@ -206,11 +218,11 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
                 description={t("sd.dataModels.emptyDesc")}
                 action={
                   <div className="flex flex-wrap justify-center gap-2">
-                    <Button className="gap-1" onClick={() => setTab("catalog")}>
+                    <Button className="gap-1" onClick={() => setImportFrom("catalog")}>
                       <Library size={14} />
                       {t("sd.dataModels.openCatalog")}
                     </Button>
-                    <Button variant="outline" className="gap-1" onClick={handleImport}>
+                    <Button variant="outline" className="gap-1" onClick={() => setImportFrom("zip")}>
                       <Upload size={14} />
                       {t("sd.dataModels.import")}
                     </Button>
@@ -240,12 +252,7 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
               )}
             </>
           )}
-        </TabsContent>
-
-        <TabsContent value="catalog">
-          <SchemaCatalog models={models} t={t} onImported={presetImport.receive} onImportFailed={presetImport.fail} />
-        </TabsContent>
-      </Tabs>
+      </div>
 
       {dialogs}
     </PageContainer>

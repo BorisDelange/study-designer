@@ -42,16 +42,20 @@ The first run on a machine needs `npx playwright install chromium`.
 Covered today (`e2e/app.spec.ts`): the dashboard and its example study, the footer's version and
 source link, the editor filling the window with the sidebar down to the footer (Linkr's 32 px rows under *Menu*, or the protocol's acronym inside one, with the Simple / Advanced switch halfway), the open protocol's header chip menu (edit, backup, duplicate, delete back to the dashboard), a new protocol named in its dialog (acronym required and unique, cancel creates nothing)
 kept across a reload, the English site, a file of the previous Study Designer imported from the
-dashboard (the synthetic fixture above). `e2e/data-models.spec.ts`: the Data models page (empty at first, pointing
+dashboard (the synthetic fixture above). `e2e/catalog.spec.ts`: the Catalog page (before *Versioning* in the sidebar, nothing
+fetched until asked, a Linkr project left out, the type filter and `?type=`, a template installed
+from its mocked repository archive), a catalog kept after a reload with no new fetch, its date,
+*Refresh*, a failed refresh keeping it shown, an unreadable stored one offering to load it again,
+another catalog added (refused when unnamed, listed or not https; loaded at once), picked,
+removed after asking with the community one, which is put back; a protocol imported from a
+mocked git repository. `e2e/data-models.spec.ts`: the Data models page (empty at first, pointing
 to the catalog and to Linkr for editing, no way to create one; a Linkr preset ZIP built in the
 test imported, opened on its own page (`?model=`, no dialog, the mapping only, nothing
 editable; focus on its title; the browser's Back, Forward, the back link, Enter on the card, a
 reload of its address), exported back with the parts Study Designer does not show, imported
-again as a copy, installed from a mocked catalog, deleted after asking from a card's menu and
+again as a copy, installed from a mocked catalog in the import dialog, deleted after asking from a card's menu and
 from its page, kept after a reload), a model edited in an older Study Designer still opening
-and exporting, an address naming a model this browser does not hold, the Linkr catalog kept
-after a reload with no new fetch, its refresh date, *Refresh* fetching it again, a failed
-refresh keeping it shown, an unreadable stored catalog offering to load it again, a new protocol on the default OMOP CDM v5.4 (every column on
+and exporting, an address naming a model this browser does not hold, a new protocol on the default OMOP CDM v5.4 (every column on
 demand), then picking a model (the summary, the downloaded SQL reading its tables) and taking a
 later version of it imported with *Replace* (*Update*), a protocol saved
 on a removed built-in model (OMOP CDM v5.3) keeping its mapping and saving it to the user's
@@ -81,9 +85,12 @@ missing, including the built-in models Study Designer no longer ships). Those ol
 come from `testing/legacy-mappings.ts` (MIMIC-IV, as protocols saved it). The mapping view's
 logic (`data-model-view.test.ts`): a mapping as Linkr's relations under the names an export
 writes, the documentation link. A model page's address (`data-model-routes.test.ts`): read from
-`?model=`, the shortest unique prefix, resolved back. The stored Linkr catalog
-(`linkr-catalog-store.test.ts`): round trip, what is ignored, a browser that refuses, the date
-in each language.
+`?model=`, the shortest unique prefix, resolved back. The catalogs
+(`catalog-sources.test.ts`): the community one by default, added, edited, removed and put back, a
+duplicate or a bad address refused, their round trip; each one's last load, forgotten once it
+points elsewhere, what is ignored, a browser that refuses, the date in each language. A
+repository read from GitLab (`git-import.test.ts`): the archive's route, its top folder and the
+folder named stripped, a missing or private repository, too large, offline, not a ZIP.
 
 Unit tests of the archive (`archive.test.ts`, `archive-import.test.ts`): the round trip of every
 kind, each element readable by its own page's parser, the manifest checks (other format, malformed

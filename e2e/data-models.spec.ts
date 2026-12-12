@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import JSZip from "jszip";
-import { expect, openApp, test, waitForIsland } from "./fixtures";
+import { expect, gitArchive, openApp, test, waitForIsland } from "./fixtures";
 
 async function openDataModels(page: Page, path = "/data-models"): Promise<void> {
   await page.goto(path);
@@ -15,7 +15,7 @@ async function cardMenu(page: Page, name: string, item: string) {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
-/** Linkr's catalog, on framagit: answered here so the journey runs offline. Counts the catalog's reads. */
+/** Linkr's catalog, on framagit, and its demo model's repository: answered here so the journey runs offline. Counts the catalog's reads. */
 async function mockCatalog(page: Page, entryName = "Modèle démo"): Promise<{ catalogReads: number }> {
   const calls = { catalogReads: 0 };
   const repo = "https://framagit.org/interhop/linkr/linkr-public-content/database-schemas/demo-schema";
@@ -27,11 +27,14 @@ async function mockCatalog(page: Page, entryName = "Modèle démo"): Promise<{ c
           { id: "demo-schema", type: "schema-preset", git: { url: repo, branch: "main" }, name: { en: "Demo model", fr: entryName }, description: { fr: "Pour le test" }, lineageId: "lin-demo", version: "0.1.0" },
           { id: "a-project", type: "project", git: { url: repo, branch: "main" }, name: { en: "A project" }, description: {} },
         ] }
-      : url.includes("demo-schema/repository/files/entity.json")
-        ? { entityId: "demo-schema", type: "schema-preset", name: { en: "Demo model", fr: "Modèle démo" }, lineageId: "lin-demo", version: "0.1.0", appVersion: "2.4.7", minAppVersion: "2.4.3" }
-        : url.includes("demo-schema/repository/files/mapping.json")
-          ? { formatVersion: 2, patient: { from: { table: "person", alias: "p" }, fields: { patient_id: "p.person_id" } } }
-          : null;
+      : null;
+    if (url.includes("demo-schema/repository/archive.zip")) {
+      await route.fulfill({ contentType: "application/zip", body: await gitArchive({
+        "entity.json": JSON.stringify({ entityId: "demo-schema", type: "schema-preset", name: { en: "Demo model", fr: "Modèle démo" }, lineageId: "lin-demo", version: "0.1.0", appVersion: "2.4.7", minAppVersion: "2.4.3" }),
+        "mapping.json": JSON.stringify({ formatVersion: 2, patient: { from: { table: "person", alias: "p" }, fields: { patient_id: "p.person_id" } } }),
+      }) });
+      return;
+    }
     await (body ? route.fulfill({ json: body }) : route.fulfill({ status: 404, body: "" }));
   });
   return calls;
@@ -68,6 +71,7 @@ async function linkrPresetZip(version: string, patientSchema: string): Promise<{
 async function importFile(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Importer" }).first().click();
+  await page.getByRole("button", { name: /^Déposez un fichier ici/ }).click();
   await (await chooser).setFiles(file);
 }
 
@@ -85,9 +89,10 @@ test("data models: read-only, imported from Linkr, opened on their own page as i
   await expect(docs).toHaveAttribute("href", "https://linkr.interhop.org/docs/warehouse/schemas/");
   await expect(docs).toHaveAttribute("target", "_blank");
   await expect(page.getByRole("button", { name: "Importer" })).toHaveCount(2);
+  // The catalog is one of the import dialog's sources.
   await page.getByRole("button", { name: "Parcourir le catalogue Linkr" }).click();
-  await expect(page.getByRole("tab", { name: /Catalogue Linkr/ })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("tab", { name: /Modèles de données/ }).click();
+  await expect(page.getByRole("dialog", { name: "Importer un modèle de données" }).getByRole("tab", { name: "Depuis le catalogue" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Escape");
 
   // Imported from a Linkr export.
   await importFile(page, await linkrPresetZip("1.0.0", "cdm"));
@@ -159,17 +164,22 @@ test("data models: read-only, imported from Linkr, opened on their own page as i
   await page.getByRole("alertdialog", { name: "Ce modèle de données est déjà présent" }).getByRole("button", { name: "Garder les deux" }).click();
   await expect(card(page, "Entrepôt du CHU (copie)")).toBeVisible();
 
-  // Nothing is fetched before the user asks.
-  await page.getByRole("tab", { name: /Catalogue Linkr/ }).click();
-  await page.getByRole("button", { name: "Charger le catalogue" }).click();
-  await expect(page.getByText("Modèle démo", { exact: true })).toBeVisible();
-  await expect(page.getByText("A project")).toHaveCount(0);
-  await page.getByRole("button", { name: "Installer" }).click();
+  // From the catalog, in the import dialog: nothing is fetched before the user asks; the install reads the model's repository.
+  await page.getByRole("button", { name: "Importer" }).first().click();
+  const importDialog = page.getByRole("dialog", { name: "Importer un modèle de données" });
+  await importDialog.getByRole("tab", { name: "Depuis le catalogue" }).click();
+  await importDialog.getByRole("button", { name: "Charger le catalogue" }).click();
+  await expect(importDialog.getByText("Modèle démo", { exact: true })).toBeVisible();
+  await expect(importDialog.getByText("A project")).toHaveCount(0);
+  await importDialog.getByRole("button", { name: "Installer" }).click();
   await expect(page.getByRole("status")).toContainText("« Modèle démo » a été ajouté à vos modèles de données");
-  await expect(page.getByText("Installé", { exact: true })).toBeVisible();
+  await expect(importDialog).toHaveCount(0);
+  await page.getByRole("button", { name: "Importer" }).first().click();
+  await importDialog.getByRole("tab", { name: "Depuis le catalogue" }).click();
+  await expect(importDialog.getByText("Installé", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // Deleted after asking, from a card's menu or from the model's page, which then returns to the list.
-  await page.getByRole("tab", { name: /Modèles de données/ }).click();
   await expect(page.getByTestId("data-model-card")).toHaveCount(3);
   await cardMenu(page, "Entrepôt du CHU (copie)", "Supprimer");
   await page.getByRole("alertdialog", { name: "Supprimer le modèle de données" }).getByRole("button", { name: "Annuler" }).click();
@@ -222,49 +232,6 @@ test("data models: an address naming a model this browser does not hold says so,
   await expect(page.getByRole("heading", { name: "Modèles de données", level: 1 })).toBeVisible();
 });
 
-test("data models: the Linkr catalog is kept in this browser, with the date of its last refresh", async ({ page }) => {
-  const calls = await mockCatalog(page);
-  await openDataModels(page, "/data-models?tab=catalog");
-  await expect(page.getByText("il reste ensuite dans ce navigateur")).toBeVisible();
-  expect(calls.catalogReads).toBe(0);
-  await page.getByRole("button", { name: "Charger le catalogue" }).click();
-  await expect(page.getByText("Modèle démo", { exact: true })).toBeVisible();
-  await expect(page.getByTestId("catalog-fetched-at")).toHaveText(/^Dernière actualisation : \d{1,2} \S+ \d{4} à \d{2}:\d{2}$/);
-  expect(calls.catalogReads).toBe(1);
-
-  // After a reload: shown at once, not fetched again.
-  await openDataModels(page, "/data-models?tab=catalog");
-  await expect(page.getByText("Modèle démo", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Charger le catalogue" })).toHaveCount(0);
-  expect(calls.catalogReads).toBe(1);
-
-  // Refresh fetches it again, and dates it.
-  await page.evaluate(() => {
-    const stored = JSON.parse(localStorage.getItem("linkr-sd-linkr-catalog")!);
-    localStorage.setItem("linkr-sd-linkr-catalog", JSON.stringify({ ...stored, fetchedAt: "2026-01-02T10:00:00Z" }));
-  });
-  await openDataModels(page, "/data-models?tab=catalog");
-  await expect(page.getByTestId("catalog-fetched-at")).toContainText("2 janvier 2026");
-  await page.unrouteAll();
-  const later = await mockCatalog(page, "Modèle démo, nouvelle version");
-  await page.getByRole("button", { name: "Actualiser" }).click();
-  await expect(page.getByText("Modèle démo, nouvelle version", { exact: true })).toBeVisible();
-  await expect(page.getByTestId("catalog-fetched-at")).not.toContainText("2 janvier 2026");
-  expect(later.catalogReads).toBe(1);
-
-  // A refresh that fails keeps the catalog shown and says so.
-  await page.unrouteAll();
-  await page.route("https://framagit.org/api/v4/projects/**", (route) => route.abort());
-  await page.getByRole("button", { name: "Actualiser" }).click();
-  await expect(page.getByRole("alert")).toContainText("n'a pas pu être actualisé");
-  await expect(page.getByText("Modèle démo, nouvelle version", { exact: true })).toBeVisible();
-
-  // A stored catalog that cannot be read is ignored: the tab offers to load it.
-  await page.evaluate(() => localStorage.setItem("linkr-sd-linkr-catalog", "{not json"));
-  await openDataModels(page, "/data-models?tab=catalog");
-  await expect(page.getByRole("button", { name: "Charger le catalogue" })).toBeVisible();
-});
-
 async function openDataModelSection(page: Page) {
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
@@ -279,7 +246,7 @@ test("data models: a protocol picks one, shows its tables, its SQL follows, and 
   const select = page.getByRole("combobox", { name: "Modèle de données utilisé" });
   await expect(select).toHaveText("OMOP CDM v5.4 (défaut)");
   await expect(page.getByRole("status")).toContainText("modèle de données par défaut");
-  await expect(page.getByRole("link", { name: "Parcourir le catalogue Linkr" })).toHaveAttribute("href", "/data-models?tab=catalog");
+  await expect(page.getByRole("link", { name: "Parcourir le catalogue Linkr" })).toHaveAttribute("href", "/catalog?type=schema-preset");
   await expect(page.getByRole("link", { name: "Gérer les modèles de données" })).toHaveAttribute("href", "/data-models");
   // Every column, always shown, as Linkr shows a mapping.
   await expect(page.getByRole("button", { name: "Voir toutes les colonnes" })).toHaveCount(0);

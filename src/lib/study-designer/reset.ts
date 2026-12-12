@@ -1,6 +1,6 @@
 import { AUTHOR_LIBRARY_CHANGED_EVENT, AUTHOR_LIBRARY_KEY } from "./author-library";
 import { DATA_MODEL_LIBRARY_CHANGED_EVENT, DATA_MODEL_LIBRARY_KEY } from "./data-model-library";
-import { LINKR_CATALOG_KEY } from "./linkr-catalog-store";
+import { CATALOG_CACHE_PREFIX } from "./catalog-sources";
 import { STORAGE_KEY as PROTOCOLS_KEY } from "./persistence";
 import { ATTACHMENTS_DB_NAME } from "./attachment-store";
 import { TEMPLATES_DB_NAME } from "./template-store";
@@ -32,12 +32,12 @@ const DATABASES: Partial<Record<ResetScope, string[]>> = {
   vocabularies: [VOCAB_DB_NAME],
 };
 
-/** Kept by every reset: the Linkr catalog is public data, loaded again only on demand. */
-const KEPT = new Set([LINKR_CATALOG_KEY]);
+/** Kept by every reset: the catalogs' last loads are public data, loaded again only on demand. */
+const isKept = (key: string) => key.startsWith(CATALOG_CACHE_PREFIX);
 
-/** Whether a stored key is one of the app's preferences (columns shown, sidebar, report options, theme…). */
+/** Whether a stored key is one of the app's preferences (columns shown, sidebar, report options, catalogs added, theme…). */
 function isPreference(key: string): boolean {
-  if (KEPT.has(key) || Object.values(KEYS).some((keys) => keys.includes(key))) return false;
+  if (isKept(key) || Object.values(KEYS).some((keys) => keys.includes(key))) return false;
   return key === "theme" || key.startsWith("linkr-sd-");
 }
 
