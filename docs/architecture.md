@@ -547,9 +547,10 @@ written: a field the template no longer has keeps its value, and every reader go
 `readFieldValue`, which keeps only a value of the field's type. The page is
 `sections/FieldsSection.tsx` (its tab in the URL), each field `fields/TemplateFieldInput.tsx`.
 The report, Word and Markdown exports write a page's written fields (`fields-output.ts`) after the
-built-in section before it in the template (`fieldsPagesPlacement`); the Excel export, the Word
-templates' placeholders and the Linkr project do not carry them yet. There is no screen to make
-such a template in the Templates page's editor (*Protocol templates* below).
+built-in section before it in the template (`fieldsPagesPlacement`); Word, HTML and Markdown
+templates reach them with `[[fields.<id>]]` and `[[pages.<id>]]`; the Excel export and the Linkr
+project do not carry them yet. Such a template is made in the Templates page's editor (*Protocol
+templates* below).
 
 **Completion** (calls for projects): `fieldProblems` and `fieldsCompletion` check a page's
 fields (a required field empty, a text over its characters or words, a number out of bounds, a
