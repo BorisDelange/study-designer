@@ -46,7 +46,7 @@ export default function AuthorPickerDialog({ open, onOpenChange, library, alread
     onOpenChange(false);
   }
 
-  const libraryHref = getLocalizedPath("/authors", (locale === "en" ? "en" : "fr") as Locale);
+  const libraryHref = getLocalizedPath("/people", (locale === "en" ? "en" : "fr") as Locale);
 
   return (
     <DialogShell

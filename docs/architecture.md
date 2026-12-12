@@ -6,8 +6,8 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 | Concern | Choice |
 |---|---|
-| Site | Astro 5, static output: the app (`/`, `/en/`), the Vocabularies page (`/vocabularies`, `/en/vocabularies`), the templates page (`/templates`, `/en/templates`), the data models page (`/data-models`, `/en/data-models`), the author directory (`/authors`, `/en/authors`), Versioning & export (`/versioning`, `/en/versioning`), Settings (`/settings`, `/en/settings`), About (`/about`, `/en/about`) and the profile |
-| App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); the Vocabularies (`VocabulariesApp`), templates, data models, author directory and versioning pages are islands of their own |
+| Site | Astro 5, static output: the app (`/`, `/en/`), the Vocabularies page (`/vocabularies`, `/en/vocabularies`), the templates page (`/templates`, `/en/templates`), the data models page (`/data-models`, `/en/data-models`), the people directory (`/people`, `/en/people`; `/authors` redirects there), Versioning & export (`/versioning`, `/en/versioning`), Settings (`/settings`, `/en/settings`), About (`/about`, `/en/about`) and the profile |
+| App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); the Vocabularies (`VocabulariesApp`), templates, data models, people directory and versioning pages are islands of their own |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`), OKLCH tokens in `src/styles/global.css`, dark mode via `.dark` on `<html>` |
 | Components | shadcn/ui pattern: Radix primitives + `class-variance-authority` + `cn()` (`src/lib/utils.ts`) |
 | Editors | `@monaco-editor/react` with Monaco bundled, not fetched from its CDN (editor core + SQL only, loaded on demand: `sql/load-monaco.ts`), react-markdown + remark-gfm + rehype-raw |
@@ -38,7 +38,7 @@ src/
 │       ├── templates/            # Templates page (its own island), edit dialog, export dialog
 │       ├── data-models/          # Data models page (its own island): cards, a model's page, Linkr catalog, import
 │       ├── vocabularies/         # The Vocabularies page (its own island)
-│       ├── authors/              # Author directory page (its own island), picker, edit dialog
+│       ├── authors/              # People directory page (its own island), picker, edit dialog
 │       ├── versioning/           # Versioning & export page (its own island): the archive's export and import
 │       ├── schema/               # Mapping view (as Linkr's), summary, applying a model to the protocol
 │       ├── analysis/ sql/ timeline/ ui/
@@ -316,9 +316,10 @@ asked about one at a time in `ImportConflictDialog`: **Replace** (under the loca
 both** (a copy with a new lineage). A plain ZIP of `.docx` files is read too, without metadata, and so is the archive of
 everything, whose `templates/` folder is such a library (`readTemplateLibrary` with a `root`).
 
-### Author directory
+### People directory
 
-The people the user adds to protocols, typed once (`lib/study-designer/author-library.ts`,
+*Personnes* / *People* (the *Authors* page until 2026-12-12; the code, the storage key and the
+archive's `authors` kind keep their names). The people the user adds to protocols, typed once (`lib/study-designer/author-library.ts`,
 `hooks/use-author-library.ts`). Kept in `localStorage` `linkr-sd-authors` as
 `{ version: 1, authors }`: entries are a few hundred bytes of text, read synchronously like the
 profile (`useSyncExternalStore`, a window event and the `storage` event keep every screen and tab
@@ -335,9 +336,10 @@ on an author card updates the linked entry, else the one with the same ORCID, em
 entry shows *In the directory* instead. Nothing syncs on its own: a change on either side is
 carried over by that button.
 
-The page (`/authors`, `/en/authors`; `components/study-designer/authors/`, its own island, label
-`sd.nav.authors`) lists the entries as cards: *New author*, edit, delete (asks first), search.
-*Export all* writes `study-designer-authors-<date>.json` (`format: "study-designer-authors"`,
+The page (`/people`, `/en/people`; `components/study-designer/authors/`, its own island, label
+`sd.nav.authors`; `/authors` and `/en/authors` redirect there, `redirects` in `astro.config.mjs`)
+lists the entries as cards: *New person*, edit, delete (asks first), search.
+*Export all* writes `study-designer-people-<date>.json` (`format: "study-designer-authors"`,
 `version: 1`, the entries without their local id), which *Import* reads back: an entry whose
 lineage is already here is a conflict, asked about in `ImportConflictDialog` (**Replace** /
 **Keep both**); any other file is refused.

@@ -64,7 +64,7 @@ Exports: each block is written as a list (report, Word, Markdown), its placehold
 ## Order of work
 
 1. **Rename** the page and its labels (FR / EN), `/people` with `/authors` sending there, docs.
-   No data change. S.
+   No data change. Built 2026-12-12.
 2. **The entry**: affiliations, title, phone; the form and the cards; import of the older entries
    (an institution becomes the main affiliation). M.
 3. **People blocks** in templates (with step 2 of the template plan): several lists, roles from

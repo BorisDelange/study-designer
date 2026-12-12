@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { createProtocol, expect, openApp, test, waitForIsland } from "./fixtures";
 
 async function openAuthors(page: Page): Promise<void> {
-  await page.goto("/authors");
+  await page.goto("/people");
   await waitForIsland(page, "AuthorLibraryApp");
 }
 
@@ -29,8 +29,8 @@ async function addAuthor(page: Page, fields: { first: string; last: string; role
 }
 
 async function newLibraryAuthor(page: Page, first: string, last: string, institution = "") {
-  await page.getByRole("button", { name: "Nouvel auteur" }).click();
-  const dialog = page.getByRole("dialog", { name: "Nouvel auteur" });
+  await page.getByRole("button", { name: "Nouvelle personne" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouvelle personne" });
   await dialog.getByLabel("Prénom").fill(first);
   await dialog.getByLabel("Nom", { exact: true }).fill(last);
   if (institution) await dialog.getByLabel("Institution").fill(institution);
@@ -63,7 +63,7 @@ test("protocol authors: add at the top, fold and unfold, search, delete after as
   await expect(authorCards(page)).toHaveCount(1);
   await expect(authorCard(page, "Camille Martin")).toBeVisible();
   await search.fill("personne");
-  await expect(page.getByText("Aucun auteur ne correspond à votre recherche")).toBeVisible();
+  await expect(page.getByText("Aucune personne ne correspond à votre recherche")).toBeVisible();
   await search.fill("");
   await expect(authorCards(page)).toHaveCount(2);
 
@@ -79,7 +79,7 @@ test("author directory: save from a protocol, add to another protocol, update it
   await expect(authorCard(page, "Camille Martin").getByTestId("author-in-library")).toBeVisible();
 
   await openAuthors(page);
-  await expect(page.getByRole("heading", { name: "Annuaire des auteurs" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Annuaire des personnes" })).toBeVisible();
   await expect(libraryCard(page, "Camille Martin")).toContainText("camille.martin@chu-rennes.fr");
   await newLibraryAuthor(page, "Ada", "Lovelace", "Inserm");
   await expect(page.getByTestId("library-author-card")).toHaveCount(2);
@@ -90,9 +90,9 @@ test("author directory: save from a protocol, add to another protocol, update it
   await page.getByRole("tab", { name: /Auteurs/ }).click();
   await page.getByRole("button", { name: "Ajouter depuis l'annuaire" }).click();
   const picker = page.getByRole("dialog", { name: "Ajouter depuis l'annuaire" });
-  await picker.getByPlaceholder("Rechercher un auteur…").fill("inserm");
+  await picker.getByPlaceholder("Rechercher une personne…").fill("inserm");
   await picker.getByRole("checkbox", { name: "Ada Lovelace" }).click();
-  await picker.getByPlaceholder("Rechercher un auteur…").fill("");
+  await picker.getByPlaceholder("Rechercher une personne…").fill("");
   await picker.getByRole("checkbox", { name: "Camille Martin" }).click();
   await picker.getByRole("button", { name: "Ajouter (2)" }).click();
   await expect(authorCards(page)).toHaveCount(2);
@@ -117,24 +117,24 @@ test("author directory: save from a protocol, add to another protocol, update it
 
 test("author directory: edit, delete after asking, export all and import back with conflicts", async ({ page }) => {
   await openAuthors(page);
-  await expect(page.getByText("Aucun auteur dans l'annuaire")).toBeVisible();
+  await expect(page.getByText("Aucune personne dans l'annuaire")).toBeVisible();
   await newLibraryAuthor(page, "Ada", "Lovelace");
   await newLibraryAuthor(page, "Marie", "Curie", "Institut du radium");
 
   await libraryCard(page, "Marie Curie").click();
-  const edit = page.getByRole("dialog", { name: "Modifier l'auteur" });
+  const edit = page.getByRole("dialog", { name: "Modifier la personne" });
   await edit.getByLabel("Email").fill("marie.curie@radium.fr");
   await edit.getByRole("button", { name: "Enregistrer" }).click();
   await expect(libraryCard(page, "Marie Curie")).toContainText("marie.curie@radium.fr");
 
-  await page.getByPlaceholder("Rechercher un auteur…").fill("radium");
+  await page.getByPlaceholder("Rechercher une personne…").fill("radium");
   await expect(page.getByTestId("library-author-card")).toHaveCount(1);
-  await page.getByPlaceholder("Rechercher un auteur…").fill("");
+  await page.getByPlaceholder("Rechercher une personne…").fill("");
 
   const pending = page.waitForEvent("download");
   await page.getByRole("button", { name: "Tout exporter" }).click();
   const download = await pending;
-  expect(download.suggestedFilename()).toMatch(/^study-designer-authors-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(download.suggestedFilename()).toMatch(/^study-designer-people-\d{4}-\d{2}-\d{2}\.json$/);
   const bytes = readFileSync((await download.path())!);
 
   await libraryCard(page, "Ada Lovelace").getByRole("button", { name: "Actions" }).click();
@@ -154,7 +154,7 @@ test("author directory: edit, delete after asking, export all and import back wi
   chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Importer" }).click();
   await (await chooser).setFiles({ name: download.suggestedFilename(), mimeType: "application/json", buffer: bytes });
-  const conflict = page.getByRole("alertdialog", { name: "Cet auteur est déjà présent" });
+  const conflict = page.getByRole("alertdialog", { name: "Cette personne est déjà présente" });
   await expect(conflict).toContainText("Marie Curie");
   await conflict.getByRole("button", { name: "Garder les deux" }).click();
   await expect(conflict).toHaveCount(0);
@@ -171,7 +171,7 @@ test("pages read from the browser's storage do not flash an empty state before t
   // it must not say the list is empty.
   const serverOnly = await browser.newPage({ javaScriptEnabled: false });
   for (const [path, empty] of [
-    ["/authors", "Aucun auteur dans l'annuaire"],
+    ["/people", "Aucune personne dans l'annuaire"],
     ["/data-models", "Aucun modèle de données enregistré"],
   ]) {
     await serverOnly.goto(path);
@@ -179,8 +179,18 @@ test("pages read from the browser's storage do not flash an empty state before t
   }
   await serverOnly.close();
   // Once read, an empty store still says so.
-  await page.goto("/authors");
-  await expect(page.getByText("Aucun auteur dans l'annuaire")).toBeVisible();
+  await page.goto("/people");
+  await expect(page.getByText("Aucune personne dans l'annuaire")).toBeVisible();
   await page.goto("/data-models");
   await expect(page.getByText("Aucun modèle de données enregistré")).toBeVisible();
+});
+
+test("the directory is the People page; the Authors page's addresses lead to it", async ({ page }) => {
+  await page.goto("/authors");
+  await expect(page).toHaveURL(/\/people\/?$/);
+  await expect(page.getByRole("heading", { name: "Annuaire des personnes" })).toBeVisible();
+  await expect(page.locator("aside").first().getByRole("link", { name: "Personnes" })).toHaveAttribute("aria-current", "page");
+  await page.goto("/en/authors");
+  await expect(page).toHaveURL(/\/en\/people\/?$/);
+  await expect(page.getByRole("heading", { name: "People directory" })).toBeVisible();
 });

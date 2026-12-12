@@ -151,7 +151,7 @@ describe("the directory file", () => {
   });
 
   it("is named by date", () => {
-    expect(authorLibraryFileName(NOW)).toBe("study-designer-authors-2026-12-11.json");
+    expect(authorLibraryFileName(NOW)).toBe("study-designer-people-2026-12-11.json");
   });
 });
 

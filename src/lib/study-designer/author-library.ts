@@ -240,7 +240,7 @@ export interface AuthorLibraryFile {
 
 /** File name of the directory, dated so successive exports don't overwrite each other. */
 export function authorLibraryFileName(now = new Date()): string {
-  return `study-designer-authors-${now.toISOString().slice(0, 10)}.json`;
+  return `study-designer-people-${now.toISOString().slice(0, 10)}.json`;
 }
 
 export function exportAuthorLibrary(authors: LibraryAuthor[], now = new Date()): string {

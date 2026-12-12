@@ -9,10 +9,10 @@ async function openVersioning(page: Page, path = "/versioning"): Promise<void> {
 }
 
 async function newLibraryAuthor(page: Page, first: string, last: string) {
-  await page.goto("/authors");
+  await page.goto("/people");
   await waitForIsland(page, "AuthorLibraryApp");
-  await page.getByRole("button", { name: "Nouvel auteur" }).click();
-  const dialog = page.getByRole("dialog", { name: "Nouvel auteur" });
+  await page.getByRole("button", { name: "Nouvelle personne" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouvelle personne" });
   await dialog.getByLabel("Prénom").fill(first);
   await dialog.getByLabel("Nom", { exact: true }).fill(last);
   await dialog.getByRole("button", { name: "Créer" }).click();
@@ -51,28 +51,28 @@ test("versioning: export an archive with a section left out, restore it in anoth
   // Every section that has something is ticked; an empty one cannot be.
   const protocols = page.getByRole("checkbox", { name: "Protocoles (1)" });
   await expect(protocols).toBeChecked();
-  await expect(page.getByRole("checkbox", { name: "Auteurs (1)" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Personnes (1)" })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Templates Word (1)" })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: /Modèles de données/ })).toBeDisabled();
   await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).toBeChecked();
 
   // "None" and "All" at a section's right untick and tick its elements; a section left out
   // hides them, and its chevron shows them again.
-  await page.getByRole("button", { name: "Aucun — Auteurs" }).click();
+  await page.getByRole("button", { name: "Aucun — Personnes" }).click();
   await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Aucun — Auteurs" })).toBeDisabled();
-  const unfold = page.getByRole("button", { name: "Afficher les éléments — Auteurs" });
+  await expect(page.getByRole("button", { name: "Aucun — Personnes" })).toBeDisabled();
+  const unfold = page.getByRole("button", { name: "Afficher les éléments — Personnes" });
   await expect(unfold).toHaveAttribute("aria-expanded", "false");
   await unfold.click();
   await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).not.toBeChecked();
-  await page.getByRole("button", { name: "Masquer les éléments — Auteurs" }).click();
+  await page.getByRole("button", { name: "Masquer les éléments — Personnes" }).click();
   await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).toHaveCount(0);
-  await page.getByRole("checkbox", { name: "Auteurs (1)" }).click();
+  await page.getByRole("checkbox", { name: "Personnes (1)" }).click();
   await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).toBeChecked();
   // Unticking a section's only element keeps it in view.
   await page.getByRole("checkbox", { name: "Ada Lovelace" }).click();
   await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).not.toBeChecked();
-  await page.getByRole("button", { name: "Tout — Auteurs" }).click();
+  await page.getByRole("button", { name: "Tout — Personnes" }).click();
   await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).toBeChecked();
   await protocols.click();
   await expect(protocols).not.toBeChecked();
@@ -94,19 +94,19 @@ test("versioning: export an archive with a section left out, restore it in anoth
   const context = await browser.newContext();
   const other = await context.newPage();
   await openVersioning(other);
-  await expect(other.getByRole("checkbox", { name: /^Auteurs/ })).toBeDisabled();
+  await expect(other.getByRole("checkbox", { name: /^Personnes/ })).toBeDisabled();
   await importFile(other, { name: archive.name, mimeType: "application/zip", buffer: archive.bytes });
   await expect(other.getByText("Archive de Study Designer")).toBeVisible();
-  await expect(other.getByRole("checkbox", { name: "Auteurs (1)" })).toBeChecked();
+  await expect(other.getByRole("checkbox", { name: "Personnes (1)" })).toBeChecked();
   await expect(other.getByRole("checkbox", { name: "Templates Word (1)" })).toBeChecked();
   await expect(other.getByTestId("archive-section-protocols")).toHaveCount(0);
   await other.getByRole("button", { name: "Importer la sélection (2)" }).click();
-  await expect(other.getByTestId("import-summary")).toContainText("Importé : 1 auteur, 1 template.");
+  await expect(other.getByTestId("import-summary")).toContainText("Importé : 1 personne, 1 template.");
 
   await other.getByRole("tab", { name: "Export" }).click();
-  await expect(other.getByRole("checkbox", { name: "Auteurs (1)" })).toBeChecked();
+  await expect(other.getByRole("checkbox", { name: "Personnes (1)" })).toBeChecked();
 
-  await other.goto("/authors");
+  await other.goto("/people");
   await waitForIsland(other, "AuthorLibraryApp");
   await expect(other.getByRole("button", { name: "Ada Lovelace", exact: true })).toBeVisible();
   await other.goto("/templates");

@@ -20,6 +20,11 @@ export default defineConfig({
   site: "https://study-designer.interhop.org",
   integrations: [react(), sitemap()],
   devToolbar: { enabled: false },
+  // The directory was the Authors page: its old addresses lead to People.
+  redirects: {
+    "/authors": "/people",
+    "/en/authors": "/en/people",
+  },
   vite: {
     plugins: [tailwindcss()],
     define: {

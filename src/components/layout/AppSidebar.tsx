@@ -18,7 +18,7 @@ import {
 } from "@/lib/app-sidebar-store";
 import { cn } from "@/lib/utils";
 
-export type AppNavKey = "protocols" | "vocabularies" | "templates" | "data-models" | "authors" | "versioning" | "about" | "settings";
+export type AppNavKey = "protocols" | "vocabularies" | "templates" | "data-models" | "people" | "versioning" | "about" | "settings";
 
 export interface AppNavItem {
   key: AppNavKey;
@@ -32,7 +32,7 @@ const NAV_ICONS: Record<AppNavKey, { icon: ComponentType<{ className?: string }>
   templates: { icon: FileText, color: "text-blue-500" },
   // Sky, as Linkr colours its schema presets.
   "data-models": { icon: Database, color: "text-sky-500" },
-  authors: { icon: UsersRound, color: "text-amber-500" },
+  people: { icon: UsersRound, color: "text-amber-500" },
   versioning: { icon: GitBranch, color: "text-orange-400" },
   about: { icon: Info, color: "text-slate-400" },
   settings: { icon: Settings, color: "text-slate-400" },

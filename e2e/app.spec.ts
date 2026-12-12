@@ -76,9 +76,9 @@ test("settings and about: at the bottom of the sidebar, badge categories, reset 
   await expect(page.getByRole("checkbox", { name: "Préférences" })).toBeChecked();
   await page.getByRole("button", { name: "Aucun" }).click();
   await expect(page.getByRole("button", { name: "Réinitialiser" })).toBeDisabled();
-  await page.getByRole("checkbox", { name: "Auteurs" }).click();
+  await page.getByRole("checkbox", { name: "Personnes" }).click();
   await page.getByRole("button", { name: "Réinitialiser" }).click();
-  await expect(page.getByRole("alertdialog")).toContainText("Effacer de ce navigateur : Auteurs.");
+  await expect(page.getByRole("alertdialog")).toContainText("Effacer de ce navigateur : Personnes.");
   await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
   await expect(page.getByRole("status")).toContainText("Les données choisies ont été effacées de ce navigateur.");
   await expect(page).toHaveURL(/\/settings\?tab=reset$/);
