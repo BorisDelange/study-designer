@@ -608,7 +608,7 @@ const METADATA_KEYS = [
 /**
  * A protocol from a file of the previous Study Designer (`isLegacyStudyFile`): new
  * id and lineage, every section filled. `t` gives the labels of the structure it
- * adds (criteria group names, the custom section, notes); the old file's own text
+ * adds (criteria group names, the README's part for what found no place, notes); the old file's own text
  * is kept as written.
  */
 export function legacyToProtocol(data: unknown, t: T): StudyProtocol {
@@ -665,14 +665,7 @@ export function legacyToProtocol(data: unknown, t: T): StudyProtocol {
   fallback.push(...leftovers(meta, METADATA_KEYS));
   fallback.push(...legacy.extra.map(([k, v]) => `${k}${colon}${show(v)}`));
   if (fallback.length) {
-    protocol.customSections = [
-      {
-        id: generateId(),
-        title: t("sd.legacyImport.sectionTitle"),
-        content: joinParagraphs(t("sd.legacyImport.sectionIntro"), fallback.map((line) => `- ${line.replace(/\n+/g, " ")}`).join("\n")),
-        order: 0,
-      },
-    ];
+    protocol.readme = joinParagraphs(`## ${t("sd.legacyImport.sectionTitle")}`, t("sd.legacyImport.sectionIntro"), fallback.map((line) => `- ${line.replace(/\n+/g, " ")}`).join("\n"));
   }
   return protocol;
 }

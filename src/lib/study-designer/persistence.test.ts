@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createExampleProtocol } from "./example-study";
 import {
+  appendToReadme,
+  customSectionsMarkdown,
   exportProjectsJson,
   exportSingleProjectJson,
   importProjectsJson,
@@ -51,6 +53,27 @@ describe("import / export", () => {
     expect(project).not.toHaveProperty("ethics");
   });
 
+  it("moves the custom sections of a protocol of before to the end of its README, each under its title", () => {
+    const old = {
+      ...createExampleProtocol(),
+      readme: "# Study\n",
+      customSections: [
+        { id: "b", title: "Dissemination", content: "Articles.", order: 1 },
+        { id: "a", title: "Data management plan", content: "See ![plan](attachments/plan.png).", order: 0 },
+        { id: "c", title: "", content: "", order: 2 },
+      ],
+    };
+    const [p] = importProjectsJson(JSON.stringify({ projects: [old] }));
+    expect(p).not.toHaveProperty("customSections");
+    expect(p.readme).toBe("# Study\n\n## Data management plan\n\nSee ![plan](attachments/plan.png).\n\n## Dissemination\n\nArticles.");
+    // Empty ones leave the README as it was, or without one.
+    const [q] = importProjectsJson(JSON.stringify({ projects: [{ ...createExampleProtocol(), customSections: [{ id: "c", title: "", content: " ", order: 0 }] }] }));
+    expect(q).not.toHaveProperty("customSections");
+    expect(q.readme).toBe(createExampleProtocol().readme);
+    expect(customSectionsMarkdown([{ title: "", content: "Untitled text" }, "x"])).toBe("Untitled text");
+    expect(appendToReadme("", "Text")).toBe("Text");
+  });
+
   it("gives protocols saved before the description field an empty one", () => {
     const protocol = createExampleProtocol();
     const { description: _, ...legacyInfo } = protocol.generalInfo;
@@ -60,12 +83,10 @@ describe("import / export", () => {
 
   it("gives protocols saved by an older version the sections and fields added since", () => {
     const old = createExampleProtocol() as unknown as Record<string, unknown>;
-    delete old.customSections;
     delete old.references;
     delete old.anchors;
     delete (old.objectives as Record<string, unknown>).secondaryEndpoints;
     const [p] = importProjectsJson(JSON.stringify({ projects: [old] }));
-    expect(p.customSections).toEqual([]);
     expect(p.references).toEqual([]);
     expect(p.anchors).toEqual([]);
     expect(p.objectives.secondaryEndpoints).toEqual([]);

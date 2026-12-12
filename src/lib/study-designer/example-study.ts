@@ -578,7 +578,6 @@ export function createExampleProtocol(): StudyProtocol {
 
     references: createExampleReferences(),
     citationStyle: "vancouver",
-    customSections: [],
     dataCollection: createDefaultDataCollection(),
   };
 }

@@ -76,8 +76,8 @@ describe("attachments in Markdown", () => {
   it("lists the sections whose text shows the file", () => {
     const p = createExampleProtocol();
     p.context = { ...p.context, content: "See ![chart](attachments/chart.png)." };
-    p.customSections = [{ id: "c", title: "Annex", content: "[chart](attachments/chart.png)", order: 0 }];
-    expect(attachmentUsage(p, "chart.png")).toEqual(["context", "custom-sections"]);
+    p.readme = "## Annex\n\n[chart](attachments/chart.png)";
+    expect(attachmentUsage(p, "chart.png")).toEqual(["summary", "context"]);
     expect(attachmentUsage(p, "other.png")).toEqual([]);
   });
 });

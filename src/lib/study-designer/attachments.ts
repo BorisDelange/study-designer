@@ -135,6 +135,7 @@ export function formatFileSize(bytes: number, locale = "fr"): string {
 
 /** The protocol's fields that hold text, and the section each is edited in. */
 const TEXT_FIELDS: [keyof StudyProtocol, SectionId][] = [
+  ["readme", "summary"],
   ["generalInfo", "general-info"],
   ["context", "context"],
   ["objectives", "objectives"],
@@ -150,7 +151,6 @@ const TEXT_FIELDS: [keyof StudyProtocol, SectionId][] = [
   ["timeline", "timeline"],
   ["regulatory", "regulatory"],
   ["references", "references"],
-  ["customSections", "custom-sections"],
 ];
 
 /** The sections whose text shows or links the file, in sidebar order, each once. */

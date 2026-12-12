@@ -21,7 +21,6 @@ export type SectionId =
   | "sample-size"
   | "missing-data"
   | "references"
-  | "custom-sections"
   | "attachments"
   | "data-collection"
   | "export";
@@ -500,15 +499,6 @@ export interface ReferenceItem {
   order: number;
 }
 
-// ── Custom Sections ──
-
-export interface CustomSection {
-  id: string;
-  title: string;
-  content: string;
-  order: number;
-}
-
 // ── Concept Set (OHDSI format) ──
 
 export interface ConceptSetItem {
@@ -692,7 +682,6 @@ export interface StudyProtocol {
   anchors: TemporalAnchor[];
   references: ReferenceItem[];
   citationStyle: CitationStyle;
-  customSections: CustomSection[];
   /** The data collection table's own columns (identifiers, dates), in order. */
   dataCollection: DataCollectionSection;
   /**

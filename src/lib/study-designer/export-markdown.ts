@@ -9,7 +9,7 @@ import { fieldsPagesPlacement, protocolTemplate } from "./protocol-template";
 import { fieldsPageOutput, type PageOutput } from "./fields-output";
 
 /** The built-in sections the Markdown writes, in its order: the template's own pages go among them. */
-const MARKDOWN_SECTIONS = ["general-info", "context", "objectives", "data-sources", "criteria", "concept-sets", "variables", "sample-size", "missing-data", "analysis", "timeline", "regulatory", "references", "custom-sections", "attachments"];
+const MARKDOWN_SECTIONS = ["general-info", "context", "objectives", "data-sources", "criteria", "concept-sets", "variables", "sample-size", "missing-data", "analysis", "timeline", "regulatory", "references", "attachments"];
 
 /** A template page's written fields: a tab's name as a sub-heading, each field under its label. */
 function writeFieldsPage(out: PageOutput, lines: string[]): void {
@@ -55,7 +55,7 @@ export function exportToMarkdown(
   const protocol = documentProtocol(source);
   const t = documentLabels(appT, protocolTemplate(protocol), locale);
   const lines: string[] = [];
-  const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, customSections, anchors, conceptSets } = protocol;
+  const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, anchors, conceptSets } = protocol;
   const anchorName = (id: string) => {
     const a = anchors.find((x) => x.id === id);
     return (a && localizedLabel(a, "name", locale)) || id;
@@ -113,7 +113,6 @@ export function exportToMarkdown(
   if (timeline.phases.length > 0) tocSections.push([t("sd.nav.timeline"), true]);
   if (regulatory.regulatoryProcedures) tocSections.push([t("sd.nav.regulatory"), true]);
   if (references.length > 0) tocSections.push([t("sd.nav.references"), true]);
-  customSections.forEach((s) => { if (s.title || s.content) tocSections.push([s.title || t("sd.customSections.sectionTitle"), true]); });
   const attachments = protocolAttachments(protocol);
   if (attachments.length > 0) tocSections.push([t("sd.nav.attachments"), true]);
   // The section each entry above stands for, in the same order and conditions.
@@ -132,7 +131,6 @@ export function exportToMarkdown(
     if (timeline.phases.length > 0) ids.push("timeline");
     if (regulatory.regulatoryProcedures) ids.push("regulatory");
     if (references.length > 0) ids.push("references");
-    customSections.forEach((cs) => { if (cs.title || cs.content) ids.push("custom-sections"); });
     if (attachments.length > 0) ids.push("attachments");
     return ids;
   }
@@ -356,18 +354,6 @@ export function exportToMarkdown(
   }
 
   emitPages("references");
-
-  // Custom sections
-  customSections.forEach((s) => {
-    if (s.title || s.content) {
-      lines.push(`## ${s.title || t("sd.customSections.sectionTitle")}`);
-      lines.push("");
-      if (s.content) lines.push(s.content);
-      lines.push("");
-    }
-  });
-
-  emitPages("custom-sections");
 
   // Attachments: links to the files, which the export puts beside the text (attachments/).
   if (attachments.length > 0) {

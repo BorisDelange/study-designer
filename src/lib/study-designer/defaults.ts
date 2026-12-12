@@ -264,7 +264,6 @@ export function createDefaultProtocol(name?: string): StudyProtocol {
     anchors: [],
     references: [],
     citationStyle: "vancouver",
-    customSections: [],
     dataCollection: createDefaultDataCollection(),
   };
 }

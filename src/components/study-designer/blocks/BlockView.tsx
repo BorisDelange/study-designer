@@ -10,7 +10,6 @@ import DataCollectionSection from "../sections/DataCollectionSection";
 import TimelineSection from "../sections/TimelineSection";
 import ReferencesSection from "../sections/ReferencesSection";
 import AttachmentsSection from "../sections/AttachmentsSection";
-import CustomSectionsSection from "../sections/CustomSectionsSection";
 import ScriptsSection from "../sections/ScriptsSection";
 import ExportSection from "../sections/ExportSection";
 
@@ -52,8 +51,6 @@ export function BlockView({ block, label, help, locale }: { block: BlockId; labe
       return <ReferencesSection />;
     case "attachments":
       return <AttachmentsSection />;
-    case "custom-sections":
-      return <CustomSectionsSection />;
     case "scripts":
       return <ScriptsSection locale={locale} />;
     case "export":

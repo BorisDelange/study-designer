@@ -33,7 +33,6 @@ export const BUILTIN_SECTIONS: Record<SectionId, BuiltinSection> = {
   regulatory: { labelKey: "sd.nav.regulatory", icon: "Shield" },
   references: { labelKey: "sd.nav.references", icon: "BookMarked" },
   attachments: { labelKey: "sd.nav.attachments", icon: "Paperclip" },
-  "custom-sections": { labelKey: "sd.nav.customSections", icon: "LayoutList", advanced: true },
   scripts: { labelKey: "sd.nav.scripts", icon: "Code", advanced: true },
   export: { labelKey: "sd.nav.export", icon: "Download" },
 };

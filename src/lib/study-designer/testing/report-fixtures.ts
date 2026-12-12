@@ -177,10 +177,6 @@ export function longReportProtocol(): StudyProtocol {
     text: "",
     order: i,
   }));
-  p.customSections = [
-    { id: "cs-1", title: "Data management plan", content: paragraphs(4), order: 0 },
-    { id: "cs-2", title: "Dissemination", content: paragraphs(1), order: 1 },
-  ];
   return p;
 }
 

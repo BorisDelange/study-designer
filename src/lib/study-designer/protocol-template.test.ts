@@ -63,7 +63,7 @@ describe("the default template", () => {
       ["general-info", "context", "objectives"],
       ["data-sources", "schema", "concept-sets", "criteria", "variables", "data-collection"],
       ["sample-size", "missing-data", "analysis"],
-      ["timeline", "regulatory", "references", "attachments", "custom-sections"],
+      ["timeline", "regulatory", "references", "attachments"],
       ["scripts", "export"],
     ]);
     expect([...templateSectionIds(DEFAULT_TEMPLATE)].sort()).toEqual([...BUILTIN_SECTION_IDS].sort());
@@ -78,7 +78,6 @@ describe("the default template", () => {
     const simple = templateNav(DEFAULT_TEMPLATE, tFr, "fr", false).flatMap((g) => g.sections.map((s) => s.id));
     expect(simple).not.toContain("schema");
     expect(simple).not.toContain("scripts");
-    expect(simple).not.toContain("custom-sections");
     expect(simple).toContain("attachments");
   });
 
@@ -167,6 +166,24 @@ describe("reading a template from a file", () => {
     const [back] = importProjectsJson(exportProjectsJson([p]));
     expect(back.template).toBeUndefined();
     expect(protocolTemplate(back)).toBe(DEFAULT_TEMPLATE);
+  });
+
+  it("drops a page that held only a retired block (custom sections), keeps one that held more", () => {
+    const block = { id: "custom-sections", type: "block", block: "custom-sections", label: {} };
+    const note = { id: "note", type: "markdown", label: { en: "Note" } };
+    const parsed = parseProtocolTemplate({
+      id: "t",
+      groups: [{ id: "g" }],
+      sections: [
+        { kind: "fields", id: "custom-sections", group: "g", fields: [block] },
+        { kind: "builtin", id: "custom-sections", group: "g" },
+        { kind: "fields", id: "annexes", group: "g", tabs: [{ id: "a", fields: [block] }, { id: "b", fields: [note] }] },
+        { kind: "fields", id: "context", group: "g", fields: [{ id: "context", type: "block", block: "custom-sections" }] },
+        { kind: "fields", id: "empty", group: "g", fields: [] },
+      ],
+    });
+    expect(parsed?.sections.map((s) => s.id)).toEqual(["annexes", "empty"]);
+    expect(templateFields(parsed!).map((f) => f.id)).toEqual(["note"]);
   });
 
   it("never takes the Summary as a page of the template", () => {

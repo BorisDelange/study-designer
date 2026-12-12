@@ -144,7 +144,7 @@ function placeFieldsPages(sections: Section[], protocol: StudyProtocol, t: T, la
   sections.forEach((s, i) => {
     placed.push(s);
     const id = anchorOf(s);
-    // After the last section of that id (custom sections share one).
+    // After the last section of that id.
     if (sections.slice(i + 1).some((x) => anchorOf(x) === id)) return;
     placed.push(...(placement.get(id) ?? []).flatMap(page));
   });
@@ -253,7 +253,7 @@ export function renderProtocolHtml(source: StudyProtocol, t: T, opts: ReportOpti
 function renderReport(source: StudyProtocol, t: T, opts: ReportOptions): string {
   // The labels written in each language (variables, anchors, analyses, phases) in the report's.
   const protocol = protocolInLanguage(source, opts.locale);
-  const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, customSections, anchors, conceptSets } = protocol;
+  const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, anchors, conceptSets } = protocol;
   const { locale } = opts;
   const landscapeKeys = new Set(opts.layout?.landscape ?? []);
   /** The element's key when it goes on a landscape page, else undefined. */
@@ -455,10 +455,6 @@ function renderReport(source: StudyProtocol, t: T, opts: ReportOptions): string 
   }
 
   if (regulatory.regulatoryProcedures.trim()) sections.push({ id: "regulatory", title: t("sd.nav.regulatory"), icon: "regulatory", body: md(regulatory.regulatoryProcedures) });
-
-  for (const s of [...customSections].sort((a, b) => a.order - b.order)) {
-    if (s.title || s.content) sections.push({ id: "custom-sections", title: s.title || t("sd.customSections.sectionTitle"), icon: "custom", body: md(s.content) });
-  }
 
   if (references.length) {
     sections.push({

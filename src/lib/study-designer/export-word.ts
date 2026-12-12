@@ -12,7 +12,7 @@ import { fieldsPagesPlacement, protocolTemplate } from "./protocol-template";
 import { fieldsPageOutput, type PageOutput } from "./fields-output";
 
 /** The built-in sections the Word document writes, in its order: the template's own pages go among them. */
-const WORD_SECTIONS = ["general-info", "context", "objectives", "data-sources", "concept-sets", "criteria", "sample-size", "variables", "missing-data", "analysis", "timeline", "regulatory", "references", "custom-sections"];
+const WORD_SECTIONS = ["general-info", "context", "objectives", "data-sources", "concept-sets", "criteria", "sample-size", "variables", "missing-data", "analysis", "timeline", "regulatory", "references"];
 
 // ── Styling constants ──
 
@@ -218,7 +218,7 @@ export async function exportToWord(
   // What the protocol's template holds, under the names it gives (`document-view.ts`).
   const protocol = documentProtocol(source);
   const t = documentLabels(appT, protocolTemplate(protocol), locale);
-  const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, customSections, anchors, conceptSets } = protocol;
+  const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, anchors, conceptSets } = protocol;
 
   const children: (Paragraph | Table | TableOfContents)[] = [];
   // The template's own pages, each after the built-in section before it in the template.
@@ -557,16 +557,6 @@ export async function exportToWord(
   }
 
   emitPages("references");
-
-  // ── Custom Sections ──
-  customSections.forEach((s) => {
-    if (s.title || s.content) {
-      children.push(heading1(s.title || t("sd.customSections.sectionTitle")));
-      if (s.content) addTextContent(s.content, children);
-    }
-  });
-
-  emitPages("custom-sections");
 
   const doc = new Document({
     creator: "Linkr Study Designer",

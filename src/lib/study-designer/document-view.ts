@@ -46,7 +46,7 @@ export function documentLabels(t: (key: string) => string, template: ProtocolTem
 /**
  * The protocol with what its template leaves out emptied: a tied field's text, a fact of the
  * study, the authors, the timeline's phases, the analyses, the criteria, the data collection's
- * columns, the custom sections. What another part points to stays: the references (cited in the
+ * columns. What another part points to stays: the references (cited in the
  * texts), the attachments (linked from them), the variables while the analyses use them, the
  * concept sets while the criteria or the variables do.
  */
@@ -78,7 +78,6 @@ export function documentProtocol(protocol: StudyProtocol): StudyProtocol {
   if (!hasBlock("analyses")) patch({ analysis: { ...out.analysis, analyses: [] } });
   if (!hasBlock("criteria")) patch({ criteria: { ...out.criteria, children: [] } });
   if (!hasBlock("data-collection") && out.dataCollection) patch({ dataCollection: { ...out.dataCollection, columns: [] } });
-  if (!hasBlock("custom-sections")) patch({ customSections: [] });
   if (!holds("variables") && !hasBlock("analyses")) patch({ variables: [] });
   if (!holds("concept-sets") && !hasBlock("criteria") && !holds("variables")) patch({ conceptSets: [] });
   return out;

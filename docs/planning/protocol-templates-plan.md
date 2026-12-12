@@ -71,8 +71,9 @@ The user's "sections and sub-sections" are the groups and pages. The French UI k
 Today's text pages (Context, Objectives, Data sources text, Missing data, Regulatory, Sample size
 text) are already one or two Markdown fields. In the default template they are fields that map
 onto the existing typed properties (`target: "context.content"`), so exports, SQL and older
-backups keep working without moving their data. The *Custom sections* (Advanced mode) become
-fields of the protocol itself, outside its template.
+backups keep working without moving their data. The *Custom sections* (Advanced mode) were
+removed instead (2026-12-12): adding a page is the template's job; a protocol's custom sections
+moved to its README.
 
 ## Model
 
@@ -250,7 +251,8 @@ Each step leaves the app working, and the default template keeps today's screens
    page made of fields and blocks**: the app's pages became pages of fields in the default
    template (`default-template/template.json`), their texts fields tied to the protocol's data,
    their tools blocks (`template-builtins.ts`); General information split into blocks; the
-   default template editable, with *Reset*. *Left*: custom sections moved to fields; the default
+   default template editable, with *Reset*. Custom sections removed (2026-12-12), their text
+   moved to the protocol's README. *Left*: the default
    template installed from its repository (`research-study`) rather than shipped in the app, as
    Linkr installs its default content.
 3. **The Templates page**: the list, a template's page with Overview, Exports (Word only at

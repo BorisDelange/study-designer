@@ -48,6 +48,12 @@ function migrateProject(p: any): void {
   }
   // The Summary's README and licence, once written (added fields, no version bump).
   if (isPlainObject(p) && "readme" in p && typeof p.readme !== "string") delete p.readme;
+  // Custom sections went once templates could add pages: their text joins the README.
+  if (isPlainObject(p) && "customSections" in p) {
+    const readme = appendToReadme(typeof p.readme === "string" ? p.readme : "", customSectionsMarkdown(p.customSections));
+    if (readme) p.readme = readme;
+    delete p.customSections;
+  }
   if (isPlainObject(p) && "notes" in p && typeof p.notes !== "string") delete p.notes;
   if (isPlainObject(p) && "tasks" in p) p.tasks = parseProtocolTasks(p.tasks);
   // The values of the template's own fields: a plain object, else none.
@@ -62,6 +68,27 @@ function migrateProject(p: any): void {
     p.generalInfo.authors = p.generalInfo.authors.map((a: unknown) => (isPlainObject(a) ? migratePerson(a) : a));
   }
   fillMissingFields(p);
+}
+
+/**
+ * The custom sections of a protocol of before, as Markdown: each written one under its title
+ * (a level-2 heading), in their order. Empty when none holds text.
+ */
+export function customSectionsMarkdown(raw: unknown): string {
+  if (!Array.isArray(raw)) return "";
+  return raw
+    .filter(isPlainObject)
+    .map((s, i) => ({ title: typeof s.title === "string" ? s.title.trim() : "", content: typeof s.content === "string" ? s.content.trim() : "", order: typeof s.order === "number" ? s.order : i }))
+    .filter((s) => s.title || s.content)
+    .sort((a, b) => a.order - b.order)
+    .map((s) => [s.title ? `## ${s.title}` : "", s.content].filter(Boolean).join("\n\n"))
+    .join("\n\n");
+}
+
+/** A README with a text added at its end, a blank line between. */
+export function appendToReadme(readme: string, text: string): string {
+  if (!text) return readme;
+  return readme.trim() ? `${readme.trimEnd()}\n\n${text}` : text;
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {

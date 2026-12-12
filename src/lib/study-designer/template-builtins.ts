@@ -97,12 +97,18 @@ export const BLOCKS = {
   timeline: { section: "timeline", icon: "Calendar", whole: true },
   references: { section: "references", icon: "BookMarked", whole: true },
   attachments: { section: "attachments", icon: "Paperclip", whole: true },
-  "custom-sections": { section: "custom-sections", icon: "LayoutList", whole: true },
   scripts: { section: "scripts", icon: "Code", whole: true },
   export: { section: "export", icon: "Download", whole: true },
 } as const satisfies Record<string, BlockSpec>;
 
 export type BlockId = keyof typeof BLOCKS;
+
+/**
+ * Blocks the app no longer has. *Custom sections* (free sections, a title and a text) went
+ * once templates could add pages of their own: a page that held only it is dropped when a
+ * template is read; a protocol's sections were moved to its README (`persistence.ts`).
+ */
+export const RETIRED_BLOCKS: readonly string[] = ["custom-sections"];
 export const BLOCK_IDS = Object.keys(BLOCKS) as BlockId[];
 
 export function isBlockId(v: unknown): v is BlockId {

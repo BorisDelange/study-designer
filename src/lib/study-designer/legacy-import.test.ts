@@ -30,7 +30,11 @@ function groups(p: StudyProtocol): CriteriaGroupNode[] {
 }
 
 const variable = (p: StudyProtocol, name: string) => p.variables.find((v) => v.name === name)!;
-const fallbackSection = (p: StudyProtocol) => p.customSections.find((s) => s.title === en["sd.legacyImport.sectionTitle"]);
+/** The README's part listing what found no place, from its heading on. */
+const fallbackSection = (p: StudyProtocol) => {
+  const heading = `## ${en["sd.legacyImport.sectionTitle"]}`;
+  return p.readme?.startsWith(heading) ? p.readme : undefined;
+};
 
 describe("detection", () => {
   it("recognizes the previous Study Designer's saved file, even with keys missing", () => {
@@ -192,10 +196,10 @@ describe("conversion of the saved file", () => {
     expect(p.objectives.secondaryEndpoints).toEqual(["Nested endpoint", "Invented secondary endpoint"]);
   });
 
-  it("lists what has no place in a custom section", () => {
+  it("lists what has no place in the README", () => {
     const section = fallbackSection(importLegacy());
     expect(section).toBeDefined();
-    const lines = section!.content.split("\n").filter((l) => l.startsWith("- "));
+    const lines = section!.split("\n").filter((l) => l.startsWith("- "));
     expect(lines).toEqual([
       "- Statistical unit: Séjour en unité",
       "- Main hypothesis: Invented hypothesis",
@@ -210,10 +214,10 @@ describe("conversion of the saved file", () => {
     const p = importLegacy(legacyFile, tFr);
     expect(groups(p).map((g) => g.label)).toEqual(["Critères d'inclusion", "Critères de non-inclusion"]);
     const [byDefault] = importProjectsJson(JSON.stringify(legacyFile));
-    expect(byDefault.customSections[0].title).toBe("Importé de l'ancienne version");
+    expect(byDefault.readme).toMatch(/^## Importé de l'ancienne version\n/);
   });
 
-  it("adds no custom section when everything found a place", () => {
+  it("writes no README when everything found a place", () => {
     const p = importLegacy({
       metadata: { title: "T", acronym: "A", description: "", statistical_unit: "Patient", sample_size: "" },
       inclusion: [{ type: "age", operator: ">=", value: 18, unit: "années" }],
@@ -225,7 +229,7 @@ describe("conversion of the saved file", () => {
       secondaryEndpoints: [],
       primaryAnalysisConfig: { selectedVariables: [], outcomeVariable: null, groupByVariable: null, timeVariable: null, selectedAlgorithms: [] },
     });
-    expect(p.customSections).toEqual([]);
+    expect(p.readme).toBeUndefined();
     expect(p.statisticalUnit).toBe("patient");
     expect(groups(p)).toHaveLength(1);
   });
@@ -263,7 +267,7 @@ describe("conversion of the study export", () => {
     expect(p.variables[0]).toMatchObject({ name: "V1", temporalAnchor: p.anchors[0].id, timeWindowStart: 0, timeWindowEnd: 6, aggregateFunction: "max" });
     expect(p.variables[0].description).toContain("id 5 in the previous tool's dictionary");
     expect(p.analysis.analyses[0]).toMatchObject({ type: "linear_regression", outcomeVariableId: p.variables[0].id });
-    expect(p.customSections).toEqual([]);
+    expect(p.readme).toBeUndefined();
   });
 });
 

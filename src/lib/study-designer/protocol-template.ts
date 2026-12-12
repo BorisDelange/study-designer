@@ -2,7 +2,7 @@ import { getStudyDesignerLabels } from "@/lib/i18n";
 import { LABEL_LANGUAGES, type LabelLanguage } from "./localized-labels";
 import { BUILTIN_SECTIONS, GROUP_HUES, isBuiltinSectionId, isGroupHue, type GroupHue } from "./sections-config";
 import { FIELD_ID, fieldsCompletion, fieldText, hasLocalizedText, isOwnField, parseTemplateFields, readLocalizedText, type Completion, type TemplateField, type TemplateTab } from "./template-fields";
-import { blockSpec, targetSpec, targetValue, type BlockId, type FieldTarget } from "./template-builtins";
+import { blockSpec, RETIRED_BLOCKS, targetSpec, targetValue, type BlockId, type FieldTarget } from "./template-builtins";
 
 const targetSection = (target: FieldTarget): SectionId => targetSpec(target).section;
 import DEFAULT_TEMPLATE_FILE from "./default-template/template.json" with { type: "json" };
@@ -400,10 +400,16 @@ function readExports(raw: unknown[]): ExportTemplate[] {
   return out;
 }
 
-/** One of the template's own pages from a file; null when it cannot be one. */
+/** Whether a page's items, as a file writes them, are only blocks the app no longer has. */
+function holdsOnlyRetiredBlocks(s: Obj): boolean {
+  const items = Array.isArray(s.tabs) ? s.tabs.flatMap((tab) => (isObj(tab) && Array.isArray(tab.fields) ? tab.fields : [])) : Array.isArray(s.fields) ? s.fields : [];
+  return items.length > 0 && items.every((f) => isObj(f) && f.type === "block" && RETIRED_BLOCKS.includes(str(f.block)));
+}
+
+/** One of the template's own pages from a file; null when it cannot be one, or held only a retired block. */
 function readFieldsPage(s: Obj, taken: Set<string>): FieldsTemplateSection | null {
   const id = str(s.id);
-  if (!PAGE_ID.test(id) || id === SUMMARY_SECTION) return null;
+  if (!PAGE_ID.test(id) || id === SUMMARY_SECTION || holdsOnlyRetiredBlocks(s)) return null;
   const label = readText(s.label);
   const page: FieldsTemplateSection = { kind: "fields", id, group: str(s.group), label: hasText(label) ? label : { fr: id, en: id } };
   const help = readText(s.help);

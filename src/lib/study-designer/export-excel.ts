@@ -28,7 +28,7 @@ export async function exportToExcel(
   wb.creator = "Linkr Study Designer";
   wb.created = new Date();
 
-  const { generalInfo: gi, objectives, variables, analysis, timeline, conceptSets, anchors, criteria, customSections } = protocol;
+  const { generalInfo: gi, objectives, variables, analysis, timeline, conceptSets, anchors, criteria } = protocol;
 
   // Helper: resolve anchor name from anchor ID
   const anchorName = (id: string) => {
@@ -125,19 +125,6 @@ export async function exportToExcel(
       tlSheet.addRow({ name: localizedLabel(p, "name", locale), startDate: p.startDate, endDate: p.endDate, description: localizedLabel(p, "description", locale) });
     });
     styleHeader(tlSheet);
-  }
-
-  // ── Custom Sections sheet ──
-  if (customSections.length > 0) {
-    const csSheet = wb.addWorksheet(t("sd.nav.customSections"));
-    csSheet.columns = [
-      { header: t("sd.customSections.sectionTitle"), key: "title", width: 30 },
-      { header: t("sd.variables.description"), key: "content", width: 60 },
-    ];
-    customSections.forEach((s) => {
-      if (s.title || s.content) csSheet.addRow({ title: s.title, content: s.content });
-    });
-    styleHeader(csSheet);
   }
 
   // ── Data Collection sheet ──

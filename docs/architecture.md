@@ -271,7 +271,7 @@ passed); the file's own text is kept as written.
 | `metadata.description` (its form called it *Contexte et justification*) | `context.content` |
 | `metadata.primary_objective`, `primary_endpoint` | `objectives.primaryObjective`, `primaryEndpoint` |
 | `metadata.sample_size` | `sampleSize.content` |
-| `metadata.statistical_unit` (free text) | `statisticalUnit: "patient"` when it says patient; otherwise the custom section |
+| `metadata.statistical_unit` (free text) | `statisticalUnit: "patient"` when it says patient; otherwise the README's list |
 | `inclusion` | a criteria group *Inclusion criteria* (AND) |
 | `exclusion` | a group *Non-inclusion criteria*, OR and negated: NOT (A OR B …) |
 | `age` (`>=`, `<=`, `=`, `between`, in years) | `age` at admission, `min` / `max` (inclusive) |
@@ -293,8 +293,8 @@ passed); the file's own text is kept as written.
 What finds no place is not dropped. A variable's or an analysis's leftovers go to its description
 (a time window that cannot be put in one unit, an anchor index that points nowhere, an unknown
 key). The rest (statistical unit, main hypothesis, an endpoint's planned analysis, unknown keys,
-the list of variables to check) is listed in a custom section, *Imported from the previous
-version*, created only when needed (visible in Advanced mode and in every export).
+the list of variables to check) is listed in the protocol's README, under a heading *Imported
+from the previous version*, written only when needed (on the Summary, where the protocol opens).
 
 ### Protocol templates
 
@@ -581,6 +581,13 @@ that id, with the name, help, group and mode it was given. What
 comes next (calls for projects, catalogs):
 [planning/protocol-templates-plan.md](planning/protocol-templates-plan.md).
 
+**No custom sections** (removed 2026-12-12, decided with the user): a template adds or removes
+pages, so the app's free sections (a title and a text, in Advanced mode) went. A template's page
+that held only that block is dropped when the template is read (`RETIRED_BLOCKS`), the default
+template's included; a protocol's custom sections are moved on load or import to the end of its
+README, each written one under its title as a level-2 heading (`customSectionsMarkdown`,
+`persistence.ts`), and its attachments cited there count as used by the Summary.
+
 **Every page is a page of fields** (`kind: "fields"`, `FieldsTemplateSection`): an id (a slug,
 which names it in the URL; the app's pages keep theirs, `criteria`…), a label and help in each
 language, an icon from `TEMPLATE_PAGE_ICONS`, and what it holds, in tabs or not. It holds three
@@ -590,7 +597,7 @@ kinds of items (`template-builtins.ts`, unit tested):
   template places but does not redefine: the identity (acronym, title, description), the study's
   type, objective, status, version and period, the authors, the analyses, the sample size
   calculator, and the whole tools (data model, concept sets, criteria, variables, data collection,
-  timeline, references, attachments, custom sections, scripts, backup & export). A page holding
+  timeline, references, attachments, scripts, backup & export). A page holding
   one whole tool alone lets it lay the page out (`pageWholeBlock`), under the page's name
   (`PageHeaderContext`). `blocks/BlockView.tsx` draws each.
 - **fields tied to the protocol's data** (`target`, `FIELD_TARGETS`): the context, the objectives
@@ -647,7 +654,6 @@ sidebar marks the page with a dot, and the Summary lists the pages, each a link 
 | `timeline` | Study phases and their visualization |
 | `regulatory` | Regulatory information |
 | `references` | Bibliography: DOI lookup, BibTeX / RIS / pasted citations, Vancouver / APA / Harvard |
-| `custom-sections` | User-defined sections (advanced) |
 | `attachments` | The protocol's attached files: added, described (FR / EN), opened, deleted; where each is used. See *Attachments* below |
 | `schema` | *Data model*: which data model the protocol uses (the default OMOP CDM v5.4 or one from the data models page), a summary of its tables, the full mapping as Linkr shows it (advanced) |
 | `scripts` | The protocol's SQL files in Monaco (advanced): the three generated ones follow the protocol until edited; files can be added, renamed, deleted, and *Regenerate* goes back to the generated three (`scripts.ts`, stored in `protocol.scripts` once changed). The Linkr export writes them as they are |
@@ -1094,7 +1100,7 @@ heading has its app icon in its group's hue, `report-icons.ts`):
   type, objective, period, status, version, design, statistical unit, data model;
 - the authors as cards (role, profession and institution, e-mail, ORCID);
 - every rich-text field rendered as Markdown (context, objectives, data sources, sample size,
-  missing data, software, phase descriptions, regulatory, custom sections);
+  missing data, software, phase descriptions, regulatory);
 - the criteria, one sentence per criterion under a sentence per group (inclusion and exclusion
   tinted);
 - the concept sets as a summary table (concepts, vocabularies, retained unit and range, which
@@ -1124,7 +1130,7 @@ every size, in each layout (flowing, sections on new pages, every element in lan
 
 The export page has two groups. **Protocol report**, the protocol laid out for people: PDF, HTML,
 Word (`docx`), Word from a template and Markdown. **Other exports**, its content for other
-software: Excel (summary, authors, variables, timeline, custom sections, and the data collection
+software: Excel (summary, authors, variables, timeline, and the data collection
 sheet: the headers set on the Data collection page, each with its label as a note, the first row
 frozen) and a Linkr project ZIP. The Excel card exports at once: its columns are set on the
 Data collection page. The code is in `lib/study-designer/export-*.ts`.
