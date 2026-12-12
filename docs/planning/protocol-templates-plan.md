@@ -264,7 +264,11 @@ Each step leaves the app working, and the default template keeps today's screens
    report stays its own renderer (an HTML template is a standalone page printed as PDF, not placed
    in the report's frame).
 7. **Calls for projects**: limits and counters, required fields, completion per page; a first
-   real template, built from a call's official form supplied by the user (no headings invented). M.
+   real template, built from a call's official form supplied by the user (no headings invented). M. *Built
+   2026-12-12*: required fields, character and word limits, number bounds, table rows, checked per
+   page (`fieldsCompletion`, `templateCompletion`): a line atop the page, a dot in the sidebar, a
+   *To complete* card on the Summary. *Left*: the first real template, which needs a call's
+   official form.
 8. **Catalogs**: entity format aligned with Linkr, reading Linkr's catalogs, installing. Then, with
    server mode, publishing and Git. L.
 

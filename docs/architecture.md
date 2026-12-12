@@ -549,7 +549,12 @@ written: a field the template no longer has keeps its value, and every reader go
 The report, Word and Markdown exports write a page's written fields (`fields-output.ts`) after the
 built-in section before it in the template (`fieldsPagesPlacement`); the Excel export, the Word
 templates' placeholders and the Linkr project do not carry them yet. There is no screen to make
-such a template yet: one arrives with a protocol's backup.
+such a template in the Templates page's editor (*Protocol templates* below).
+
+**Completion** (calls for projects): `fieldProblems` and `fieldsCompletion` check a page's
+fields (a required field empty, a text over its characters or words, a number out of bounds, a
+table with too few or too many written rows). The page shows what is left above its fields, the
+sidebar marks the page with a dot, and the Summary lists the pages, each a link (*To complete*).
 
 | Id | Content |
 |---|---|

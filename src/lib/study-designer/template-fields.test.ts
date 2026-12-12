@@ -3,6 +3,8 @@ import { getStudyDesignerLabels } from "@/lib/i18n";
 import { createDefaultProtocol } from "./defaults";
 import {
   countWords,
+  fieldProblems,
+  fieldsCompletion,
   fieldValueText,
   isFieldEmpty,
   numberOutOfRange,
@@ -12,7 +14,7 @@ import {
   type TemplateField,
 } from "./template-fields";
 import { fieldsPageOutput } from "./fields-output";
-import { fieldsPage, parseProtocolTemplate, pageFields } from "./protocol-template";
+import { fieldsPage, parseProtocolTemplate, pageFields, templateCompletion } from "./protocol-template";
 import { FIELDS_TEMPLATE_JSON, FIELDS_VALUES } from "./testing/fields-template";
 import { exportToMarkdown } from "./export-markdown";
 import { renderProtocolHtml } from "./report/render-html";
@@ -137,5 +139,36 @@ describe("a template's own page in the documents", () => {
     expect(fieldsPage(kept.template!, "funding")).toBeTruthy();
     const [dropped] = importProjectsJson(JSON.stringify({ projects: [{ ...protocol(), fields: ["x"] }] }));
     expect(dropped).not.toHaveProperty("fields");
+  });
+});
+
+describe("a page's completion, as a call for projects reads it", () => {
+  it("counts the required fields written and lists what is left to fix", () => {
+    const empty = fieldsCompletion(pageFields(page), {});
+    expect(empty).toMatchObject({ required: 1, filled: 0 });
+    expect(empty.problems.map((p) => [p.field.id, p.problems])).toEqual([["summary", ["required"]]]);
+
+    const values = { ...FIELDS_VALUES, summary: "un deux trois quatre cinq six", duration: 99, "acronym-long": "x".repeat(21) };
+    const done = fieldsCompletion(pageFields(page), values);
+    expect(done).toMatchObject({ required: 1, filled: 1 });
+    expect(done.problems.map((p) => [p.field.id, p.problems])).toEqual([
+      ["summary", ["over-limit"]],
+      ["acronym-long", ["over-limit"]],
+      ["duration", ["out-of-range"]],
+    ]);
+  });
+
+  it("checks a table's rows against its bounds, written rows only", () => {
+    const table = parseTemplateField({ id: "t", type: "table", columns: [{ id: "a" }], minRows: 2, maxRows: 3 })!;
+    const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `r${i}`, cells: { a: "x" } }));
+    expect(fieldProblems(table, rows(1))).toEqual(["too-few-rows"]);
+    expect(fieldProblems(table, [...rows(2), { id: "blank", cells: { a: " " } }])).toEqual([]);
+    expect(fieldProblems(table, rows(4))).toEqual(["too-many-rows"]);
+    // Not required and empty: nothing to say.
+    expect(fieldProblems(table, [])).toEqual([]);
+  });
+
+  it("goes page by page through the template, in sidebar order", () => {
+    expect(templateCompletion(template, {}).map(({ page: p, completion }) => [p.id, completion.problems.length])).toEqual([["funding", 1]]);
   });
 });

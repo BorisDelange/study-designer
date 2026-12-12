@@ -1,7 +1,7 @@
 import { getStudyDesignerLabels } from "@/lib/i18n";
 import { LABEL_LANGUAGES, type LabelLanguage } from "./localized-labels";
 import { BUILTIN_SECTIONS, GROUP_HUES, isBuiltinSectionId, isGroupHue, type GroupHue } from "./sections-config";
-import { FIELD_ID, fieldText, hasLocalizedText, parseTemplateFields, readLocalizedText, type TemplateField, type TemplateTab } from "./template-fields";
+import { FIELD_ID, fieldsCompletion, fieldText, hasLocalizedText, parseTemplateFields, readLocalizedText, type Completion, type TemplateField, type TemplateTab } from "./template-fields";
 import type { ProtocolLicense, SectionId, StudyProtocol } from "./types";
 import type { AuthorDetails } from "@/lib/user-profile";
 import { parseProtocolLicense } from "./protocol-summary";
@@ -433,4 +433,12 @@ export function parseProtocolTemplate(raw: unknown): ProtocolTemplate | null {
     if (Object.keys(details).length) template.createdByDetails = details;
   }
   return template;
+}
+
+/** Each of the template's own pages with what is left to do on it (required fields, limits), in sidebar order. */
+export function templateCompletion(template: ProtocolTemplate, values: Record<string, unknown> | undefined): { page: FieldsTemplateSection; completion: Completion }[] {
+  return templateSectionIds(template)
+    .map((id) => fieldsPage(template, id))
+    .filter((p): p is FieldsTemplateSection => !!p)
+    .map((page) => ({ page, completion: fieldsCompletion(pageFields(page), values) }));
 }

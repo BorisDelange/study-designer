@@ -32,6 +32,9 @@ test("a template's own page: its fields edited in tabs, read back, kept on reloa
   const edit = page.getByRole("banner").getByRole("button", { name: "Modifier", exact: true });
   if (await edit.isVisible()) await edit.click();
 
+  // The call's required field: the page says what is left, the sidebar marks it.
+  await expect(page.getByRole("status").filter({ hasText: "0 / 1 champs obligatoires remplis" })).toBeVisible();
+
   // Project tab: one field of each type.
   await expect(page.getByRole("tab", { name: "Projet" })).toHaveAttribute("aria-selected", "true");
   const summary = page.getByRole("textbox", { name: "Résumé" });
@@ -61,6 +64,8 @@ test("a template's own page: its fields edited in tabs, read back, kept on reloa
   await page.getByRole("spinbutton", { name: "Montant (€) 1" }).fill("45000");
   await page.getByRole("button", { name: "Retirer la ligne 2" }).click();
   await expect(page.getByRole("textbox", { name: "Poste 2" })).toHaveCount(0);
+
+  await expect(page.getByRole("status").filter({ hasText: "1 / 1 champs obligatoires remplis" })).toBeVisible();
 
   // Read mode, after a reload: the values as written.
   await page.reload();

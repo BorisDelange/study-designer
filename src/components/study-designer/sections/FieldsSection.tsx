@@ -1,8 +1,8 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { cn } from "@/lib/utils";
-import { fieldsPage, localizedText, protocolTemplate } from "@/lib/study-designer/protocol-template";
-import type { FieldValue, TemplateField } from "@/lib/study-designer/template-fields";
+import { fieldsPage, localizedText, pageFields, protocolTemplate } from "@/lib/study-designer/protocol-template";
+import { fieldsCompletion, type FieldValue, type TemplateField } from "@/lib/study-designer/template-fields";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { SectionHeader } from "../ui/SectionHeader";
 import { TemplateFieldInput } from "../fields/TemplateFieldInput";
@@ -50,10 +50,28 @@ export default function FieldsSection({ pageId }: { pageId: string }) {
     );
 
   const card = (fields: TemplateField[]) => <div className="rounded-lg border border-border bg-card p-6">{grid(fields)}</div>;
+  const completion = fieldsCompletion(pageFields(page), project.fields);
 
   return (
     <div className="space-y-6">
       <SectionHeader title={localizedText(page.label, locale) || page.id} description={localizedText(page.help, locale) || undefined} />
+      {(completion.required > 0 || completion.problems.length > 0) && (
+        <div
+          role="status"
+          className={cn(
+            "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-4 py-2 text-xs",
+            completion.problems.length ? "border-amber-500/40 bg-amber-500/5 text-amber-800 dark:text-amber-300" : "border-emerald-500/40 bg-emerald-500/5 text-emerald-800 dark:text-emerald-300",
+          )}
+        >
+          {completion.required > 0 && <span className="font-medium">{t("sd.fields.requiredFilled").replace("{filled}", String(completion.filled)).replace("{required}", String(completion.required))}</span>}
+          {completion.problems.length > 0 && (
+            <span>
+              {t("sd.fields.toReview")}{" "}
+              {completion.problems.map(({ field, problems }) => `${localizedText(field.label, locale) || field.id} (${problems.map((p) => t(`sd.fields.problem.${p}`)).join(", ")})`).join(" · ")}
+            </span>
+          )}
+        </div>
+      )}
       {page.tabs && page.tabs.length > 0 ? (
         <Tabs value={tab} onValueChange={(v) => setTab(v)}>
           <TabsList>

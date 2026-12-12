@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { cn } from "@/lib/utils";
 import { generateId } from "@/lib/study-designer/defaults";
-import { localizedText, protocolTemplate } from "@/lib/study-designer/protocol-template";
+import { localizedText, protocolTemplate, templateCompletion } from "@/lib/study-designer/protocol-template";
 import { taskProgress } from "@/lib/study-designer/protocol-summary";
 import type { ProtocolTask, StudyProtocol } from "@/lib/study-designer/types";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
@@ -108,6 +108,7 @@ export default function SummarySection() {
             <ReadmePreview project={project} onViewFull={() => setTab("readme")} />
             <TodoPreview tasks={project.tasks ?? []} onChange={(tasks) => update("tasks", tasks)} onViewFull={() => setTab("tasks")} />
           </div>
+          <CompletionCard project={project} />
           {orphans.length > 0 && <OrphanValues ids={orphans} values={project.fields ?? {}} />}
         </TabsContent>
 
@@ -132,6 +133,36 @@ export default function SummarySection() {
 }
 
 const CARD = "flex min-h-0 flex-col rounded-xl border bg-card p-5 shadow-sm";
+
+/**
+ * What is left to do on the template's own pages (a call's required fields, its limits), each
+ * page a link. Shown when the template asks for something.
+ */
+function CompletionCard({ project }: { project: StudyProtocol }) {
+  const { dispatch, t, locale } = useStudyDesigner();
+  const pages = templateCompletion(protocolTemplate(project), project.fields).filter(({ completion }) => completion.required > 0 || completion.problems.length > 0);
+  if (!pages.length) return null;
+  const done = pages.every(({ completion }) => completion.problems.length === 0);
+  return (
+    <section className={cn(CARD, "shrink-0")} aria-label={t("sd.fields.completion")}>
+      <CardTitle title={t("sd.fields.completion")} extra={done ? <CheckCircle2 size={14} className="text-emerald-600" /> : undefined} />
+      <ul className="mt-3 space-y-1.5 text-sm">
+        {pages.map(({ page, completion }) => (
+          <li key={page.id} className="flex items-center gap-2">
+            <span className={cn("size-1.5 shrink-0 rounded-full", completion.problems.length ? "bg-amber-500" : "bg-emerald-500")} />
+            <button type="button" className="truncate text-left hover:underline" onClick={() => dispatch({ type: "SET_ACTIVE_SECTION", sectionId: page.id })}>
+              {localizedText(page.label, locale) || page.id}
+            </button>
+            <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+              {completion.required > 0 && t("sd.fields.requiredFilled").replace("{filled}", String(completion.filled)).replace("{required}", String(completion.required))}
+              {completion.problems.length > 0 && ` · ${t("sd.fields.pageToDo").replace("{n}", String(completion.problems.length))}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 /** A value written in a field the template no longer has, as text. */
 function orphanText(value: unknown): string {

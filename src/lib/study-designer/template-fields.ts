@@ -349,3 +349,45 @@ export function parseTemplateFields(raw: unknown, taken: Set<string>): TemplateF
   }
   return out;
 }
+
+// ── Completion (calls for projects) ──
+
+export type FieldProblem = "required" | "over-limit" | "out-of-range" | "too-few-rows" | "too-many-rows";
+
+/** What keeps a field from being complete, as a call for projects reads it; none when it is. */
+export function fieldProblems(field: TemplateField, raw: unknown): FieldProblem[] {
+  const value = readFieldValue(field, raw);
+  const out: FieldProblem[] = [];
+  if (field.required && isFieldEmpty(field, value)) out.push("required");
+  if (typeof value === "string" && textCounter(field, value)?.over) out.push("over-limit");
+  if (field.type === "number" && numberOutOfRange(field, value as number | undefined)) out.push("out-of-range");
+  if (field.type === "table" && Array.isArray(value)) {
+    const rows = (value as TableRow[]).filter((r) => Object.values(r.cells).some((c) => c.trim())).length;
+    if (field.minRows !== undefined && rows < field.minRows && (field.required || rows > 0)) out.push("too-few-rows");
+    if (field.maxRows !== undefined && rows > field.maxRows) out.push("too-many-rows");
+  }
+  return out;
+}
+
+export interface Completion {
+  /** Required fields, and how many of them are written. */
+  required: number;
+  filled: number;
+  /** Every field with something to fix. */
+  problems: { field: TemplateField; problems: FieldProblem[] }[];
+}
+
+/** How complete a list of fields is. */
+export function fieldsCompletion(fields: readonly TemplateField[], values: Record<string, unknown> | undefined): Completion {
+  const out: Completion = { required: 0, filled: 0, problems: [] };
+  for (const field of fields) {
+    const raw = values?.[field.id];
+    if (field.required) {
+      out.required++;
+      if (!isFieldEmpty(field, readFieldValue(field, raw))) out.filled++;
+    }
+    const problems = fieldProblems(field, raw);
+    if (problems.length) out.problems.push({ field, problems });
+  }
+  return out;
+}
