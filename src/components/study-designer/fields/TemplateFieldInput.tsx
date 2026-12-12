@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
-import { Paperclip, Plus, Trash2, UserPlus, Users } from "lucide-react";
+import { ChevronDown, Paperclip, Plus, Trash2, UserPlus, Users } from "lucide-react";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAuthorLibrary } from "@/hooks/use-author-library";
 import { libraryAuthorName, type LibraryAuthor } from "@/lib/study-designer/author-library";
 import { personAffiliation } from "@/lib/study-designer/person";
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { INPUT_CLASS } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { generateId } from "@/lib/study-designer/defaults";
+import type { LocalizedText } from "@/lib/study-designer/protocol-template";
 import {
   fieldText,
   fieldValueText,
@@ -146,8 +148,11 @@ export function TemplateFieldInput({ field, raw, onChange, readOnly, t, locale, 
         const next = picked.includes(optionId) ? picked.filter((x) => x !== optionId) : [...picked, optionId];
         onChange(options.map((o) => o.id).filter((x) => next.includes(x)));
       };
-      // A long list of single choices reads better as a menu.
-      if (!multiple && (field.display === "list" || (field.display !== "chips" && options.length > 6))) {
+      // A drop-down list unless the template asks for chips.
+      if (multiple && field.display !== "chips") {
+        return wrap(<MultiChoiceSelect id={id} options={options} picked={picked} onToggle={toggle} placeholder={placeholder ?? t("sd.fields.choose")} locale={locale} />);
+      }
+      if (!multiple && field.display !== "chips") {
         return wrap(
           <select id={id} value={picked[0] ?? ""} onChange={(e) => onChange(e.target.value || undefined)} aria-required={required || undefined} className={INPUT_CLASS}>
             <option value="">{placeholder ?? t("sd.fields.choose")}</option>
@@ -209,6 +214,28 @@ export function TemplateFieldInput({ field, raw, onChange, readOnly, t, locale, 
     case "table":
       return wrap(<TableField field={field} rows={(value as TableRow[] | undefined) ?? []} onChange={onChange} readOnly={readOnly} label={label} t={t} locale={locale} />);
   }
+}
+
+/** Several choices from a drop-down list: a box naming those ticked, a menu of boxes to tick that stays open. */
+function MultiChoiceSelect({ id, options, picked, onToggle, placeholder, locale }: { id: string; options: { id: string; label: LocalizedText }[]; picked: string[]; onToggle: (id: string) => void; placeholder: string; locale: string }) {
+  const names = options.filter((o) => picked.includes(o.id)).map((o) => fieldText(o.label, locale));
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button id={id} type="button" className={cn(INPUT_CLASS, "flex items-center justify-between gap-2 text-left")}>
+          <span className={cn("truncate", !names.length && "text-muted-foreground")}>{names.length ? names.join(", ") : placeholder}</span>
+          <ChevronDown size={14} className="shrink-0 text-muted-foreground" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-[var(--radix-dropdown-menu-trigger-width)]">
+        {options.map((o) => (
+          <DropdownMenuCheckboxItem key={o.id} checked={picked.includes(o.id)} onCheckedChange={() => onToggle(o.id)} onSelect={(e) => e.preventDefault()}>
+            {fieldText(o.label, locale)}
+          </DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 function Chip({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: React.ReactNode }) {

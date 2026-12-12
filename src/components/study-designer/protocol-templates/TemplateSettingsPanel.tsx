@@ -223,7 +223,7 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
     set({
       type,
       options: choice ? (field.options?.length ? field.options : fresh.options) : type === "people" ? field.options : undefined,
-      display: type === "choice" ? field.display : undefined,
+      display: choice ? field.display : undefined,
       columns: type === "table" ? (field.columns?.length ? field.columns : fresh.columns) : undefined,
       minRows: type === "table" || type === "people" ? field.minRows : undefined,
       maxRows: type === "table" || type === "people" ? field.maxRows : undefined,
@@ -346,10 +346,19 @@ export function FieldForm({ field, set, onType, wide }: { field: TemplateField; 
           addLabel={t("sd.ptpl.addOption")}
           newLabel={t("sd.ptpl.option")}
           fixed={!!field.target}
+          info={field.target ? t("sd.ptpl.fixedChoicesInfo") : undefined}
         />
       )}
-      {field.type === "choice" && (
-        <FormSelect label={t("sd.ptpl.display")} value={field.display ?? ""} onChange={(v) => set({ display: v === "chips" || v === "list" ? v : undefined })} options={[{ value: "", label: t("sd.ptpl.displayAuto") }, { value: "chips", label: t("sd.ptpl.displayChips") }, { value: "list", label: t("sd.ptpl.displayList") }]} />
+      {(field.type === "choice" || field.type === "multi-choice") && (
+        <FormSelect
+          label={t("sd.ptpl.display")}
+          value={field.display === "chips" ? "chips" : "list"}
+          onChange={(v) => set({ display: v === "chips" ? "chips" : undefined })}
+          options={[
+            { value: "list", label: t("sd.ptpl.displayList") },
+            { value: "chips", label: t("sd.ptpl.displayChips") },
+          ]}
+        />
       )}
       {field.type === "people" && (
         <>
@@ -541,6 +550,7 @@ function ItemsEditor({
           )}
         </div>
       ))}
+      {fixed && <p className="text-xs text-muted-foreground">{ws.t("sd.ptpl.fixedChoices")}</p>}
       {!fixed && (
         <Button variant="outline" size="sm" className="gap-1" onClick={() => onChange([...items, { id: nextId(), label: { [ws.lang]: `${newLabel} ${items.length + 1}` }, ...(types ? { type: "text" } : {}) }])}>
           <Plus size={14} />

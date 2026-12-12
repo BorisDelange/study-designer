@@ -123,7 +123,7 @@ test("templates: the default one built in, changed then reset; a new one designe
   // The preview is the protocol's: the counter shows under the text.
   await page.getByRole("textbox", { name: "Titre court" }).fill("ESSAI");
   await expect(page.getByText("5 / 20 caractères")).toBeVisible();
-  await expect(page.getByRole("group", { name: "Appel" }).getByRole("button", { name: "Choix 1" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Appel" }).locator("option", { hasText: "Choix 1" })).toHaveCount(1);
 
   // The check: names not written in English yet.
   await page.getByRole("button", { name: /à revoir/ }).click();

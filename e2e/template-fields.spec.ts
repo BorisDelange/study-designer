@@ -49,11 +49,14 @@ test("a template's own page: its fields edited in tabs, read back, kept on reloa
   await page.getByLabel("Durée").fill("24");
   await expect(page.getByText("Au moins 1.")).toHaveCount(0);
   await page.getByLabel("Début").fill("2027-01-15");
-  await page.getByRole("group", { name: "Appel" }).getByRole("button", { name: "National" }).click();
-  const partners = page.getByRole("group", { name: "Partenaires" });
-  await partners.getByRole("button", { name: "Université" }).click();
-  await partners.getByRole("button", { name: "Hôpital" }).click();
-  await expect(partners.getByRole("button", { name: "Hôpital" })).toHaveAttribute("aria-pressed", "true");
+  // Choices come in a drop-down list by default; several, in a menu of boxes that stays open.
+  await page.getByRole("combobox", { name: "Appel" }).selectOption({ label: "National" });
+  await page.getByRole("button", { name: "Partenaires" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Université" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Hôpital" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Hôpital" })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Partenaires" })).toContainText("Hôpital, Université");
   await page.getByRole("group", { name: "Multicentrique" }).getByRole("button", { name: "Oui" }).click();
   // People: typed here, with a role the template offers.
   await page.getByRole("button", { name: "Ajouter une personne" }).click();

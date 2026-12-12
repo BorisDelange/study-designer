@@ -613,7 +613,8 @@ A block or a target comes once in a template; `protocolFieldValues` gives every 
 under its id. The default template is made of the app's pages written this way. A field
 (`lib/study-designer/template-fields.ts`, unit tested) has an id unique in the template, a type
 (short text, Markdown, number with unit and bounds, date, date range, single or multiple
-choice, yes / no, list, table of typed columns, expected file: files that join the protocol's
+choice (in a drop-down list by default, several in a menu of boxes, or as chips; a tied choice
+keeps the app's values, renamed only), yes / no, list, table of typed columns, expected file: files that join the protocol's
 attachments, the field holding which ones, people: typed or from the directory, each with a role
 the template offers or typed), a label, help and placeholder in each
 language, *required*, a width (a quarter, a third, a half or the whole line, on a 12-column grid, `field-width.ts`), and the limits a call for projects sets

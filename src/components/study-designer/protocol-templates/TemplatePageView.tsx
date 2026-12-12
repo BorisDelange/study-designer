@@ -122,7 +122,8 @@ function PageHeader({ title, help }: { title: string; help?: string }) {
     <div
       // The info button inside keeps its own click.
       onClick={(e) => !(e.target as HTMLElement).closest("button") && edit()}
-      className={cn("group/header relative -m-2 cursor-pointer p-2", DESIGN_HOVER)}
+      // Wider than the title but not taller than its own room: its outline stays off the tabs below.
+      className={cn("group/header relative -mx-2 cursor-pointer px-2 py-1.5", DESIGN_HOVER)}
     >
       {header}
       <Button

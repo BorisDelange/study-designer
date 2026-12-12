@@ -62,7 +62,7 @@ export interface TemplateField {
   min?: number;
   max?: number;
   decimals?: number;
-  /** Single and multiple choice: the choices, shown as chips (few) or a list (many). */
+  /** Single and multiple choice: the choices, in a drop-down list (the default, `list`) or as chips. */
   options?: FieldOption[];
   display?: "chips" | "list";
   /** Table: its columns and the rows expected. */
