@@ -5,7 +5,6 @@ import {
   costTableAsCopy,
   costTableAsReplacement,
   costTableName,
-  currentCostVersion,
   partitionCostImport,
   unpackCostTables,
   upsertCostTable,
@@ -20,7 +19,7 @@ import type { EntryInstallState } from "../catalog/CatalogBrowser";
 export function costEntryState(tables: LibraryCostTable[], entry: CatalogEntry): EntryInstallState {
   const installed = tables.find((e) => entry.lineageId && e.table.lineageId === entry.lineageId);
   if (!installed) return "new";
-  return entry.version && compareVersions(entry.version, currentCostVersion(installed).version) > 0 ? "update" : "installed";
+  return entry.version && compareVersions(entry.version, installed.table.version) > 0 ? "update" : "installed";
 }
 
 /**

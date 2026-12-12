@@ -6,7 +6,7 @@ import { CardMetaFooter } from "@/components/ui/card-meta-footer";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { cardMenuTriggerClass, cn } from "@/lib/utils";
-import { COST_KINDS, costTableName, currentCostVersion, hasUnpublishedCostChanges, rowCount, sectionInUse, type LibraryCostTable } from "@/lib/study-designer/cost-references";
+import { COST_KINDS, costTableName, rowCount, sectionInUse, type LibraryCostTable } from "@/lib/study-designer/cost-references";
 import { localizedText } from "@/lib/study-designer/protocol-template";
 import { COST_KIND_LOOK } from "./cost-kinds";
 
@@ -52,8 +52,7 @@ export default function CostTableCard({ entry, t, locale, onOpen, onDuplicate, o
               <TruncatedText text={name} className="text-sm font-medium text-card-foreground" />
               <div className="mt-0.5 flex flex-wrap gap-1">
                 <Badge variant="outline">{table.currency}</Badge>
-                <Badge variant="outline">v{currentCostVersion(entry).version}</Badge>
-                {entry.versions.length > 0 && hasUnpublishedCostChanges(entry) && <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-400">{t("sd.ptpl.changed")}</Badge>}
+                <Badge variant="outline">v{table.version}</Badge>
               </div>
             </div>
           </div>

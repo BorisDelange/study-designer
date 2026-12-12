@@ -1,19 +1,19 @@
 import { useEffect, useRef, type MouseEvent } from "react";
-import { ArrowLeft, BookOpen, Download, History, Info, Rows3, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Download, Info, Rows3, Scale, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
-import { costTableName, currentCostVersion, hasUnpublishedCostChanges, type CostTable, type LibraryCostTable } from "@/lib/study-designer/cost-references";
+import { costTableName, type CostTable, type LibraryCostTable } from "@/lib/study-designer/cost-references";
 import type { Organization } from "@/lib/study-designer/organization-library";
-import { MarkdownEditor } from "../ui/MarkdownEditor";
+import { EntityLicensePanel } from "../ui/EntityLicensePanel";
+import { EntityReadmePanel } from "../ui/EntityReadmePanel";
 import CostInfoPanel from "./CostInfoPanel";
 import CostRowsEditor from "./CostRowsEditor";
-import CostVersionsPanel from "./CostVersionsPanel";
 import { validityText } from "./CostTableCard";
 
-const TABS = ["rows", "info", "readme", "versions"] as const;
+const TABS = ["rows", "info", "readme", "license"] as const;
 type CostTab = (typeof TABS)[number];
 
 interface CostTablePageProps {
@@ -22,7 +22,6 @@ interface CostTablePageProps {
   listHref: string;
   onBack: () => void;
   onChange: (table: CostTable) => void;
-  onPublish: (version: string) => void;
   onExport: () => void;
   onDelete: () => void;
   organizations: Organization[];
@@ -32,10 +31,10 @@ interface CostTablePageProps {
 
 /**
  * A cost table's own page, opened from the list at `?table=`: its rows edited in place (a
- * section per kind of row), what it is and where its figures come from, its README, its versions. Every
- * change is kept at once in the draft; *Publish* makes it a version.
+ * section per kind of row), what it is and where its figures come from (its version set by hand),
+ * its README and its licence, as Linkr's entity tabs. Every change is kept at once.
  */
-export default function CostTablePage({ entry, listHref, onBack, onChange, onPublish, onExport, onDelete, organizations, t, locale }: CostTablePageProps) {
+export default function CostTablePage({ entry, listHref, onBack, onChange, onExport, onDelete, organizations, t, locale }: CostTablePageProps) {
   const [tab, setTab] = useUrlTab<CostTab>({ key: "cost-table", tabs: TABS, defaultTab: "rows" });
   const titleRef = useRef<HTMLSpanElement>(null);
   const table = entry?.table;
@@ -98,8 +97,7 @@ export default function CostTablePage({ entry, listHref, onBack, onChange, onPub
         <>
           <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <Badge variant="outline">{t(`sd.cost.currency.${table.currency}`)}</Badge>
-            <Badge variant="outline">v{currentCostVersion(entry).version}</Badge>
-            {hasUnpublishedCostChanges(entry) && entry.versions.length > 0 && <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-400">{t("sd.ptpl.changed")}</Badge>}
+            <Badge variant="outline">v{table.version}</Badge>
             {validity && <span className="ml-1">{validity}</span>}
           </div>
 
@@ -117,9 +115,9 @@ export default function CostTablePage({ entry, listHref, onBack, onChange, onPub
                 <BookOpen size={14} />
                 README
               </TabsTrigger>
-              <TabsTrigger value="versions" className="gap-1.5">
-                <History size={14} />
-                {t("sd.cost.tabVersions")}
+              <TabsTrigger value="license" className="gap-1.5">
+                <Scale size={14} />
+                {t("sd.summary.tabLicense")}
               </TabsTrigger>
             </TabsList>
             <TabsContent value="rows" className="pt-4">
@@ -128,11 +126,11 @@ export default function CostTablePage({ entry, listHref, onBack, onChange, onPub
             <TabsContent value="info" className="pt-4">
               <CostInfoPanel table={table} onChange={onChange} organizations={organizations} t={t} locale={locale} />
             </TabsContent>
-            <TabsContent value="readme" className="max-w-4xl pt-4">
-              <MarkdownEditor label="README" hideLabel value={table.readme ?? ""} onChange={(readme) => onChange({ ...table, readme: readme || undefined })} minRows={12} placeholder={t("sd.cost.readmePlaceholder")} />
+            <TabsContent value="readme" className="flex min-h-[70vh] flex-col pt-4">
+              <EntityReadmePanel value={table.readme ?? ""} onSave={(readme) => onChange({ ...table, readme: readme || undefined })} placeholder={t("sd.cost.readmePlaceholder")} emptyText={t("sd.readme.empty")} />
             </TabsContent>
-            <TabsContent value="versions" className="pt-4">
-              <CostVersionsPanel entry={entry} onPublish={onPublish} t={t} locale={locale} />
+            <TabsContent value="license" className="flex min-h-[70vh] flex-col pt-4">
+              <EntityLicensePanel license={table.license} onChange={(license) => onChange({ ...table, license })} />
             </TabsContent>
           </Tabs>
         </>

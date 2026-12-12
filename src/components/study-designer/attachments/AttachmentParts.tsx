@@ -7,7 +7,7 @@ import { TruncatedText } from "@/components/ui/truncated-text";
 import { attachmentMarkdown, formatFileSize, isImageAttachment } from "@/lib/study-designer/attachments";
 import type { ProtocolAttachment } from "@/lib/study-designer/types";
 import { useAttachments } from "../context/AttachmentsContext";
-import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { useLabels, useLocale } from "../context/StudyDesignerContext";
 import { cn } from "@/lib/utils";
 
 /** Opens the browser's file chooser; resolves with the files picked (none when cancelled). */
@@ -58,7 +58,8 @@ export function AttachmentPickerDialog({
   /** The Markdown naming the files, one per line. */
   onInsert: (markdown: string) => void;
 }) {
-  const { t, locale } = useStudyDesigner();
+  const t = useLabels();
+  const locale = useLocale();
   const store = useAttachments();
   const [busy, setBusy] = useState(false);
   if (!store) return null;

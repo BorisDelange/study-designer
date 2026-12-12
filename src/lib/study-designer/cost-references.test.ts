@@ -5,11 +5,9 @@ import {
   costTableAsCopy,
   costTableAsReplacement,
   costTableFingerprint,
-  currentCostVersion,
   duplicateCostTable,
   formatAmount,
   formatRate,
-  hasUnpublishedCostChanges,
   loadedMonthlyCost,
   matchesCostSearch,
   monthlyGross,
@@ -19,7 +17,6 @@ import {
   parseCostLibrary,
   parseRate,
   partitionCostImport,
-  publishCostVersion,
   rateInput,
   readCostTable,
   rowCount,
@@ -90,7 +87,6 @@ describe("cost tables", () => {
     const empty = newCostTable({ fr: "Plateformes" }, "USD", { now: NOW });
     expect(empty.table).toMatchObject({ currency: "USD", version: "0.1.0", salary: { period: "month", rates: [], rows: [] }, units: [], rates: [], sources: [] });
     expect(COST_KINDS.filter((k) => sectionInUse(empty.table, k))).toEqual([]);
-    expect(hasUnpublishedCostChanges(empty)).toBe(true);
   });
 
   it("hold rows of every kind at once, counted together", () => {
@@ -109,15 +105,12 @@ describe("cost tables", () => {
     expect(back.rates).toEqual(table.rates);
   });
 
-  it("publish versions: the draft goes on, a change shows as unpublished, a version is never reused", () => {
-    let entry = publishCostVersion(grid(), "1.0.0", NOW);
-    expect(currentCostVersion(entry).version).toBe("1.0.0");
-    expect(hasUnpublishedCostChanges(entry)).toBe(false);
-    entry = updateCostTable(entry, { ...entry.table, salary: { ...entry.table.salary, index100Value: 610000 } }, NOW);
-    expect(hasUnpublishedCostChanges(entry)).toBe(true);
-    expect(currentCostVersion(entry).salary?.index100Value).toBe(600000);
-    expect(() => publishCostVersion(entry, "1.0.0")).toThrow();
-    expect(() => publishCostVersion(entry, "1.1")).toThrow();
+  it("are changed in place, their version a number set by hand; a list of versions written before is not kept", () => {
+    const entry = updateCostTable(grid(), { ...grid().table, version: "1.1.0" }, NOW);
+    expect(entry.table.version).toBe("1.1.0");
+    expect(entry).toEqual({ table: entry.table });
+    const older = parseCostLibrary(JSON.stringify({ version: 1, tables: [{ table: entry.table, versions: [{ version: "1.0.0", publishedAt: "", table: grid().table }] }] }));
+    expect(older).toEqual([{ table: entry.table }]);
   });
 
   it("are searched by name, organisation and sources", () => {
@@ -128,17 +121,16 @@ describe("cost tables", () => {
     expect(matchesCostSearch(entry, "inserm")).toBe(false);
   });
 
-  it("are duplicated with an identity of their own, recording their source, without versions", () => {
-    const source = publishCostVersion(grid(), "1.0.0", NOW);
+  it("are duplicated with an identity of their own, recording their source, at 0.1.0", () => {
+    const source = { table: { ...grid().table, version: "1.0.0" } };
     const copy = duplicateCostTable(source, { fr: "Copie" }, { now: NOW });
-    expect(copy.versions).toEqual([]);
     expect(copy.table).toMatchObject({ parentLineageId: source.table.lineageId, version: "0.1.0", name: { fr: "Copie" } });
     expect(copy.table.lineageId).not.toBe(source.table.lineageId);
     expect(copy.table.salary).toEqual(source.table.salary);
   });
 
   it("round-trip in storage; what is not a table is dropped, unknown values left out", () => {
-    const entry = publishCostVersion(grid(), "1.0.0", NOW);
+    const entry = grid();
     expect(parseCostLibrary(serializeCostLibrary([entry]))).toEqual([entry]);
     expect(parseCostLibrary("{not json")).toEqual([]);
     // A table written when tables had a kind reads as one without it, every section read.
@@ -161,10 +153,10 @@ describe("cost tables", () => {
 
 describe("cost table files", () => {
   it("travel as Linkr's entity tree and come back under a new local id", async () => {
-    const entry = publishCostVersion({ ...grid(), table: { ...grid().table, readme: "# Grille" } }, "1.0.0", NOW);
+    const entry = { table: { ...grid().table, readme: "# Grille", version: "1.0.0" } };
     const [back] = await unpackCostTables(await packCostTable(entry, "1.1.0"));
     expect(back.table.id).not.toBe(entry.table.id);
-    expect(back.versions[0].table.id).toBe(back.table.id);
+    expect(back.table.version).toBe("1.0.0");
     expect(costTableFingerprint(back.table)).toBe(costTableFingerprint(entry.table));
     expect(back.table.lineageId).toBe(entry.table.lineageId);
     await expect(unpackCostTables(new Uint8Array([1, 2, 3]))).rejects.toThrow("not-a-cost-table");

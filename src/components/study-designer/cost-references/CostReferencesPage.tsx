@@ -18,7 +18,6 @@ import {
   matchesCostSearch,
   newCostTable,
   packCostTable,
-  publishCostVersion,
   updateCostTable,
   upsertCostTable,
   type LibraryCostTable,
@@ -96,7 +95,6 @@ export default function CostReferencesPage({ t, locale }: { t: (key: string) => 
           listHref={listHref()}
           onBack={() => navigate(listHref())}
           onChange={(table) => opened && store(upsertCostTable(tables, updateCostTable(opened, table)))}
-          onPublish={(version) => opened && store(upsertCostTable(tables, publishCostVersion(opened, version)))}
           onExport={() => opened && exportZip(opened)}
           onDelete={() => opened && remove(opened)}
           organizations={organizations}

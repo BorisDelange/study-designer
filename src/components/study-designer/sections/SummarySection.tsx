@@ -19,7 +19,8 @@ import { StatusPill } from "../ui/StatusPill";
 import { BadgeStrip } from "../ui/ProtocolBadges";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
-import { LicensePanel } from "../ui/LicensePanel";
+import { EntityLicensePanel } from "../ui/EntityLicensePanel";
+import { EntityReadmePanel } from "../ui/EntityReadmePanel";
 import ChangeTemplateDialog from "../ChangeTemplateDialog";
 import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
 import { newerVersion, orphanFieldIds } from "@/lib/study-designer/protocol-template-library";
@@ -113,11 +114,11 @@ export default function SummarySection() {
         </TabsContent>
 
         <TabsContent value="readme" className="flex min-h-0 flex-1 flex-col">
-          <ReadmeTab project={project} onChange={(v) => update("readme", v)} />
+          <EntityReadmePanel value={project.readme ?? ""} onSave={(v) => update("readme", v)} placeholder={t("sd.summary.readmePlaceholder")} emptyText={t("sd.summary.readmeEmpty")} references={project.references} />
         </TabsContent>
 
-        <TabsContent value="license" className="min-h-0 flex-1">
-          <LicensePanel license={project.license} onChange={(l) => update("license", l)} editable={state.editMode} t={t} locale={locale} />
+        <TabsContent value="license" className="flex min-h-0 flex-1 flex-col">
+          <EntityLicensePanel license={project.license} onChange={(l) => update("license", l)} />
         </TabsContent>
 
         <TabsContent value="tasks" className="min-h-0 flex-1">
@@ -283,27 +284,6 @@ function TodoPreview({ tasks, onChange, onViewFull }: { tasks: ProtocolTask[]; o
         )}
       </div>
     </section>
-  );
-}
-
-function ReadmeTab({ project, onChange }: { project: StudyProtocol; onChange: (v: string) => void }) {
-  const { state, t } = useStudyDesigner();
-  if (!state.editMode && !project.readme?.trim()) {
-    return <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">{t("sd.summary.readmeEmpty")}</p>;
-  }
-  return (
-    <div className={cn("rounded-xl border bg-card p-5 shadow-sm", state.editMode && "flex min-h-0 flex-1 flex-col")}>
-      <MarkdownEditor
-        label={t("sd.summary.tabReadme")}
-        hideLabel
-        value={project.readme ?? ""}
-        onChange={onChange}
-        readOnly={!state.editMode}
-        placeholder={t("sd.summary.readmePlaceholder")}
-        references={project.references}
-        fill={state.editMode}
-      />
-    </div>
   );
 }
 

@@ -258,7 +258,7 @@ function useMathPlugins(content: string): MathPlugins | null {
   return plugins;
 }
 
-function MarkdownPreview({ content, className }: { content: string; className?: string }) {
+export function MarkdownPreview({ content, className }: { content: string; className?: string }) {
   const t = useLabels();
   const math = useMathPlugins(content);
   return (
@@ -302,6 +302,8 @@ interface MarkdownEditorProps {
    * stretches and scrolls inside, instead of growing with its content.
    */
   fill?: boolean;
+  /** The text and its rendering side by side (a README being written), instead of a preview toggle. */
+  split?: boolean;
 }
 
 export function MarkdownEditor({
@@ -318,6 +320,7 @@ export function MarkdownEditor({
   references,
   minRows = 3,
   fill = false,
+  split = false,
 }: MarkdownEditorProps) {
   const t = useLabels();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -432,6 +435,39 @@ export function MarkdownEditor({
     );
   }
 
+  const textarea = (
+        <textarea
+          ref={textareaRef}
+          value={value}
+          onChange={(e) => {
+            onChange(e.target.value);
+            if (e.target && !fill && !split) autoResize(e.target);
+          }}
+          onPaste={(e) => {
+            const files = Array.from(e.clipboardData.files);
+            if (!attachments || !files.length) return;
+            e.preventDefault();
+            void attachFiles(files);
+          }}
+          onDragOver={(e) => {
+            if (attachments && e.dataTransfer.types.includes("Files")) e.preventDefault();
+          }}
+          onDrop={(e) => {
+            const files = Array.from(e.dataTransfer.files);
+            if (!attachments || !files.length) return;
+            e.preventDefault();
+            void attachFiles(files);
+          }}
+          placeholder={placeholder}
+          rows={minRows}
+          aria-label={label}
+          className={cn(
+            "w-full bg-transparent px-4 py-3 text-[13px] leading-relaxed text-foreground placeholder:text-muted-foreground/50 focus:outline-none",
+            fill || split ? "flex-1 resize-none overflow-y-auto" : "overflow-hidden",
+          )}
+        />
+  );
+
   return (
     <div className={cn("space-y-2", fill && "flex flex-1 flex-col", className)}>
       {fieldLabel}
@@ -489,53 +525,35 @@ export function MarkdownEditor({
             </>
           )}
 
-          {/* Preview toggle */}
-          <span className="mx-0.5 h-4 w-px bg-border" />
-          <ToolbarButton
-            icon={preview ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            label={preview ? t("sd.md.edit") : t("sd.md.preview")}
-            onClick={() => setPreview((v) => !v)}
-          />
+          {/* Preview toggle (side by side, the preview is always there) */}
+          {!split && (
+            <>
+              <span className="mx-0.5 h-4 w-px bg-border" />
+              <ToolbarButton
+                icon={preview ? <Pencil className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                label={preview ? t("sd.md.edit") : t("sd.md.preview")}
+                onClick={() => setPreview((v) => !v)}
+              />
+            </>
+          )}
           <span className="ml-auto" />
           <MarkdownHelp t={t} />
         </div>
 
         {/* Content */}
-        {preview ? (
+        {split ? (
+          <div className={cn("grid min-h-0 grid-cols-2", fill && "flex-1")}>
+            {textarea}
+            <div className="min-h-0 overflow-y-auto border-l border-border" data-testid="markdown-split-preview">
+              <MarkdownPreview content={value} />
+            </div>
+          </div>
+        ) : preview ? (
           <div className={cn("min-h-[80px]", fill && "flex-1 overflow-y-auto")}>
             <MarkdownPreview content={value} />
           </div>
         ) : (
-          <textarea
-            ref={textareaRef}
-            value={value}
-            onChange={(e) => {
-              onChange(e.target.value);
-              if (e.target && !fill) autoResize(e.target);
-            }}
-            onPaste={(e) => {
-              const files = Array.from(e.clipboardData.files);
-              if (!attachments || !files.length) return;
-              e.preventDefault();
-              void attachFiles(files);
-            }}
-            onDragOver={(e) => {
-              if (attachments && e.dataTransfer.types.includes("Files")) e.preventDefault();
-            }}
-            onDrop={(e) => {
-              const files = Array.from(e.dataTransfer.files);
-              if (!attachments || !files.length) return;
-              e.preventDefault();
-              void attachFiles(files);
-            }}
-            placeholder={placeholder}
-            rows={minRows}
-            aria-label={label}
-            className={cn(
-              "w-full bg-transparent px-4 py-3 text-[13px] leading-relaxed text-foreground placeholder:text-muted-foreground/50 focus:outline-none",
-              fill ? "flex-1 resize-none overflow-y-auto" : "overflow-hidden",
-            )}
-          />
+          textarea
         )}
       </div>
       {attachments && <AttachmentPickerDialog open={attachOpen} onOpenChange={setAttachOpen} onInsert={insertMarkdown} />}

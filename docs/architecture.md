@@ -643,7 +643,7 @@ sidebar marks the page with a dot, and the Summary lists the pages, each a link 
 
 | Id | Content |
 |---|---|
-| `summary` | *Résumé* / *Summary*, every protocol's, above its template's groups, where a protocol opens, laid out as a Linkr project's Summary (full width and height, `wide`): the protocol's name, status, version, badges, title and description on top, with its creation date, creator and template; then tabs, left-aligned on a line as Linkr's. Overview (the README and the to-do list side by side; a task is ticked in read mode too), README (Markdown with attachments, `protocol.readme`), Licence (CC BY 4.0, CC BY-SA 4.0, CC0 1.0, another licence named with its text, or none; `protocol.license`, Linkr's `EntityLicense` shape; a standard one links its official text, which is not bundled), Tasks (the to-do list, sortable, added and edited in edit mode, `protocol.tasks`; notes in Markdown, `protocol.notes`: working material, in the backup but never in the documents nor the Linkr project). `SummarySection.tsx`, `lib/study-designer/protocol-summary.ts`. The licence goes in the report's identity and the Markdown export |
+| `summary` | *Résumé* / *Summary*, every protocol's, above its template's groups, where a protocol opens, laid out as a Linkr project's Summary (full width and height, `wide`): the protocol's name, status, version, badges, title and description on top, with its creation date, creator and template; then tabs, left-aligned on a line as Linkr's. Overview (the README and the to-do list side by side; a task is ticked in read mode too), README (Markdown with attachments, `protocol.readme`), Licence (CC BY 4.0, CC BY-SA 4.0, CC0 1.0, another licence named with its text, or none; `protocol.license`, Linkr's `EntityLicense` shape; a standard one links its official text, which is not bundled); both the shared panels below, Tasks (the to-do list, sortable, added and edited in edit mode, `protocol.tasks`; notes in Markdown, `protocol.notes`: working material, in the backup but never in the documents nor the Linkr project). `SummarySection.tsx`, `lib/study-designer/protocol-summary.ts`. The licence goes in the report's identity and the Markdown export |
 | `general-info` | Acronym, title, study type and objective, dates, version, status, authors (sortable) |
 | `context` | Background and rationale (Markdown) |
 | `objectives` | Primary and secondary objectives (Markdown) |
@@ -945,19 +945,30 @@ Exchange with Linkr (`lib/study-designer/linkr-*.ts`):
   (the one that allows cross-origin reads); an install reads the model's repository as a ZIP
   (`git-import.ts`, see *Catalog*).
 
+### README and licence
+
+Protocols, templates and cost tables, the entities that are shared, each have a **README** and a
+**Licence** tab, as Linkr's (`ui/EntityReadmePanel.tsx`, `ui/EntityLicensePanel.tsx`). Each takes
+the whole page, read by default, its buttons at the top right. The README: *Attachments* (when the
+entity holds files: `AttachmentsManagerDialog`, drop or choose, copy a file's Markdown, delete after
+asking) and *Edit*; editing, the text beside its rendering (`MarkdownEditor` `split`), *Cancel* and
+*Save* (or Cmd/Ctrl+S), nothing kept until saved. The licence: none yet, *Choose a licence*; set,
+its name, what it allows and a link to its official text, with *Change* (the licences as cards, and
+one of one's own), *Edit* (one's own: its name and text) and *Remove* (after asking).
+
 ### Cost references
 
 **The page** (`/cost-references`, `/en/cost-references`; `components/study-designer/cost-references/`,
 its own island, sidebar entry after People & organizations, `Coins` in emerald), the budget plan's first step
 (`docs/planning/budget-plan.md`): the tables a budget takes its costs from. A list (Import, New, a
-card each: currency, version, *Changed* when the draft holds unpublished changes, the
+card each: currency, version, the
 organisation, the validity, how many rows and the kinds they are; its menu duplicates, exports, deletes after asking) and,
 at `?table=` (`cost-reference-routes.ts`, a short id), a table's page with four tabs: **Rows**, edited
 in place, a section per kind of row; **Information** (name and description in each language, edited in the page's; currency;
 the employer or funder, an organisation of the directory whose name the table keeps; validity;
-licence; **sources**, each a document with its address and date,
-which a row can cite); **README**; **Versions** (publish the draft as the next patch, minor or
-major version; the versions published). Every change is kept at once in the draft.
+its **version**, set by hand (`VersionField`; no history of versions, as Linkr); **sources**, each
+a document with its address and date, which a row can cite); **README** and **Licence** (the
+shared panels, *README and licence* below). Every change is kept at once.
 
 **The model** (`lib/study-designer/cost-references.ts`, unit tested). *New table* asks only a name
 and a currency: a table has no kind, it holds rows of three kinds at once (`salary`, `units`,
@@ -978,12 +989,12 @@ kind is read without it.
 
 Amounts are integers in **cents**, rates in **basis points**, rounded once per computation, so a
 budget's totals never drift; amounts are read as typed in either language ("1 234,56",
-"1,234.56"). Each row may cite a source and hold a note. A table carries its lineage and versions
-as a template does (`{ table, versions }`, `publishCostVersion`, a fingerprint that ignores dates,
+"1,234.56"). Each row may cite a source and hold a note. A table carries its lineage as a template
+does (`{ table }`; a list of versions written before is not kept; a fingerprint ignores dates,
 authorship and key order). Kept in `localStorage` `linkr-sd-cost-references`
 (`{ version: 1, tables }`). A table travels as Linkr's entity tree
 (`study-designer-cost-reference-<slug>.zip`: `entity.json`, type `cost-reference`; `cost-table.json`,
-the draft and the versions; `README.md`); *Import* (the import dialog: a ZIP, a git repository, or a
+the table; `README.md`); *Import* (the import dialog: a ZIP, a git repository, or a
 catalog's `cost-reference` entries) asks Replace or Keep both when its lineage is here. The
 archive holds them (`cost-references/<slug>/`), *Reset* has a line for them. **Study Designer ships
 no figures**: tables come from the documents the user or a funder provides, each citing them.

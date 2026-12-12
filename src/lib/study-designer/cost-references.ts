@@ -18,9 +18,12 @@ import type { ProtocolLicense } from "./types";
  * - **unit costs**: an item, its unit, its cost;
  * - **rates**: a rule (management fees, overheads) and its percentage.
  *
+ * Its version is a number set by hand (major, minor, patch), as Linkr's entities have it: no
+ * history of versions here, git keeps that.
+ *
  * Every table cites its sources. Amounts are integers in cents and rates in hundredths of a
  * percent (basis points), so totals never drift. Kept in `localStorage`
- * `linkr-sd-cost-references` as `{ version: 1, tables: [{ table, versions }] }`. Study Designer
+ * `linkr-sd-cost-references` as `{ version: 1, tables: [{ table }] }`. Study Designer
  * ships no figures: tables come from the documents the user or a funder provides.
  */
 
@@ -117,16 +120,8 @@ export interface CostTable extends Authored {
   updatedAt: string;
 }
 
-export interface PublishedCostTable {
-  version: string;
-  publishedAt: string;
-  table: CostTable;
-}
-
 export interface LibraryCostTable {
-  /** The draft. */
   table: CostTable;
-  versions: PublishedCostTable[];
 }
 
 export const COST_REFERENCES_KEY = "linkr-sd-cost-references";
@@ -219,11 +214,10 @@ export function newCostTable(name: LocalizedText, currency: Currency, options: {
       updatedAt: now,
       ...options.authored,
     },
-    versions: [],
   };
 }
 
-/** The draft changed: stamped. */
+/** The table changed: stamped. */
 export function updateCostTable(entry: LibraryCostTable, table: CostTable, now = new Date()): LibraryCostTable {
   return { ...entry, table: { ...table, updatedAt: stamp(now) } };
 }
@@ -248,11 +242,6 @@ export function sectionInUse(table: CostTable, kind: CostKind): boolean {
   return sectionRowCount(table, kind) > 0;
 }
 
-/** The version a budget takes: the last published, else the draft. */
-export function currentCostVersion(entry: LibraryCostTable): CostTable {
-  return entry.versions.length ? entry.versions[entry.versions.length - 1].table : entry.table;
-}
-
 /** What a table says, dates, authorship and the local id aside: two equal fingerprints hold the same costs. */
 export function costTableFingerprint(table: CostTable): string {
   const { id: _id, updatedAt: _u, createdAt: _c, createdBy: _b, createdByDetails: _d, version: _v, ...rest } = table;
@@ -266,25 +255,12 @@ function stableJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
-export function hasUnpublishedCostChanges(entry: LibraryCostTable): boolean {
-  if (!entry.versions.length) return true;
-  return costTableFingerprint(entry.table) !== costTableFingerprint(currentCostVersion(entry));
-}
-
-/** *Publish version x.y.z*: the draft, as it is, becomes that version. A version already published is refused. */
-export function publishCostVersion(entry: LibraryCostTable, version: string, now = new Date()): LibraryCostTable {
-  if (!/^\d+\.\d+\.\d+$/.test(version) || entry.versions.some((v) => v.version === version)) throw new Error("version-taken");
-  const table = { ...structuredClone(entry.table), version, updatedAt: stamp(now) };
-  return { table, versions: [...entry.versions, { version, publishedAt: stamp(now), table }] };
-}
-
-/** The table, copied as a new one ("Duplicate"): its own identity, recording its source; no versions. */
+/** The table, copied as a new one ("Duplicate"): its own identity, recording its source, at 0.1.0. */
 export function duplicateCostTable(entry: LibraryCostTable, name: LocalizedText, options: { now?: Date; authored?: Authored } = {}): LibraryCostTable {
   const now = stamp(options.now ?? new Date());
   const { createdBy: _b, createdByDetails: _d, ...table } = structuredClone(entry.table);
   return {
     table: { ...table, id: generateId(), lineageId: generateId(), parentLineageId: entry.table.lineageId, version: "0.1.0", name, createdAt: now, updatedAt: now, ...options.authored },
-    versions: [],
   };
 }
 
@@ -387,19 +363,11 @@ export function readCostTable(raw: unknown, now = stamp(new Date())): CostTable 
   };
 }
 
-/** A library entry read from outside data: its draft and published versions (each read as a table); null when the draft is not one. */
+/** A library entry read from outside data: its table; null when it is not one. A list of published versions written before is not kept. */
 export function readCostEntry(raw: unknown): LibraryCostTable | null {
   if (!isObj(raw)) return null;
   const table = readCostTable(raw.table);
-  if (!table) return null;
-  const versions = (Array.isArray(raw.versions) ? raw.versions : [])
-    .filter(isObj)
-    .map((v) => {
-      const t = readCostTable(v.table);
-      return t && str(v.version) ? { version: str(v.version)!, publishedAt: str(v.publishedAt) ?? "", table: { ...t, id: table.id, lineageId: table.lineageId } } : null;
-    })
-    .filter((v): v is PublishedCostTable => v !== null);
-  return { table, versions };
+  return table ? { table } : null;
 }
 
 // ── Storage ──
@@ -447,7 +415,7 @@ export function costTableZipName(table: CostTable): string {
   return `study-designer-cost-reference-${costTableSlug(table)}.zip`;
 }
 
-/** Writes a table under `root`: `entity.json` (type, identity, version, licence, authorship), `cost-table.json` (draft and versions), `README.md`. */
+/** Writes a table under `root`: `entity.json` (type, identity, version, licence, authorship), `cost-table.json` (the table), `README.md`. */
 export function writeCostTableFolder(zip: JSZip, root: string, entry: LibraryCostTable, appVersion = ""): void {
   const t = entry.table;
   zip.file(
@@ -460,7 +428,7 @@ export function writeCostTableFolder(zip: JSZip, root: string, entry: LibraryCos
         description: t.description ?? {},
         lineageId: t.lineageId,
         parentLineageId: t.parentLineageId ?? null,
-        version: currentCostVersion(entry).version,
+        version: t.version,
         ...(t.license ? { license: t.license } : {}),
         ...(t.createdBy ? { createdBy: t.createdBy } : {}),
         createdAt: t.createdAt,
@@ -471,7 +439,7 @@ export function writeCostTableFolder(zip: JSZip, root: string, entry: LibraryCos
       2,
     ),
   );
-  zip.file(`${root}${COST_TABLE_FILE}`, JSON.stringify({ table: t, versions: entry.versions }, null, 2));
+  zip.file(`${root}${COST_TABLE_FILE}`, JSON.stringify({ table: t }, null, 2));
   if (t.readme?.trim()) zip.file(`${root}README.md`, t.readme);
 }
 
@@ -488,8 +456,7 @@ export async function readCostTableFolder(zip: JSZip, root: string): Promise<Lib
   try {
     const entry = readCostEntry(JSON.parse(await file.async("string")));
     if (!entry) return null;
-    const id = generateId();
-    return { table: { ...entry.table, id }, versions: entry.versions.map((v) => ({ ...v, table: { ...v.table, id } })) };
+    return { table: { ...entry.table, id: generateId() } };
   } catch {
     return null;
   }
@@ -535,8 +502,7 @@ export function partitionCostImport(list: LibraryCostTable[], incoming: LibraryC
 
 /** "Replace": the imported table takes the local one's place, under its id. */
 export function costTableAsReplacement(incoming: LibraryCostTable, existing: LibraryCostTable): LibraryCostTable {
-  const id = existing.table.id;
-  return { table: { ...incoming.table, id }, versions: incoming.versions.map((v) => ({ ...v, table: { ...v.table, id } })) };
+  return { table: { ...incoming.table, id: existing.table.id } };
 }
 
 /** "Keep both": the imported table arrives as one of its own, recording its source; its name marked as a copy. */
@@ -545,6 +511,5 @@ export function costTableAsCopy(incoming: LibraryCostTable, copyLabel: Localized
   const lineageId = generateId();
   const name: LocalizedText = {};
   for (const lang of ["fr", "en"] as const) if (incoming.table.name[lang]) name[lang] = `${incoming.table.name[lang]} (${copyLabel[lang] ?? copyLabel.fr ?? "copy"})`;
-  const relabel = (t: CostTable): CostTable => ({ ...t, id, lineageId, parentLineageId: incoming.table.lineageId, name });
-  return { table: relabel(incoming.table), versions: incoming.versions.map((v) => ({ ...v, table: relabel(v.table) })) };
+  return { table: { ...incoming.table, id, lineageId, parentLineageId: incoming.table.lineageId, name } };
 }

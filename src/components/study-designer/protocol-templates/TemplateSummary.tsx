@@ -23,8 +23,8 @@ import { storeExportFiles } from "./template-files";
 import { projectDisplayName } from "@/lib/study-designer/project-names";
 import { FieldLabel, FormField, FormTextarea } from "../ui/FormField";
 import { VersionField } from "@/components/ui/version-field";
-import { MarkdownEditor } from "../ui/MarkdownEditor";
-import { LicensePanel } from "../ui/LicensePanel";
+import { EntityReadmePanel } from "../ui/EntityReadmePanel";
+import { EntityLicensePanel } from "../ui/EntityLicensePanel";
 import TemplateExportsPanel from "./TemplateExportsPanel";
 import { useWorkspace } from "./workspace-context";
 
@@ -50,7 +50,7 @@ export default function TemplateSummary() {
   const editable = true;
 
   return (
-    <div className="space-y-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div>
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-2xl font-bold text-foreground">{localizedText(template.name, locale)}</h2>
@@ -74,7 +74,7 @@ export default function TemplateSummary() {
         </div>
       </div>
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="flex min-h-0 flex-1 flex-col">
         <TabsList variant="line" className="self-start!">
           {TABS.map((id) => (
             <TabsTrigger key={id} value={id}>
@@ -85,13 +85,11 @@ export default function TemplateSummary() {
         <TabsContent value="overview">
           <Overview />
         </TabsContent>
-        <TabsContent value="readme">
-          <div className="rounded-xl border bg-card p-5 shadow-sm">
-            <MarkdownEditor label={t("sd.summary.tabReadme")} hideLabel value={template.readme ?? ""} onChange={(readme) => ws.change({ ...template, readme })} readOnly={!editable} minRows={12} placeholder={t("sd.ptpl.readmePlaceholder")} />
-          </div>
+        <TabsContent value="readme" className="flex min-h-0 flex-1 flex-col">
+          <EntityReadmePanel value={template.readme ?? ""} onSave={(readme) => ws.change({ ...template, readme: readme || undefined })} placeholder={t("sd.ptpl.readmePlaceholder")} emptyText={t("sd.readme.empty")} editable={editable} />
         </TabsContent>
-        <TabsContent value="license">
-          <LicensePanel license={template.license} onChange={(license) => ws.change({ ...template, license })} editable={editable} t={t} locale={locale} />
+        <TabsContent value="license" className="flex min-h-0 flex-1 flex-col">
+          <EntityLicensePanel license={template.license} onChange={(license) => ws.change({ ...template, license })} editable={editable} />
         </TabsContent>
         <TabsContent value="exports">
           <TemplateExportsPanel />

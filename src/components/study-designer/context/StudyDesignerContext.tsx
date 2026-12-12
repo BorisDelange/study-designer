@@ -290,6 +290,13 @@ export function useLabels(): (key: string) => string {
   return useContext(StudyDesignerContext)?.t ?? uiLabel;
 }
 
+/** The page's language, inside the protocol app or out of it (the document's `lang`). */
+export function useLocale(): string {
+  const ctx = useContext(StudyDesignerContext);
+  if (ctx) return ctx.locale;
+  return typeof document !== "undefined" && document.documentElement.lang.startsWith("en") ? "en" : "fr";
+}
+
 export function useStudyDesigner() {
   const ctx = useContext(StudyDesignerContext);
   if (!ctx)

@@ -1032,8 +1032,15 @@ test("a protocol opens on its Summary: README and to-do list side by side, licen
   await page.getByRole("textbox", { name: "Nouvelle tâche…" }).fill("Écrire le README");
   await page.getByRole("button", { name: "Ajouter", exact: true }).click();
   await page.getByRole("textbox", { name: "Notes" }).fill("Réunion du 12 décembre");
+  // The README, as Linkr's: read by default; Edit shows the text beside its rendering, Save keeps it.
   await page.getByRole("tab", { name: "Readme" }).click();
-  await page.getByRole("textbox", { name: "Readme" }).fill("## Pourquoi\n\nPrédire la mortalité.");
+  const readme = page.getByRole("region", { name: "Readme" });
+  await readme.getByRole("button", { name: "Modifier" }).click();
+  await readme.getByRole("textbox", { name: "Readme" }).fill("## Pourquoi\n\nPrédire la mortalité.");
+  await expect(readme.getByTestId("markdown-split-preview").getByRole("heading", { name: "Pourquoi" })).toBeVisible();
+  await readme.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(readme.getByRole("textbox", { name: "Readme" })).toHaveCount(0);
+  await expect(readme.getByRole("heading", { name: "Pourquoi" })).toBeVisible();
 
   await page.getByRole("tab", { name: "Vue d'ensemble" }).click();
   await expect(page.getByRole("heading", { name: "Pourquoi" })).toBeVisible();
@@ -1042,11 +1049,13 @@ test("a protocol opens on its Summary: README and to-do list side by side, licen
   await expect(todo.getByRole("checkbox", { name: "Soumettre au CSE" })).toHaveAttribute("aria-checked", "true");
   await expect(todo).toContainText("1/2 (50 %)");
 
-  // The licence: a card per choice.
+  // The licence, as Linkr's: chosen among cards, then read with Change and Remove.
   await page.getByRole("tab", { name: "Licence" }).click();
+  await page.getByRole("button", { name: "Choisir une licence" }).click();
   await page.getByRole("radio", { name: /Creative Commons Attribution 4\.0/ }).click();
-  await expect(page.getByRole("radio", { name: /Creative Commons Attribution 4\.0/ })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("Creative Commons Attribution 4.0", { exact: false }).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Lire le texte de la licence" })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/deed.fr");
+  await expect(page.getByRole("region", { name: "Licence" }).getByRole("button", { name: "Changer", exact: true })).toBeVisible();
 
   // Kept on reload.
   await page.reload();

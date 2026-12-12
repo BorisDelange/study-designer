@@ -8,7 +8,7 @@ import { generateId } from "@/lib/study-designer/defaults";
 import { CURRENCIES, type CostSource, type CostTable, type Currency } from "@/lib/study-designer/cost-references";
 import { organizationName, type Organization } from "@/lib/study-designer/organization-library";
 import { localizedText } from "@/lib/study-designer/protocol-template";
-import { STANDARD_LICENSES } from "@/lib/study-designer/protocol-summary";
+import { VersionField } from "@/components/ui/version-field";
 import { withText } from "@/lib/study-designer/template-edit";
 import { FieldLabel } from "../ui/FormField";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
@@ -18,12 +18,12 @@ type T = (key: string) => string;
 /**
  * What a table is: its name and description in each language (edited in the page's), its
  * currency, its validity, the employer or funder it is for (an organisation of the directory),
- * whether amounts include VAT, its licence, and the documents it comes from.
+ * its version (set by hand), and the documents it comes from.
  */
 export default function CostInfoPanel({ table, onChange, organizations, t, locale }: { table: CostTable; onChange: (table: CostTable) => void; organizations: Organization[]; t: T; locale: string }) {
   const lang = locale === "en" ? "en" : "fr";
   const other = lang === "fr" ? "en" : "fr";
-  const ids = { name: useId(), description: useId(), currency: useId(), from: useId(), to: useId(), org: useId(), license: useId() };
+  const ids = { name: useId(), description: useId(), currency: useId(), from: useId(), to: useId(), org: useId(), version: useId() };
   const set = (patch: Partial<CostTable>) => onChange({ ...table, ...patch });
   const { confirmDelete, dialog } = useConfirmDelete(t);
   const orgValue = table.organization?.lineageId ?? (table.organization ? "__kept" : "");
@@ -108,27 +108,8 @@ export default function CostInfoPanel({ table, onChange, organizations, t, local
         <Input id={ids.to} type="date" value={table.validTo ?? ""} onChange={(e) => set({ validTo: e.target.value || undefined })} />
       </div>
       <div className="space-y-1.5">
-        <FieldLabel label={t("sd.summary.tabLicense")} htmlFor={ids.license} />
-        <select
-          id={ids.license}
-          value={table.license?.id ?? ""}
-          onChange={(e) => {
-            const id = e.target.value;
-            set({ license: id ? (id === "custom" ? { id: "custom", name: "", text: "" } : { id: id as Exclude<NonNullable<CostTable["license"]>["id"], "custom"> }) : undefined });
-          }}
-          className="h-9 w-full rounded-md border bg-transparent px-2 text-sm"
-        >
-          <option value="">—</option>
-          {STANDARD_LICENSES.map((l) => (
-            <option key={l.id} value={l.id}>
-              {l.name}
-            </option>
-          ))}
-          <option value="custom">{t("sd.cost.licenseOther")}</option>
-        </select>
-        {table.license?.id === "custom" && (
-          <Input value={table.license.name ?? ""} onChange={(e) => set({ license: { id: "custom", name: e.target.value, text: table.license?.text ?? "" } })} aria-label={t("sd.cost.licenseName")} placeholder={t("sd.cost.licenseName")} />
-        )}
+        <FieldLabel label={t("sd.ptpl.version")} htmlFor={ids.version} info={t("sd.cost.versionInfo")} />
+        <VersionField id={ids.version} value={table.version} onChange={(version) => set({ version })} labels={{ major: t("sd.version.major"), minor: t("sd.version.minor"), patch: t("sd.version.patch") }} placeholder="0.1.0" />
       </div>
       <section aria-label={t("sd.cost.sources")} className="space-y-2 md:col-span-2">
         <FieldLabel label={t("sd.cost.sources")} info={t("sd.cost.sourcesInfo")} />

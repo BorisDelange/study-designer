@@ -59,11 +59,22 @@ test("cost references: a salary grid made in place, its loaded costs computed, s
   await page.getByRole("tab", { name: "Lignes" }).click();
   await page.getByRole("combobox", { name: "Source" }).first().selectOption({ label: "Document fictif" });
 
-  // Published as 1.0.0; a later change shows as unpublished.
-  await page.getByRole("tab", { name: "Versions" }).click();
-  await page.getByRole("button", { name: "Publier la version 1.0.0" }).click();
-  await expect(page.getByText("Le brouillon est identique à la dernière version publiée.")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Versions publiées" })).toContainText("v1.0.0");
+  // No versions tab: the version is set by hand, from 0.1.0 to 1.0.0.
+  await expect(page.getByRole("tab", { name: "Versions" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Informations" }).click();
+  await page.getByRole("button", { name: /^Majeur/ }).click();
+  await expect(page.getByLabel("Version", { exact: true })).toHaveValue("1.0.0");
+
+  // Its README and licence, as Linkr's tabs.
+  await page.getByRole("tab", { name: "README" }).click();
+  await page.getByRole("button", { name: "Modifier" }).click();
+  await page.getByRole("textbox", { name: "Readme" }).fill("Grille d'exemple.");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("Grille d'exemple.")).toBeVisible();
+  await page.getByRole("tab", { name: "Licence" }).click();
+  await page.getByRole("button", { name: "Choisir une licence" }).click();
+  await page.getByRole("radio", { name: /CC0/ }).click();
+  await expect(page.getByRole("region", { name: "Licence" }).getByRole("button", { name: "Changer", exact: true })).toBeVisible();
 
   // Kept across a reload; on the list, a card.
   await page.reload();
