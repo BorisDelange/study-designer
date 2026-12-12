@@ -1,6 +1,7 @@
 import { emptyContents, type ArchiveContents } from "./archive";
 import { upsertContents } from "./archive-import";
 import { loadAuthorLibrary, saveAuthorLibrary } from "./author-library";
+import { loadOrganizationLibrary, saveOrganizationLibrary } from "./organization-library";
 import { loadBadgeCategories, saveBadgeCategories } from "./badge-categories";
 import { loadDataModelLibrary, saveDataModelLibrary } from "./data-model-library";
 import { attachmentIds, protocolAttachments, releasedAttachmentIds } from "./attachments";
@@ -26,6 +27,7 @@ export async function loadLocalContents(): Promise<ArchiveContents> {
   return {
     protocols: state.projects,
     authors: loadAuthorLibrary(),
+    organizations: loadOrganizationLibrary(),
     templates: loadTemplateLibrary().map(archivedTemplate),
     schemas: loadDataModelLibrary(),
     badgeCategories: loadBadgeCategories(),
@@ -82,6 +84,9 @@ export async function writeLocalChanges(
   }
   if (changes.authors.length) {
     saveAuthorLibrary(upsertContents({ ...emptyContents(), authors: loadAuthorLibrary() }, changes).authors);
+  }
+  if (changes.organizations.length) {
+    saveOrganizationLibrary(upsertContents({ ...emptyContents(), organizations: loadOrganizationLibrary() }, changes).organizations);
   }
   if (changes.badgeCategories.length) {
     saveBadgeCategories(upsertContents({ ...emptyContents(), badgeCategories: loadBadgeCategories() }, changes).badgeCategories);

@@ -1,4 +1,5 @@
-import { Building2, Mail, MoreHorizontal, Pencil, Phone, Trash2 } from "lucide-react";
+import { Building2, Landmark, Mail, MoreHorizontal, Pencil, Phone, Trash2 } from "lucide-react";
+import { linkedOrganizations, organizationName, type Organization } from "@/lib/study-designer/organization-library";
 import { personAffiliation, professionLabel as personProfession } from "@/lib/study-designer/person";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,6 +12,8 @@ import { AuthorAvatar } from "../sections/general-info/AuthorCard";
 
 interface LibraryAuthorCardProps {
   author: LibraryAuthor;
+  /** The directory's organisations, to name the ones the person is linked to. */
+  organizations?: Organization[];
   t: (key: string) => string;
   locale: string;
   onEdit: () => void;
@@ -35,10 +38,11 @@ function creatorRows(author: LibraryAuthor, t: (key: string) => string): [string
 }
 
 /** A person of the directory: a click opens the edit dialog; the "…" menu holds the rest. */
-export default function LibraryAuthorCard({ author, t, locale, onEdit, onDelete }: LibraryAuthorCardProps) {
+export default function LibraryAuthorCard({ author, organizations = [], t, locale, onEdit, onDelete }: LibraryAuthorCardProps) {
   const name = libraryAuthorName(author) || author.email;
   const profession = personProfession(author, t, locale);
   const affiliation = personAffiliation(author, locale);
+  const linked = linkedOrganizations(author.organizations, organizations).map((o) => organizationName(o, locale)).join(", ");
   return (
     <Card
       data-testid="library-author-card"
@@ -98,6 +102,12 @@ export default function LibraryAuthorCard({ author, t, locale, onEdit, onDelete 
               <div className="flex min-w-0 items-center gap-1.5">
                 <Building2 size={12} className="shrink-0" />
                 <TruncatedText text={affiliation} />
+              </div>
+            )}
+            {linked && (
+              <div className="flex min-w-0 items-center gap-1.5" data-testid="person-organizations">
+                <Landmark size={12} className="shrink-0" />
+                <TruncatedText text={linked} />
               </div>
             )}
             {author.phone && (

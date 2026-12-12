@@ -1,6 +1,7 @@
 import { generateId } from "./defaults";
 import type { Author } from "./types";
 import type { AuthorDetails, Authored } from "@/lib/user-profile";
+import { readOrganizations, type Organization } from "./organization-library";
 import { affiliationsKey, cleanAffiliations, cleanPersonTranslations, readPersonAffiliations, type PersonAffiliation, type PersonTranslations } from "./person";
 
 /**
@@ -42,6 +43,12 @@ export interface LibraryAuthor extends LibraryAuthorFields, Authored {
   id: string;
   /** The user's own notes on the person; kept in the directory, never copied to a protocol. */
   notes?: string;
+  /**
+   * The organisations of the directory the person belongs to, their lineages
+   * (`organization-library.ts`). Apart from the affiliations, which stay free text; kept in the
+   * directory, not copied to a protocol.
+   */
+  organizations?: string[];
   lineageId: string;
   parentLineageId?: string;
   createdAt: string;
@@ -107,6 +114,18 @@ export function updateLibraryAuthor(entry: LibraryAuthor, fields: Partial<Librar
   const kept = (notes ?? oldNotes ?? "").trim();
   if (kept) next.notes = kept;
   return next;
+}
+
+/** The entry linked to these organisations (their lineages, once each, in order); none drops the field. */
+export function withOrganizations(entry: LibraryAuthor, lineages: readonly string[]): LibraryAuthor {
+  const { organizations: _old, ...rest } = entry;
+  const list = [...new Set(lineages.filter(Boolean))];
+  return list.length ? { ...rest, organizations: list } : rest;
+}
+
+/** The people with their links to an organisation removed (it was deleted). */
+export function unlinkOrganization(authors: LibraryAuthor[], lineageId: string): LibraryAuthor[] {
+  return authors.map((a) => (a.organizations?.includes(lineageId) ? withOrganizations(a, a.organizations.filter((l) => l !== lineageId)) : a));
 }
 
 /** By last name, then first name, as a directory reads. */
@@ -234,12 +253,14 @@ function readEntry(raw: unknown, now: string): LibraryAuthor | null {
   const createdBy = str(e.createdBy);
   const createdByDetails = authorDetails(e.createdByDetails);
   const parentLineageId = str(e.parentLineageId);
+  const organizations = Array.isArray(e.organizations) ? [...new Set(e.organizations.filter((o): o is string => typeof o === "string" && o !== ""))] : [];
   return {
     id: str(e.id) || generateId(),
     lineageId: str(e.lineageId) || generateId(),
     ...(parentLineageId ? { parentLineageId } : {}),
     ...fields,
     ...(notes ? { notes } : {}),
+    ...(organizations.length ? { organizations } : {}),
     createdAt: str(e.createdAt) || now,
     updatedAt: str(e.updatedAt) || str(e.createdAt) || now,
     ...(createdBy ? { createdBy } : {}),
@@ -293,6 +314,8 @@ export interface AuthorLibraryFile {
   exportedAt: string;
   /** Entries without their local `id`: the lineage is their identity elsewhere. */
   authors: Omit<LibraryAuthor, "id">[];
+  /** The directory's organisations, the same way; absent from older files. */
+  organizations?: Omit<Organization, "id">[];
 }
 
 /** File name of the directory, dated so successive exports don't overwrite each other. */
@@ -300,14 +323,24 @@ export function authorLibraryFileName(now = new Date()): string {
   return `study-designer-people-${now.toISOString().slice(0, 10)}.json`;
 }
 
-export function exportAuthorLibrary(authors: LibraryAuthor[], now = new Date()): string {
+/** The directory as one file: its people, and its organisations when there are some. */
+export function exportAuthorLibrary(authors: LibraryAuthor[], now = new Date(), organizations: Organization[] = []): string {
   const file: AuthorLibraryFile = {
     format: AUTHOR_LIBRARY_FORMAT,
     version: AUTHOR_LIBRARY_VERSION,
     exportedAt: now.toISOString(),
     authors: authors.map(({ id: _id, ...rest }) => rest),
+    ...(organizations.length ? { organizations: organizations.map(({ id: _id, ...rest }) => rest) } : {}),
   };
   return JSON.stringify(file, null, 2);
+}
+
+/** The organisations of a directory file (none in an older one). Throws as `parseAuthorLibraryFile` does. */
+export function parseDirectoryOrganizations(text: string, now = new Date()): Organization[] {
+  parseAuthorLibraryFile(text, now);
+  const parsed: unknown = JSON.parse(text);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
+  return readOrganizations((parsed as { organizations?: unknown }).organizations, now).map((o) => ({ ...o, id: generateId() }));
 }
 
 /**

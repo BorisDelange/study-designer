@@ -30,6 +30,7 @@ import { createSchemaPreset } from "./schema-presets";
 import { newTemplate, packTemplateLibrary } from "./template-library";
 import { newLibraryTemplate, packTemplate, unpackTemplates, wordTemplatesAsTemplate } from "./protocol-template-library";
 import { DEFAULT_TEMPLATE } from "./protocol-template";
+import { newOrganization } from "./organization-library";
 
 const NOW = new Date("2026-12-11T10:00:00.000Z");
 
@@ -56,6 +57,7 @@ async function sample(): Promise<ArchiveContents> {
       newLibraryAuthor({ firstName: "Ada", lastName: "Lovelace", affiliations: [{ id: "f1", text: "Inserm" }] }, { now: NOW }),
       newLibraryAuthor({ firstName: "Marie", lastName: "Curie" }, { now: NOW }),
     ],
+    organizations: [newOrganization({ name: { fr: "CHU de Rennes", en: "Rennes University Hospital" }, type: "hospital", location: "Rennes" }, { now: NOW })],
     templates: [archivedTemplate(wordTemplatesAsTemplate([word], { fr: "CDC Rennes", en: "CDC Rennes" }, NOW)!)],
     schemas: [createSchemaPreset("Local OMOP", createDefaultSchema(), [], "Our warehouse")],
     badgeCategories: [newBadgeCategory("cat-specialty", { fr: "Spécialité", en: "Specialty" }, "violet")],
@@ -81,6 +83,7 @@ describe("archive: writing and reading back", () => {
       { name: "Étude B", lineageId: contents.protocols[1].lineageId, path: "protocols/etude-b/protocol.json" },
     ]);
     expect(manifest.contents.authors.map((e: { path: string }) => e.path)).toEqual(["authors/ada-lovelace.json", "authors/marie-curie.json"]);
+    expect(manifest.contents.organizations).toEqual([{ name: "CHU de Rennes", lineageId: contents.organizations[0].lineageId, path: "organizations/chu-de-rennes.json" }]);
     expect(manifest.contents.templates).toEqual([{ name: "CDC Rennes", lineageId: contents.templates[0].template.lineageId, path: "templates/cdc-rennes/" }]);
     expect(manifest.contents.schemas).toEqual([{ name: "Local OMOP", lineageId: contents.schemas[0].lineageId, path: "schemas/local-omop/" }]);
     expect(manifest.contents.badgeCategories).toEqual([{ name: "Spécialité · Specialty", lineageId: "cat-specialty", path: "settings/badge-categories.json" }]);
@@ -88,6 +91,7 @@ describe("archive: writing and reading back", () => {
       "authors/ada-lovelace.json",
       "authors/marie-curie.json",
       "manifest.json",
+      "organizations/chu-de-rennes.json",
       "protocols/etude-b/protocol.json",
       "protocols/impact/protocol.json",
       "schemas/local-omop/entity.json",
@@ -105,7 +109,7 @@ describe("archive: writing and reading back", () => {
     expect(imported.source).toBe("archive");
     expect(imported.problems).toEqual([]);
     expect(imported.createdAt).toBe(NOW.toISOString());
-    expect(countContents(imported.contents)).toEqual({ protocols: 2, authors: 2, templates: 1, schemas: 1, badgeCategories: 1 });
+    expect(countContents(imported.contents)).toEqual({ protocols: 2, authors: 2, organizations: 1, templates: 1, schemas: 1, badgeCategories: 1 });
     expect(imported.contents.badgeCategories).toEqual(contents.badgeCategories);
     expect(imported.contents.protocols.map((p) => [p.id, p.lineageId, p.generalInfo.acronym])).toEqual(
       contents.protocols.map((p) => [p.id, p.lineageId, p.generalInfo.acronym]),
@@ -159,7 +163,7 @@ describe("archive: selection", () => {
     const all = selectAll(contents);
     expect(selectContents(contents, all)).toEqual(contents);
     const picked = selectContents(contents, { ...all, authors: [contents.authors[1].id], templates: [] });
-    expect(countContents(picked)).toEqual({ protocols: 2, authors: 1, templates: 0, schemas: 1, badgeCategories: 1 });
+    expect(countContents(picked)).toEqual({ protocols: 2, authors: 1, organizations: 1, templates: 0, schemas: 1, badgeCategories: 1 });
     expect(picked.authors[0].lastName).toBe("Curie");
   });
 
@@ -170,7 +174,7 @@ describe("archive: selection", () => {
     expect(Object.keys(zip.files).some((f) => f.startsWith("authors/"))).toBe(false);
     const manifest = JSON.parse(await zip.file(ARCHIVE_MANIFEST)!.async("string"));
     expect(manifest.contents.authors).toEqual([]);
-    expect(countContents((await read(data)).contents)).toEqual({ protocols: 2, authors: 0, templates: 1, schemas: 1, badgeCategories: 1 });
+    expect(countContents((await read(data)).contents)).toEqual({ protocols: 2, authors: 0, organizations: 1, templates: 1, schemas: 1, badgeCategories: 1 });
   });
 
   it("names elements as the user reads them", async () => {
@@ -187,8 +191,8 @@ describe("archive: manifest", () => {
   const valid = { format: ARCHIVE_FORMAT, version: 1, createdAt: NOW.toISOString(), appVersion: "1.0.0", contents: {} };
 
   it("reads a manifest with kinds missing as empty", () => {
-    // An archive written before badge categories were in it reads them as none.
-    expect(parseArchiveManifest(valid).contents).toEqual({ protocols: [], authors: [], templates: [], schemas: [], badgeCategories: [] });
+    // An archive written before badge categories or organisations were in it reads them as none.
+    expect(parseArchiveManifest(valid).contents).toEqual({ protocols: [], authors: [], organizations: [], templates: [], schemas: [], badgeCategories: [] });
   });
 
   it("refuses another file, a malformed version and a later format version", () => {
@@ -223,7 +227,7 @@ describe("archive: manifest", () => {
       { kind: "protocols", name: "Étude B", problem: "unreadable" },
       { kind: "authors", name: "Marie Curie", problem: "missing" },
     ]);
-    expect(countContents(imported.contents)).toEqual({ protocols: 1, authors: 1, templates: 1, schemas: 1, badgeCategories: 1 });
+    expect(countContents(imported.contents)).toEqual({ protocols: 1, authors: 1, organizations: 1, templates: 1, schemas: 1, badgeCategories: 1 });
   });
 
   it("carries each protocol's attachments in its folder", async () => {

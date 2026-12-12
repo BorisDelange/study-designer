@@ -7,9 +7,11 @@ import {
   exportAuthorLibrary,
   libraryAuthorName,
   parseAuthorLibraryFile,
+  parseDirectoryOrganizations,
   type LibraryAuthor,
 } from "./author-library";
 import { fileSlug } from "./backup";
+import { organizationName, readOrganizations, serializeOrganizationLibrary, type Organization } from "./organization-library";
 import { categoryBothNames, parseBadgeCategories, serializeBadgeCategories, type BadgeCategory } from "./badge-categories";
 import { generateId } from "./defaults";
 import { linkrPresetFiles, parseLinkrPresetFiles, parsePresetJson, PresetImportError, readZipTextFiles } from "./linkr-preset-io";
@@ -35,6 +37,9 @@ import type { SchemaPresetSaved, StudyProtocol } from "./types";
  *                                   `protocols/<acronym>.json` alone, still read
  *   authors/<name>.json           one author directory file each (a single entry), the
  *                                 authors page reads it
+ *   organizations/<name>.json     one organisation each, in its stored format (`{ version,
+ *                                 organizations: [it] }`); absent from older archives, and
+ *                                 left aside by an older Study Designer
  *   templates/<slug>/             one protocol template each, as the Templates page exports it
  *     entity.json, template.json    (`protocol-template-library.ts`): its entity file, its
  *     exports/<id>.docx             structure and versions, its Word files. Version 2 held the
@@ -57,7 +62,7 @@ export const ARCHIVE_FORMAT = "study-designer-archive";
 export const ARCHIVE_VERSION = 3;
 export const ARCHIVE_MANIFEST = "manifest.json";
 
-export const ARCHIVE_KINDS = ["protocols", "authors", "templates", "schemas", "badgeCategories"] as const;
+export const ARCHIVE_KINDS = ["protocols", "authors", "organizations", "templates", "schemas", "badgeCategories"] as const;
 export type ArchiveKind = (typeof ARCHIVE_KINDS)[number];
 
 /** A protocol template in the archive: the library's entry, keyed by its local id. */
@@ -71,6 +76,7 @@ export function archivedTemplate(entry: LibraryTemplate): ArchivedTemplate {
 export interface ArchiveContents {
   protocols: StudyProtocol[];
   authors: LibraryAuthor[];
+  organizations: Organization[];
   templates: ArchivedTemplate[];
   schemas: SchemaPresetSaved[];
   badgeCategories: BadgeCategory[];
@@ -123,7 +129,7 @@ export interface ArchiveProblem {
 }
 
 export function emptyContents(): ArchiveContents {
-  return { protocols: [], authors: [], templates: [], schemas: [], badgeCategories: [] };
+  return { protocols: [], authors: [], organizations: [], templates: [], schemas: [], badgeCategories: [] };
 }
 
 /** The archive's file name, dated so successive archives don't overwrite each other. */
@@ -142,6 +148,8 @@ export function archiveItemName(kind: ArchiveKind, item: Item<ArchiveKind>, unti
       return projectDisplayName(item as StudyProtocol, untitled);
     case "authors":
       return libraryAuthorName(item as LibraryAuthor) || (item as LibraryAuthor).email || untitled;
+    case "organizations":
+      return organizationName(item as Organization, "fr") || untitled;
     case "templates":
       return localizedText((item as ArchivedTemplate).template.name, "fr") || untitled;
     case "schemas":
@@ -164,6 +172,7 @@ export function selectAll(contents: ArchiveContents): ArchiveSelection {
   return {
     protocols: contents.protocols.map(archiveItemKey),
     authors: contents.authors.map(archiveItemKey),
+    organizations: contents.organizations.map(archiveItemKey),
     templates: contents.templates.map(archiveItemKey),
     schemas: contents.schemas.map(archiveItemKey),
     badgeCategories: contents.badgeCategories.map(archiveItemKey),
@@ -179,6 +188,7 @@ export function selectContents(contents: ArchiveContents, selection: ArchiveSele
   return {
     protocols: keep(contents.protocols, selection.protocols),
     authors: keep(contents.authors, selection.authors),
+    organizations: keep(contents.organizations, selection.organizations),
     templates: keep(contents.templates, selection.templates),
     schemas: keep(contents.schemas, selection.schemas),
     badgeCategories: keep(contents.badgeCategories, selection.badgeCategories),
@@ -189,6 +199,7 @@ export function countContents(contents: ArchiveContents): Record<ArchiveKind, nu
   return {
     protocols: contents.protocols.length,
     authors: contents.authors.length,
+    organizations: contents.organizations.length,
     templates: contents.templates.length,
     schemas: contents.schemas.length,
     badgeCategories: contents.badgeCategories.length,
@@ -224,7 +235,7 @@ export async function buildArchive(
     version: ARCHIVE_VERSION,
     createdAt: now.toISOString(),
     appVersion,
-    contents: { protocols: [], authors: [], templates: [], schemas: [], badgeCategories: [] },
+    contents: { protocols: [], authors: [], organizations: [], templates: [], schemas: [], badgeCategories: [] },
   };
 
   for (const p of contents.protocols) {
@@ -239,6 +250,13 @@ export async function buildArchive(
     const path = uniquePath(used, "authors/", slugOr(name, "author"), ".json");
     zip.file(path, exportAuthorLibrary([a], now));
     manifest.contents.authors.push({ name, lineageId: a.lineageId, path });
+  }
+
+  for (const o of contents.organizations) {
+    const name = archiveItemName("organizations", o, "");
+    const path = uniquePath(used, "organizations/", slugOr(name, "organization"), ".json");
+    zip.file(path, serializeOrganizationLibrary([{ ...o }]));
+    manifest.contents.organizations.push({ name, lineageId: o.lineageId, path });
   }
 
   for (const entry of contents.templates) {
@@ -293,6 +311,8 @@ export function parseArchiveManifest(raw: unknown): ArchiveManifest {
     contents: {
       protocols: entries(contents.protocols),
       authors: entries(contents.authors),
+      // Absent from an archive written before organisations were in it.
+      organizations: entries(contents.organizations),
       templates: entries(contents.templates),
       schemas: entries(contents.schemas),
       // Absent from an archive written before categories were in it.
@@ -376,6 +396,22 @@ async function readArchive(zip: JSZip, manifest: ArchiveManifest, now: Date, lan
       problems.push({ kind: "authors", name: entry.name || entry.path, problem: "unreadable" });
     }
   }
+  for (const entry of manifest.contents.organizations) {
+    const file = zip.file(entry.path);
+    if (!file) {
+      problems.push({ kind: "organizations", name: entry.name || entry.path, problem: "missing" });
+      continue;
+    }
+    try {
+      const parsed: unknown = JSON.parse(await file.async("string"));
+      const read = readOrganizations(isObj(parsed) ? parsed.organizations : parsed, now);
+      if (!read.length) throw new Error("no organization");
+      contents.organizations.push(...read);
+    } catch {
+      problems.push({ kind: "organizations", name: entry.name || entry.path, problem: "unreadable" });
+    }
+  }
+
 
   if (manifest.version < 3) {
     // Version 2: the Word library, whose own manifest is the authority on its files.
@@ -465,6 +501,7 @@ async function readJsonFile(text: string, name: string, now: Date, lang: string)
   const contents = emptyContents();
   if (isObj(parsed) && parsed.format === AUTHOR_LIBRARY_FORMAT) {
     contents.authors = parseAuthorLibraryFile(text, now);
+    contents.organizations = parseDirectoryOrganizations(text, now);
     return { source: "authors", contents, problems: [], attachmentFiles: new Map(), templateFiles: new Map() };
   }
   if (Array.isArray(parsed) || (isObj(parsed) && Array.isArray(parsed.projects)) || isLegacyStudyFile(parsed)) {

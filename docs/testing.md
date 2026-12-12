@@ -48,7 +48,10 @@ from its mocked repository archive), a catalog kept after a reload with no new f
 *Refresh*, a failed refresh keeping it shown, an unreadable stored one offering to load it again,
 another catalog added (refused when unnamed, listed or not https; loaded at once), picked,
 removed after asking with the community one, which is put back; a protocol imported from a
-mocked git repository. `e2e/data-models.spec.ts`: the Data models page (empty at first, pointing
+mocked git repository. `e2e/authors.spec.ts`, among the People page's journeys: the
+organisations' tab, one created in its dialog, a person linked to it (the affiliation line kept
+as typed), both in *Export all*, the organisation deleted after saying it unlinks the person.
+`e2e/data-models.spec.ts`: the Data models page (empty at first, pointing
 to the catalog and to Linkr for editing, no way to create one; a Linkr preset ZIP built in the
 test imported, opened on its own page (`?model=`, no dialog, the mapping only, nothing
 editable; focus on its title; the browser's Back, Forward, the back link, Enter on the card, a
@@ -88,7 +91,10 @@ writes, the documentation link. A model page's address (`data-model-routes.test.
 `?model=`, the shortest unique prefix, resolved back. The catalogs
 (`catalog-sources.test.ts`): the community one by default, added, edited, removed and put back, a
 duplicate or a bad address refused, their round trip; each one's last load, forgotten once it
-points elsewhere, what is ignored, a browser that refuses, the date in each language. A
+points elsewhere, what is ignored, a browser that refuses, the date in each language. The organisations
+(`organization-library.test.ts`): Linkr's fields cleaned, names per language, search, edits, storage,
+import conflicts by lineage, people linked (kept through an edit, in storage and in the directory
+file, unlinked on delete). A
 repository read from GitLab (`git-import.test.ts`): the archive's route, its top folder and the
 folder named stripped, a missing or private repository, too large, offline, not a ZIP.
 

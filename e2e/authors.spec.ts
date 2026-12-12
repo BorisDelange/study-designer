@@ -92,7 +92,7 @@ test("author directory: save from a protocol, add to another protocol, update it
   await expect(authorCard(page, "Camille Martin").getByTestId("author-in-library")).toBeVisible();
 
   await openAuthors(page);
-  await expect(page.getByRole("heading", { name: "Annuaire des personnes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Personnes et organisations", level: 1 })).toBeVisible();
   await expect(libraryCard(page, "Camille Martin")).toContainText("camille.martin@chu-rennes.fr");
   await newLibraryAuthor(page, "Ada", "Lovelace", "Inserm");
   await expect(page.getByTestId("library-author-card")).toHaveCount(2);
@@ -206,11 +206,11 @@ test("pages read from the browser's storage do not flash an empty state before t
 test("the directory is the People page; the Authors page's addresses lead to it", async ({ page }) => {
   await page.goto("/authors");
   await expect(page).toHaveURL(/\/people\/?$/);
-  await expect(page.getByRole("heading", { name: "Annuaire des personnes" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Personnes et organisations", level: 1 })).toBeVisible();
   await expect(page.locator("aside").first().getByRole("link", { name: "Personnes" })).toHaveAttribute("aria-current", "page");
   await page.goto("/en/authors");
   await expect(page).toHaveURL(/\/en\/people\/?$/);
-  await expect(page.getByRole("heading", { name: "People directory" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "People & organizations", level: 1 })).toBeVisible();
 });
 
 test("a person: tabs for identity, affiliations, contact, identifiers and notes; texts in each language edited in the page's language", async ({ page }) => {
@@ -286,4 +286,60 @@ test("a person: tabs for identity, affiliations, contact, identifiers and notes;
   await openAuthors(page);
   await expect(libraryCard(page, "Camille Martin")).toContainText("Sage-femme");
   await expect(libraryCard(page, "Camille Martin")).toContainText("Maternité, CHU de Rennes");
+});
+
+test("organisations: a tab of their own, created in a dialog, linked to people (whose affiliations stay free text), exported with them, deleted after asking", async ({ page }) => {
+  await openAuthors(page);
+  await page.getByRole("tab", { name: /Organisations/ }).click();
+  await expect(page).toHaveURL(/\?tab=organizations$/);
+  await expect(page.getByText("Aucune organisation", { exact: true })).toBeVisible();
+
+  // Linkr's fields: a name in each language, a type, a city, an identifier.
+  await page.getByRole("button", { name: "Nouvelle organisation" }).click();
+  let dialog = page.getByRole("dialog", { name: "Nouvelle organisation" });
+  await expect(dialog.getByRole("button", { name: "Créer" })).toBeDisabled();
+  await dialog.getByLabel("Nom").fill("CHU de Rennes");
+  await dialog.getByRole("combobox", { name: "Type" }).selectOption({ label: "Établissement de santé" });
+  await dialog.getByLabel("Ville").fill("Rennes");
+  await dialog.getByLabel("Identifiant").fill("FINESS 350005179");
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  const chu = libraryCard(page, "CHU de Rennes");
+  await expect(chu).toContainText("Établissement de santé");
+  await expect(chu).toContainText("Rennes");
+  await expect(chu).toContainText("0 personne");
+
+  // A person, linked to it from the Affiliations tab; the affiliation line stays as typed.
+  await page.getByRole("tab", { name: /Personnes/ }).click();
+  await page.getByRole("button", { name: "Nouvelle personne" }).click();
+  dialog = page.getByRole("dialog", { name: "Nouvelle personne" });
+  await dialog.getByLabel("Prénom").fill("Ada");
+  await dialog.getByLabel("Nom", { exact: true }).fill("Lovelace");
+  await dialog.getByRole("tab", { name: "Affiliations" }).click();
+  await dialog.getByRole("textbox", { name: "Affiliation 1", exact: true }).fill("Médecine intensive - réanimation, CHU de Rennes");
+  await dialog.getByRole("button", { name: "Lier une organisation" }).click();
+  await page.getByRole("menuitem", { name: "CHU de Rennes" }).click();
+  await expect(dialog.getByRole("list", { name: "Organisations" })).toContainText("CHU de Rennes");
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  const ada = libraryCard(page, "Ada Lovelace");
+  await expect(ada.getByTestId("person-organizations")).toHaveText("CHU de Rennes");
+  await expect(ada).toContainText("Médecine intensive - réanimation, CHU de Rennes");
+
+  // Exported together.
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Tout exporter" }).click();
+  const file = JSON.parse(readFileSync((await (await pending).path())!, "utf8"));
+  expect(file.organizations.map((o: { name: { fr: string } }) => o.name.fr)).toEqual(["CHU de Rennes"]);
+  expect(file.authors[0].organizations).toEqual([file.organizations[0].lineageId]);
+
+  // Deleting the organisation says who is unlinked; the affiliation stays.
+  await page.getByRole("tab", { name: /Organisations/ }).click();
+  await expect(chu).toContainText("1 personne");
+  await chu.getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("menuitem", { name: "Supprimer" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("La personne qui y est rattachée n'y sera plus liée");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.getByTestId("organization-card")).toHaveCount(0);
+  await page.getByRole("tab", { name: /Personnes/ }).click();
+  await expect(ada.getByTestId("person-organizations")).toHaveCount(0);
+  await expect(ada).toContainText("Médecine intensive - réanimation, CHU de Rennes");
 });

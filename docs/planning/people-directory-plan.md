@@ -32,6 +32,10 @@ Today: first and last name, profession, institution, email, ORCID, lineage, auth
 - **Cost profile** (budget plan): the grid and grade the person is paid on, the default for a
   budget line that names them.
 
+- **Organisations** (built 2026-12-12): a tab of the page (*Personnes et organisations*), Linkr's
+  `Organization` fields; a person is linked to organisations apart from the affiliations, which
+  stay free text (decided 2026-12-12). A protocol's partners will name organisations.
+
 A person's **role is never in the directory** (decided 2026-12-12): the entry holds who the person
 is (identity, affiliations, contact); the role is set in each protocol, list by list.
 

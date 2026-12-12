@@ -1,5 +1,5 @@
 import { useState, type ComponentType } from "react";
-import { ChevronDown, ClipboardList, FileSpreadsheet, FileText, Tags, UsersRound } from "lucide-react";
+import { ChevronDown, ClipboardList, FileSpreadsheet, FileText, Tags, Landmark, UsersRound } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { TruncatedText } from "@/components/ui/truncated-text";
@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 export const KIND_META: Record<ArchiveKind, { icon: ComponentType<{ size?: number; className?: string }>; color: string }> = {
   protocols: { icon: ClipboardList, color: "text-violet-500" },
   authors: { icon: UsersRound, color: "text-amber-500" },
+  organizations: { icon: Landmark, color: "text-amber-500" },
   templates: { icon: FileText, color: "text-blue-500" },
   schemas: { icon: FileSpreadsheet, color: "text-teal-500" },
   badgeCategories: { icon: Tags, color: "text-slate-500" },

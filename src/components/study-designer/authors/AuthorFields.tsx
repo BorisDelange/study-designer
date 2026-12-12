@@ -1,5 +1,7 @@
 import { useId, useState } from "react";
-import { AtSign, Building2, Fingerprint, NotebookPen, Plus, Trash2, UserRound } from "lucide-react";
+import { AtSign, Building2, Fingerprint, Landmark, Link2, NotebookPen, Plus, Trash2, UserRound, X } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { linkedOrganizations, organizationName, type Organization } from "@/lib/study-designer/organization-library";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +22,8 @@ interface AuthorFieldsProps {
   withRole?: boolean;
   /** The directory's own notes on the person (never copied to a protocol). */
   notes?: { value: string; onChange: (v: string) => void };
+  /** The directory's organisations the person is linked to (their lineages): a directory entry only. */
+  organizations?: { options: Organization[]; value: string[]; onChange: (lineages: string[]) => void };
   t: (key: string) => string;
   locale?: string;
 }
@@ -35,7 +39,7 @@ type PersonTab = (typeof PERSON_TABS)[number];
  * specialty, the affiliations) are edited in the page's language, as in Linkr: the English
  * site edits the English text in the same fields.
  */
-export default function AuthorFields({ value, onChange, withRole, notes, t, locale = "fr" }: AuthorFieldsProps) {
+export default function AuthorFields({ value, onChange, withRole, notes, organizations, t, locale = "fr" }: AuthorFieldsProps) {
   const [tab, setTab] = useState<PersonTab>("identity");
   const lang = asLabelLanguage(locale);
   const notesId = useId();
@@ -127,6 +131,7 @@ export default function AuthorFields({ value, onChange, withRole, notes, t, loca
 
       <TabsContent value="affiliations">
         <AffiliationLines affiliations={value.affiliations ?? []} onChange={(affiliations) => onChange({ affiliations })} lang={lang} t={t} />
+        {organizations && <OrganizationLinks {...organizations} t={t} locale={locale} />}
       </TabsContent>
 
       <TabsContent value="contact">
@@ -221,6 +226,64 @@ function AffiliationLines({
         <Plus size={14} />
         {t("sd.person.addAffiliation")}
       </Button>
+    </div>
+  );
+}
+
+/**
+ * The directory's organisations the person belongs to, apart from the affiliations (which stay
+ * the free text an article prints): linked from the list of organisations, unlinked one by one.
+ */
+function OrganizationLinks({ options, value, onChange, t, locale }: { options: Organization[]; value: string[]; onChange: (lineages: string[]) => void; t: (key: string) => string; locale: string }) {
+  const linked = linkedOrganizations(value, options);
+  const free = options.filter((o) => !value.includes(o.lineageId));
+  return (
+    <div className="mt-6 space-y-2 border-t pt-4">
+      <FieldLabel label={t("sd.person.organizations")} info={t("sd.person.organizationsInfo")} />
+      {options.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("sd.person.noOrganization")}</p>
+      ) : (
+        <>
+          {linked.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5" aria-label={t("sd.person.organizations")}>
+              {linked.map((o) => (
+                <li key={o.lineageId} className="inline-flex items-center gap-1 rounded-full border bg-muted/40 py-0.5 pr-1 pl-2.5 text-xs">
+                  <Landmark size={12} className="text-amber-600 dark:text-amber-400" />
+                  {organizationName(o, locale)}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="size-5 rounded-full text-muted-foreground"
+                    aria-label={t("sd.person.unlinkOrganization").replace("{name}", organizationName(o, locale))}
+                    onClick={() => onChange(value.filter((l) => l !== o.lineageId))}
+                  >
+                    <X size={12} />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {free.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline" size="sm" className="gap-1.5">
+                  <Link2 size={14} />
+                  {t("sd.person.linkOrganization")}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="max-h-72 overflow-y-auto">
+                {free.map((o) => (
+                  <DropdownMenuItem key={o.lineageId} onClick={() => onChange([...value, o.lineageId])}>
+                    <Landmark size={14} />
+                    {organizationName(o, locale)}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </>
+      )}
     </div>
   );
 }

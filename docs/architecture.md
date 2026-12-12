@@ -229,7 +229,8 @@ Other keys: `theme`, `linkr-sd-advanced-mode` (sidebar Simple / Advanced),
 `linkr-sd-sidebar-width`, `linkr-sd-profile` (the user's profile), `linkr-sd-last-template` (the template last used for an
 export), `linkr-sd-concept-columns` (the columns shown in a concept set's table, `useColumnVisibility`),
 `linkr-sd-concept-set-columns` (the columns shown in the protocol's table of concept sets),
-`linkr-sd-sidebar-closed-groups` (the protocol sidebar's folded section groups), `linkr-sd-authors`
+`linkr-sd-sidebar-closed-groups` (the protocol sidebar's folded section groups), `linkr-sd-organizations`
+(the directory's organisations), `linkr-sd-authors`
 (the author directory), `linkr-sd-data-models` (the data models), `linkr-sd-badge-categories`
 (the badge categories, see *Badges*), `linkr-sd-catalogs` (the catalogs this browser reads, see
 *Catalog*), `linkr-sd-catalog-cache:<id>` (each catalog's last load and when), `linkr-sd-report-options` (the
@@ -385,7 +386,7 @@ files in `exports/<id>.docx`. Importing one whose lineage is here asks: Replace 
 
 ### People directory
 
-*Personnes* / *People* (the *Authors* page until 2026-12-12; the code, the storage key and the
+*Personnes et organisations* / *People & organizations* (the *Authors* page, then *People*, until 2026-12-12; the code, the storage key and the
 archive's `authors` kind keep their names). The people the user adds to protocols, typed once (`lib/study-designer/author-library.ts`,
 `hooks/use-author-library.ts`). Kept in `localStorage` `linkr-sd-authors` as
 `{ version: 1, authors }`: entries are a few hundred bytes of text, read synchronously like the
@@ -419,11 +420,28 @@ carried over by that button.
 
 The page (`/people`, `/en/people`; `components/study-designer/authors/`, its own island, label
 `sd.nav.authors`; `/authors` and `/en/authors` redirect there, `redirects` in `astro.config.mjs`)
-lists the entries as cards: *New person*, edit, delete (asks first), search.
+has two tabs (`?tab=people`, `?tab=organizations`), each with its count: the people as cards
+(*New person*, edit, delete after asking, search), and the organisations the same way.
 *Export all* writes `study-designer-people-<date>.json` (`format: "study-designer-authors"`,
-`version: 1`, the entries without their local id), which *Import* reads back: an entry whose
-lineage is already here is a conflict, asked about in `ImportConflictDialog` (**Replace** /
-**Keep both**); any other file is refused.
+`version: 1`, the entries without their local id, and `organizations` when there are some),
+which *Import* reads back: an entry or organisation whose lineage is already here is a
+conflict, asked about in `ImportConflictDialog` (**Replace** / **Keep both**); any other file is
+refused. An older file has no organisations; an older Study Designer ignores them.
+
+**Organisations** (`lib/study-designer/organization-library.ts`, `hooks/use-organization-library.ts`,
+unit tested), Linkr's `Organization` fields so the two apps read each other's: `name` (FR / EN,
+edited in the page's language), `type` (Linkr's: healthcare facility, university, research
+institute, company, consortium, other with `customType` in words), `location` (city), `country`,
+`website`, `email`, `referenceId` (ROR, FINESS, SIRET…), the user's `notes`, `lineageId` and
+authoring. Kept in `localStorage` `linkr-sd-organizations` (`{ version: 1, organizations }`),
+sorted by name. A card shows the type, the place, the website and how many people are linked.
+**A person is linked to organisations** (`LibraryAuthor.organizations`, their lineages; in the
+person dialog's Affiliations tab, below the affiliation lines: *Link an organization*, a chip
+each), apart from the affiliations, which stay the free text an article prints (decided
+2026-12-12). The link stays in the directory, not copied to a protocol author. Deleting an
+organisation asks, says how many people it unlinks, and unlinks them; their affiliations do
+not change. *Reset* clears them with the people. The protocol's partners and its budget will
+name organisations (`docs/planning/budget-plan.md`).
 
 ### Versioning & export (the archive of everything)
 
@@ -433,7 +451,7 @@ Templates) follows Linkr's workspace versioning page (`AppVersioningPage`, `WsEx
 client-only: no Git tab, since there is no server and no network call the user did not ask
 for. A muted band says everything stays in this browser; two tabs, in `?tab=` (`useUrlTab`):
 
-- **Export**: one row per kind (Protocols, Authors, Word templates, Data models, Badge categories) with its icon, its
+- **Export**: one row per kind (Protocols, People, Organizations, Protocol templates, Data models, Badge categories) with its icon, its
   count and a checkbox, a line saying what the kind holds, then a checkbox per element. Every
   non-empty kind is ticked; an empty one is greyed. *Download the archive* writes one ZIP.
   Vocabularies and data dictionaries are left out (hundreds of MB; reinstalled from their source),
@@ -450,7 +468,8 @@ for. A muted band says everything stays in this browser; two tabs, in `?tab=` (`
   ends it (what was imported, by kind; what was left as it was).
 
 The page reads and writes every store itself (`lib/study-designer/archive-store.ts`): protocols
-in the app's state (`loadState` / `storeState`), the directory in `linkr-sd-authors`, the data
+in the app's state (`loadState` / `storeState`), the directory in `linkr-sd-authors` and
+`linkr-sd-organizations`, the data
 models in `linkr-sd-data-models`, the badge categories in `linkr-sd-badge-categories`, templates
 in IndexedDB. The default OMOP CDM v5.4 mapping is
 not a data model of the archive: each protocol holds its own copy. A protocol app open in another tab keeps its own copy
@@ -468,6 +487,8 @@ protocols/<acronym>/         one protocol backup each, unzipped (protocol-backup
   protocol.json                the protocol, and its attached files in attachments/.
   attachments/<fileName>       Version 1 had protocols/<acronym>.json alone, still read
 authors/<first-last>.json    one author directory file each, a single entry (exportAuthorLibrary)
+organizations/<name>.json    one organisation each, in its stored format; absent from older
+                               archives, left aside by an older Study Designer
 templates/<slug>/            one protocol template each, as the Templates page exports it
   entity.json, template.json   (writeTemplateFolder), its Word files in exports/<id>.docx.
   exports/<id>.docx            Version 2 held the Word library (templates/manifest.json and the

@@ -38,6 +38,7 @@ const ACCEPT = ".zip,.json,.docx,application/zip,application/json";
 const COPY_LABEL: Record<ArchiveKind, string> = {
   protocols: "sd.project.copyLabel",
   authors: "sd.project.copyLabel",
+  organizations: "sd.project.copyLabel",
   templates: "sd.templates.copyLabel",
   schemas: "sd.project.copyLabel",
   badgeCategories: "sd.project.copyLabel",
