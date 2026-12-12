@@ -1,0 +1,74 @@
+# People: the directory and a protocol's people (plan)
+
+*Drafted 2026-12-12. Nothing built. Related: [protocol-templates-plan.md](protocol-templates-plan.md)
+(the People block), [budget-plan.md](budget-plan.md) (cost profiles).*
+
+## Why
+
+The *Authors* page (`/authors`, `author-library.ts`) keeps the people the user adds to
+protocols, typed once. But the people a protocol names are not all its authors: a call for
+projects asks for a project lead, a methodology lead, a data manager, a steering committee; a
+hospital's protocol lists the sponsor's contact, the DPO, the investigators of each site. The page
+is a directory of **people**, and a protocol has several **lists of people**, each with its roles.
+
+## Naming
+
+Proposed: **Personnes** / **People** for the page and its sidebar entry (`/people`, `/en/people`),
+*Annuaire des personnes* / *People directory* as its title. "Contacts" reads as an address book;
+"Annuaire" alone is less clear in a sidebar. Inside a protocol, each list keeps its own name
+(*Auteurs du protocole*, *Équipe projet*, *Comité de pilotage*), set by the template.
+
+What stays: the `linkr-sd-authors` storage key and the archive's `authors` kind (internal names,
+renamed only in labels, so no migration and older archives still import); `/authors` keeps a page
+that sends to `/people`; the protocols' `createdBy` (who made the protocol) is unchanged.
+
+## The directory entry
+
+Today: first and last name, profession, institution, email, ORCID, lineage, authorship. Added:
+
+- **Affiliations**, several, each an institution, a department or unit, a position; one marked
+  main. Calls ask for the institution *and* the lab or department.
+- **Title** (Dr, Pr) and **phone**, both optional.
+- **Cost profile** (budget plan): the grid and grade the person is paid on, the default for a
+  budget line that names them.
+
+Personal data: the directory stays in the browser, but a protocol's backup carries the people it
+names, and a protocol published to a catalog would publish them. Publishing (and a *Share* export)
+asks whether to leave out contact details (email, phone), and templates never hold people.
+
+## A protocol's people
+
+A **People block** (a built-in block of the template plan), placed and configured by the
+template, as many as it needs:
+
+| Setting | Example |
+|---|---|
+| Its title (FR / EN) | *Équipe projet* / *Project team* |
+| The roles offered (FR / EN, stable ids), or free text | principal investigator, project lead, methodology lead, data manager, statistician, DPO |
+| Roles required, and how many | exactly one principal investigator |
+| Minimum / maximum people | at least 2 |
+| The person's details asked | ORCID required, email required |
+| Fields per person, for this list | share of time on the project (%), role under the GDPR (controller, processor), site |
+
+A person picked from the directory is linked as today (`libraryLineageId`, *Save to the
+directory*). The default template has one block, *Authors*, with a free-text role: today's
+`generalInfo.authors`, unchanged.
+
+Exports: each block is written as a list (report, Word, Markdown), its placeholders a loop
+(`[[#people.<blockId>]]…`).
+
+## Order of work
+
+1. **Rename** the page and its labels (FR / EN), `/people` with `/authors` sending there, docs.
+   No data change. S.
+2. **The entry**: affiliations, title, phone; the form and the cards; import of the older entries
+   (an institution becomes the main affiliation). M.
+3. **People blocks** in templates (with step 2 of the template plan): several lists, roles from
+   the template, required roles and counts checked, per-list fields. M.
+4. **Cost profiles** on entries, with the budget plan. S.
+
+## Open questions
+
+- *Personnes* / *People*, or another name?
+- Should a person's role be per list (proposed) or one role per protocol?
+- Leave out contact details from a published protocol by default?
