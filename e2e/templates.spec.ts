@@ -35,11 +35,13 @@ async function newTemplate(page: Page, name: string) {
 const outline = (page: Page) => page.getByRole("navigation", { name: "Structure du template" });
 const settings = (page: Page) => page.getByRole("complementary", { name: "Réglages" });
 
-/** A page of fields added at the end of the template's first group, renamed. */
+/** A page of fields added from the outline's *+* menu, named in its dialog, at the end of the first group. */
 async function addFieldsPage(page: Page, name: string) {
-  await outline(page).getByRole("button", { name: "Ajouter une page" }).first().click();
-  await page.getByRole("menuitem", { name: "Nouvelle page de champs" }).click();
-  await settings(page).getByLabel("Nom de la page").fill(name);
+  await outline(page).getByRole("button", { name: "Ajouter une page ou un groupe" }).click();
+  await page.getByRole("menuitem", { name: "Nouvelle page…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouvelle page" });
+  await dialog.getByLabel("Nom de la page").fill(name);
+  await dialog.getByRole("button", { name: "Créer" }).click();
   await expect(outline(page).getByRole("button", { name, exact: true })).toBeVisible();
 }
 
@@ -57,7 +59,7 @@ test("templates: the default one built in; a new one designed in place, publishe
   // The default template opens read-only.
   await card(page, "Template par défaut").click();
   await expect(page.getByText("Lecture seule")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Ajouter une page" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ajouter une page ou un groupe" })).toHaveCount(0);
   await page.getByRole("button", { name: "Retour aux templates" }).first().click();
 
   await newTemplate(page, "Appel régional");
@@ -66,6 +68,26 @@ test("templates: the default one built in; a new one designed in place, publishe
   // Its sidebar is the protocols': a page of fields is added, renamed and filled.
   await addFieldsPage(page, "Dossier de financement");
   await expect(page.getByRole("heading", { name: "Dossier de financement", level: 2 })).toBeVisible();
+  // The settings at the right wait for an element of the page to be clicked.
+  await expect(settings(page)).toContainText("Cliquez sur un élément de la page");
+
+  // A right click on a page opens its menu: edited in its dialog.
+  await outline(page).getByRole("button", { name: "Dossier de financement", exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Modifier" }).click();
+  const edit = page.getByRole("dialog", { name: "Modifier la page" });
+  await edit.getByLabel("Aide de la page").fill("Le dossier demandé par l'appel.");
+  await edit.getByRole("button", { name: "Enregistrer" }).click();
+
+  // A group, in its dialog; empty, it is deleted from its menu, after the question.
+  await outline(page).getByRole("button", { name: "Ajouter une page ou un groupe" }).click();
+  await page.getByRole("menuitem", { name: "Nouveau groupe…" }).click();
+  const groupDialog = page.getByRole("dialog", { name: "Nouveau groupe" });
+  await groupDialog.getByLabel("Nom du groupe").fill("Annexes");
+  await groupDialog.getByRole("button", { name: "Créer" }).click();
+  await outline(page).getByRole("button", { name: "Actions du groupe Annexes" }).click();
+  await page.getByRole("menuitem", { name: "Supprimer" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(outline(page).getByText("Annexes")).toHaveCount(0);
   await page.getByRole("button", { name: "Ajouter un champ" }).click();
   await page.getByRole("menuitem", { name: "Texte court" }).click();
   await settings(page).getByLabel("Libellé").fill("Titre court");

@@ -1,63 +1,66 @@
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, MousePointerClick, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ColorButton } from "@/components/ui/color-button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { useResizableSidebar, RESIZE_HANDLE_ACTIVE, RESIZE_HANDLE_CLASS } from "@/hooks/use-resizable-sidebar";
 import { fieldsPage, localizedText, TEMPLATE_PAGE_ICONS, type LocalizedText } from "@/lib/study-designer/protocol-template";
-import { BUILTIN_SECTIONS, GROUP_HUES, isBuiltinSectionId, type GroupHue } from "@/lib/study-designer/sections-config";
 import {
   findField,
-  LOCKED_PAGE,
   moveField,
-  moveGroup,
   moveTab,
   newField,
   removeField,
-  removeGroup,
-  removePage,
   removeTab,
   updateField,
-  updateGroup,
-  updatePage,
   updateTab,
   withText,
 } from "@/lib/study-designer/template-edit";
 import { FIELD_ID, FIELD_TYPES, TABLE_COLUMN_TYPES, type FieldType, type TableColumnType, type TemplateField } from "@/lib/study-designer/template-fields";
 import { FieldLabel, FormSelect } from "../ui/FormField";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
+import { InfoTip } from "../ui/InfoTip";
 import { LUCIDE_ICONS } from "../icons";
 import { useWorkspace } from "./workspace-context";
 
 /**
- * The settings of what is selected in an open template, at the right in design mode: a
- * group's name and colour, a page's name, help, icon, group and mode, a tab's name and icon, a
- * field's type, texts, limits and choices. Texts are written in the page's language.
+ * The settings of the page's element selected, at the right in design mode: a tab's name and
+ * icon, a field's type, texts, limits and choices. Texts are written in the page's language.
+ * Always there while a page is designed (a page and a group are edited in their dialog, from
+ * the sidebar); its width is dragged from its left edge and remembered.
  */
 export default function TemplateSettingsPanel() {
   const ws = useWorkspace();
   const { selection, t } = ws;
   const { confirmDelete, dialog } = useConfirmDelete(t);
-  if (!selection) return null;
+  const { width, handleProps, resizing } = useResizableSidebar({ defaultWidth: 320, minWidth: 260, maxWidth: 640, storageKey: SETTINGS_WIDTH_KEY, anchor: "right" });
   return (
-    <aside aria-label={t("sd.ptpl.settings")} className="w-80 shrink-0 overflow-y-auto border-l border-border bg-card/40 p-4">
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-foreground">{t(`sd.ptpl.settings.${selection.kind}`)}</h2>
-        <Button variant="ghost" size="icon-sm" aria-label={t("sd.ptpl.closeSettings")} onClick={() => ws.select(null)}>
-          <X size={14} />
-        </Button>
-      </div>
-      <div className="space-y-4">
-        {selection.kind === "group" && <GroupSettings id={selection.id} confirmDelete={confirmDelete} />}
-        {selection.kind === "page" && <PageSettings id={selection.id} confirmDelete={confirmDelete} />}
-        {selection.kind === "tab" && <TabSettings page={selection.page} id={selection.id} confirmDelete={confirmDelete} />}
-        {selection.kind === "field" && <FieldSettings id={selection.id} confirmDelete={confirmDelete} />}
+    <aside aria-label={t("sd.ptpl.settings")} style={{ width }} className="relative shrink-0 border-l border-border bg-card/40">
+      <div {...handleProps} role="separator" aria-orientation="vertical" aria-label={t("sd.ptpl.resizeSettings")} className={cn(RESIZE_HANDLE_CLASS, "left-0", resizing && RESIZE_HANDLE_ACTIVE)} />
+      <div className="h-full overflow-y-auto p-4">
+        {selection ? (
+          <>
+            <h2 className="mb-3 text-sm font-semibold text-foreground">{t(`sd.ptpl.settings.${selection.kind}`)}</h2>
+            <div className="space-y-4">
+              {selection.kind === "tab" && <TabSettings page={selection.page} id={selection.id} confirmDelete={confirmDelete} />}
+              {selection.kind === "field" && <FieldSettings id={selection.id} confirmDelete={confirmDelete} />}
+            </div>
+          </>
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center text-sm text-muted-foreground">
+            <MousePointerClick size={20} aria-hidden />
+            <p>{t("sd.ptpl.selectElement")}</p>
+          </div>
+        )}
       </div>
       {dialog}
     </aside>
   );
 }
+
+/** Where the settings panel's width is remembered. */
+const SETTINGS_WIDTH_KEY = "linkr-sd-template-settings-width";
 
 type ConfirmDelete = (name: string, run: () => void) => void;
 
@@ -83,13 +86,13 @@ function TextSetting({ label, text, onChange, multiline, info, optional }: { lab
 
 function Check({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
   return (
-    <label className="flex items-start gap-2 text-sm">
-      <input type="checkbox" className="mt-0.5" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span>
+    <div className="flex items-center gap-1">
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
         <span className="text-foreground">{label}</span>
-        {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
-      </span>
-    </label>
+      </label>
+      {hint && <InfoTip label={label}>{hint}</InfoTip>}
+    </div>
   );
 }
 
@@ -105,64 +108,17 @@ function NumberSetting({ label, value, onChange, min }: { label: string; value: 
 
 function DeleteButton({ label, onClick, disabled, hint }: { label: string; onClick: () => void; disabled?: boolean; hint?: string }) {
   return (
-    <div className="border-t pt-4">
+    <div className="flex items-center gap-1 border-t pt-4">
       <Button variant="outline" size="sm" className="gap-1 text-destructive hover:text-destructive" onClick={onClick} disabled={disabled}>
         <Trash2 size={14} />
         {label}
       </Button>
-      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+      {hint && <InfoTip label={label}>{hint}</InfoTip>}
     </div>
   );
 }
 
-const HUE_HEX = Object.fromEntries(Object.entries(GROUP_HUES).map(([k, v]) => [v.hex, k])) as Record<string, GroupHue>;
-
-function GroupSettings({ id, confirmDelete }: { id: string; confirmDelete: ConfirmDelete }) {
-  const ws = useWorkspace();
-  const { template, t, locale } = ws;
-  const index = template.groups.findIndex((g) => g.id === id);
-  const group = template.groups[index];
-  if (!group) return null;
-  const hasPages = template.sections.some((s) => s.group === id);
-  return (
-    <>
-      <TextSetting label={t("sd.ptpl.groupName")} text={group.label} onChange={(label) => ws.change(updateGroup(template, id, { label }))} />
-      <div className="flex items-center gap-2">
-        <ColorButton
-          value={GROUP_HUES[group.hue].hex}
-          palette={Object.values(GROUP_HUES).map((h) => h.hex)}
-          onChange={(hex) => HUE_HEX[hex] && ws.change(updateGroup(template, id, { hue: HUE_HEX[hex] }))}
-          label={t("sd.ptpl.groupColour")}
-          customLabel={t("sd.ptpl.groupColour")}
-        />
-        <span className="text-sm text-foreground/80">{t("sd.ptpl.groupColour")}</span>
-      </div>
-      <div className="flex gap-1">
-        <Button variant="outline" size="sm" className="gap-1" disabled={index === 0} onClick={() => ws.change(moveGroup(template, id, index - 1))}>
-          <ArrowUp size={14} />
-          {t("sd.ptpl.moveUp")}
-        </Button>
-        <Button variant="outline" size="sm" className="gap-1" disabled={index === template.groups.length - 1} onClick={() => ws.change(moveGroup(template, id, index + 1))}>
-          <ArrowDown size={14} />
-          {t("sd.ptpl.moveDown")}
-        </Button>
-      </div>
-      <DeleteButton
-        label={t("sd.ptpl.deleteGroup")}
-        disabled={hasPages || template.groups.length <= 1}
-        hint={hasPages ? t("sd.ptpl.deleteGroupHint") : undefined}
-        onClick={() =>
-          confirmDelete(localizedText(group.label, locale) || id, () => {
-            ws.change(removeGroup(template, id));
-            ws.select(null);
-          })
-        }
-      />
-    </>
-  );
-}
-
-function IconPicker({ value, onChange }: { value: string | undefined; onChange: (icon: string | undefined) => void }) {
+export function IconPicker({ value, onChange }: { value: string | undefined; onChange: (icon: string | undefined) => void }) {
   const ws = useWorkspace();
   const Current = LUCIDE_ICONS[value ?? "FileText"];
   return (
@@ -189,51 +145,6 @@ function IconPicker({ value, onChange }: { value: string | undefined; onChange: 
         </PopoverContent>
       </Popover>
     </div>
-  );
-}
-
-function PageSettings({ id, confirmDelete }: { id: string; confirmDelete: ConfirmDelete }) {
-  const ws = useWorkspace();
-  const { template, t, locale } = ws;
-  const section = template.sections.find((s) => s.id === id);
-  if (!section) return null;
-  const builtin = section.kind === "builtin" && isBuiltinSectionId(id) ? BUILTIN_SECTIONS[id] : undefined;
-  const page = fieldsPage(template, id);
-  const name = localizedText(section.label, locale) || (builtin ? t(builtin.labelKey) : id);
-  return (
-    <>
-      {builtin && <p className="rounded-md bg-muted/50 p-2 text-xs text-muted-foreground">{t("sd.ptpl.builtinPage").replace("{name}", t(builtin.labelKey))}</p>}
-      <TextSetting label={t("sd.ptpl.pageName")} text={section.label} onChange={(label) => ws.change(updatePage(template, id, { label }))} />
-      <TextSetting label={t("sd.ptpl.pageHelp")} text={section.help} onChange={(help) => ws.change(updatePage(template, id, { help }))} multiline optional info={t("sd.ptpl.pageHelpInfo")} />
-      {page && <IconPicker value={page.icon} onChange={(icon) => ws.change(updatePage(template, id, { icon }))} />}
-      {id !== LOCKED_PAGE && (
-        <FormSelect
-          label={t("sd.ptpl.pageGroup")}
-          value={section.group}
-          onChange={(group) => ws.change(updatePage(template, id, { group }))}
-          options={template.groups.map((g) => ({ value: g.id, label: localizedText(g.label, locale) || g.id }))}
-        />
-      )}
-      {(template.options?.modes ?? false) && (
-        <Check label={t("sd.ptpl.pageAdvanced")} hint={t("sd.ptpl.pageAdvancedHint")} checked={section.advanced ?? builtin?.advanced ?? false} onChange={(advanced) => ws.change(updatePage(template, id, { advanced }))} />
-      )}
-      {page && <p className="text-xs text-muted-foreground">{t("sd.ptpl.pageId").replace("{id}", id)}</p>}
-      {id === LOCKED_PAGE ? (
-        <p className="border-t pt-4 text-xs text-muted-foreground">{t("sd.ptpl.lockedHint")}</p>
-      ) : (
-        <DeleteButton
-          label={t("sd.ptpl.deletePage")}
-          hint={page ? t("sd.ptpl.deletePageHint") : undefined}
-          onClick={() =>
-            confirmDelete(name, () => {
-              ws.change(removePage(template, id));
-              ws.select(null);
-              ws.goToPage("summary");
-            })
-          }
-        />
-      )}
-    </>
   );
 }
 
@@ -264,7 +175,7 @@ function TabSettings({ page: pageId, id, confirmDelete }: { page: string; id: st
         onClick={() =>
           confirmDelete(localizedText(tab.label, locale) || id, () => {
             ws.change(removeTab(template, pageId, id));
-            ws.select({ kind: "page", id: pageId });
+            ws.select(null);
           })
         }
       />
@@ -351,13 +262,13 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
         <>
           <ItemsEditor
             title={t("sd.ptpl.roles")}
+            info={t("sd.ptpl.rolesHint")}
             items={(field.options ?? []).map((o) => ({ id: o.id, label: o.label }))}
             onChange={(items) => set({ options: items.length ? items.map(({ id: oid, label }) => ({ id: oid, label })) : undefined })}
             addLabel={t("sd.ptpl.addRole")}
             newLabel={t("sd.ptpl.role")}
             allowEmpty
           />
-          <p className="text-xs text-muted-foreground">{t("sd.ptpl.rolesHint")}</p>
           <div className="grid grid-cols-2 gap-2">
             <NumberSetting label={t("sd.ptpl.minPeople")} value={field.minRows} min={1} onChange={(minRows) => set({ minRows })} />
             <NumberSetting label={t("sd.ptpl.maxPeople")} value={field.maxRows} min={1} onChange={(maxRows) => set({ maxRows })} />
@@ -443,8 +354,11 @@ function ItemsEditor({
   newLabel,
   types,
   allowEmpty,
+  info,
 }: {
   title: string;
+  /** What the list is for, in its label's info bubble. */
+  info?: string;
   items: { id: string; label: LocalizedText; type?: string }[];
   onChange: (items: { id: string; label: LocalizedText; type?: string }[]) => void;
   addLabel: string;
@@ -462,7 +376,7 @@ function ItemsEditor({
   };
   return (
     <div className="space-y-2">
-      <FieldLabel label={title} info={ws.t("sd.labels.inPageLanguage")} />
+      <FieldLabel label={title} info={info ? `${info} ${ws.t("sd.labels.inPageLanguage")}` : ws.t("sd.labels.inPageLanguage")} />
       {items.map((item, i) => (
         <div key={item.id} className="flex items-center gap-1">
           <Input

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { GripVertical, Plus } from "lucide-react";
+import { GripVertical, Pencil, Plus } from "lucide-react";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -39,11 +39,8 @@ export default function TemplatePageView() {
     const Icon = LUCIDE_ICONS[nav.icon];
     return (
       <div className="mx-auto max-w-5xl space-y-6">
-        <SectionHeader title={nav.label} description={nav.help || undefined} />
-        <div
-          className={cn("flex items-start gap-4 rounded-lg border border-border bg-card p-6", ws.design && "cursor-pointer hover:bg-accent/40", ws.selection?.kind === "page" && ws.selection.id === pageId && "ring-2 ring-primary/40")}
-          onClick={() => ws.design && ws.select({ kind: "page", id: pageId })}
-        >
+        <PageHeader title={nav.label} help={nav.help} />
+        <div className="flex items-start gap-4 rounded-lg border border-border bg-card p-6">
           {Icon && (
             <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted", nav.hue.text)}>
               <Icon size={20} />
@@ -66,20 +63,20 @@ export default function TemplatePageView() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <div
-        className={cn("rounded-md", ws.design && "cursor-pointer", ws.selection?.kind === "page" && ws.selection.id === pageId && "ring-2 ring-primary/40 ring-offset-4 ring-offset-background")}
-        onClick={() => ws.design && ws.select({ kind: "page", id: pageId })}
-      >
-        <SectionHeader title={nav.label} description={nav.help || undefined} />
-      </div>
+      <PageHeader title={nav.label} help={nav.help} />
       {page.tabs && page.tabs.length > 0 ? (
-        <Tabs value={tab} onValueChange={(v) => { setTab(v); if (ws.design) ws.select({ kind: "tab", page: pageId, id: v }); }}>
+        <Tabs value={tab} onValueChange={setTab}>
           <div className="flex items-center justify-center gap-2">
             <TabsList>
               {page.tabs.map((x) => {
                 const Icon = x.icon ? LUCIDE_ICONS[x.icon] : undefined;
                 return (
-                  <TabsTrigger key={x.id} value={x.id} className={cn("gap-1.5 px-3", ws.selection?.kind === "tab" && ws.selection.id === x.id && "ring-1 ring-primary/50")}>
+                  <TabsTrigger
+                    key={x.id}
+                    value={x.id}
+                    onClick={() => ws.design && ws.select({ kind: "tab", page: pageId, id: x.id })}
+                    className={cn("gap-1.5 px-3", ws.design && DESIGN_HOVER, ws.selection?.kind === "tab" && ws.selection.id === x.id && DESIGN_SELECTED)}
+                  >
                     {Icon && <Icon size={14} />}
                     {localizedText(x.label, locale) || x.id}
                   </TabsTrigger>
@@ -127,6 +124,37 @@ export default function TemplatePageView() {
   }
 }
 
+/** Designing, what can be configured glows under the pointer; a click opens its settings at the right. */
+const DESIGN_HOVER = "rounded-md transition-shadow hover:bg-blue-500/[0.04] hover:shadow-[0_0_0_1px_rgb(59_130_246/0.45),0_0_14px_rgb(59_130_246/0.3)]";
+const DESIGN_SELECTED = "bg-blue-500/[0.06] shadow-[0_0_0_2px_rgb(59_130_246/0.9)] hover:shadow-[0_0_0_2px_rgb(59_130_246/0.9),0_0_14px_rgb(59_130_246/0.3)]";
+
+/** The page's title and help; designing, a click on it (or its pencil) edits the page in its dialog. */
+function PageHeader({ title, help }: { title: string; help?: string }) {
+  const ws = useWorkspace();
+  const header = <SectionHeader title={title} description={help || undefined} />;
+  if (!ws.design) return header;
+  const edit = () => ws.openDialog({ kind: "edit-page", id: ws.pageId });
+  return (
+    <div
+      // The info button inside keeps its own click.
+      onClick={(e) => !(e.target as HTMLElement).closest("button") && edit()}
+      className={cn("group/header relative -m-2 cursor-pointer p-2", DESIGN_HOVER)}
+    >
+      {header}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={ws.t("sd.ptpl.editPageNamed").replace("{name}", title)}
+        title={ws.t("sd.ptpl.editPageTitle")}
+        onClick={edit}
+        className="absolute top-2 right-2 text-muted-foreground opacity-0 group-hover/header:opacity-100 focus-visible:opacity-100"
+      >
+        <Pencil size={14} />
+      </Button>
+    </div>
+  );
+}
+
 function FieldList({ tabId, fields, values, setValue }: { tabId: string | null; fields: TemplateField[]; values: Record<string, FieldValue>; setValue: (id: string, v: FieldValue | undefined) => void }) {
   const ws = useWorkspace();
   const { template, pageId, t, locale } = ws;
@@ -168,8 +196,8 @@ function SortableField({ field, children }: { field: TemplateField; children: Re
       className={cn(
         "group/field relative rounded-md",
         field.width !== "half" && "sm:col-span-2",
-        ws.design && "p-2 -m-2 hover:bg-accent/30",
-        selected && "bg-primary/5 ring-2 ring-primary/40",
+        ws.design && cn("-m-2 cursor-pointer p-2", DESIGN_HOVER),
+        selected && DESIGN_SELECTED,
         isDragging && "z-10 opacity-80",
       )}
       onClickCapture={() => ws.design && ws.select({ kind: "field", id: field.id })}

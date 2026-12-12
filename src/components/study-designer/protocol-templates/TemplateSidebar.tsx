@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, GripVertical, Lock, Plus } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, FilePlus, FolderPlus, GripVertical, Lock, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
@@ -9,7 +9,7 @@ import { SidebarMenuList, sidebarItemClass } from "@/components/layout/sidebar-p
 import { cn } from "@/lib/utils";
 import { localizedText, summaryNav, templateNav, type NavSection } from "@/lib/study-designer/protocol-template";
 import { BUILTIN_SECTIONS } from "@/lib/study-designer/sections-config";
-import { addGroup, addPage, LOCKED_PAGE, movePage, unusedBuiltinPages } from "@/lib/study-designer/template-edit";
+import { LOCKED_PAGE, moveGroup, movePage, removeGroup, removePage, unusedBuiltinPages } from "@/lib/study-designer/template-edit";
 import { LUCIDE_ICONS } from "../icons";
 import { goToTemplate } from "./template-url";
 import { pageProblems, useWorkspace } from "./workspace-context";
@@ -18,12 +18,13 @@ import { pageProblems, useWorkspace } from "./workspace-context";
  * An open template's sidebar: the one its protocols will have, edited in place in design mode
  * (docs/planning/protocol-templates-plan.md, *The template editor*). Back to the templates,
  * the Simple / Advanced switch when the template has it, its name, the Summary, then its groups
- * and pages. Designing, a page is dragged within its group, a group's label selects it, and
- * each group ends with *+ Page*; *+ Group* closes the list. *Backup & export* is locked.
+ * and pages. Designing, *+* beside the name adds a page or a group (in a dialog), a page is
+ * dragged within its group, and a page's or a group's menu (its button, or a right click)
+ * edits, moves or deletes it. *Backup & export* is locked.
  */
 export default function TemplateSidebar() {
   const ws = useWorkspace();
-  const { template, design, t, locale, lang } = ws;
+  const { template, design, t, locale } = ws;
   const [advanced, setAdvanced] = useState(true);
   const modes = template.options?.modes ?? false;
   const groups = templateNav(template, t, locale, !modes || advanced);
@@ -73,8 +74,9 @@ export default function TemplateSidebar() {
       )}
 
       <nav aria-label={t("sd.ptpl.outline")} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2 scrollbar-none">
-        <div title={localizedText(template.name, locale)} className="flex h-8 shrink-0 items-center px-2 text-sm font-semibold text-sidebar-foreground">
-          <span className="truncate">{localizedText(template.name, locale)}</span>
+        <div className="flex h-8 shrink-0 items-center gap-1 pl-2 text-sm font-semibold text-sidebar-foreground">
+          <span title={localizedText(template.name, locale)} className="min-w-0 flex-1 truncate">{localizedText(template.name, locale)}</span>
+          {design && <AddMenu />}
         </div>
         <div className="mb-2">
           <SidebarMenuList>
@@ -87,72 +89,29 @@ export default function TemplateSidebar() {
           </SidebarMenuList>
         </div>
 
-        {groups.map((group, gi) => {
-          const selected = ws.selection?.kind === "group" && ws.selection.id === group.id;
-          return (
-            <div key={group.id} role="group" aria-label={group.label} className={cn(gi > 0 && "mt-2")}>
-              <button
-                type="button"
-                disabled={!design}
-                onClick={() => ws.select({ kind: "group", id: group.id })}
-                aria-label={design ? t("sd.ptpl.selectGroup").replace("{name}", group.label || group.id) : undefined}
-                className={cn(
-                  "flex h-8 w-full shrink-0 items-center gap-2 rounded-md px-2 text-left text-xs font-medium text-sidebar-foreground/70 transition-colors",
-                  design && "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                  selected && "bg-sidebar-accent text-sidebar-accent-foreground ring-1 ring-primary/40",
-                )}
-              >
-                <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", group.hue.dot)} />
-                <span className="truncate">{group.label || <em className="text-muted-foreground">{t("sd.ptpl.unnamed")}</em>}</span>
-              </button>
-              <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd(group.id)}>
-                <SortableContext items={group.sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-                  <SidebarMenuList>
-                    {group.sections.map((section) => (
-                      <PageItem key={section.id} section={section} color={group.hue.text} />
-                    ))}
-                  </SidebarMenuList>
-                </SortableContext>
-              </DndContext>
-              {design && <AddPageMenu group={group.id} />}
-            </div>
-          );
-        })}
-        {/* A group with no page is not in the nav: it is listed here, to select or fill. */}
+        {groups.map((group, gi) => (
+          <div key={group.id} role="group" aria-label={group.label} className={cn(gi > 0 && "mt-2")}>
+            <GroupLabel id={group.id} label={group.label} dot={group.hue.dot} />
+            <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd(group.id)}>
+              <SortableContext items={group.sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+                <SidebarMenuList>
+                  {group.sections.map((section) => (
+                    <PageItem key={section.id} section={section} color={group.hue.text} />
+                  ))}
+                </SidebarMenuList>
+              </SortableContext>
+            </DndContext>
+          </div>
+        ))}
+        {/* A group with no page is not in the nav: it is listed here, to edit, fill or delete. */}
         {design &&
           template.groups
             .filter((g) => !groups.some((x) => x.id === g.id))
             .map((g) => (
               <div key={g.id} className="mt-2">
-                <button
-                  type="button"
-                  onClick={() => ws.select({ kind: "group", id: g.id })}
-                  className={cn(
-                    "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-xs font-medium text-sidebar-foreground/50 hover:bg-sidebar-accent",
-                    ws.selection?.kind === "group" && ws.selection.id === g.id && "bg-sidebar-accent ring-1 ring-primary/40",
-                  )}
-                >
-                  <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-muted-foreground/40" />
-                  <span className="truncate">{localizedText(g.label, locale) || g.id}</span>
-                  <span className="ml-auto text-[10px]">{t("sd.ptpl.emptyGroup")}</span>
-                </button>
-                <AddPageMenu group={g.id} />
+                <GroupLabel id={g.id} label={localizedText(g.label, locale) || g.id} dot="bg-muted-foreground/40" empty />
               </div>
             ))}
-        {design && (
-          <button
-            type="button"
-            onClick={() => {
-              const { template: next, id } = addGroup(template, { [lang]: t("sd.ptpl.newGroup") }, "slate");
-              ws.change(next);
-              ws.select({ kind: "group", id });
-            }}
-            className="mt-3 flex h-8 w-full items-center gap-2 rounded-md border border-dashed border-sidebar-border px-2 text-xs text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-          >
-            <Plus size={12} />
-            {t("sd.ptpl.addGroup")}
-          </button>
-        )}
       </nav>
     </div>
   );
@@ -160,64 +119,199 @@ export default function TemplateSidebar() {
 
 function PageItem({ section, color }: { section: NavSection; color: string }) {
   const ws = useWorkspace();
+  const [menuOpen, setMenuOpen] = useState(false);
   const locked = section.id === LOCKED_PAGE;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: section.id, disabled: !ws.design || locked });
   const Icon = LUCIDE_ICONS[section.icon];
   const active = ws.pageId === section.id;
   const flagged = ws.design && pageProblems(ws.problems, section.id).length > 0;
   return (
-    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("group/page relative", isDragging && "z-10 opacity-80")}>
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={cn("group/page relative", isDragging && "z-10 opacity-80")}
+      onContextMenu={(e) => {
+        if (!ws.design) return;
+        e.preventDefault();
+        setMenuOpen(true);
+      }}
+    >
       <button
         type="button"
         aria-current={active ? "page" : undefined}
         onClick={() => {
           ws.goToPage(section.id);
-          if (ws.design) ws.select({ kind: "page", id: section.id });
+          ws.select(null);
         }}
-        className={cn(sidebarItemClass(active), ws.design && !locked && "pr-7")}
+        className={cn(sidebarItemClass(active), ws.design && "pr-12")}
       >
         {Icon && <Icon className={color} />}
         <span className="truncate">{section.label}</span>
         {flagged && <span aria-hidden title={ws.t("sd.ptpl.pageHasProblems")} className="ml-auto size-1.5 shrink-0 rounded-full bg-amber-500" />}
-        {ws.design && locked && <Lock aria-label={ws.t("sd.ptpl.locked")} size={12} className="ml-auto shrink-0 text-muted-foreground" />}
       </button>
-      {ws.design && !locked && (
-        <span
-          {...attributes}
-          {...listeners}
-          aria-label={ws.t("sd.ptpl.dragPage").replace("{name}", section.label)}
-          className="absolute top-1/2 right-1 flex size-5 -translate-y-1/2 cursor-grab items-center justify-center rounded text-muted-foreground opacity-0 group-hover/page:opacity-100 focus-visible:opacity-100"
-        >
-          <GripVertical size={12} />
+      {ws.design && (
+        <span className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center">
+          {locked ? (
+            <Lock aria-label={ws.t("sd.ptpl.locked")} size={12} className="mx-1 shrink-0 text-muted-foreground" />
+          ) : (
+            <span
+              {...attributes}
+              {...listeners}
+              aria-label={ws.t("sd.ptpl.dragPage").replace("{name}", section.label)}
+              className="flex size-5 cursor-grab items-center justify-center rounded text-muted-foreground opacity-0 group-hover/page:opacity-100 focus-visible:opacity-100"
+            >
+              <GripVertical size={12} />
+            </span>
+          )}
+          <ItemMenu
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
+            label={ws.t("sd.ptpl.pageActions").replace("{name}", section.label)}
+            hoverClass="group-hover/page:opacity-100"
+            onEdit={() => ws.openDialog({ kind: "edit-page", id: section.id })}
+            onDelete={
+              locked
+                ? undefined
+                : () =>
+                    ws.confirmDelete(section.label, () => {
+                      ws.change(removePage(ws.template, section.id));
+                      ws.select(null);
+                      if (ws.pageId === section.id) ws.goToPage("summary");
+                    })
+            }
+          />
         </span>
       )}
     </li>
   );
 }
 
+/** A group's label; designing, its menu (edit, move, delete) opens on its button or a right click. */
+function GroupLabel({ id, label, dot, empty }: { id: string; label: string; dot: string; empty?: boolean }) {
+  const ws = useWorkspace();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { template, t } = ws;
+  const index = template.groups.findIndex((g) => g.id === id);
+  const hasPages = template.sections.some((s) => s.group === id);
+  const name = label || t("sd.ptpl.unnamed");
+  return (
+    <div
+      className="group/label relative flex h-8 items-center gap-2 rounded-md px-2 text-xs font-medium text-sidebar-foreground/70"
+      onContextMenu={(e) => {
+        if (!ws.design) return;
+        e.preventDefault();
+        setMenuOpen(true);
+      }}
+    >
+      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", dot)} />
+      <span className={cn("truncate", empty && "text-sidebar-foreground/50")}>{label || <em className="text-muted-foreground">{t("sd.ptpl.unnamed")}</em>}</span>
+      {empty && <span className="text-[10px] text-sidebar-foreground/50">{t("sd.ptpl.emptyGroup")}</span>}
+      {ws.design && (
+        <span className="ml-auto flex items-center">
+          <ItemMenu
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
+            label={t("sd.ptpl.groupActions").replace("{name}", name)}
+            hoverClass="group-hover/label:opacity-100"
+            onEdit={() => ws.openDialog({ kind: "edit-group", id })}
+            onMoveUp={index > 0 ? () => ws.change(moveGroup(template, id, index - 1)) : undefined}
+            onMoveDown={index < template.groups.length - 1 ? () => ws.change(moveGroup(template, id, index + 1)) : undefined}
+            onDelete={hasPages || template.groups.length <= 1 ? undefined : () => ws.confirmDelete(name, () => ws.change(removeGroup(template, id)))}
+            deleteHint={hasPages ? t("sd.ptpl.deleteGroupHint") : undefined}
+          />
+        </span>
+      )}
+    </div>
+  );
+}
 
-/** *+ Page* under a group: a page of the template's own, or a built-in page it does not have yet. */
-function AddPageMenu({ group }: { group: string }) {
+/** The actions of a page or a group: a button shown on hover, also opened by a right click. */
+function ItemMenu({
+  open,
+  onOpenChange,
+  label,
+  hoverClass,
+  onEdit,
+  onMoveUp,
+  onMoveDown,
+  onDelete,
+  deleteHint,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  label: string;
+  hoverClass: string;
+  onEdit: () => void;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
+  onDelete?: () => void;
+  deleteHint?: string;
+}) {
+  const { t } = useWorkspace();
+  const moves = onMoveUp !== undefined || onMoveDown !== undefined;
+  return (
+    <DropdownMenu open={open} onOpenChange={onOpenChange}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          className={cn("flex size-5 items-center justify-center rounded text-muted-foreground opacity-0 hover:bg-sidebar-accent hover:text-foreground focus-visible:opacity-100", hoverClass, open && "opacity-100")}
+        >
+          <MoreHorizontal size={12} />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-44" onCloseAutoFocus={(e) => e.preventDefault()}>
+        <DropdownMenuItem onClick={onEdit}>
+          <Pencil size={14} />
+          {t("sd.ptpl.edit")}
+        </DropdownMenuItem>
+        {moves && (
+          <>
+            <DropdownMenuItem disabled={!onMoveUp} onClick={onMoveUp}>
+              <ArrowUp size={14} />
+              {t("sd.ptpl.moveUp")}
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={!onMoveDown} onClick={onMoveDown}>
+              <ArrowDown size={14} />
+              {t("sd.ptpl.moveDown")}
+            </DropdownMenuItem>
+          </>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem disabled={!onDelete} onClick={onDelete} className="text-destructive focus:text-destructive" title={deleteHint}>
+          <Trash2 size={14} className="text-destructive" />
+          {t("sd.ptpl.delete")}
+        </DropdownMenuItem>
+        {deleteHint && <p className="px-2 pb-1 text-[11px] text-muted-foreground">{deleteHint}</p>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** *+* at the top of the outline: a new page (of fields, or one of the app's not yet in the template) or a new group, each in its dialog. */
+function AddMenu() {
   const ws = useWorkspace();
   const unused = unusedBuiltinPages(ws.template);
-  const add = (page: Parameters<typeof addPage>[2]) => {
-    const { template: next, id } = addPage(ws.template, group, page);
-    ws.change(next);
-    ws.goToPage(id);
-    ws.select({ kind: "page", id });
-  };
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className="mt-0.5 flex h-7 w-full items-center gap-2 rounded-md px-2 text-xs text-sidebar-foreground/50 hover:bg-sidebar-accent hover:text-sidebar-foreground">
-          <Plus size={12} />
-          {ws.t("sd.ptpl.addPage")}
+        <button
+          type="button"
+          aria-label={ws.t("sd.ptpl.addMenu")}
+          title={ws.t("sd.ptpl.addMenu")}
+          className="flex size-6 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
+        >
+          <Plus size={14} />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-80 min-w-56 overflow-y-auto">
-        <DropdownMenuItem onClick={() => add({ kind: "fields", label: { [ws.lang]: ws.t("sd.ptpl.newPage") } })}>
-          <Plus size={14} />
-          {ws.t("sd.ptpl.newFieldsPage")}
+      <DropdownMenuContent align="end" className="max-h-96 min-w-56 overflow-y-auto" onCloseAutoFocus={(e) => e.preventDefault()}>
+        <DropdownMenuItem onClick={() => ws.openDialog({ kind: "new-page" })}>
+          <FilePlus size={14} />
+          {ws.t("sd.ptpl.menuNewPage")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => ws.openDialog({ kind: "new-group" })}>
+          <FolderPlus size={14} />
+          {ws.t("sd.ptpl.menuNewGroup")}
         </DropdownMenuItem>
         {unused.length > 0 && (
           <>
@@ -226,7 +320,7 @@ function AddPageMenu({ group }: { group: string }) {
             {unused.map((id) => {
               const Icon = LUCIDE_ICONS[BUILTIN_SECTIONS[id].icon];
               return (
-                <DropdownMenuItem key={id} onClick={() => add({ kind: "builtin", id })}>
+                <DropdownMenuItem key={id} onClick={() => ws.openDialog({ kind: "new-page", builtin: id })}>
                   {Icon && <Icon size={14} />}
                   {ws.t(BUILTIN_SECTIONS[id].labelKey)}
                 </DropdownMenuItem>

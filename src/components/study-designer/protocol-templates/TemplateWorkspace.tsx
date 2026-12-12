@@ -37,7 +37,9 @@ import EditJsonDialog from "./EditJsonDialog";
 import { copyLabels } from "./TemplateList";
 import { goToTemplate } from "./template-url";
 import { loadExportFiles, releaseExportFiles } from "./template-files";
-import { TemplateWorkspaceContext, type Selection, type TemplateWorkspace as Workspace } from "./workspace-context";
+import StructureDialogs from "./StructureDialogs";
+import { useConfirmDelete } from "../ui/useConfirmDelete";
+import { TemplateWorkspaceContext, type Selection, type StructureDialog, type TemplateWorkspace as Workspace } from "./workspace-context";
 
 /** The default template as an entry of the library: built in, version 1.0.0. */
 const BUILT_IN: LibraryTemplate = { template: DEFAULT_TEMPLATE, versions: [{ version: DEFAULT_TEMPLATE.version, publishedAt: "", template: DEFAULT_TEMPLATE }] };
@@ -45,8 +47,8 @@ const BUILT_IN: LibraryTemplate = { template: DEFAULT_TEMPLATE, versions: [{ ver
 /**
  * An open template, laid out as an open protocol: its own sidebar (rendered into the site's
  * sidebar, as the protocol app does), the header's chip with its actions and the Design /
- * Preview switch, then the Summary or the page picked, and in design mode the settings of what
- * is selected, at the right.
+ * Preview switch, then the Summary or the page picked, and in design mode the settings of the
+ * page's element selected, at the right. A page and a group are created and edited in dialogs.
  */
 export default function TemplateWorkspace({ templateId, pageId, t, locale }: { templateId: string; pageId: string; t: (key: string) => string; locale: string }) {
   const { templates, loaded, save } = useProtocolTemplates();
@@ -55,6 +57,8 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
   const entry = builtIn ? BUILT_IN : templates.find((e) => e.template.id === templateId);
   const [design, setDesign] = useState(!builtIn);
   const [selection, setSelection] = useState<Selection | null>(null);
+  const [structureDialog, setStructureDialog] = useState<StructureDialog | null>(null);
+  const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   const [jsonOpen, setJsonOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +70,8 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
     setSidebarState({ mode: "project" });
     return () => setSidebarState({ mode: "app" });
   }, []);
+  // A page opened shows nothing selected: its settings panel asks to pick an element.
+  useEffect(() => setSelection(null), [pageId]);
 
   if (!loaded) return null;
   if (!entry || !template) {
@@ -96,6 +102,8 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
     pageId,
     selection,
     select: setSelection,
+    openDialog: setStructureDialog,
+    confirmDelete,
     change: (next: ProtocolTemplate) => guard(() => !builtIn && save(upsertLibraryTemplate(templates, updateDraft(entry, next)))),
     changeEntry: (next: LibraryTemplate) => guard(() => !builtIn && save(upsertLibraryTemplate(templates, next))),
     goToPage: (id: string) => goToTemplate(templateId, id),
@@ -203,9 +211,11 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 lg:px-8">
           {pageId === "summary" ? <TemplateSummary /> : <TemplatePageView />}
         </div>
-        {ws.design && selection && <TemplateSettingsPanel />}
+        {ws.design && pageId !== "summary" && <TemplateSettingsPanel />}
       </div>
 
+      <StructureDialogs dialog={ws.design ? structureDialog : null} onClose={() => setStructureDialog(null)} />
+      {confirmDialog}
       <EditJsonDialog open={jsonOpen} onOpenChange={setJsonOpen} />
       <ConfirmDialog
         open={deleteOpen}

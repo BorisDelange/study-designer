@@ -56,12 +56,12 @@ describe("a person's affiliations and texts", () => {
   const rennes = {
     id: "a1",
     text: "Medical intensive care unit, Rennes University Hospital",
-    translations: { fr: { text: "Service de réanimation médicale, CHU de Rennes" }, en: { text: "Medical intensive care unit, Rennes University Hospital" } },
+    translations: { fr: { text: "Service de médecine intensive - réanimation, CHU de Rennes" }, en: { text: "Medical intensive care unit, Rennes University Hospital" } },
   };
 
   it("lists the affiliations in the page's language, else as written, empty ones left out", () => {
     const p = { affiliations: [rennes, { id: "a2", text: "Inserm U1099" }, { id: "a3", text: "  " }] };
-    expect(personAffiliations(p, "fr")).toEqual(["Service de réanimation médicale, CHU de Rennes", "Inserm U1099"]);
+    expect(personAffiliations(p, "fr")).toEqual(["Service de médecine intensive - réanimation, CHU de Rennes", "Inserm U1099"]);
     expect(personAffiliation(p, "en")).toBe("Medical intensive care unit, Rennes University Hospital; Inserm U1099");
     expect(personAffiliation({}, "fr")).toBe("");
   });

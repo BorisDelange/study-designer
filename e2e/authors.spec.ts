@@ -236,8 +236,16 @@ test("a person: tabs for identity, affiliations, contact, identifiers and notes;
   await dialog.getByRole("textbox", { name: "Affiliation 2", exact: true }).fill("À retirer");
   await dialog.getByRole("button", { name: "Ajouter une affiliation" }).click();
   await dialog.getByRole("textbox", { name: "Affiliation 3", exact: true }).fill("Inserm U1099, Rennes, France");
+  // A written line asks first; the question names it.
   await dialog.getByRole("button", { name: "Retirer l'affiliation 2" }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("À retirer");
+  await confirm.getByRole("button", { name: "Supprimer" }).click();
   await expect(dialog.getByRole("textbox", { name: "Affiliation 2", exact: true })).toHaveValue("Inserm U1099, Rennes, France");
+  // An empty line goes without asking.
+  await dialog.getByRole("button", { name: "Ajouter une affiliation" }).click();
+  await dialog.getByRole("button", { name: "Retirer l'affiliation 3" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Affiliation 3", exact: true })).toHaveCount(0);
   await dialog.getByRole("tab", { name: "Coordonnées" }).click();
   await dialog.getByLabel("Téléphone").fill("+33 2 99 00 00 00");
   await dialog.getByRole("tab", { name: "Identifiants" }).click();

@@ -325,13 +325,17 @@ Linkr's entity tabs (Overview, Readme, Licence, Exports, Versions).
 
 **The editor** is the open template in **design mode** (the header's Design / Preview switch).
 Its operations are pure functions over the template (`template-edit.ts`, unit tested): what the
-screen does, an MCP tool could do the same way. In the sidebar, a page is dragged within its
-group, a group's label selects it, *+ Page* adds a page of fields or a built-in page not used yet,
-*+ Group* a group. On the page, drawn as the protocol will show it (the fields filled for the
-preview only), a click selects a field or a tab, a handle moves a field, *+ Field* and *+ Tab* add
-one. The settings of what is selected are at the right (`TemplateSettingsPanel`): texts in the
-page's language, a group's colour, a page's icon, group and mode, a field's type, help,
-placeholder, required, width, limits, choices or columns, and its id (`[[fields.<id>]]`).
+screen does, an MCP tool could do the same way. In the sidebar, *+* beside the template's name
+adds a page (of fields, or a built-in page not used yet) or a group, each in its dialog
+(`StructureDialogs`: a page's name, help, icon, group and mode; a group's name and colour); a
+page is dragged within its group; a page's or a group's menu (its button, or a right click)
+edits, moves or deletes it. On the page, drawn as the protocol will show it (the fields filled
+for the preview only), what can be configured glows under the pointer: a click on the title edits
+the page, on a field or a tab selects it; a handle moves a field, *+ Field* and *+ Tab* add one.
+The settings of the element selected are at the right (`TemplateSettingsPanel`, always there
+while a page is designed, its width dragged and remembered): texts in the page's language, a
+tab's name and icon, a field's type, help, placeholder, required, width, limits, choices or
+columns, and its id (`[[fields.<id>]]`).
 *Backup & export* stays, last. `checkTemplate` lists what to review (the header's check button):
 *Backup & export* and *General information* missing, a page id that cannot be one, a choice field
 with no choice (these block publishing), a name not written in one language, an empty group.

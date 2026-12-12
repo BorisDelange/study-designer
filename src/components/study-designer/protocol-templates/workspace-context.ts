@@ -1,15 +1,19 @@
 import { createContext, useContext } from "react";
 import type { LabelLanguage } from "@/lib/study-designer/localized-labels";
+import type { SectionId } from "@/lib/study-designer/types";
 import type { ProtocolTemplate } from "@/lib/study-designer/protocol-template";
 import type { LibraryTemplate } from "@/lib/study-designer/protocol-template-library";
 import type { TemplateProblem } from "@/lib/study-designer/template-edit";
 
-/** What the settings panel shows: the item clicked in the outline or on the page. */
-export type Selection =
-  | { kind: "group"; id: string }
-  | { kind: "page"; id: string }
-  | { kind: "tab"; page: string; id: string }
-  | { kind: "field"; id: string };
+/** What the settings panel at the right shows: the element of the page clicked. */
+export type Selection = { kind: "tab"; page: string; id: string } | { kind: "field"; id: string };
+
+/** A page or a group, created or edited in a dialog (the sidebar's *+* menu, its right click). */
+export type StructureDialog =
+  | { kind: "new-page"; builtin?: SectionId }
+  | { kind: "edit-page"; id: string }
+  | { kind: "new-group" }
+  | { kind: "edit-group"; id: string };
 
 export interface TemplateWorkspace {
   entry: LibraryTemplate;
@@ -22,6 +26,10 @@ export interface TemplateWorkspace {
   pageId: string;
   selection: Selection | null;
   select: (s: Selection | null) => void;
+  /** Opens the dialog that creates or edits a page or a group. */
+  openDialog: (d: StructureDialog) => void;
+  /** Asks before deleting what is named; `run` on confirm. */
+  confirmDelete: (name: string | undefined, run: () => void) => void;
   /** Saves the draft as changed. */
   change: (next: ProtocolTemplate) => void;
   /** Saves the entry (a version published). */

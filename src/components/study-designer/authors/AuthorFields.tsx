@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { TEXTAREA_CLASS } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { FieldLabel, FormField, FormSelect } from "../ui/FormField";
+import { useConfirmDelete } from "../ui/useConfirmDelete";
 import type { LibraryAuthorFields } from "@/lib/study-designer/author-library";
 import { asLabelLanguage, labelInLanguage, localizedLabel, withLabel, type LabelLanguage } from "@/lib/study-designer/localized-labels";
 import { newAffiliation, PROFESSIONS, type PersonAffiliation, type PersonTranslatedField } from "@/lib/study-designer/person";
@@ -82,14 +83,15 @@ export default function AuthorFields({ value, onChange, withRole, notes, t, loca
           <FormField label={t("sd.generalInfo.authorFirstName")} value={value.firstName} onChange={set("firstName")} />
           <FormField label={t("sd.generalInfo.authorLastName")} value={value.lastName} onChange={set("lastName")} />
         </div>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {/* Same columns as the name row: the profession and the specialty take the title and the first name's width. */}
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,7rem)_1fr_1fr]">
           {withRole && (
             <FormField
               label={t("sd.generalInfo.authorRole")}
               value={value.role ?? ""}
               onChange={(v) => onChange({ role: v })}
               tooltip={t("sd.generalInfo.roleTooltip")}
-              className="sm:col-span-2"
+              className="sm:col-span-3"
             />
           )}
           <FormSelect
@@ -99,6 +101,7 @@ export default function AuthorFields({ value, onChange, withRole, notes, t, loca
             options={PROFESSIONS.map((p) => ({ value: p, label: t(`sd.profession.${p}`) }))}
             placeholder="—"
             tooltip={t("sd.generalInfo.professionTooltip")}
+            className="sm:col-span-2"
           />
           {value.profession === "other" ? (
             <FormField
@@ -117,6 +120,7 @@ export default function AuthorFields({ value, onChange, withRole, notes, t, loca
             onChange={specialty.onChange}
             placeholder={specialty.placeholder || t("sd.person.specialtyPlaceholder")}
             tooltip={inPageLanguage}
+            className="sm:col-span-2"
           />
         </div>
       </TabsContent>
@@ -174,8 +178,17 @@ function AffiliationLines({
 }) {
   const update = (id: string, text: string) => onChange(affiliations.map((a) => (a.id === id ? withLabel(a, "text", lang, text) : a)));
   const numbered = (key: string, i: number) => t(key).replace("{n}", String(i + 1));
+  const { confirmDelete, dialog } = useConfirmDelete(t);
+  const remove = (a: PersonAffiliation) => {
+    const run = () => onChange(affiliations.filter((x) => x.id !== a.id));
+    // An empty line goes without asking; a written one asks, named in the page's language.
+    const written = [a.text, ...Object.values(a.translations ?? {}).map((tr) => tr?.text)].some((v) => v?.trim());
+    if (written) confirmDelete(localizedLabel(a, "text", lang), run);
+    else run();
+  };
   return (
     <div className="space-y-2">
+      {dialog}
       <FieldLabel label={t("sd.person.affiliations")} info={`${t("sd.person.affiliationsHelp")} ${t("sd.labels.inPageLanguage")}`} />
       {affiliations.length === 0 && <p className="text-sm text-muted-foreground">{t("sd.person.noAffiliation")}</p>}
       <ol className="space-y-2">
@@ -197,14 +210,14 @@ function AffiliationLines({
               className="shrink-0 text-muted-foreground hover:text-destructive"
               aria-label={numbered("sd.person.removeAffiliation", i)}
               title={numbered("sd.person.removeAffiliation", i)}
-              onClick={() => onChange(affiliations.filter((x) => x.id !== a.id))}
+              onClick={() => remove(a)}
             >
               <Trash2 size={14} />
             </Button>
           </li>
         ))}
       </ol>
-      <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => onChange([...affiliations, newAffiliation()])}>
+      <Button type="button" variant="outline" size="sm" className="mt-2 gap-1.5" onClick={() => onChange([...affiliations, newAffiliation()])}>
         <Plus size={14} />
         {t("sd.person.addAffiliation")}
       </Button>
