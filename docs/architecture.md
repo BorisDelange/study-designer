@@ -938,25 +938,32 @@ Exchange with Linkr (`lib/study-designer/linkr-*.ts`):
 ### Cost references
 
 **The page** (`/cost-references`, `/en/cost-references`; `components/study-designer/cost-references/`,
-its own island, sidebar entry after Data models, `Coins` in emerald), the budget plan's first step
+its own island, sidebar entry after People & organizations, `Coins` in emerald), the budget plan's first step
 (`docs/planning/budget-plan.md`): the tables a budget takes its costs from. A list (Import, New, a
-card each: kind, currency, version, *Changed* when the draft holds unpublished changes, the
-organisation, the validity, how many rows; its menu duplicates, exports, deletes after asking) and,
+card each: currency, version, *Changed* when the draft holds unpublished changes, the
+organisation, the validity, how many rows and the kinds they are; its menu duplicates, exports, deletes after asking) and,
 at `?table=` (`cost-reference-routes.ts`, a short id), a table's page with four tabs: **Rows**, edited
-in place; **Information** (name and description in each language, edited in the page's; currency;
+in place, a section per kind of row; **Information** (name and description in each language, edited in the page's; currency;
 the employer or funder, an organisation of the directory whose name the table keeps; validity;
-whether unit costs include VAT; licence; **sources**, each a document with its address and date,
+licence; **sources**, each a document with its address and date,
 which a row can cite); **README**; **Versions** (publish the draft as the next patch, minor or
 major version; the versions published). Every change is kept at once in the draft.
 
-**The model** (`lib/study-designer/cost-references.ts`, unit tested). Three kinds:
+**The model** (`lib/study-designer/cost-references.ts`, unit tested). *New table* asks only a name
+and a currency: a table has no kind, it holds rows of three kinds at once (`salary`, `units`,
+`rates`, always present), so that one table gathers what one document gives (a call's grid: staff,
+platforms, management fees). The Rows tab shows a section per kind in use (`sectionInUse`: rows, or
+for the salary grid its settings) or added during the visit; the kinds not shown are offered below
+them, as cards saying what each holds while the table is empty. A table written when tables had a
+kind is read without it.
 
 - **Salary grid**: rows of profile (each language), grade, step, an index or a gross pay typed
   (per month or per year, the grid's `period`); the yearly value of index 100 (when pay follows an
   index, a row's monthly gross is `index × value / 100 / 12`); the employer's statuses, each with
   its contribution rate, each giving a column of **loaded monthly cost** (`gross × (1 + rate)`). A
   new row continues the last one (same profile and grade, the next step).
-- **Unit costs**: item, category, unit, cost per unit.
+- **Unit costs**: item, category, unit, cost per unit; whether they include VAT (a box on the
+  section).
 - **Rates**: a rule, its percentage, what it applies to.
 
 Amounts are integers in **cents**, rates in **basis points**, rounded once per computation, so a

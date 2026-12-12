@@ -1,4 +1,4 @@
-import { CalendarRange, Copy, Download, Landmark, MoreHorizontal, Rows3, Trash2 } from "lucide-react";
+import { CalendarRange, Coins, Copy, Download, Landmark, MoreHorizontal, Rows3, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -6,7 +6,7 @@ import { CardMetaFooter } from "@/components/ui/card-meta-footer";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { cardMenuTriggerClass, cn } from "@/lib/utils";
-import { costTableName, currentCostVersion, hasUnpublishedCostChanges, rowCount, type LibraryCostTable } from "@/lib/study-designer/cost-references";
+import { COST_KINDS, costTableName, currentCostVersion, hasUnpublishedCostChanges, rowCount, sectionInUse, type LibraryCostTable } from "@/lib/study-designer/cost-references";
 import { localizedText } from "@/lib/study-designer/protocol-template";
 import { COST_KIND_LOOK } from "./cost-kinds";
 
@@ -22,11 +22,10 @@ export function validityText(from: string | undefined, to: string | undefined, l
 /** A cost table: a click opens its page; the "…" menu duplicates, exports and deletes. */
 export default function CostTableCard({ entry, t, locale, onOpen, onDuplicate, onExport, onDelete }: { entry: LibraryCostTable; t: (key: string) => string; locale: string; onOpen: () => void; onDuplicate: () => void; onExport: () => void; onDelete: () => void }) {
   const table = entry.table;
-  const look = COST_KIND_LOOK[table.kind];
-  const Icon = look.icon;
   const name = costTableName(table, locale) || t("sd.ptpl.unnamed");
   const validity = validityText(table.validFrom, table.validTo, locale);
   const rows = rowCount(table);
+  const sections = COST_KINDS.filter((k) => sectionInUse(table, k));
   return (
     <Card
       data-testid="cost-table-card"
@@ -46,13 +45,12 @@ export default function CostTableCard({ entry, t, locale, onOpen, onDuplicate, o
       <div className="flex flex-1 flex-col px-4 pt-5">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", look.tint)}>
-              <Icon size={20} />
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <Coins size={20} />
             </div>
             <div className="min-w-0 flex-1">
               <TruncatedText text={name} className="text-sm font-medium text-card-foreground" />
               <div className="mt-0.5 flex flex-wrap gap-1">
-                <Badge variant="secondary">{t(look.label)}</Badge>
                 <Badge variant="outline">{table.currency}</Badge>
                 <Badge variant="outline">v{currentCostVersion(entry).version}</Badge>
                 {entry.versions.length > 0 && hasUnpublishedCostChanges(entry) && <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-400">{t("sd.ptpl.changed")}</Badge>}
@@ -100,6 +98,20 @@ export default function CostTableCard({ entry, t, locale, onOpen, onDuplicate, o
             <Rows3 size={12} className="shrink-0" />
             {t(rows === 1 ? "sd.cost.rowsOne" : "sd.cost.rowsMany").replace("{n}", String(rows))}
           </div>
+          {sections.length > 0 && (
+            <div className="flex flex-wrap gap-1 pt-0.5">
+              {sections.map((k) => {
+                const look = COST_KIND_LOOK[k];
+                const Icon = look.icon;
+                return (
+                  <span key={k} className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5", look.tint)}>
+                    <Icon size={11} />
+                    {t(look.label)}
+                  </span>
+                );
+              })}
+            </div>
+          )}
         </div>
         <CardMetaFooter author={table.createdBy} createdAt={table.createdAt} updatedAt={table.updatedAt} locale={locale} labels={{ created: t("sd.common.created"), modified: t("sd.common.modified") }} />
       </div>

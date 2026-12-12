@@ -49,7 +49,7 @@ function local(): ArchiveContents {
     organizations: [newOrganization({ name: { fr: "CHU de Rennes" }, type: "hospital" })],
     templates: [archivedTemplate(newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "CDC", en: "CDC" }))],
     schemas: [createSchemaPreset("Local OMOP", createDefaultSchema(), [])],
-    costReferences: [archivedCostTable(newCostTable("rate", { fr: "Frais" }, "EUR"))],
+    costReferences: [archivedCostTable(newCostTable({ fr: "Frais" }, "EUR"))],
     badgeCategories: [newBadgeCategory("cat-phase", { fr: "Phase", en: "Phase" }, "blue")],
   };
 }

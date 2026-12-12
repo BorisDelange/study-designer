@@ -11,7 +11,6 @@ import { MarkdownEditor } from "../ui/MarkdownEditor";
 import CostInfoPanel from "./CostInfoPanel";
 import CostRowsEditor from "./CostRowsEditor";
 import CostVersionsPanel from "./CostVersionsPanel";
-import { COST_KIND_LOOK } from "./cost-kinds";
 import { validityText } from "./CostTableCard";
 
 const TABS = ["rows", "info", "readme", "versions"] as const;
@@ -32,8 +31,8 @@ interface CostTablePageProps {
 }
 
 /**
- * A cost table's own page, opened from the list at `?table=`: its rows edited in place (the
- * kind's editor), what it is and where its figures come from, its README, its versions. Every
+ * A cost table's own page, opened from the list at `?table=`: its rows edited in place (a
+ * section per kind of row), what it is and where its figures come from, its README, its versions. Every
  * change is kept at once in the draft; *Publish* makes it a version.
  */
 export default function CostTablePage({ entry, listHref, onBack, onChange, onPublish, onExport, onDelete, organizations, t, locale }: CostTablePageProps) {
@@ -98,7 +97,6 @@ export default function CostTablePage({ entry, listHref, onBack, onChange, onPub
       ) : (
         <>
           <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-            <Badge variant="secondary">{t(COST_KIND_LOOK[table.kind].label)}</Badge>
             <Badge variant="outline">{t(`sd.cost.currency.${table.currency}`)}</Badge>
             <Badge variant="outline">v{currentCostVersion(entry).version}</Badge>
             {hasUnpublishedCostChanges(entry) && entry.versions.length > 0 && <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-400">{t("sd.ptpl.changed")}</Badge>}
@@ -125,7 +123,7 @@ export default function CostTablePage({ entry, listHref, onBack, onChange, onPub
               </TabsTrigger>
             </TabsList>
             <TabsContent value="rows" className="pt-4">
-              <CostRowsEditor table={table} onChange={onChange} t={t} locale={locale} />
+              <CostRowsEditor key={table.id} table={table} onChange={onChange} t={t} locale={locale} />
             </TabsContent>
             <TabsContent value="info" className="pt-4">
               <CostInfoPanel table={table} onChange={onChange} organizations={organizations} t={t} locale={locale} />

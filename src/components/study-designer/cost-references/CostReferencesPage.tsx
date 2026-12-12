@@ -160,8 +160,8 @@ export default function CostReferencesPage({ t, locale }: { t: (key: string) => 
       <NewCostTableDialog
         open={newOpen}
         onOpenChange={setNewOpen}
-        onCreate={(kind, name, currency) => {
-          const entry = newCostTable(kind, { [locale === "en" ? "en" : "fr"]: name }, currency, { authored: stampAuthored() });
+        onCreate={(name, currency) => {
+          const entry = newCostTable({ [locale === "en" ? "en" : "fr"]: name }, currency, { authored: stampAuthored() });
           const list = [...tables, entry];
           if (store(list)) open(entry, list);
         }}

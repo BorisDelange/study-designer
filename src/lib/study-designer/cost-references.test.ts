@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   amountInput,
+  COST_KINDS,
   costTableAsCopy,
   costTableAsReplacement,
   costTableFingerprint,
@@ -22,6 +23,8 @@ import {
   rateInput,
   readCostTable,
   rowCount,
+  sectionInUse,
+  sectionRowCount,
   serializeCostLibrary,
   unpackCostTables,
   updateCostTable,
@@ -33,7 +36,7 @@ const NOW = new Date("2026-12-12T10:00:00Z");
 
 /** A fictitious grid: every figure here is made up for the test. */
 function grid(): LibraryCostTable {
-  const entry = newCostTable("salary", { fr: "Grille fictive", en: "Fictitious grid" }, "EUR", { now: NOW });
+  const entry = newCostTable({ fr: "Grille fictive", en: "Fictitious grid" }, "EUR", { now: NOW });
   entry.table.sources = [{ id: "s1", title: "Document fictif", url: "https://example.org/grid.pdf", date: "2026-01-01" }];
   entry.table.salary = {
     period: "month",
@@ -83,19 +86,34 @@ describe("money and rates", () => {
 });
 
 describe("cost tables", () => {
-  it("start empty for their kind, at version 0.1.0, unpublished", () => {
-    const units = newCostTable("unit", { fr: "Plateformes" }, "USD", { now: NOW });
-    expect(units.table).toMatchObject({ kind: "unit", currency: "USD", version: "0.1.0", units: [], sources: [] });
-    expect(newCostTable("rate", { fr: "Frais" }, "EUR").table.rates).toEqual([]);
-    expect(rowCount(grid().table)).toBe(2);
-    expect(hasUnpublishedCostChanges(units)).toBe(true);
+  it("start empty in every section, at version 0.1.0, unpublished", () => {
+    const empty = newCostTable({ fr: "Plateformes" }, "USD", { now: NOW });
+    expect(empty.table).toMatchObject({ currency: "USD", version: "0.1.0", salary: { period: "month", rates: [], rows: [] }, units: [], rates: [], sources: [] });
+    expect(COST_KINDS.filter((k) => sectionInUse(empty.table, k))).toEqual([]);
+    expect(hasUnpublishedCostChanges(empty)).toBe(true);
+  });
+
+  it("hold rows of every kind at once, counted together", () => {
+    const table = grid().table;
+    table.units = [{ id: "u1", item: { fr: "Mois de plateforme" }, unit: { fr: "mois" }, cost: 120000 }];
+    table.rates = [{ id: "r1", label: { fr: "Frais de gestion" }, rate: 1000, appliesTo: {} }];
+    expect(rowCount(table)).toBe(4);
+    expect(COST_KINDS.map((k) => sectionRowCount(table, k))).toEqual([2, 1, 1]);
+    expect(COST_KINDS.filter((k) => sectionInUse(table, k))).toEqual(["salary", "unit", "rate"]);
+    // A salary grid with its settings and no row yet is in use.
+    const settingsOnly = newCostTable({ fr: "Grille" }, "EUR").table;
+    settingsOnly.salary.index100Value = 600000;
+    expect(sectionInUse(settingsOnly, "salary")).toBe(true);
+    const back = readCostTable(JSON.parse(JSON.stringify(table)))!;
+    expect(back.units).toEqual(table.units);
+    expect(back.rates).toEqual(table.rates);
   });
 
   it("publish versions: the draft goes on, a change shows as unpublished, a version is never reused", () => {
     let entry = publishCostVersion(grid(), "1.0.0", NOW);
     expect(currentCostVersion(entry).version).toBe("1.0.0");
     expect(hasUnpublishedCostChanges(entry)).toBe(false);
-    entry = updateCostTable(entry, { ...entry.table, salary: { ...entry.table.salary!, index100Value: 610000 } }, NOW);
+    entry = updateCostTable(entry, { ...entry.table, salary: { ...entry.table.salary, index100Value: 610000 } }, NOW);
     expect(hasUnpublishedCostChanges(entry)).toBe(true);
     expect(currentCostVersion(entry).salary?.index100Value).toBe(600000);
     expect(() => publishCostVersion(entry, "1.0.0")).toThrow();
@@ -123,7 +141,10 @@ describe("cost tables", () => {
     const entry = publishCostVersion(grid(), "1.0.0", NOW);
     expect(parseCostLibrary(serializeCostLibrary([entry]))).toEqual([entry]);
     expect(parseCostLibrary("{not json")).toEqual([]);
-    expect(readCostTable({ ...entry.table, kind: "budget" })).toBeNull();
+    // A table written when tables had a kind reads as one without it, every section read.
+    const older = readCostTable({ ...entry.table, kind: "salary", units: undefined, rates: undefined })!;
+    expect(older).not.toHaveProperty("kind");
+    expect(older).toMatchObject({ units: [], rates: [], salary: { rows: entry.table.salary.rows } });
     expect(readCostTable({ ...entry.table, currency: "GBP" })).toBeNull();
     const read = readCostTable({ ...entry.table, validFrom: "1st of May", sources: [{ title: "" }, { title: "Décret", date: "2026-13" }, "x"] })!;
     expect(read.validFrom).toBeUndefined();
@@ -152,7 +173,7 @@ describe("cost table files", () => {
   it("are recognized by lineage on import: Replace keeps the local id, Keep both records its source", () => {
     const here = grid();
     const incoming = { ...here, table: { ...here.table, id: "other", name: { fr: "Grille 2027" } } };
-    const { fresh, conflicts } = partitionCostImport([here], [incoming, newCostTable("rate", { fr: "Frais" }, "EUR")]);
+    const { fresh, conflicts } = partitionCostImport([here], [incoming, newCostTable({ fr: "Frais" }, "EUR")]);
     expect(conflicts).toEqual([{ incoming, existing: here }]);
     expect(fresh).toHaveLength(1);
     expect(costTableAsReplacement(incoming, here).table).toMatchObject({ id: here.table.id, name: { fr: "Grille 2027" } });

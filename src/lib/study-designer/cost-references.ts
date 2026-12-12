@@ -9,7 +9,8 @@ import type { ProtocolLicense } from "./types";
 /**
  * Cost references (plan: `docs/planning/budget-plan.md`): the tables a budget takes its costs
  * from, each an entity like a template (lineage, versions, licence, README, a folder to share,
- * Linkr's catalogs). Three kinds:
+ * Linkr's catalogs). A table has no kind: it holds rows of three kinds, each kind a section of
+ * its own, so that one table gathers what one document (a call's grid, a hospital's) gives:
  *
  * - **salary grid**: profiles by grade and step, each with a gross pay (typed, or computed from
  *   an index and the value of the index point), and the employer's contribution rates by status
@@ -23,6 +24,7 @@ import type { ProtocolLicense } from "./types";
  * ships no figures: tables come from the documents the user or a funder provides.
  */
 
+/** The kinds of rows a table holds, in the order its sections show them. */
 export const COST_KINDS = ["salary", "unit", "rate"] as const;
 export type CostKind = (typeof COST_KINDS)[number];
 
@@ -95,7 +97,6 @@ export interface CostTable extends Authored {
   lineageId: string;
   parentLineageId?: string;
   version: string;
-  kind: CostKind;
   name: LocalizedText;
   description?: LocalizedText;
   currency: Currency;
@@ -104,14 +105,14 @@ export interface CostTable extends Authored {
   validTo?: string;
   /** The employer or funder it is for: an organisation of the directory (its lineage), its name kept. */
   organization?: { lineageId?: string; name: LocalizedText };
-  /** Whether the amounts include VAT (unit costs). */
+  /** Whether the unit costs include VAT. */
   vatIncluded?: boolean;
   sources: CostSource[];
   readme?: string;
   license?: ProtocolLicense;
-  salary?: SalaryGrid;
-  units?: UnitCostRow[];
-  rates?: RateRow[];
+  salary: SalaryGrid;
+  units: UnitCostRow[];
+  rates: RateRow[];
   createdAt: string;
   updatedAt: string;
 }
@@ -199,24 +200,21 @@ export function loadedMonthlyCost(gross: number, rate: number): number {
 
 // ── Tables ──
 
-export function emptyContents(kind: CostKind): Pick<CostTable, "salary" | "units" | "rates"> {
-  if (kind === "salary") return { salary: { period: "month", rates: [], rows: [] } };
-  if (kind === "unit") return { units: [] };
-  return { rates: [] };
+export function emptyContents(): Pick<CostTable, "salary" | "units" | "rates"> {
+  return { salary: { period: "month", rates: [], rows: [] }, units: [], rates: [] };
 }
 
-export function newCostTable(kind: CostKind, name: LocalizedText, currency: Currency, options: { now?: Date; authored?: Authored } = {}): LibraryCostTable {
+export function newCostTable(name: LocalizedText, currency: Currency, options: { now?: Date; authored?: Authored } = {}): LibraryCostTable {
   const now = stamp(options.now ?? new Date());
   return {
     table: {
       id: generateId(),
       lineageId: generateId(),
       version: "0.1.0",
-      kind,
       name,
       currency,
       sources: [],
-      ...emptyContents(kind),
+      ...emptyContents(),
       createdAt: now,
       updatedAt: now,
       ...options.authored,
@@ -234,9 +232,20 @@ export function costTableName(table: Pick<CostTable, "name">, locale: string): s
   return localizedText(table.name, locale);
 }
 
-/** How many rows the table holds. */
+/** How many rows of a kind the table holds. */
+export function sectionRowCount(table: CostTable, kind: CostKind): number {
+  return kind === "salary" ? table.salary.rows.length : kind === "unit" ? table.units.length : table.rates.length;
+}
+
+/** How many rows the table holds, all kinds together. */
 export function rowCount(table: CostTable): number {
-  return table.kind === "salary" ? (table.salary?.rows.length ?? 0) : table.kind === "unit" ? (table.units?.length ?? 0) : (table.rates?.length ?? 0);
+  return COST_KINDS.reduce((n, kind) => n + sectionRowCount(table, kind), 0);
+}
+
+/** Whether a section holds anything: rows, or for the salary grid its settings (statuses, point value). */
+export function sectionInUse(table: CostTable, kind: CostKind): boolean {
+  if (kind === "salary") return table.salary.rows.length > 0 || table.salary.rates.length > 0 || table.salary.index100Value !== undefined;
+  return sectionRowCount(table, kind) > 0;
 }
 
 /** The version a budget takes: the last published, else the draft. */
@@ -338,12 +347,11 @@ function readSalary(v: unknown): SalaryGrid {
   };
 }
 
-/** A table read from outside data (storage, a file); null when it is not one. Unknown kinds and currencies are refused. */
+/** A table read from outside data (storage, a file); null when it is not one. An unknown currency is refused. */
 export function readCostTable(raw: unknown, now = stamp(new Date())): CostTable | null {
   if (!isObj(raw)) return null;
-  const kind = (COST_KINDS as readonly string[]).includes(raw.kind as string) ? (raw.kind as CostKind) : null;
   const currency = (CURRENCIES as readonly string[]).includes(raw.currency as string) ? (raw.currency as Currency) : null;
-  if (!kind || !currency) return null;
+  if (!currency) return null;
   const org = isObj(raw.organization) ? { ...optional("lineageId", str(raw.organization.lineageId)), name: readText(raw.organization.name) } : undefined;
   const description = readText(raw.description);
   const license = parseProtocolLicense(raw.license);
@@ -352,7 +360,6 @@ export function readCostTable(raw: unknown, now = stamp(new Date())): CostTable 
     lineageId: str(raw.lineageId) || generateId(),
     ...optional("parentLineageId", str(raw.parentLineageId)),
     version: str(raw.version) && /^\d+\.\d+\.\d+$/.test(str(raw.version)!) ? str(raw.version)! : "0.1.0",
-    kind,
     name: readText(raw.name),
     ...(Object.keys(description).length ? { description } : {}),
     currency,
@@ -363,24 +370,16 @@ export function readCostTable(raw: unknown, now = stamp(new Date())): CostTable 
     sources: (Array.isArray(raw.sources) ? raw.sources : []).map(readSource).filter((s): s is CostSource => s !== null),
     ...optional("readme", str(raw.readme)),
     ...(license ? { license } : {}),
-    ...(kind === "salary" ? { salary: readSalary(raw.salary) } : {}),
-    ...(kind === "unit"
-      ? {
-          units: (Array.isArray(raw.units) ? raw.units : []).filter(isObj).map((r) => ({
-            id: withId(r),
-            item: readText(r.item),
-            ...optional("category", str(r.category)),
-            unit: readText(r.unit),
-            cost: int(r.cost) ?? 0,
-            ...rowExtras(r),
-          })),
-        }
-      : {}),
-    ...(kind === "rate"
-      ? {
-          rates: (Array.isArray(raw.rates) ? raw.rates : []).filter(isObj).map((r) => ({ id: withId(r), label: readText(r.label), rate: int(r.rate) ?? 0, appliesTo: readText(r.appliesTo), ...rowExtras(r) })),
-        }
-      : {}),
+    salary: readSalary(raw.salary),
+    units: (Array.isArray(raw.units) ? raw.units : []).filter(isObj).map((r) => ({
+      id: withId(r),
+      item: readText(r.item),
+      ...optional("category", str(r.category)),
+      unit: readText(r.unit),
+      cost: int(r.cost) ?? 0,
+      ...rowExtras(r),
+    })),
+    rates: (Array.isArray(raw.rates) ? raw.rates : []).filter(isObj).map((r) => ({ id: withId(r), label: readText(r.label), rate: int(r.rate) ?? 0, appliesTo: readText(r.appliesTo), ...rowExtras(r) })),
     createdAt: str(raw.createdAt) || now,
     updatedAt: str(raw.updatedAt) || str(raw.createdAt) || now,
     ...optional("createdBy", str(raw.createdBy)),

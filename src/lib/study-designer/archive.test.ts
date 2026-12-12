@@ -62,7 +62,7 @@ async function sample(): Promise<ArchiveContents> {
     organizations: [newOrganization({ name: { fr: "CHU de Rennes", en: "Rennes University Hospital" }, type: "hospital", location: "Rennes" }, { now: NOW })],
     templates: [archivedTemplate(wordTemplatesAsTemplate([word], { fr: "CDC Rennes", en: "CDC Rennes" }, NOW)!)],
     schemas: [createSchemaPreset("Local OMOP", createDefaultSchema(), [], "Our warehouse")],
-    costReferences: [archivedCostTable(newCostTable("unit", { fr: "Plateformes", en: "Platforms" }, "EUR", { now: NOW }))],
+    costReferences: [archivedCostTable(newCostTable({ fr: "Plateformes", en: "Platforms" }, "EUR", { now: NOW }))],
     badgeCategories: [newBadgeCategory("cat-specialty", { fr: "Spécialité", en: "Specialty" }, "violet")],
   };
 }

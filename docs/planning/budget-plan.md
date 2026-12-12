@@ -22,9 +22,11 @@ fictitious.
 A sidebar page, **Coûts de référence** / **Cost references** (name decided 2026-12-12), listing reference
 tables. Each table is an entity like a data model or a template: lineage, version, licence,
 author, organisation, README, export as a folder, the archive, Linkr's catalogs (a funder's grid
-published once, installed by everyone answering the call). Three kinds:
+published once, installed by everyone answering the call). A table has no kind (decided
+2026-12-12): it holds rows of three kinds at once, each in a section, so that one table gathers what
+one document gives.
 
-| Kind | Rows | Columns |
+| Kind of row | Rows | Columns |
 |---|---|---|
 | **Salary grid** | a profile (research engineer, data manager, clinical research associate, statistician, physician…) and its grades or steps | loaded monthly cost (or gross and an employer rate), currency, year |
 | **Unit costs** | an item (a platform per month, storage per TB and month, a licence per year, an article's fee, a trip) | unit, cost per unit, category |
@@ -61,7 +63,7 @@ template plan's export formats gain **Excel (`.xlsx`)**, a workbook with placeho
 
 ## Order of work
 
-1. **Cost references** (*built 2026-12-12*: the page, the three kinds, sources, versions, files,
+1. **Cost references** (*built 2026-12-12*: the page, tables holding three kinds of rows, sources, versions, files,
    import from a ZIP, Git or a catalog, the archive; employer statuses on salary grids. *Left*:
    DRCI-style profiles, "a grade plus a bonus %", a default table, decided later; see *Official
    sources for French grids* below): the model, the page (list, a table's page with its rows edited in a

@@ -1,7 +1,6 @@
 import { useId } from "react";
 import { ExternalLink, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { TEXTAREA_CLASS } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -24,7 +23,7 @@ type T = (key: string) => string;
 export default function CostInfoPanel({ table, onChange, organizations, t, locale }: { table: CostTable; onChange: (table: CostTable) => void; organizations: Organization[]; t: T; locale: string }) {
   const lang = locale === "en" ? "en" : "fr";
   const other = lang === "fr" ? "en" : "fr";
-  const ids = { name: useId(), description: useId(), currency: useId(), from: useId(), to: useId(), org: useId(), license: useId(), vat: useId() };
+  const ids = { name: useId(), description: useId(), currency: useId(), from: useId(), to: useId(), org: useId(), license: useId() };
   const set = (patch: Partial<CostTable>) => onChange({ ...table, ...patch });
   const { confirmDelete, dialog } = useConfirmDelete(t);
   const orgValue = table.organization?.lineageId ?? (table.organization ? "__kept" : "");
@@ -131,13 +130,6 @@ export default function CostInfoPanel({ table, onChange, organizations, t, local
           <Input value={table.license.name ?? ""} onChange={(e) => set({ license: { id: "custom", name: e.target.value, text: table.license?.text ?? "" } })} aria-label={t("sd.cost.licenseName")} placeholder={t("sd.cost.licenseName")} />
         )}
       </div>
-      {table.kind === "unit" && (
-        <label htmlFor={ids.vat} className="flex items-center gap-2 self-end pb-2 text-sm">
-          <Checkbox id={ids.vat} checked={!!table.vatIncluded} onCheckedChange={(v) => set({ vatIncluded: v === true ? true : undefined })} />
-          {t("sd.cost.vatIncluded")}
-        </label>
-      )}
-
       <section aria-label={t("sd.cost.sources")} className="space-y-2 md:col-span-2">
         <FieldLabel label={t("sd.cost.sources")} info={t("sd.cost.sourcesInfo")} />
         {table.sources.length === 0 && <p className="text-sm text-muted-foreground">{t("sd.cost.noSource")}</p>}

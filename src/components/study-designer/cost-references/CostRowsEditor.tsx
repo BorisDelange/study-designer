@@ -1,9 +1,13 @@
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { generateId } from "@/lib/study-designer/defaults";
 import {
+  COST_KINDS,
   formatAmount,
+  sectionInUse,
+  type CostKind,
   loadedMonthlyCost,
   monthlyGross,
   type CostSource,
@@ -19,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { FieldLabel } from "../ui/FormField";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { AmountInput, IntegerInput, LocalizedInput, RateInput, TextInput } from "./cost-inputs";
+import { COST_KIND_LOOK } from "./cost-kinds";
 
 type T = (key: string) => string;
 
@@ -33,11 +38,117 @@ const lang = (locale: string): "fr" | "en" => (locale === "en" ? "en" : "fr");
 const cell = "px-1 py-1 align-middle";
 const head = "px-1 pb-1 text-left text-xs font-medium text-muted-foreground";
 
-/** The rows of a table, edited in place: a salary grid, unit costs or rates. */
+/**
+ * The rows of a table, edited in place, one section per kind: the salary grid, unit costs,
+ * rates. A section shows once it holds something, or once added here; the kinds not shown yet
+ * are offered below (as cards with what each holds, while the table is empty).
+ */
 export default function CostRowsEditor(props: EditorProps) {
-  if (props.table.kind === "salary") return <SalaryEditor {...props} />;
-  if (props.table.kind === "unit") return <UnitsEditor {...props} />;
-  return <RatesEditor {...props} />;
+  const { table, onChange, t } = props;
+  // Added during this visit: kept on screen even once its last row is deleted.
+  const [opened, setOpened] = useState<ReadonlySet<CostKind>>(() => new Set());
+  const shown = COST_KINDS.filter((k) => opened.has(k) || sectionInUse(table, k));
+  const missing = COST_KINDS.filter((k) => !shown.includes(k));
+  const add = (kind: CostKind) => {
+    setOpened((prev) => new Set(prev).add(kind));
+    onChange(withNewRow(table, kind));
+  };
+  return (
+    <div className="space-y-8">
+      {shown.map((kind) => (
+        <Section key={kind} kind={kind} t={t} aside={kind === "unit" ? <VatToggle {...props} /> : undefined}>
+          {kind === "salary" ? <SalaryEditor {...props} /> : kind === "unit" ? <UnitsEditor {...props} /> : <RatesEditor {...props} />}
+        </Section>
+      ))}
+      <AddSections kinds={missing} large={shown.length === 0} onAdd={add} t={t} />
+    </div>
+  );
+}
+
+/** The table with a new row of a kind: a salary row continues the last one (same profile and grade, the next step). */
+export function withNewRow(table: CostTable, kind: CostKind): CostTable {
+  if (kind === "salary") {
+    const grid = table.salary;
+    const last = grid.rows[grid.rows.length - 1];
+    const step = last?.step && /^\d+$/.test(last.step) ? String(Number(last.step) + 1) : undefined;
+    const row: SalaryRow = { id: generateId(), profile: last ? { ...last.profile } : {}, ...(last?.grade ? { grade: last.grade } : {}), ...(step ? { step } : {}) };
+    return { ...table, salary: { ...grid, rows: [...grid.rows, row] } };
+  }
+  if (kind === "unit") {
+    const category = table.units.at(-1)?.category;
+    return { ...table, units: [...table.units, { id: generateId(), item: {}, unit: {}, cost: 0, ...(category ? { category } : {}) }] };
+  }
+  return { ...table, rates: [...table.rates, { id: generateId(), label: {}, rate: 0, appliesTo: {} }] };
+}
+
+function Section({ kind, t, aside, children }: { kind: CostKind; t: T; aside?: ReactNode; children: ReactNode }) {
+  const look = COST_KIND_LOOK[kind];
+  const Icon = look.icon;
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id={id} className="flex items-center gap-2 text-sm font-semibold">
+          <span className={cn("flex size-7 items-center justify-center rounded-md", look.tint)}>
+            <Icon size={15} />
+          </span>
+          {t(look.label)}
+        </h2>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** The kinds of rows not in the table yet: cards saying what each holds while the table is empty, else small buttons. */
+function AddSections({ kinds, large, onAdd, t }: { kinds: CostKind[]; large: boolean; onAdd: (kind: CostKind) => void; t: T }) {
+  if (!kinds.length) return null;
+  if (large)
+    return (
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">{t("sd.cost.noRows")}</p>
+        <div className="grid gap-2 md:grid-cols-3">
+          {kinds.map((k) => {
+            const look = COST_KIND_LOOK[k];
+            const Icon = look.icon;
+            return (
+              <button key={k} type="button" onClick={() => onAdd(k)} className="flex items-start gap-3 rounded-lg border border-dashed p-3 text-left transition-colors hover:bg-accent">
+                <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md", look.tint)}>
+                  <Icon size={16} />
+                </span>
+                <span>
+                  <span className="block text-sm font-medium">{t(look.label)}</span>
+                  <span className="block text-xs text-muted-foreground">{t(look.desc)}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+      <span className="text-xs text-muted-foreground">{t("sd.cost.addSection")}</span>
+      {kinds.map((k) => (
+        <Button key={k} variant="outline" size="sm" className="gap-1.5" onClick={() => onAdd(k)}>
+          <Plus size={14} />
+          {t(COST_KIND_LOOK[k].label)}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+/** Whether the unit costs include VAT. */
+function VatToggle({ table, onChange, t }: EditorProps) {
+  const id = useId();
+  return (
+    <label htmlFor={id} className="flex items-center gap-2 text-sm">
+      <Checkbox id={id} checked={!!table.vatIncluded} onCheckedChange={(v) => onChange({ ...table, vatIncluded: v === true ? true : undefined })} />
+      {t("sd.cost.vatIncluded")}
+    </label>
+  );
 }
 
 /** The source a row cites, among the table's. */
@@ -99,7 +210,7 @@ function DeleteButton({ label, onClick }: { label: string; onClick: () => void }
 // ── Salary grid ──
 
 function SalaryEditor({ table, onChange, t, locale }: EditorProps) {
-  const grid = table.salary ?? { period: "month" as const, rates: [], rows: [] };
+  const grid = table.salary;
   const l = lang(locale);
   const { remove, dialog } = useRowDelete(t);
   const set = (patch: Partial<SalaryGrid>) => onChange({ ...table, salary: { ...grid, ...patch } });
@@ -107,12 +218,7 @@ function SalaryEditor({ table, onChange, t, locale }: EditorProps) {
   const setRate = (id: string, patch: Partial<EmployerRate>) => set({ rates: grid.rates.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
   const money = (cents: number) => formatAmount(cents, table.currency, locale);
 
-  // A new row continues the last one: same profile and grade, the next step.
-  function addRow() {
-    const last = grid.rows[grid.rows.length - 1];
-    const step = last?.step && /^\d+$/.test(last.step) ? String(Number(last.step) + 1) : undefined;
-    set({ rows: [...grid.rows, { id: generateId(), profile: last ? { ...last.profile } : {}, ...(last?.grade ? { grade: last.grade } : {}), ...(step ? { step } : {}) }] });
-  }
+  const periodId = useId();
 
   const rowName = (r: SalaryRow) => [localizedText(r.profile, locale), r.grade, r.step].filter(Boolean).join(" · ");
 
@@ -121,8 +227,8 @@ function SalaryEditor({ table, onChange, t, locale }: EditorProps) {
       {dialog}
       <section aria-label={t("sd.cost.gridSettings")} className="grid gap-4 rounded-lg border p-4 md:grid-cols-[minmax(0,14rem)_minmax(0,16rem)_1fr]">
         <div className="space-y-1.5">
-          <FieldLabel label={t("sd.cost.period")} htmlFor="sd-cost-period" info={t("sd.cost.periodInfo")} />
-          <select id="sd-cost-period" value={grid.period} onChange={(e) => set({ period: e.target.value === "year" ? "year" : "month" })} className="h-9 w-full rounded-md border bg-transparent px-2 text-sm">
+          <FieldLabel label={t("sd.cost.period")} htmlFor={periodId} info={t("sd.cost.periodInfo")} />
+          <select id={periodId} value={grid.period} onChange={(e) => set({ period: e.target.value === "year" ? "year" : "month" })} className="h-9 w-full rounded-md border bg-transparent px-2 text-sm">
             <option value="month">{t("sd.cost.periodMonth")}</option>
             <option value="year">{t("sd.cost.periodYear")}</option>
           </select>
@@ -137,7 +243,7 @@ function SalaryEditor({ table, onChange, t, locale }: EditorProps) {
             {grid.rates.map((r, i) => (
               <li key={r.id} className="flex items-center gap-2">
                 <LocalizedInput value={r.label} onChange={(label) => setRate(r.id, { label })} lang={l} ariaLabel={t("sd.cost.statusN").replace("{n}", String(i + 1))} placeholder={t("sd.cost.statusPlaceholder")} />
-                <RateInput value={r.rate} onChange={(rate) => setRate(r.id, { rate: rate ?? 0 })} locale={locale} ariaLabel={t("sd.cost.rateN").replace("{n}", String(i + 1))} className="w-24 shrink-0" />
+                <RateInput value={r.rate} onChange={(rate) => setRate(r.id, { rate: rate ?? 0 })} locale={locale} ariaLabel={t("sd.cost.statusRateN").replace("{n}", String(i + 1))} className="w-24 shrink-0" />
                 <DeleteButton
                   label={t("sd.cost.removeStatus")}
                   onClick={() => remove(localizedText(r.label, locale), !!localizedText(r.label, locale) || r.rate !== 0, () => set({ rates: grid.rates.filter((x) => x.id !== r.id) }))}
@@ -154,7 +260,7 @@ function SalaryEditor({ table, onChange, t, locale }: EditorProps) {
 
       <RowsTable
         empty={grid.rows.length === 0}
-        onAdd={addRow}
+        onAdd={() => onChange(withNewRow(table, "salary"))}
         addLabel={t("sd.cost.addRow")}
         header={
           <>
@@ -228,7 +334,7 @@ function SalaryEditor({ table, onChange, t, locale }: EditorProps) {
 // ── Unit costs ──
 
 function UnitsEditor({ table, onChange, t, locale }: EditorProps) {
-  const rows = table.units ?? [];
+  const rows = table.units;
   const l = lang(locale);
   const { remove, dialog } = useRowDelete(t);
   const set = (units: UnitCostRow[]) => onChange({ ...table, units });
@@ -238,7 +344,7 @@ function UnitsEditor({ table, onChange, t, locale }: EditorProps) {
       {dialog}
       <RowsTable
         empty={rows.length === 0}
-        onAdd={() => set([...rows, { id: generateId(), item: {}, unit: {}, cost: 0, ...(rows.at(-1)?.category ? { category: rows.at(-1)!.category } : {}) }])}
+        onAdd={() => onChange(withNewRow(table, "unit"))}
         addLabel={t("sd.cost.addRow")}
         header={
           <>
@@ -291,7 +397,7 @@ function UnitsEditor({ table, onChange, t, locale }: EditorProps) {
 // ── Rates ──
 
 function RatesEditor({ table, onChange, t, locale }: EditorProps) {
-  const rows = table.rates ?? [];
+  const rows = table.rates;
   const l = lang(locale);
   const { remove, dialog } = useRowDelete(t);
   const set = (rates: RateRow[]) => onChange({ ...table, rates });
@@ -301,7 +407,7 @@ function RatesEditor({ table, onChange, t, locale }: EditorProps) {
       {dialog}
       <RowsTable
         empty={rows.length === 0}
-        onAdd={() => set([...rows, { id: generateId(), label: {}, rate: 0, appliesTo: {} }])}
+        onAdd={() => onChange(withNewRow(table, "rate"))}
         addLabel={t("sd.cost.addRow")}
         header={
           <>
@@ -323,7 +429,7 @@ function RatesEditor({ table, onChange, t, locale }: EditorProps) {
                 <LocalizedInput value={r.label} onChange={(label) => setRow(r.id, { label })} lang={l} ariaLabel={t("sd.cost.ruleN").replace("{n}", n)} />
               </td>
               <td className={cell}>
-                <RateInput value={r.rate} onChange={(rate) => setRow(r.id, { rate: rate ?? 0 })} locale={locale} ariaLabel={t("sd.cost.rateN").replace("{n}", n)} />
+                <RateInput value={r.rate} onChange={(rate) => setRow(r.id, { rate: rate ?? 0 })} locale={locale} ariaLabel={t("sd.cost.rateRowN").replace("{n}", n)} />
               </td>
               <td className={cell}>
                 <LocalizedInput value={r.appliesTo} onChange={(appliesTo) => setRow(r.id, { appliesTo })} lang={l} ariaLabel={t("sd.cost.appliesToN").replace("{n}", n)} placeholder={t("sd.cost.appliesToPlaceholder")} />
