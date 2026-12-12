@@ -274,7 +274,7 @@ export function createInitialState(): StudyDesignerState {
   return {
     projects: [example],
     activeProjectId: example.id,
-    activeSectionId: "general-info",
+    activeSectionId: "summary",
     sidebarCollapsed: false,
     view: "dashboard",
     editMode: true,

@@ -4,6 +4,7 @@ import type { Authored, AuthorDetails } from "@/lib/user-profile";
 // ── Section identifiers ──
 
 export type SectionId =
+  | "summary"
   | "general-info"
   | "context"
   | "objectives"
@@ -692,6 +693,21 @@ export interface StudyProtocol {
    * (`protocol-template.ts`). Absent: the default template, today's structure.
    */
   template?: ProtocolTemplate;
+  /** The Summary's README: what the protocol is for, how to read it (Markdown, with attachments). */
+  readme?: string;
+  /** Under which terms the protocol may be reused; absent: none given (all rights reserved). */
+  license?: ProtocolLicense;
+}
+
+/**
+ * A protocol's licence, in the shape of Linkr's `EntityLicense`, so that a protocol published
+ * to a catalog carries it as Linkr's entities do. A standard licence is named by its SPDX id
+ * and read at its official address; `custom` has a name and the text typed.
+ */
+export interface ProtocolLicense {
+  id: "CC-BY-4.0" | "CC-BY-SA-4.0" | "CC0-1.0" | "custom";
+  name?: string;
+  text?: string;
 }
 
 /** A file attached to a protocol. */

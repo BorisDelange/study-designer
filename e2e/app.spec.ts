@@ -448,6 +448,7 @@ test("PDF export prints the report once it is paginated", async ({ page }) => {
 test("general information: chips set the status, labels reach their fields", async ({ page }) => {
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Informations générales" }).click();
 
   await page.getByRole("radiogroup", { name: "Statut" }).getByRole("radio", { name: "Soumis" }).click();
   await expect(page.getByRole("radio", { name: "Soumis" })).toHaveAttribute("aria-checked", "true");
@@ -502,7 +503,7 @@ test("the protocol's chip in the header edits, duplicates, backs up and deletes 
   await dialog.getByRole("button", { name: "Enregistrer" }).click();
   await expect(dialog).toBeHidden();
   await expect(chip("IMPACT-2")).toHaveText("IMPACT-2");
-  await expect(page.getByRole("button", { name: "Informations générales" }).first()).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: "Résumé" }).first()).toHaveAttribute("aria-current", "page");
 
   const [backup] = await Promise.all([
     page.waitForEvent("download"),
@@ -596,7 +597,7 @@ test("long texts: the context editor fills the page, objectives split in two tab
 test("every page and tab has its URL: reload, Back, a shared link through the 404 page", async ({ page }) => {
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
-  await expect(page).toHaveURL(/\/protocols\/[0-9a-f]{8}\/general-info$/);
+  await expect(page).toHaveURL(/\/protocols\/[0-9a-f]{8}\/summary$/);
   const short = new URL(page.url()).pathname.split("/")[2];
 
   await page.locator("aside").getByRole("button", { name: "Objectifs" }).click();
@@ -607,8 +608,8 @@ test("every page and tab has its URL: reload, Back, a shared link through the 40
   await expect(page.getByRole("tab", { name: /Secondaires/ })).toHaveAttribute("aria-selected", "true");
 
   await page.goBack();
-  await expect(page).toHaveURL(`/protocols/${short}/general-info`);
-  await expect(page.getByRole("tab", { name: /Détails/ })).toBeVisible();
+  await expect(page).toHaveURL(`/protocols/${short}/summary`);
+  await expect(page.getByRole("tab", { name: "Vue d'ensemble" })).toBeVisible();
 
   // A protocol URL has no file on the static site: the 404 page hands it to the app.
   await page.goto(`/protocols/${short}/context`);
@@ -643,6 +644,8 @@ test("the profile signs the protocols you create, and you can add yourself as an
   await page.getByRole("link", { name: "Protocoles" }).click();
   await waitForIsland(page, "StudyDesignerApp");
   await createProtocol(page);
+  // A protocol opens on its Summary.
+  await page.locator("aside").first().getByRole("button", { name: "Informations générales" }).click();
   await page.getByRole("tab", { name: /Auteurs/ }).click();
   await page.getByRole("button", { name: "M'ajouter" }).click();
   await expect(page.getByRole("button", { name: "M'ajouter" })).toHaveCount(0);
@@ -1008,6 +1011,7 @@ test("badge categories: a category then a value, one value of an exclusive one, 
 test("version: major, minor and patch buttons show the version they give", async ({ page }) => {
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Informations générales" }).click();
   await page.getByRole("button", { name: "Lecture" }).or(page.getByRole("button", { name: "Modifier" })).first().waitFor();
   const version = page.getByRole("textbox", { name: "Version" });
   if (!(await version.isVisible())) await page.getByRole("banner").getByRole("button", { name: "Modifier" }).click();
@@ -1017,4 +1021,33 @@ test("version: major, minor and patch buttons show the version they give", async
   await page.getByRole("button", { name: /Patch\s*1\.1\.1/ }).click();
   await page.getByRole("button", { name: /Majeur\s*2\.0\.0/ }).click();
   await expect(version).toHaveValue("2.0.0");
+});
+
+test("a protocol opens on its Summary: what it holds, its README and its licence", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await expect(page).toHaveURL(/\/protocols\/[0-9a-f]+\/summary$/);
+  const nav = page.locator("aside").first();
+  await expect(nav.getByRole("button", { name: "Résumé" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "Résumé", level: 2 })).toBeVisible();
+  await expect(page.getByText("Template par défaut · v1.0.0")).toBeVisible();
+
+  // A count opens its page.
+  const contents = page.getByRole("list", { name: "Contenu du protocole" });
+  await contents.getByRole("listitem").filter({ hasText: "Variables" }).click();
+  await expect(nav.getByRole("button", { name: "Variables" })).toHaveAttribute("aria-current", "page");
+  await nav.getByRole("button", { name: "Résumé" }).click();
+
+  // The README, written in edit mode, then read on the overview.
+  await page.getByRole("tab", { name: "README" }).click();
+  await page.getByRole("textbox", { name: "README" }).fill("## Pourquoi\n\nPrédire la mortalité.");
+  await page.getByRole("tab", { name: "Vue d'ensemble" }).click();
+  await expect(page.getByRole("heading", { name: "Pourquoi" })).toBeVisible();
+
+  // The licence: a card per choice, then named on the overview with its text's address.
+  await page.getByRole("tab", { name: "Licence" }).click();
+  await page.getByRole("radio", { name: /Creative Commons Attribution 4\.0/ }).click();
+  await expect(page.getByRole("radio", { name: /Creative Commons Attribution 4\.0/ })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("tab", { name: "Vue d'ensemble" }).click();
+  await expect(page.getByRole("link", { name: "Creative Commons Attribution 4.0" })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/deed.fr");
 });

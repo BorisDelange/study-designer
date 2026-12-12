@@ -10,6 +10,7 @@ async function openAuthors(page: Page): Promise<void> {
 async function openProtocolAuthors(page: Page): Promise<void> {
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Informations générales" }).click();
   await page.getByRole("tab", { name: /Auteurs/ }).click();
 }
 
@@ -87,6 +88,8 @@ test("author directory: save from a protocol, add to another protocol, update it
   // Another protocol: both come from the directory in one go, without their role.
   await openApp(page);
   await createProtocol(page);
+  // A protocol opens on its Summary.
+  await page.locator("aside").first().getByRole("button", { name: "Informations générales" }).click();
   await page.getByRole("tab", { name: /Auteurs/ }).click();
   await page.getByRole("button", { name: "Ajouter depuis l'annuaire" }).click();
   const picker = page.getByRole("dialog", { name: "Ajouter depuis l'annuaire" });

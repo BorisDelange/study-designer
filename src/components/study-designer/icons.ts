@@ -19,6 +19,7 @@ import {
   Library,
   Sheet,
   Paperclip,
+  LayoutDashboard,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -43,4 +44,5 @@ export const LUCIDE_ICONS: Record<string, LucideIcon> = {
   Library,
   Sheet,
   Paperclip,
+  LayoutDashboard,
 };

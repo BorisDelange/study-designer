@@ -33,7 +33,8 @@ function studyDesignerReducer(
 ): StudyDesignerState {
   switch (action.type) {
     case "SET_ACTIVE_PROJECT":
-      return { ...state, activeProjectId: action.projectId, view: "editor" };
+      // A protocol opens on its Summary, as a Linkr project does.
+      return { ...state, activeProjectId: action.projectId, activeSectionId: firstSection(), view: "editor" };
 
     case "SET_ACTIVE_SECTION":
       return { ...state, activeSectionId: action.sectionId };
@@ -181,7 +182,7 @@ export function StudyDesignerProvider({
   const [state, dispatch] = useReducer(studyDesignerReducer, {
     projects: [],
     activeProjectId: null,
-    activeSectionId: "general-info",
+    activeSectionId: "summary",
     sidebarCollapsed: false,
     view: "dashboard",
     editMode: false,

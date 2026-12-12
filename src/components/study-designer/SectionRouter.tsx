@@ -18,11 +18,14 @@ import CustomSectionsSection from "./sections/CustomSectionsSection";
 import ExportSection from "./sections/ExportSection";
 import DataCollectionSection from "./sections/DataCollectionSection";
 import AttachmentsSection from "./sections/AttachmentsSection";
+import SummarySection from "./sections/SummarySection";
 
 export default function SectionRouter({ locale }: { locale: string }) {
   const { state } = useStudyDesigner();
 
   switch (state.activeSectionId) {
+    case "summary":
+      return <SummarySection />;
     case "general-info":
       return <GeneralInfoSection locale={locale} />;
     case "context":

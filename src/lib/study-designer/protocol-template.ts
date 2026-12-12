@@ -53,6 +53,12 @@ export interface ProtocolTemplate {
 
 export const DEFAULT_TEMPLATE_ID = "study-designer-default";
 
+/**
+ * The page every protocol has, whatever its template, above the template's groups: where a
+ * protocol opens (overview, README, licence). Not a page of the template.
+ */
+export const SUMMARY_SECTION: SectionId = "summary";
+
 /** The default template's groups and sections, in sidebar order. */
 const DEFAULT_LAYOUT: { id: string; labelKey: string; hue: GroupHue; sections: SectionId[] }[] = [
   { id: "study", labelKey: "sd.nav.group.study", hue: "blue", sections: ["general-info", "context", "objectives"] },
@@ -140,19 +146,26 @@ export function templateNav(template: ProtocolTemplate, t: (key: string) => stri
     .filter((g) => g.sections.length > 0);
 }
 
-/** One section of the template as the header shows it, or undefined if the template lacks it. */
+/** The Summary, as the sidebar and the header show it: in the protocols' violet. */
+export function summaryNav(t: (key: string) => string): NavSection {
+  const builtin = BUILTIN_SECTIONS[SUMMARY_SECTION];
+  return { id: SUMMARY_SECTION, label: t(builtin.labelKey), icon: builtin.icon, advanced: false, hue: GROUP_HUES.violet, help: "" };
+}
+
+/** One page of the protocol as the header shows it, or undefined if its template lacks it. */
 export function templateSection(template: ProtocolTemplate, id: string, t: (key: string) => string, locale: string): NavSection | undefined {
+  if (id === SUMMARY_SECTION) return summaryNav(t);
   return templateNav(template, t, locale).flatMap((g) => g.sections).find((s) => s.id === id);
 }
 
-/** The template's sections, in sidebar order (every mode). */
+/** The protocol's pages, in sidebar order (every mode): the Summary, then the template's. */
 export function templateSectionIds(template: ProtocolTemplate): SectionId[] {
-  return templateNav(template, (k) => k, "fr").flatMap((g) => g.sections.map((s) => s.id));
+  return [SUMMARY_SECTION, ...templateNav(template, (k) => k, "fr").flatMap((g) => g.sections.map((s) => s.id))];
 }
 
-/** The section a protocol opens on: the template's first. */
-export function firstSection(template: ProtocolTemplate): SectionId {
-  return templateSectionIds(template)[0] ?? "general-info";
+/** The page a protocol opens on: its Summary, as a Linkr project opens on its own. */
+export function firstSection(_template?: ProtocolTemplate): SectionId {
+  return SUMMARY_SECTION;
 }
 
 /** A section's group colour, for the report; slate for a section the template lacks. */
@@ -190,7 +203,7 @@ export function parseProtocolTemplate(raw: unknown): ProtocolTemplate | null {
   }
   const sections: TemplateSection[] = [];
   for (const s of Array.isArray(raw.sections) ? raw.sections : []) {
-    if (!isObj(s) || !isBuiltinSectionId(s.id) || sections.some((x) => x.id === s.id)) continue;
+    if (!isObj(s) || !isBuiltinSectionId(s.id) || s.id === SUMMARY_SECTION || sections.some((x) => x.id === s.id)) continue;
     const section: TemplateSection = { kind: "builtin", id: s.id, group: str(s.group) };
     const label = readText(s.label);
     const help = readText(s.help);

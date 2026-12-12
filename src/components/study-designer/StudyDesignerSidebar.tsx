@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
-import { protocolTemplate, templateNav, type NavSection } from "@/lib/study-designer/protocol-template";
+import { protocolTemplate, summaryNav, templateNav, type NavSection } from "@/lib/study-designer/protocol-template";
 import { LUCIDE_ICONS } from "./icons";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -153,6 +153,10 @@ export default function StudyDesignerSidebar({
               <span className="truncate">{projectName || t("sd.nav.menu")}</span>
             </div>
           )}
+          {/* The Summary, every protocol's, above its template's groups. */}
+          <div className={cn(collapsed ? "mb-2 border-b border-sidebar-border pb-2" : "mb-2")}>
+            <SidebarMenuList rail={collapsed}>{sectionItem(summaryNav(t), summaryNav(t).hue.text)}</SidebarMenuList>
+          </div>
           {groups.map((group, gi) => {
             // The rail has no labels to fold with: every section shows there.
             const open = collapsed || !closedGroups.includes(group.id);

@@ -464,7 +464,7 @@ Which of them a protocol has, in which groups and order and under which names, i
 `protocol.template`, absent on every protocol today, which then follows `DEFAULT_TEMPLATE`, the
 structure below (five groups: Study, Population and data, Analysis, Conduct, Outputs, one hue
 each from `GROUP_HUES`). The sidebar (`templateNav`), the header (`templateSection`), the routes
-(a section the template lacks opens its first section, `firstSection`) and the report's colours
+(a protocol opens on its Summary, `firstSection`, from the dashboard and from a URL naming no page or a page its template lacks) and the report's colours
 (`sectionHex`) read it. A template in a backup is checked on load and import
 (`parseProtocolTemplate`, in `migrateProject`): an unknown section or hue, a repeated group or
 section is dropped; one left with no group or section leaves the protocol on the default. What
@@ -473,6 +473,7 @@ comes next (sections made of fields, the templates page, choosing a template):
 
 | Id | Content |
 |---|---|
+| `summary` | *Résumé* / *Summary*, every protocol's, above its template's groups, where a protocol opens (as a Linkr project). Tabs: Overview (the protocol's card; a tile per page with its count, which opens it; the README's start; About: template and version, licence, who created it, dates), README (Markdown with attachments, `protocol.readme`), Licence (CC BY 4.0, CC BY-SA 4.0, CC0 1.0, another licence named with its text, or none; `protocol.license`, Linkr's `EntityLicense` shape; a standard one links its official text, which is not bundled). `SummarySection.tsx`, `lib/study-designer/protocol-summary.ts`. The licence goes in the report's identity and the Markdown export |
 | `general-info` | Acronym, title, study type and objective, dates, version, status, authors (sortable) |
 | `context` | Background and rationale (Markdown) |
 | `objectives` | Primary and secondary objectives (Markdown) |

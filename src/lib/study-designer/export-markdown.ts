@@ -2,6 +2,7 @@ import { formatReferenceCitation } from "./reference-utils";
 import type { StudyProtocol, ReferenceItem } from "./types";
 import { localizedLabel } from "./localized-labels";
 import { attachmentMarkdown, formatFileSize, protocolAttachments } from "./attachments";
+import { licenseName, licenseUrl } from "./protocol-summary";
 
 function toSqlId(name: string): string {
   return name
@@ -46,6 +47,11 @@ export function exportToMarkdown(
   }
   if (gi.startDate || gi.endDate) lines.push(`**${t("sd.general.period")}**: ${gi.startDate || "?"} — ${gi.endDate || "?"}`);
   if (gi.version) lines.push(`**${t("sd.general.version")}**: ${gi.version}`);
+  if (protocol.license) {
+    const url = licenseUrl(protocol.license, locale);
+    const name = licenseName(protocol.license);
+    if (name) lines.push(`**${t("sd.report.license")}**: ${url ? `[${name}](${url})` : name}`);
+  }
   if (gi.status) lines.push(`**${t("sd.general.status")}**: ${t(`sd.status.${gi.status}`)}`);
   lines.push("");
 

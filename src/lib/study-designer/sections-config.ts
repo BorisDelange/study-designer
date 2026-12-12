@@ -18,6 +18,8 @@ export interface BuiltinSection {
 }
 
 export const BUILTIN_SECTIONS: Record<SectionId, BuiltinSection> = {
+  // Every protocol has it, above its template's groups (`protocol-template.ts`).
+  summary: { labelKey: "sd.nav.summary", icon: "LayoutDashboard" },
   "general-info": { labelKey: "sd.nav.generalInfo", icon: "FileText" },
   context: { labelKey: "sd.nav.context", icon: "BookOpen", fill: true },
   objectives: { labelKey: "sd.nav.objectives", icon: "Target", fill: true },

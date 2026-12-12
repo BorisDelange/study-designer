@@ -59,7 +59,7 @@ describe("applyRoute / pathForState", () => {
   });
 
   it("starts a protocol on its first section", () => {
-    expect(applyRoute(state, parseRoute("/protocols/1a2b3c4d", ""))).toMatchObject({ activeSectionId: "general-info" });
+    expect(applyRoute(state, parseRoute("/protocols/1a2b3c4d", ""))).toMatchObject({ activeSectionId: "summary" });
   });
 
   it("falls back to the dashboard for a protocol this browser does not hold, or an ambiguous prefix", () => {

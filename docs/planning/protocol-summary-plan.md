@@ -1,7 +1,7 @@
 # A protocol's Summary page (plan)
 
 *Drafted 2026-12-12, from the user's request: a Summary page as Linkr's projects have, with
-README and licence. Nothing built. Related: [protocol-templates-plan.md](protocol-templates-plan.md)
+README and licence. Step 1 built 2026-12-12 (see architecture.md, *Sections*). Related: [protocol-templates-plan.md](protocol-templates-plan.md)
 (an open template has the same page).*
 
 ## What Linkr does
@@ -49,9 +49,10 @@ General information keeps the fields; the Summary shows them and links to them.
 
 ## Order of work
 
-1. The page with Overview (card, counts, template), Readme and Licence; `readme` and `license` on
-   the protocol (added fields, no migration); in the backup, the archive and the reports' cover
-   (the licence). M.
+1. (Built) The page with Overview (card, counts, template), Readme and Licence; `readme` and
+   `license` on the protocol (added fields, no migration); the licence in the report's identity
+   and the Markdown export. The licences' texts are linked, not bundled (Linkr bundles them,
+   236 KB). M.
 2. Versioning tab, with the protocols' published versions. (Planner, *Versions*.)
 3. Tasks and notes (`protocol.tasks`, `protocol.notes`, added fields), left out of the Linkr
    export and the documents. M.

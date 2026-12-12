@@ -23,6 +23,7 @@ import { anchorTimelineFigures, ANCHOR_PALETTE, orderedAnchors, TIMELINE_WIDTH_L
 import { describeCriterion } from "./describe-criteria";
 import { markdownToHtml } from "./markdown-html";
 import { formatFileSize } from "../attachments";
+import { licenseName } from "../protocol-summary";
 import { GROUP_HEX, icon, type ReportIcon } from "./report-icons";
 import { LINKR_LOGO_SVG, PAGINATE_SCRIPT, REPORT_STYLE, TOOLTIP_SCRIPT } from "./report-template";
 import { ganttPhases, type LandscapeElementKey, type ReportLayout } from "./report-options";
@@ -467,6 +468,7 @@ function renderReport(source: StudyProtocol, t: T, opts: ReportOptions): string 
     fact("design", t("sd.dataSources.studyDesign"), dataSources.studyDesign ? t(`sd.dataSources.${dataSources.studyDesign}`) : ""),
     fact("unit", t("sd.criteria.statisticalUnit"), unit),
     fact("dataModel", t("sd.report.dataModel"), protocol.schema?.presetLabel ?? ""),
+    fact("license", t("sd.report.license"), licenseName(protocol.license)),
   ].join("");
   const identity = facts ? `<div class="identity"><div class="identity-title">${esc(t("sd.report.identity"))}</div><div class="fact-grid">${facts}</div></div>` : "";
 

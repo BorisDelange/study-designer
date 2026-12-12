@@ -1,4 +1,5 @@
 import { parseProtocolTemplate } from "./protocol-template";
+import { parseProtocolLicense } from "./protocol-summary";
 import type { StudyDesignerState, StudyProtocol } from "./types";
 import { createDefaultProtocol, createInitialState } from "./defaults";
 import { adoptLegacyDataModels } from "./data-model-library";
@@ -43,6 +44,13 @@ function migrateProject(p: any): void {
     const template = parseProtocolTemplate(p.template);
     if (template) p.template = template;
     else delete p.template;
+  }
+  // The Summary's README and licence, once written (added fields, no version bump).
+  if (isPlainObject(p) && "readme" in p && typeof p.readme !== "string") delete p.readme;
+  if (isPlainObject(p) && "license" in p) {
+    const license = parseProtocolLicense(p.license);
+    if (license) p.license = license;
+    else delete p.license;
   }
   fillMissingFields(p);
 }

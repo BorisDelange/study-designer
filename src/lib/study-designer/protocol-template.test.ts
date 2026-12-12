@@ -77,7 +77,11 @@ describe("the default template", () => {
   it("is the template of a protocol without one", () => {
     expect(protocolTemplate(createExampleProtocol())).toBe(DEFAULT_TEMPLATE);
     expect(protocolTemplate(null)).toBe(DEFAULT_TEMPLATE);
-    expect(firstSection(DEFAULT_TEMPLATE)).toBe("general-info");
+    // A protocol opens on its Summary, which every protocol has, above its template's groups.
+    expect(firstSection(DEFAULT_TEMPLATE)).toBe("summary");
+    expect(templateSectionIds(DEFAULT_TEMPLATE)[0]).toBe("summary");
+    expect(templateNav(DEFAULT_TEMPLATE, tFr, "fr").flatMap((g) => g.sections.map((s) => s.id))).not.toContain("summary");
+    expect(templateSection(DEFAULT_TEMPLATE, "summary", tEn, "en")).toMatchObject({ label: "Summary", icon: "LayoutDashboard" });
   });
 
   it("keeps the long texts filling the page while editing", () => {
@@ -99,11 +103,12 @@ describe("another template", () => {
     expect(sectionHex(CALL, "criteria")).toBe(GROUP_HUES.slate.hex);
   });
 
-  it("opens a protocol on its first section, and a section it lacks on that one", () => {
+  it("opens a protocol on its Summary, and a page its template lacks there too", () => {
     const p = { ...createExampleProtocol(), id: "1a2b3c4d-0000-0000-0000-000000000000", template: CALL };
     const state = { ...createInitialState(), projects: [p] };
-    expect(applyRoute(state, parseRoute("/protocols/1a2b3c4d", ""))).toMatchObject({ activeSectionId: "context" });
-    expect(applyRoute(state, parseRoute("/protocols/1a2b3c4d/criteria", ""))).toMatchObject({ activeSectionId: "context" });
+    expect(applyRoute(state, parseRoute("/protocols/1a2b3c4d", ""))).toMatchObject({ activeSectionId: "summary" });
+    expect(applyRoute(state, parseRoute("/protocols/1a2b3c4d/criteria", ""))).toMatchObject({ activeSectionId: "summary" });
+    expect(applyRoute(state, parseRoute("/protocols/1a2b3c4d/summary", ""))).toMatchObject({ activeSectionId: "summary" });
     expect(applyRoute(state, parseRoute("/protocols/1a2b3c4d/timeline", ""))).toMatchObject({ activeSectionId: "timeline" });
   });
 
@@ -111,7 +116,7 @@ describe("another template", () => {
     const p = { ...createExampleProtocol(), template: CALL };
     const [back] = importProjectsJson(exportProjectsJson([p]));
     expect(back.template).toEqual(parseProtocolTemplate(CALL));
-    expect(templateSectionIds(protocolTemplate(back))).toEqual(["context", "objectives", "timeline", "export"]);
+    expect(templateSectionIds(protocolTemplate(back))).toEqual(["summary", "context", "objectives", "timeline", "export"]);
   });
 });
 
@@ -146,6 +151,11 @@ describe("reading a template from a file", () => {
     const [back] = importProjectsJson(exportProjectsJson([p]));
     expect(back.template).toBeUndefined();
     expect(protocolTemplate(back)).toBe(DEFAULT_TEMPLATE);
+  });
+
+  it("never takes the Summary as a page of the template", () => {
+    const parsed = parseProtocolTemplate({ id: "t", groups: [{ id: "g" }], sections: [{ id: "summary", group: "g" }, { id: "context", group: "g" }] });
+    expect(parsed?.sections.map((s) => s.id)).toEqual(["context"]);
   });
 
   it("reads the default template back as it is", () => {
