@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, ArrowLeft, Braces, CheckCircle2, Copy, Download, Eye, LayoutTemplate, MoreHorizontal, PencilRuler, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Braces, CheckCircle2, Copy, Download, Eye, LayoutTemplate, MoreHorizontal, PencilRuler, Trash2, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -15,7 +15,7 @@ import { APP_VERSION } from "@/lib/version";
 import { cn } from "@/lib/utils";
 import { asLabelLanguage } from "@/lib/study-designer/localized-labels";
 import { downloadBlob } from "@/lib/study-designer/persistence";
-import { DEFAULT_TEMPLATE, DEFAULT_TEMPLATE_ID, localizedText, summaryNav, templateSection, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
+import { DEFAULT_TEMPLATE_ID, localizedText, summaryNav, templateSection, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
 import {
   currentVersion,
   newLibraryTemplate,
@@ -24,8 +24,7 @@ import {
   templateZipName,
   updateDraft,
   upsertLibraryTemplate,
-  type LibraryTemplate,
-} from "@/lib/study-designer/protocol-template-library";
+  type LibraryTemplate, defaultTemplateEntry } from "@/lib/study-designer/protocol-template-library";
 import { blockingProblems, checkTemplate, type TemplateProblem } from "@/lib/study-designer/template-edit";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { LUCIDE_ICONS } from "../icons";
@@ -41,9 +40,6 @@ import StructureDialogs from "./StructureDialogs";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { TemplateWorkspaceContext, type Selection, type StructureDialog, type TemplateWorkspace as Workspace } from "./workspace-context";
 
-/** The default template as an entry of the library: built in, version 1.0.0. */
-const BUILT_IN: LibraryTemplate = { template: DEFAULT_TEMPLATE, versions: [{ version: DEFAULT_TEMPLATE.version, publishedAt: "", template: DEFAULT_TEMPLATE }] };
-
 /**
  * An open template, laid out as an open protocol: its own sidebar (rendered into the site's
  * sidebar, as the protocol app does), the header's chip with its actions and the Design /
@@ -54,8 +50,11 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
   const { templates, loaded, save } = useProtocolTemplates();
   const sidebar = useAppSidebar();
   const builtIn = templateId === DEFAULT_TEMPLATE_ID;
-  const entry = builtIn ? BUILT_IN : templates.find((e) => e.template.id === templateId);
-  const [design, setDesign] = useState(!builtIn);
+  // The default template is edited as the others; its changes are kept until *Reset*.
+  const defaults = defaultTemplateEntry(templates);
+  const entry = builtIn ? defaults.entry : templates.find((e) => e.template.id === templateId);
+  const [design, setDesign] = useState(true);
+  const [resetOpen, setResetOpen] = useState(false);
   const [selection, setSelection] = useState<Selection | null>(null);
   const [structureDialog, setStructureDialog] = useState<StructureDialog | null>(null);
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
@@ -97,15 +96,14 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
   const ws: Workspace = {
     entry,
     template,
-    readOnly: builtIn,
-    design: design && !builtIn,
+    design,
     pageId,
     selection,
     select: setSelection,
     openDialog: setStructureDialog,
     confirmDelete,
-    change: (next: ProtocolTemplate) => guard(() => !builtIn && save(upsertLibraryTemplate(templates, updateDraft(entry, next)))),
-    changeEntry: (next: LibraryTemplate) => guard(() => !builtIn && save(upsertLibraryTemplate(templates, next))),
+    change: (next: ProtocolTemplate) => guard(() => save(upsertLibraryTemplate(templates, updateDraft(entry, next)))),
+    changeEntry: (next: LibraryTemplate) => guard(() => save(upsertLibraryTemplate(templates, next))),
     goToPage: (id: string) => goToTemplate(templateId, id),
     problems,
     lang: asLabelLanguage(locale),
@@ -160,16 +158,26 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
             <Copy size={14} />
             {t("sd.ptpl.duplicate")}
           </DropdownMenuItem>
-          {!builtIn && (
+          <DropdownMenuItem onClick={() => void exportZip()}>
+            <Download size={14} />
+            {t("sd.ptpl.export")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setJsonOpen(true)}>
+            <Braces size={14} />
+            {t("sd.ptpl.editJson")}
+          </DropdownMenuItem>
+          {builtIn ? (
+            defaults.changed && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setResetOpen(true)} className="text-destructive focus:text-destructive">
+                  <RotateCcw size={14} className="text-destructive" />
+                  {t("sd.ptpl.reset")}
+                </DropdownMenuItem>
+              </>
+            )
+          ) : (
             <>
-              <DropdownMenuItem onClick={() => void exportZip()}>
-                <Download size={14} />
-                {t("sd.ptpl.export")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setJsonOpen(true)}>
-                <Braces size={14} />
-                {t("sd.ptpl.editJson")}
-              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => setDeleteOpen(true)} className="text-destructive focus:text-destructive">
                 <Trash2 size={14} className="text-destructive" />
@@ -184,22 +192,18 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
         {CurrentIcon && <CurrentIcon className={cn("size-3.5 shrink-0", current?.hue.text)} />}
         <h1 className="truncate text-[13px] font-medium text-foreground">{current?.label ?? ""}</h1>
       </div>
-      {builtIn ? (
-        <Badge variant="secondary" className="shrink-0">{t("sd.ptpl.readOnly")}</Badge>
-      ) : (
-        <>
-          <button
-            type="button"
-            onClick={() => setDesign((d) => !d)}
-            className="flex shrink-0 items-center gap-1 rounded-md bg-muted/60 px-2 py-1 text-xs font-medium text-foreground/80 transition-colors hover:bg-muted hover:text-foreground"
-            title={design ? t("sd.ptpl.previewHint") : t("sd.ptpl.designHint")}
-          >
-            {design ? <Eye size={12} /> : <PencilRuler size={12} />}
-            {design ? t("sd.ptpl.preview") : t("sd.ptpl.design")}
-          </button>
-          <CheckButton problems={problems} blocking={blocking.length} t={t} locale={locale} template={template} />
-        </>
-      )}
+
+        <button
+          type="button"
+          onClick={() => setDesign((d) => !d)}
+          className="flex shrink-0 items-center gap-1 rounded-md bg-muted/60 px-2 py-1 text-xs font-medium text-foreground/80 transition-colors hover:bg-muted hover:text-foreground"
+          title={design ? t("sd.ptpl.previewHint") : t("sd.ptpl.designHint")}
+        >
+          {design ? <Eye size={12} /> : <PencilRuler size={12} />}
+          {design ? t("sd.ptpl.preview") : t("sd.ptpl.design")}
+        </button>
+        <CheckButton problems={problems} blocking={blocking.length} t={t} locale={locale} template={template} />
+
     </>
   );
 
@@ -231,6 +235,22 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
         title={t("sd.ptpl.deleteTitle")}
         message={t("sd.ptpl.deleteConfirm").replace("{name}", name)}
         confirmLabel={t("sd.ptpl.delete")}
+        cancelLabel={t("sd.dialog.cancel")}
+        variant="destructive"
+      />
+      <ConfirmDialog
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        onConfirm={() =>
+          guard(() => {
+            const rest = templates.filter((e) => e.template.id !== DEFAULT_TEMPLATE_ID);
+            save(rest);
+            void releaseExportFiles([template, ...entry.versions.map((v) => v.template)], rest);
+          })
+        }
+        title={t("sd.ptpl.resetTitle")}
+        message={t("sd.ptpl.resetConfirm")}
+        confirmLabel={t("sd.ptpl.reset")}
         cancelLabel={t("sd.dialog.cancel")}
         variant="destructive"
       />

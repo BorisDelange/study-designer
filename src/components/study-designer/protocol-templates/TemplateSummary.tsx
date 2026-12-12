@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { readStoredProtocols } from "@/lib/study-designer/persistence";
-import { localizedText, pageFields, templateNav } from "@/lib/study-designer/protocol-template";
+import { localizedText, pageFields, templateNav, DEFAULT_TEMPLATE_ID } from "@/lib/study-designer/protocol-template";
 import { bumpVersion, hasUnpublishedChanges, protocolsUsing, publishVersion } from "@/lib/study-designer/protocol-template-library";
 import { blockingProblems } from "@/lib/study-designer/template-edit";
 import { projectDisplayName } from "@/lib/study-designer/project-names";
@@ -33,7 +33,7 @@ export default function TemplateSummary() {
   const ws = useWorkspace();
   const { template, t, locale } = ws;
   const [tab, setTab] = useUrlTab({ key: `template-summary:${template.id}`, tabs: TABS, defaultTab: "overview" });
-  const editable = !ws.readOnly;
+  const editable = true;
   const published = ws.entry.versions.at(-1)?.version;
 
   return (
@@ -42,7 +42,7 @@ export default function TemplateSummary() {
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-2xl font-bold text-foreground">{localizedText(template.name, locale)}</h2>
           {published ? <Badge variant="outline">v{published}</Badge> : <Badge variant="outline">{t("sd.ptpl.draft")}</Badge>}
-          {ws.readOnly && <Badge variant="secondary">{t("sd.ptpl.builtIn")}</Badge>}
+          {ws.template.id === DEFAULT_TEMPLATE_ID && <Badge variant="secondary">{t("sd.ptpl.builtIn")}</Badge>}
         </div>
         {localizedText(template.description, locale) && <p className="mt-1 text-sm text-muted-foreground">{localizedText(template.description, locale)}</p>}
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
@@ -111,7 +111,7 @@ function Overview() {
           value={template.name[lang] ?? ""}
           onChange={(v) => ws.change({ ...template, name: { ...template.name, [lang]: v } })}
           placeholder={localizedText(template.name, locale)}
-          readOnly={ws.readOnly}
+          readOnly={false}
           info={t("sd.labels.inPageLanguage")}
         />
         <FormTextarea
@@ -119,7 +119,7 @@ function Overview() {
           value={template.description[lang] ?? ""}
           onChange={(v) => ws.change({ ...template, description: { ...template.description, [lang]: v } })}
           placeholder={localizedText(template.description, locale)}
-          readOnly={ws.readOnly}
+          readOnly={false}
           rows={3}
         />
         <label className="flex items-start gap-2 text-sm">
@@ -127,7 +127,7 @@ function Overview() {
             type="checkbox"
             className="mt-0.5"
             checked={template.options?.modes ?? false}
-            disabled={ws.readOnly}
+            disabled={false}
             onChange={(e) => ws.change({ ...template, options: { ...template.options, modes: e.target.checked } })}
           />
           <span>
@@ -166,7 +166,7 @@ function Versions() {
   const ws = useWorkspace();
   const { entry, t, locale } = ws;
   const last = entry.versions.at(-1)?.version;
-  const changed = !ws.readOnly && hasUnpublishedChanges(entry);
+  const changed = hasUnpublishedChanges(entry);
   const blocking = blockingProblems(ws.problems);
   const [error, setError] = useState<string | null>(null);
 
@@ -181,7 +181,7 @@ function Versions() {
 
   return (
     <div className="max-w-3xl space-y-4">
-      {!ws.readOnly && (
+      {(
         <section className="space-y-3 rounded-xl border bg-card p-5 shadow-sm" aria-label={t("sd.ptpl.publish")}>
           <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <Rocket size={14} />

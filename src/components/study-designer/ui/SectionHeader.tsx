@@ -1,3 +1,4 @@
+import { createContext, useContext } from "react";
 import { useLabels } from "../context/StudyDesignerContext";
 import { InfoTip } from "./InfoTip";
 import { cn } from "@/lib/utils";
@@ -8,9 +9,25 @@ interface SectionHeaderProps {
   description?: string;
 }
 
+/**
+ * What a page of the protocol's template gives the app's tool it holds (the criteria, the
+ * variables…): its own name and help for the tool's title, or "hidden" when the page draws its
+ * title itself above the tool.
+ */
+export const PageHeaderContext = createContext<{ title: string; description?: string } | "hidden" | null>(null);
+
+/**
+ * What a page of the protocol gives the blocks it holds: showing the tab where a tied field is
+ * (the calculator, a result inserted, shows the text it went into).
+ */
+export const PageTabsContext = createContext<{ showTarget: (target: string) => void } | null>(null);
+
 /** A section page's title, with its description behind an info icon. */
-export function SectionHeader({ title, description }: SectionHeaderProps) {
+export function SectionHeader(props: SectionHeaderProps) {
   const t = useLabels();
+  const page = useContext(PageHeaderContext);
+  if (page === "hidden") return null;
+  const { title, description } = page ? { title: page.title, description: page.description } : props;
   return (
     <div className="flex items-center gap-1.5">
       <h2 className="text-xl font-bold text-foreground">{title}</h2>

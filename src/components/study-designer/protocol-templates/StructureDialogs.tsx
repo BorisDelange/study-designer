@@ -4,8 +4,8 @@ import { ColorButton } from "@/components/ui/color-button";
 import { Input } from "@/components/ui/input";
 import { TEXTAREA_CLASS } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { fieldsPage, localizedText, type LocalizedText } from "@/lib/study-designer/protocol-template";
-import { BUILTIN_SECTIONS, GROUP_HUES, isBuiltinSectionId, type GroupHue } from "@/lib/study-designer/sections-config";
+import { DEFAULT_TEMPLATE, fieldsPage, localizedText, type LocalizedText } from "@/lib/study-designer/protocol-template";
+import { GROUP_HUES, type GroupHue } from "@/lib/study-designer/sections-config";
 import { addGroup, addPage, LOCKED_PAGE, updateGroup, updatePage, withText } from "@/lib/study-designer/template-edit";
 import { FieldLabel, FormSelect } from "../ui/FormField";
 import { InfoTip } from "../ui/InfoTip";
@@ -27,10 +27,10 @@ export default function StructureDialogs({ dialog, onClose }: { dialog: Structur
 }
 
 /** A text of the template in the page's language, the other language's as its placeholder. */
-function TextInput({ id, label, text, onChange, info, multiline, required, fallback }: { id: string; label: string; text: LocalizedText; onChange: (v: LocalizedText) => void; info: string; multiline?: boolean; required?: boolean; fallback?: string }) {
+function TextInput({ id, label, text, onChange, info, multiline, required }: { id: string; label: string; text: LocalizedText; onChange: (v: LocalizedText) => void; info: string; multiline?: boolean; required?: boolean }) {
   const ws = useWorkspace();
   const value = text[ws.lang] ?? "";
-  const placeholder = localizedText(text, ws.lang === "fr" ? "en" : "fr") || fallback || "";
+  const placeholder = localizedText(text, ws.lang === "fr" ? "en" : "fr");
   return (
     <div className="space-y-1.5">
       <FieldLabel label={label} htmlFor={id} info={info} required={required} />
@@ -44,15 +44,15 @@ function TextInput({ id, label, text, onChange, info, multiline, required, fallb
 }
 
 /**
- * A page's name, help, icon, group and mode. New, it is a page of fields, or a page of the
- * application not yet in the template; its colour is its group's.
+ * A page's name, help, icon, group and mode. New, it is an empty page, or one of the app's
+ * not yet in the template (as the default template has it); its colour is its group's.
  */
 function PageDialog({ dialog, onClose }: { dialog: Extract<StructureDialog, { kind: "new-page" | "edit-page" }> | null; onClose: () => void }) {
   const ws = useWorkspace();
   const { template, t, locale } = ws;
   const editing = dialog?.kind === "edit-page" ? template.sections.find((s) => s.id === dialog.id) : undefined;
-  const builtinId = dialog?.kind === "new-page" ? dialog.builtin : editing?.kind === "builtin" ? editing.id : undefined;
-  const builtin = builtinId && isBuiltinSectionId(builtinId) ? BUILTIN_SECTIONS[builtinId] : undefined;
+  const builtinId = dialog?.kind === "new-page" ? dialog.builtin : undefined;
+  const builtin = builtinId ? fieldsPage(DEFAULT_TEMPLATE, builtinId) : undefined;
   const [label, setLabel] = useState<LocalizedText>({});
   const [help, setHelp] = useState<LocalizedText>({});
   const [icon, setIcon] = useState<string | undefined>("FileText");
@@ -61,31 +61,29 @@ function PageDialog({ dialog, onClose }: { dialog: Extract<StructureDialog, { ki
 
   useEffect(() => {
     if (!dialog) return;
-    const fields = editing ? fieldsPage(template, editing.id) : undefined;
-    setLabel(editing?.label ?? {});
-    setHelp(editing?.help ?? {});
-    setIcon(fields?.icon ?? "FileText");
-    setGroup(editing?.group ?? template.sections.find((s) => s.id === ws.pageId)?.group ?? template.groups[0]?.id ?? "");
-    setAdvanced(editing?.advanced ?? builtin?.advanced ?? false);
+    const source = editing ?? builtin;
+    setLabel(source?.label ?? {});
+    setHelp(source?.help ?? {});
+    setIcon(source?.icon ?? "FileText");
+    setGroup(editing?.group ?? (builtin && template.groups.some((g) => g.id === builtin.group) ? builtin.group : undefined) ?? template.sections.find((s) => s.id === ws.pageId)?.group ?? template.groups[0]?.id ?? "");
+    setAdvanced(source?.advanced ?? false);
     // Opened once per dialog: the draft is not reset while it is typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dialog]);
 
   if (!dialog) return null;
   const locked = editing?.id === LOCKED_PAGE;
-  const builtinName = builtin ? t(builtin.labelKey) : undefined;
-  const named = Boolean(label.fr?.trim() || label.en?.trim() || builtinName);
+  const builtinName = builtin ? localizedText(builtin.label, locale) : undefined;
+  const named = Boolean(label.fr?.trim() || label.en?.trim());
   const cleanText = (v: LocalizedText): LocalizedText => Object.fromEntries(Object.entries(v).filter(([, x]) => x?.trim())) as LocalizedText;
 
   function save() {
     const changes = { label: cleanText(label), help: cleanText(help), advanced: template.options?.modes ? advanced : undefined };
     if (dialog!.kind === "edit-page" && editing) {
-      ws.change(updatePage(template, editing.id, { ...changes, ...(locked ? {} : { group }), ...(editing.kind === "fields" ? { icon } : {}) }));
+      ws.change(updatePage(template, editing.id, { ...changes, icon, ...(locked ? {} : { group }) }));
     } else {
-      const created = builtinId
-        ? addPage(template, group, { kind: "builtin", id: builtinId })
-        : addPage(template, group, { kind: "fields", label: cleanText(label) });
-      ws.change(updatePage(created.template, created.id, { ...changes, ...(builtinId ? {} : { icon }) }));
+      const created = builtinId ? addPage(template, group, { kind: "builtin", id: builtinId }) : addPage(template, group, { kind: "fields", label: cleanText(label) });
+      ws.change(updatePage(created.template, created.id, { ...changes, icon }));
       ws.goToPage(created.id);
     }
     onClose();
@@ -102,9 +100,9 @@ function PageDialog({ dialog, onClose }: { dialog: Extract<StructureDialog, { ki
       confirmDisabled={!named || (!locked && !group)}
       onConfirm={save}
     >
-      <TextInput id="page-dialog-name" label={t("sd.ptpl.pageName")} text={label} onChange={setLabel} info={t("sd.labels.inPageLanguage")} required={!builtin} fallback={builtinName} />
+      <TextInput id="page-dialog-name" label={t("sd.ptpl.pageName")} text={label} onChange={setLabel} info={t("sd.labels.inPageLanguage")} required />
       <TextInput id="page-dialog-help" label={t("sd.ptpl.pageHelp")} text={help} onChange={setHelp} info={`${t("sd.ptpl.pageHelpInfo")} ${t("sd.labels.inPageLanguage")}`} multiline />
-      {!builtin && <IconPicker value={icon} onChange={setIcon} />}
+      <IconPicker value={icon} onChange={setIcon} />
       {!locked && (
         <FormSelect
           label={t("sd.ptpl.pageGroup")}
@@ -118,11 +116,11 @@ function PageDialog({ dialog, onClose }: { dialog: Extract<StructureDialog, { ki
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={advanced} onChange={(e) => setAdvanced(e.target.checked)} />
           <span className="text-foreground">{t("sd.ptpl.pageAdvanced")}</span>
-          <InfoTip label={t("sd.ptpl.pageAdvanced")}>{t("sd.ptpl.pageAdvancedHint")}</InfoTip>
+          <InfoTip label={t("sd.ptpl.optionInfo")}>{t("sd.ptpl.pageAdvancedHint")}</InfoTip>
         </label>
       )}
       {locked && <p className="text-xs text-muted-foreground">{t("sd.ptpl.lockedHint")}</p>}
-      {editing?.kind === "fields" && <p className="text-xs text-muted-foreground">{t("sd.ptpl.pageId").replace("{id}", editing.id)}</p>}
+      {editing && <p className="text-xs text-muted-foreground">{t("sd.ptpl.pageId").replace("{id}", editing.id)}</p>}
     </DialogShell>
   );
 }
@@ -172,7 +170,7 @@ function GroupDialog({ dialog, onClose }: { dialog: Extract<StructureDialog, { k
           customLabel={t("sd.ptpl.groupColour")}
         />
         <span className="text-sm text-foreground/80">{t("sd.ptpl.groupColour")}</span>
-        <InfoTip label={t("sd.ptpl.groupColour")}>{t("sd.ptpl.groupColourInfo")}</InfoTip>
+        <InfoTip label={t("sd.ptpl.optionInfo")}>{t("sd.ptpl.groupColourInfo")}</InfoTip>
       </div>
     </DialogShell>
   );

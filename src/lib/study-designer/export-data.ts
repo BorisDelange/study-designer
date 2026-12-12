@@ -17,7 +17,7 @@ import type {
 import { personAffiliation } from "./person";
 import { formatReferenceCitation } from "./reference-utils";
 import { localizedLabel } from "./localized-labels";
-import { pageFields, protocolTemplate } from "./protocol-template";
+import { pageFields, protocolTemplate, protocolFieldValues } from "./protocol-template";
 import { fieldValueText, readFieldValue, tableCellText, type TableRow } from "./template-fields";
 import { fieldsPageOutput, type PageOutput } from "./fields-output";
 
@@ -292,13 +292,15 @@ export function buildTemplateData(
   };
 }
 
-/** `fields.<id>` and `pages.<id>` for the template's own pages, as plain text. */
+/** `fields.<id>` and `pages.<id>` for the template's pages (their fields, tied ones included), as plain text. */
 export function fieldsData(protocol: StudyProtocol, t: (key: string) => string, locale: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const page of protocolTemplate(protocol).sections) {
-    if (page.kind !== "fields") continue;
+  const template = protocolTemplate(protocol);
+  const values = protocolFieldValues(template, protocol);
+  for (const page of template.sections) {
     for (const field of pageFields(page)) {
-      const value = readFieldValue(field, protocol.fields?.[field.id]);
+      if (field.type === "block") continue;
+      const value = readFieldValue(field, values[field.id]);
       if (field.type === "table") {
         const rows = (value as TableRow[] | undefined) ?? [];
         const columns = field.columns ?? [];
@@ -311,7 +313,7 @@ export function fieldsData(protocol: StudyProtocol, t: (key: string) => string, 
         out[`fields.${field.id}`] = field.type === "markdown" ? stripMarkdown(text) : text;
       }
     }
-    const written = fieldsPageOutput(page, protocol.fields, t, locale);
+    const written = fieldsPageOutput(page, values, t, locale);
     out[`pages.${page.id}`] = written ? pageOutputText(written) : "";
   }
   return out;

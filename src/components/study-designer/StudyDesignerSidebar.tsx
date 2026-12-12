@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
-import { protocolTemplate, summaryNav, templateCompletion, templateNav, type NavSection } from "@/lib/study-designer/protocol-template";
+import { protocolTemplate, summaryNav, templateCompletion, templateNav, type NavSection, protocolFieldValues } from "@/lib/study-designer/protocol-template";
 import { LUCIDE_ICONS } from "./icons";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -72,7 +72,7 @@ export default function StudyDesignerSidebar({
   const modes = template.options?.modes ?? false;
   const groups = templateNav(template, t, locale, !modes || advancedMode);
   // The template's own pages with something left to do (a call's required fields, its limits).
-  const toDo = new Map(templateCompletion(template, activeProject?.fields).map(({ page, completion }) => [page.id, completion.problems.length]));
+  const toDo = new Map(templateCompletion(template, activeProject ? protocolFieldValues(template, activeProject) : undefined).map(({ page, completion }) => [page.id, completion.problems.length]));
 
   const sectionItem = (section: NavSection, color: string) => {
     const isActive = state.activeSectionId === section.id;

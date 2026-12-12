@@ -1,16 +1,22 @@
 import { getStudyDesignerLabels } from "@/lib/i18n";
 import { LABEL_LANGUAGES, type LabelLanguage } from "./localized-labels";
 import { BUILTIN_SECTIONS, GROUP_HUES, isBuiltinSectionId, isGroupHue, type GroupHue } from "./sections-config";
-import { FIELD_ID, fieldsCompletion, fieldText, hasLocalizedText, parseTemplateFields, readLocalizedText, type Completion, type TemplateField, type TemplateTab } from "./template-fields";
+import { FIELD_ID, fieldsCompletion, fieldText, hasLocalizedText, isOwnField, parseTemplateFields, readLocalizedText, type Completion, type TemplateField, type TemplateTab } from "./template-fields";
+import { blockSpec, targetSpec, targetValue, type BlockId, type FieldTarget } from "./template-builtins";
+
+const targetSection = (target: FieldTarget): SectionId => targetSpec(target).section;
+import DEFAULT_TEMPLATE_JSON from "./default-template/template.json" with { type: "json" };
 import type { ProtocolLicense, SectionId, StudyProtocol } from "./types";
 import type { AuthorDetails } from "@/lib/user-profile";
 import { parseProtocolLicense } from "./protocol-summary";
 
 /**
  * A protocol template: which pages a protocol has, in which groups and order, under which
- * names. A page is one the app knows (criteria, variables…), or one of the template's own,
- * made of fields (`template-fields.ts`), in tabs or not. Today's structure is the default
- * template (`DEFAULT_TEMPLATE`); a protocol without a template of its own follows it. The
+ * names, and what each page holds, in tabs or not: fields of the template's own
+ * (`template-fields.ts`), fields tied to the protocol's data and the app's blocks (the criteria
+ * tree, the authors…, `template-builtins.ts`). The default template (`DEFAULT_TEMPLATE`, read
+ * from `default-template/template.json`, the content of its repository) is today's structure;
+ * a protocol without a template of its own follows it. The
  * plan, and what comes next (the templates page, the editor, choosing a template):
  * docs/planning/protocol-templates-plan.md.
  *
@@ -28,25 +34,9 @@ export interface TemplateGroup {
 }
 
 /**
- * A page the app knows (`BUILTIN_SECTIONS`), at most once: its id is the section's. A template
- * can rename it and say what it expects.
- */
-export interface BuiltinTemplateSection {
-  kind: "builtin";
-  id: SectionId;
-  /** The group it is listed under; an unknown group puts it in the last one. */
-  group: string;
-  /** Its name in this template, instead of the app's. */
-  label?: LocalizedText;
-  /** What the template expects in it, shown beside its title. */
-  help?: LocalizedText;
-  /** Hidden in the sidebar's Simple mode; the section's own setting when absent. */
-  advanced?: boolean;
-}
-
-/**
- * A page of the template's own, made of fields: in tabs (`tabs`), or not (`fields`). Its id
- * names it in the URL: letters, digits and dashes, never a built-in page's.
+ * A page of the template: its fields and blocks, in tabs (`tabs`), or not (`fields`). Its id
+ * names it in the URL: letters, digits and dashes. The app's pages keep their ids
+ * (`criteria`…), so that a protocol's links still lead there.
  */
 export interface FieldsTemplateSection {
   kind: "fields";
@@ -61,7 +51,7 @@ export interface FieldsTemplateSection {
   fields?: TemplateField[];
 }
 
-export type TemplateSection = BuiltinTemplateSection | FieldsTemplateSection;
+export type TemplateSection = FieldsTemplateSection;
 
 /** The icons a template's own page can wear (Lucide names, `components/study-designer/icons.ts`). */
 export const TEMPLATE_PAGE_ICONS = [
@@ -87,6 +77,20 @@ export const TEMPLATE_PAGE_ICONS = [
   "Calendar",
   "BarChart3",
   "LayoutList",
+  // The app's pages' own.
+  "Database",
+  "Network",
+  "Library",
+  "Filter",
+  "Variable",
+  "Sheet",
+  "Calculator",
+  "AlertTriangle",
+  "BookMarked",
+  "Paperclip",
+  "Code",
+  "Download",
+  "Wrench",
 ] as const;
 
 /** A page id a template may give its own page: a slug that is no built-in page's. */
@@ -145,39 +149,12 @@ export const DEFAULT_TEMPLATE_ID = "study-designer-default";
  */
 export const SUMMARY_SECTION: SectionId = "summary";
 
-/** The default template's groups and sections, in sidebar order. */
-const DEFAULT_LAYOUT: { id: string; labelKey: string; hue: GroupHue; sections: SectionId[] }[] = [
-  { id: "study", labelKey: "sd.nav.group.study", hue: "blue", sections: ["general-info", "context", "objectives"] },
-  { id: "data", labelKey: "sd.nav.group.data", hue: "emerald", sections: ["data-sources", "schema", "concept-sets", "criteria", "variables", "data-collection"] },
-  { id: "analysis", labelKey: "sd.nav.group.analysis", hue: "amber", sections: ["sample-size", "missing-data", "analysis"] },
-  { id: "conduct", labelKey: "sd.nav.group.conduct", hue: "violet", sections: ["timeline", "regulatory", "references", "attachments", "custom-sections"] },
-  { id: "outputs", labelKey: "sd.nav.group.outputs", hue: "slate", sections: ["scripts", "export"] },
-];
-
 /** The app's own documents, every template's unless it leaves them out. */
 export const BUILTIN_EXPORTS: ExportTemplate[] = [
   { id: "builtin-report", format: "html", builtin: "report", name: { fr: "Rapport HTML / PDF", en: "HTML / PDF report" } },
   { id: "builtin-word", format: "docx", builtin: "word", name: { fr: "Document Word", en: "Word document" } },
   { id: "builtin-markdown", format: "md", builtin: "markdown", name: { fr: "Markdown", en: "Markdown" } },
 ];
-
-/** A label of the app's table, in both languages. */
-function bothLanguages(key: string): LocalizedText {
-  return Object.fromEntries(LABEL_LANGUAGES.map((l) => [l, getStudyDesignerLabels(l)[key] ?? key]));
-}
-
-/** Today's structure, as a template: five groups, every section the app knows. */
-export const DEFAULT_TEMPLATE: ProtocolTemplate = {
-  id: DEFAULT_TEMPLATE_ID,
-  lineageId: DEFAULT_TEMPLATE_ID,
-  version: "1.0.0",
-  name: bothLanguages("sd.templates.defaultName"),
-  description: bothLanguages("sd.templates.defaultDesc"),
-  groups: DEFAULT_LAYOUT.map((g) => ({ id: g.id, label: bothLanguages(g.labelKey), hue: g.hue })),
-  sections: DEFAULT_LAYOUT.flatMap((g) => g.sections.map((id): TemplateSection => ({ kind: "builtin", id, group: g.id }))),
-  options: { modes: true },
-  exports: BUILTIN_EXPORTS,
-};
 
 /** The protocol's template: its own, else the default. */
 export function protocolTemplate(protocol: Pick<StudyProtocol, "template"> | null | undefined): ProtocolTemplate {
@@ -199,9 +176,47 @@ export function pageFields(page: FieldsTemplateSection): TemplateField[] {
   return page.tabs ? page.tabs.flatMap((tab) => tab.fields) : (page.fields ?? []);
 }
 
-/** Every field of the template, page after page. */
+/**
+ * The app's tool a page is made of, when it holds that block alone (the criteria, the
+ * variables…): the tool then lays the page out itself.
+ */
+export function pageWholeBlock(page: FieldsTemplateSection): BlockId | undefined {
+  const items = pageFields(page);
+  if ((page.tabs?.length ?? 0) > 1 || items.length !== 1) return undefined;
+  const block = items[0].block;
+  return block && blockSpec(block).whole ? block : undefined;
+}
+
+/** Every field and block of the template, page after page. */
 export function templateFields(template: ProtocolTemplate): TemplateField[] {
-  return template.sections.flatMap((s) => (s.kind === "fields" ? pageFields(s) : []));
+  return template.sections.flatMap((s) => pageFields(s));
+}
+
+/**
+ * The protocol's values, as the template's fields read them: those kept in `protocol.fields`,
+ * and the tied fields' (`target`), read where the app keeps them, under their field's id.
+ */
+export function protocolFieldValues(template: ProtocolTemplate, protocol: StudyProtocol): Record<string, unknown> {
+  const values: Record<string, unknown> = { ...(protocol.fields ?? {}) };
+  for (const field of templateFields(template)) if (field.target) values[field.id] = targetValue(protocol, field.target);
+  return values;
+}
+
+/** The field tied to that piece of the protocol's data, if the template has one. */
+export function targetField(template: ProtocolTemplate, target: FieldTarget): TemplateField | undefined {
+  return templateFields(template).find((f) => f.target === target);
+}
+
+/**
+ * The app's page a page of the template stands for, in the built-in documents: the one its
+ * first block or tied field comes from; none for a page of the template's own fields only.
+ */
+export function pageOrigin(page: FieldsTemplateSection): SectionId | undefined {
+  for (const f of pageFields(page)) {
+    if (f.block) return blockSpec(f.block).section;
+    if (f.target) return targetSection(f.target);
+  }
+  return undefined;
 }
 
 // ── Reading the structure ──
@@ -226,8 +241,8 @@ export interface NavGroup {
 }
 
 /**
- * The template's groups with their sections, in order, labelled in the page's language
- * (`t` for the app's own section names). Empty groups are left out; in Simple mode
+ * The template's groups with their sections, in order, labelled in the page's language.
+ * Empty groups are left out; in Simple mode
  * (`advanced` false) so are the advanced sections.
  */
 export function templateNav(template: ProtocolTemplate, t: (key: string) => string, locale: string, advanced = true): NavGroup[] {
@@ -238,27 +253,14 @@ export function templateNav(template: ProtocolTemplate, t: (key: string) => stri
       const hue = GROUP_HUES[g.hue] ?? GROUP_HUES.slate;
       const sections = template.sections
         .filter((s) => groupOf(s) === g.id)
-        .map((s): NavSection => {
-          if (s.kind === "fields") {
-            return {
-              id: s.id,
-              label: localizedText(s.label, locale) || s.id,
-              icon: s.icon && (TEMPLATE_PAGE_ICONS as readonly string[]).includes(s.icon) ? s.icon : "FileText",
-              advanced: s.advanced ?? false,
-              hue,
-              help: localizedText(s.help, locale),
-            };
-          }
-          const builtin = BUILTIN_SECTIONS[s.id];
-          return {
-            id: s.id,
-            label: localizedText(s.label, locale) || t(builtin.labelKey),
-            icon: builtin.icon,
-            advanced: s.advanced ?? builtin.advanced ?? false,
-            hue,
-            help: localizedText(s.help, locale),
-          };
-        })
+        .map((s): NavSection => ({
+          id: s.id,
+          label: localizedText(s.label, locale) || s.id,
+          icon: s.icon && (TEMPLATE_PAGE_ICONS as readonly string[]).includes(s.icon) ? s.icon : "FileText",
+          advanced: s.advanced ?? false,
+          hue,
+          help: localizedText(s.help, locale),
+        }))
         .filter((s) => advanced || !s.advanced);
       return { id: g.id, label: localizedText(g.label, locale), hue, sections };
     })
@@ -293,20 +295,34 @@ export function sectionHex(template: ProtocolTemplate, id: string): string {
 }
 
 /**
- * Where the template's own pages go in a document whose built-in sections come in an order
- * of their own (`emitted`, the ids it writes): each after the built-in section before it in
- * the template, or the nearest one before that the document writes. The key "" is the start
- * of the document.
+ * Where the template's own fields go in a document whose app sections come in an order of
+ * their own (`emitted`, the ids it writes): the app's data is written by the document itself,
+ * so a page gives only its fields of its own, after the app section it stands for
+ * (`pageOrigin`), or the nearest one before it that the document writes. The key "" is the
+ * start of the document. Each page given keeps only its own fields (and its tabs holding some).
  */
 export function fieldsPagesPlacement(template: ProtocolTemplate, emitted: readonly string[]): Map<string, FieldsTemplateSection[]> {
   const out = new Map<string, FieldsTemplateSection[]>();
   let anchor = "";
   for (const id of templateSectionIds(template)) {
     const page = fieldsPage(template, id);
-    if (page) out.set(anchor, [...(out.get(anchor) ?? []), page]);
-    else if (emitted.includes(id)) anchor = id;
+    if (!page) continue;
+    const origin = pageOrigin(page);
+    if (origin && emitted.includes(origin)) anchor = origin;
+    const own = ownFieldsPage(page);
+    if (own) out.set(anchor, [...(out.get(anchor) ?? []), own]);
   }
   return out;
+}
+
+/** The page with its fields of its own only; null when it has none. */
+export function ownFieldsPage(page: FieldsTemplateSection): FieldsTemplateSection | null {
+  if (page.tabs) {
+    const tabs = page.tabs.map((tab) => ({ ...tab, fields: tab.fields.filter(isOwnField) })).filter((tab) => tab.fields.length > 0);
+    return tabs.length ? { ...page, tabs } : null;
+  }
+  const fields = (page.fields ?? []).filter(isOwnField);
+  return fields.length ? { ...page, fields } : null;
 }
 
 // ── Reading a template from a file ──
@@ -350,7 +366,7 @@ function readExports(raw: unknown[]): ExportTemplate[] {
 /** One of the template's own pages from a file; null when it cannot be one. */
 function readFieldsPage(s: Obj, taken: Set<string>): FieldsTemplateSection | null {
   const id = str(s.id);
-  if (!PAGE_ID.test(id) || isBuiltinSectionId(id)) return null;
+  if (!PAGE_ID.test(id) || id === SUMMARY_SECTION) return null;
   const label = readText(s.label);
   const page: FieldsTemplateSection = { kind: "fields", id, group: str(s.group), label: hasText(label) ? label : { fr: id, en: id } };
   const help = readText(s.help);
@@ -376,6 +392,12 @@ function readFieldsPage(s: Obj, taken: Set<string>): FieldsTemplateSection | nul
   return page;
 }
 
+/** The default template's page of that id, as its file writes it. */
+function defaultRawPage(id: string): Obj | undefined {
+  const sections = (DEFAULT_TEMPLATE_JSON as { sections: unknown[] }).sections;
+  return sections.find((x): x is Obj => isObj(x) && x.id === id);
+}
+
 /**
  * A template read from a protocol's backup or a file, made safe to show: groups without
  * an id or with a repeated one are dropped, a section the app does not know or listed
@@ -398,14 +420,18 @@ export function parseProtocolTemplate(raw: unknown): ProtocolTemplate | null {
       if (page) sections.push(page);
       continue;
     }
+    // An app page of before (`kind: "builtin"`): the default template's page of that id, with
+    // the name, help, group and mode it was given.
     if (!isBuiltinSectionId(s.id) || s.id === SUMMARY_SECTION) continue;
-    const section: BuiltinTemplateSection = { kind: "builtin", id: s.id, group: str(s.group) };
+    const raw = defaultRawPage(s.id);
+    if (!raw) continue;
     const label = readText(s.label);
     const help = readText(s.help);
-    if (hasText(label)) section.label = label;
-    if (hasText(help)) section.help = help;
-    if (typeof s.advanced === "boolean") section.advanced = s.advanced;
-    sections.push(section);
+    const page = readFieldsPage(
+      { ...raw, group: str(s.group), ...(hasText(label) ? { label } : {}), ...(hasText(help) ? { help } : {}), ...(typeof s.advanced === "boolean" ? { advanced: s.advanced } : {}) },
+      fieldIds,
+    );
+    if (page) sections.push(page);
   }
   if (!groups.length || !sections.length) return null;
   const id = str(raw.id) || str(raw.lineageId);
@@ -435,10 +461,20 @@ export function parseProtocolTemplate(raw: unknown): ProtocolTemplate | null {
   return template;
 }
 
-/** Each of the template's own pages with what is left to do on it (required fields, limits), in sidebar order. */
+/**
+ * Each page with what is left to do on it (required fields, limits), in sidebar order. `values`
+ * are the protocol's as the fields read them (`protocolFieldValues`).
+ */
 export function templateCompletion(template: ProtocolTemplate, values: Record<string, unknown> | undefined): { page: FieldsTemplateSection; completion: Completion }[] {
   return templateSectionIds(template)
     .map((id) => fieldsPage(template, id))
     .filter((p): p is FieldsTemplateSection => !!p)
     .map((page) => ({ page, completion: fieldsCompletion(pageFields(page), values) }));
 }
+
+/**
+ * Today's structure, as a template: five groups, every page the app knows, made of its fields
+ * and blocks. Read from `default-template/template.json`, the file its repository holds.
+ */
+// Last in the module: read with the parser above, once its helpers exist.
+export const DEFAULT_TEMPLATE: ProtocolTemplate = parseProtocolTemplate(DEFAULT_TEMPLATE_JSON)!;

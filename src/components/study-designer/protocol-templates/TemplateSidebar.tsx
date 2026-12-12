@@ -7,8 +7,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SidebarMenuList, sidebarItemClass } from "@/components/layout/sidebar-parts";
 import { cn } from "@/lib/utils";
-import { localizedText, summaryNav, templateNav, type NavSection } from "@/lib/study-designer/protocol-template";
-import { BUILTIN_SECTIONS } from "@/lib/study-designer/sections-config";
+import { DEFAULT_TEMPLATE, localizedText, summaryNav, templateNav, templateSection, type NavSection } from "@/lib/study-designer/protocol-template";
 import { LOCKED_PAGE, moveGroup, movePage, removeGroup, removePage, unusedBuiltinPages } from "@/lib/study-designer/template-edit";
 import { LUCIDE_ICONS } from "../icons";
 import { goToTemplate } from "./template-url";
@@ -318,11 +317,12 @@ function AddMenu() {
             <DropdownMenuSeparator />
             <DropdownMenuLabel className="text-xs text-muted-foreground">{ws.t("sd.ptpl.builtinPages")}</DropdownMenuLabel>
             {unused.map((id) => {
-              const Icon = LUCIDE_ICONS[BUILTIN_SECTIONS[id].icon];
+              const nav = templateSection(DEFAULT_TEMPLATE, id, ws.t, ws.locale);
+              const Icon = nav ? LUCIDE_ICONS[nav.icon] : undefined;
               return (
                 <DropdownMenuItem key={id} onClick={() => ws.openDialog({ kind: "new-page", builtin: id })}>
                   {Icon && <Icon size={14} />}
-                  {ws.t(BUILTIN_SECTIONS[id].labelKey)}
+                  {nav?.label ?? id}
                 </DropdownMenuItem>
               );
             })}

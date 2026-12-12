@@ -18,7 +18,7 @@ is printed:
 - **its exports**: the documents the protocol is written out as (Word, HTML, PDF, Markdown), each
   a template of its own format.
 
-The current structure becomes the **default template**, built into the app, read-only, which can
+The current structure becomes the **default template**, built into the app, editable (with *Reset*), which can
 be duplicated to start a new one.
 
 What it is for:
@@ -246,8 +246,13 @@ Each step leaves the app working, and the default template keeps today's screens
    before it. Then the *Expected file* type (files join the protocol's attachments), the Excel
    sheet of the template's fields, `[[fields.<id>]]` and `[[pages.<id>]]` placeholders, and the
    *People* type (people typed or from the directory, a role the template offers or typed, a
-   minimum and maximum). *Left*: built-in blocks inside a page, today's text pages as mapped
-   fields, custom sections moved to fields.
+   minimum and maximum). Then (2026-12-12, decided with the user: every page editable) **every
+   page made of fields and blocks**: the app's pages became pages of fields in the default
+   template (`default-template/template.json`), their texts fields tied to the protocol's data,
+   their tools blocks (`template-builtins.ts`); General information split into blocks; the
+   default template editable, with *Reset*. *Left*: custom sections moved to fields; the default
+   template installed from its repository (`research-study`) rather than shipped in the app, as
+   Linkr installs its default content.
 3. **The Templates page**: the list, a template's page with Overview, Exports (Word only at
    first, the current library moved in), More (README, licence, export, versioning); import /
    export as an entity folder; the archive kind. M. *Built 2026-12-12* (architecture.md,

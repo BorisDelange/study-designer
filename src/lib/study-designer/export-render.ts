@@ -1,7 +1,7 @@
 import type { StudyProtocol } from "./types";
 import { buildTemplateData } from "./export-data";
 import { personAffiliations, professionLabel } from "./person";
-import { pageFields, protocolTemplate } from "./protocol-template";
+import { pageFields, protocolTemplate, protocolFieldValues } from "./protocol-template";
 import { readFieldValue } from "./template-fields";
 import { formatReferenceCitation } from "./reference-utils";
 
@@ -44,11 +44,12 @@ export function buildExportData(protocol: StudyProtocol, t: (key: string) => str
     data_sources: protocol.dataSources.description ?? "",
     readme: protocol.readme ?? "",
   };
-  for (const page of protocolTemplate(protocol).sections) {
-    if (page.kind !== "fields") continue;
+  const template = protocolTemplate(protocol);
+  const values = protocolFieldValues(template, protocol);
+  for (const page of template.sections) {
     for (const field of pageFields(page)) {
       if (field.type !== "markdown") continue;
-      const value = readFieldValue(field, protocol.fields?.[field.id]);
+      const value = readFieldValue(field, values[field.id]);
       if (typeof value === "string") markdown[`fields.${field.id}`] = value;
     }
   }

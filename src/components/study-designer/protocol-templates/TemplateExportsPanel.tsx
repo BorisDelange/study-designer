@@ -32,7 +32,7 @@ export default function TemplateExportsPanel() {
   const ws = useWorkspace();
   const { template, t, locale, lang } = ws;
   const exports = template.exports ?? [];
-  const editable = !ws.readOnly;
+  const editable = true;
   const [files, setFiles] = useState<Map<string, ArrayBuffer>>(new Map());
   const [error, setError] = useState<{ message: string; detail?: string } | null>(null);
   const [open, setOpen] = useState<string | null>(null);

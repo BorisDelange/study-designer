@@ -10,11 +10,6 @@ export interface BuiltinSection {
   icon: string;
   /** Hidden in the sidebar's Simple mode. */
   advanced?: boolean;
-  /**
-   * One long text: while editing, its editor takes the full height of the page instead
-   * of growing with its content.
-   */
-  fill?: boolean;
   /** Takes the page's full width and height, in read mode too (the Summary). */
   wide?: boolean;
 }
@@ -23,19 +18,19 @@ export const BUILTIN_SECTIONS: Record<SectionId, BuiltinSection> = {
   // Every protocol has it, above its template's groups (`protocol-template.ts`).
   summary: { labelKey: "sd.nav.summary", icon: "LayoutDashboard", wide: true },
   "general-info": { labelKey: "sd.nav.generalInfo", icon: "FileText" },
-  context: { labelKey: "sd.nav.context", icon: "BookOpen", fill: true },
-  objectives: { labelKey: "sd.nav.objectives", icon: "Target", fill: true },
-  "data-sources": { labelKey: "sd.nav.dataSources", icon: "Database", fill: true },
+  context: { labelKey: "sd.nav.context", icon: "BookOpen" },
+  objectives: { labelKey: "sd.nav.objectives", icon: "Target" },
+  "data-sources": { labelKey: "sd.nav.dataSources", icon: "Database" },
   schema: { labelKey: "sd.nav.schema", icon: "Network", advanced: true },
   "concept-sets": { labelKey: "sd.nav.conceptSets", icon: "Library" },
   criteria: { labelKey: "sd.nav.criteria", icon: "Filter" },
   variables: { labelKey: "sd.nav.variables", icon: "Variable" },
   "data-collection": { labelKey: "sd.nav.dataCollection", icon: "Sheet" },
   "sample-size": { labelKey: "sd.nav.sampleSize", icon: "Calculator" },
-  "missing-data": { labelKey: "sd.nav.missingData", icon: "AlertTriangle", fill: true },
-  analysis: { labelKey: "sd.nav.analysis", icon: "BarChart3", fill: true },
+  "missing-data": { labelKey: "sd.nav.missingData", icon: "AlertTriangle" },
+  analysis: { labelKey: "sd.nav.analysis", icon: "BarChart3" },
   timeline: { labelKey: "sd.nav.timeline", icon: "Calendar" },
-  regulatory: { labelKey: "sd.nav.regulatory", icon: "Shield", fill: true },
+  regulatory: { labelKey: "sd.nav.regulatory", icon: "Shield" },
   references: { labelKey: "sd.nav.references", icon: "BookMarked" },
   attachments: { labelKey: "sd.nav.attachments", icon: "Paperclip" },
   "custom-sections": { labelKey: "sd.nav.customSections", icon: "LayoutList", advanced: true },
@@ -47,11 +42,6 @@ export const BUILTIN_SECTION_IDS = Object.keys(BUILTIN_SECTIONS) as SectionId[];
 
 export function isBuiltinSectionId(id: unknown): id is SectionId {
   return typeof id === "string" && Object.prototype.hasOwnProperty.call(BUILTIN_SECTIONS, id);
-}
-
-/** Whether the section is one long text that fills the page while editing. */
-export function fillsPage(id: string): boolean {
-  return isBuiltinSectionId(id) ? (BUILTIN_SECTIONS[id].fill ?? false) : false;
 }
 
 /** Whether the page takes the window's full width and height (the Summary). */

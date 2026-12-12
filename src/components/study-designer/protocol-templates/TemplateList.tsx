@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Copy, Download, FolderOpen, LayoutTemplate, MoreHorizontal, Plus, Search, Trash2, Upload } from "lucide-react";
+import { Copy, Download, FolderOpen, LayoutTemplate, MoreHorizontal, Plus, Search, Trash2, Upload, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -31,8 +31,7 @@ import {
   unpackTemplates,
   upsertLibraryTemplate,
   type LibraryTemplate,
-  type TemplateImportConflict,
-} from "@/lib/study-designer/protocol-template-library";
+  type TemplateImportConflict, defaultTemplateEntry, ownTemplates } from "@/lib/study-designer/protocol-template-library";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { pickFiles } from "../templates/pick-files";
 import NewTemplateDialog from "./NewTemplateDialog";
@@ -60,8 +59,8 @@ function formats(template: ProtocolTemplate): string[] {
 
 /**
  * The protocol templates, as the protocols' dashboard lists protocols: Import and New in the
- * header, a card each, the default template first (built in, read-only). A card opens the
- * template; its "…" menu duplicates, exports and deletes.
+ * header, a card each, the default template first (built in; changed, it can be reset). A
+ * card opens the template; its "…" menu duplicates, exports and deletes.
  */
 export default function TemplateList({ t, locale }: { t: T; locale: string }) {
   const { templates, loaded, save } = useProtocolTemplates();
@@ -74,9 +73,11 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
   const conflict = conflicts[0];
   const [tab, setTab] = useUrlTab({ key: "templates-list", tabs: LIST_TABS, defaultTab: "mine" });
 
+  // The default template first: the app's, or as the user changed it.
+  const defaults = defaultTemplateEntry(templates);
   const all: { entry: LibraryTemplate | null; template: ProtocolTemplate }[] = [
-    { entry: null, template: DEFAULT_TEMPLATE },
-    ...[...templates].sort((a, b) => (b.template.updatedAt ?? "").localeCompare(a.template.updatedAt ?? "")).map((entry) => ({ entry, template: entry.template })),
+    { entry: defaults.changed ? defaults.entry : null, template: defaults.entry.template },
+    ...ownTemplates(templates).sort((a, b) => (b.template.updatedAt ?? "").localeCompare(a.template.updatedAt ?? "")).map((entry) => ({ entry, template: entry.template })),
   ];
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = all.filter(({ template }) => {
@@ -179,7 +180,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
               const builtIn = template.id === DEFAULT_TEMPLATE_ID;
               const name = localizedText(template.name, locale);
               const used = protocolsUsing(template.lineageId, protocols).length;
-              const published = builtIn ? template.version : entry?.versions.at(-1)?.version;
+              const published = entry ? entry.versions.at(-1)?.version : template.version;
               return (
                 <Card
                   key={template.id}
@@ -228,10 +229,17 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
                                   {t("sd.ptpl.export")}
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem onClick={() => setDeleteId(template.id)} className="text-destructive focus:text-destructive">
-                                  <Trash2 size={14} className="text-destructive" />
-                                  {t("sd.ptpl.delete")}
-                                </DropdownMenuItem>
+                                {builtIn ? (
+                                  <DropdownMenuItem onClick={() => setDeleteId(template.id)} className="text-destructive focus:text-destructive">
+                                    <RotateCcw size={14} className="text-destructive" />
+                                    {t("sd.ptpl.reset")}
+                                  </DropdownMenuItem>
+                                ) : (
+                                  <DropdownMenuItem onClick={() => setDeleteId(template.id)} className="text-destructive focus:text-destructive">
+                                    <Trash2 size={14} className="text-destructive" />
+                                    {t("sd.ptpl.delete")}
+                                  </DropdownMenuItem>
+                                )}
                               </>
                             )}
                           </DropdownMenuContent>
@@ -240,6 +248,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
                       <TruncatedText text={localizedText(template.description, locale)} lines={2} className="mt-2 h-8 text-xs leading-4 text-muted-foreground" />
                       <div className="mt-1.5 flex min-h-5 min-w-0 flex-wrap items-center gap-1.5">
                         {builtIn && <Badge variant="secondary">{t("sd.ptpl.builtIn")}</Badge>}
+                        {builtIn && entry && <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-400">{t("sd.ptpl.changed")}</Badge>}
                         {published ? <Badge variant="outline">v{published}</Badge> : <Badge variant="outline">{t("sd.ptpl.draft")}</Badge>}
                         {formats(template).map((f) => (
                           <Badge key={f} variant="outline" className="text-muted-foreground">
@@ -264,7 +273,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
           </CardGrid>
         )}
 
-        {!loaded ? null : templates.length === 0 && !search && (
+        {!loaded ? null : ownTemplates(templates).length === 0 && !search && (
           <Card className="mt-6">
             <EmptyState icon={LayoutTemplate} title={t("sd.ptpl.empty")} description={t("sd.ptpl.emptyDesc")} />
           </Card>
@@ -299,9 +308,9 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
             await releaseExportFiles([deleteTarget.template, ...deleteTarget.versions.map((v) => v.template)], rest);
           });
         }}
-        title={t("sd.ptpl.deleteTitle")}
-        message={t("sd.ptpl.deleteConfirm").replace("{name}", deleteTarget ? localizedText(deleteTarget.template.name, locale) : "")}
-        confirmLabel={t("sd.ptpl.delete")}
+        title={deleteId === DEFAULT_TEMPLATE_ID ? t("sd.ptpl.resetTitle") : t("sd.ptpl.deleteTitle")}
+        message={deleteId === DEFAULT_TEMPLATE_ID ? t("sd.ptpl.resetConfirm") : t("sd.ptpl.deleteConfirm").replace("{name}", deleteTarget ? localizedText(deleteTarget.template.name, locale) : "")}
+        confirmLabel={deleteId === DEFAULT_TEMPLATE_ID ? t("sd.ptpl.reset") : t("sd.ptpl.delete")}
         cancelLabel={t("sd.dialog.cancel")}
         variant="destructive"
       />

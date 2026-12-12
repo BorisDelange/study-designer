@@ -169,7 +169,8 @@ describe("a page's completion, as a call for projects reads it", () => {
   });
 
   it("goes page by page through the template, in sidebar order", () => {
-    expect(templateCompletion(template, {}).map(({ page: p, completion }) => [p.id, completion.problems.length])).toEqual([["funding", 1]]);
+    const todo = templateCompletion(template, {}).filter(({ completion }) => completion.required > 0 || completion.problems.length > 0);
+    expect(todo.map(({ page: p, completion }) => [p.id, completion.problems.length])).toEqual([["funding", 1]]);
   });
 });
 

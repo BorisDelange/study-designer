@@ -1,16 +1,16 @@
 import { useState } from "react";
-import { GripVertical, Pencil, Plus } from "lucide-react";
+import { GripVertical, Link2, Pencil, Plus } from "lucide-react";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { cn } from "@/lib/utils";
 import { fieldsPage, localizedText, templateSection } from "@/lib/study-designer/protocol-template";
-import { BUILTIN_SECTIONS, isBuiltinSectionId } from "@/lib/study-designer/sections-config";
-import { addField, addTab, moveField } from "@/lib/study-designer/template-edit";
+import { addAppItem, addField, addTab, moveField, unusedAppItems } from "@/lib/study-designer/template-edit";
+import { blockSpec } from "@/lib/study-designer/template-builtins";
 import { FIELD_TYPES, type FieldValue, type FieldType, type TemplateField } from "@/lib/study-designer/template-fields";
 import { TemplateFieldInput } from "../fields/TemplateFieldInput";
 import { SectionHeader } from "../ui/SectionHeader";
@@ -18,10 +18,10 @@ import { LUCIDE_ICONS } from "../icons";
 import { useWorkspace } from "./workspace-context";
 
 /**
- * The page picked in an open template, drawn as a protocol will show it. A page of the
- * template's own shows its fields, filled with values for the preview only; designing, a click
- * selects a field (or a tab) for the settings at the right, its handle moves it, *+ Field* and
- * *+ Tab* add one. A built-in page is the app's: the template places, renames and annotates it.
+ * The page picked in an open template, drawn as a protocol will show it: its fields, filled
+ * with values for the preview only, and the app's blocks, each a card naming what it holds.
+ * Designing, a click selects a field, a block or a tab for the settings at the right, a handle
+ * moves it, *+ Field* (a field, or one of the app's blocks and fields) and *+ Tab* add one.
  */
 export default function TemplatePageView() {
   const ws = useWorkspace();
@@ -34,27 +34,7 @@ export default function TemplatePageView() {
 
   if (!nav) return <p className="text-sm text-muted-foreground">{t("sd.ptpl.pageNotFound")}</p>;
 
-  if (!page) {
-    const builtin = isBuiltinSectionId(pageId) ? BUILTIN_SECTIONS[pageId] : undefined;
-    const Icon = LUCIDE_ICONS[nav.icon];
-    return (
-      <div className="mx-auto max-w-5xl space-y-6">
-        <PageHeader title={nav.label} help={nav.help} />
-        <div className="flex items-start gap-4 rounded-lg border border-border bg-card p-6">
-          {Icon && (
-            <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted", nav.hue.text)}>
-              <Icon size={20} />
-            </span>
-          )}
-          <div className="space-y-1 text-sm">
-            <p className="font-medium text-foreground">{t("sd.ptpl.builtinPage").replace("{name}", builtin ? t(builtin.labelKey) : pageId)}</p>
-            <p className="text-muted-foreground">{t("sd.ptpl.builtinPageDesc")}</p>
-            {nav.help && <p className="text-muted-foreground italic">{nav.help}</p>}
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (!page) return <p className="text-sm text-muted-foreground">{t("sd.ptpl.pageNotFound")}</p>;
 
   const lists: { tabId: string | null; fields: TemplateField[] }[] = page.tabs ? page.tabs.map((x) => ({ tabId: x.id, fields: x.fields })) : [{ tabId: null, fields: page.fields ?? [] }];
   const fieldsOf = (tabId: string | null) => lists.find((l) => l.tabId === tabId)?.fields ?? [];
@@ -174,7 +154,11 @@ function FieldList({ tabId, fields, values, setValue }: { tabId: string | null; 
           <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
             {fields.map((field) => (
               <SortableField key={field.id} field={field}>
-                <TemplateFieldInput field={field} raw={values[field.id]} onChange={(v) => setValue(field.id, v)} readOnly={false} t={t} locale={locale} />
+                {field.block ? (
+                  <BlockPreview field={field} />
+                ) : (
+                  <TemplateFieldInput field={field} raw={values[field.id]} onChange={(v) => setValue(field.id, v)} readOnly={false} t={t} locale={locale} />
+                )}
               </SortableField>
             ))}
           </div>
@@ -218,15 +202,24 @@ function SortableField({ field, children }: { field: TemplateField; children: Re
   );
 }
 
-/** *+ Field*: a field of one of the types, added at the end of the list. */
+/** *+ Field*: a field of one of the types, or one of the app's blocks or fields the template does not hold yet, added at the end of the list. */
 function AddFieldMenu({ tabId }: { tabId: string | null }) {
   const ws = useWorkspace();
-  const { t } = ws;
+  const { t, locale } = ws;
   const add = (type: FieldType) => {
     const { template: next, id } = addField(ws.template, ws.pageId, tabId, type, { [ws.lang]: t(`sd.ptpl.fieldType.${type}`) }, { option: { [ws.lang]: t("sd.ptpl.option") }, column: { [ws.lang]: t("sd.ptpl.column") } });
     ws.change(next);
     ws.select({ kind: "field", id });
   };
+  const app = unusedAppItems(ws.template);
+  const addApp = (item: TemplateField) => {
+    const added = addAppItem(ws.template, ws.pageId, tabId, item.block ? { block: item.block } : { target: item.target! });
+    if (!added) return;
+    ws.change(added.template);
+    ws.select({ kind: "field", id: added.id });
+  };
+  const blocks = app.filter((f) => f.block);
+  const tied = app.filter((f) => f.target);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -235,13 +228,64 @@ function AddFieldMenu({ tabId }: { tabId: string | null }) {
           {t("sd.ptpl.addField")}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      <DropdownMenuContent align="start" className="max-h-96 overflow-y-auto">
         {FIELD_TYPES.map((type) => (
           <DropdownMenuItem key={type} onClick={() => add(type)}>
             {t(`sd.ptpl.fieldType.${type}`)}
           </DropdownMenuItem>
         ))}
+        {tied.length > 0 && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-xs text-muted-foreground">{t("sd.ptpl.appFields")}</DropdownMenuLabel>
+            {tied.map((f) => (
+              <DropdownMenuItem key={f.target} onClick={() => addApp(f)}>
+                <Link2 size={14} />
+                {localizedText(f.label, locale)}
+              </DropdownMenuItem>
+            ))}
+          </>
+        )}
+        {blocks.length > 0 && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-xs text-muted-foreground">{t("sd.ptpl.appBlocks")}</DropdownMenuLabel>
+            {blocks.map((f) => {
+              const Icon = LUCIDE_ICONS[blockSpec(f.block!).icon];
+              return (
+                <DropdownMenuItem key={f.block} onClick={() => addApp(f)}>
+                  {Icon && <Icon size={14} />}
+                  {t(`sd.block.${f.block}`)}
+                </DropdownMenuItem>
+              );
+            })}
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * One of the app's blocks in the editor: its name and what it holds. Its content is the
+ * app's, drawn with the protocol's data; the template places it.
+ */
+function BlockPreview({ field }: { field: TemplateField }) {
+  const ws = useWorkspace();
+  const spec = blockSpec(field.block!);
+  const Icon = LUCIDE_ICONS[spec.icon];
+  const nav = templateSection(ws.template, ws.pageId, ws.t, ws.locale);
+  return (
+    <div className="flex items-start gap-3 rounded-lg border border-dashed border-border bg-muted/30 p-4">
+      {Icon && (
+        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-md bg-background", nav?.hue.text)}>
+          <Icon size={18} />
+        </span>
+      )}
+      <div className="min-w-0 space-y-0.5 text-sm">
+        <p className="font-medium text-foreground">{localizedText(field.label, ws.locale) || ws.t(`sd.block.${field.block}`)}</p>
+        <p className="text-xs text-muted-foreground">{ws.t(`sd.block.${field.block}.desc`)}</p>
+      </div>
+    </div>
   );
 }

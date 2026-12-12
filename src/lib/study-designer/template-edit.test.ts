@@ -114,10 +114,11 @@ describe("editing a template's structure", () => {
     expect(findField(removeField(t, "call"), "call")).toBeNull();
   });
 
-  it("renames a built-in page and moves it to another group", () => {
-    const t = updatePage(DEFAULT_TEMPLATE, "context", { label: { fr: "État de l'art" }, group: "analysis", icon: "Euro" } as never);
+  it("renames an app page, gives it an icon and moves it to another group", () => {
+    const t = updatePage(DEFAULT_TEMPLATE, "context", { label: { fr: "État de l'art" }, group: "analysis", icon: "Euro" });
     const context = t.sections.find((s) => s.id === "context")!;
-    expect(context).toEqual({ kind: "builtin", id: "context", group: "analysis", label: { fr: "État de l'art" } });
+    expect(context).toMatchObject({ kind: "fields", id: "context", group: "analysis", label: { fr: "État de l'art" }, icon: "Euro" });
+    expect(context.fields).toEqual(fieldsPage(DEFAULT_TEMPLATE, "context")!.fields);
   });
 
   it("makes free ids from names", () => {

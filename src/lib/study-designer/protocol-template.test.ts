@@ -20,7 +20,8 @@ import {
 import { FIELDS_TEMPLATE_JSON } from "./testing/fields-template";
 import { LUCIDE_ICONS } from "@/components/study-designer/icons";
 import { applyRoute, parseRoute } from "./routes";
-import { BUILTIN_SECTION_IDS, fillsPage, GROUP_HUES } from "./sections-config";
+import { BUILTIN_SECTION_IDS, GROUP_HUES } from "./sections-config";
+import { BLOCK_IDS, FIELD_TARGET_IDS } from "./template-builtins";
 import { createInitialState } from "./defaults";
 
 const fr = getStudyDesignerLabels("fr");
@@ -28,8 +29,8 @@ const en = getStudyDesignerLabels("en");
 const tFr = (key: string) => fr[key] ?? key;
 const tEn = (key: string) => en[key] ?? key;
 
-/** A call for projects' template: two groups, a few sections, renamed. */
-const CALL: ProtocolTemplate = {
+/** A call for projects' template, as written before its pages held fields: two groups, a few of the app's pages, renamed. */
+const CALL_FILE = {
   id: "call",
   lineageId: "call",
   version: "1.0.0",
@@ -46,6 +47,7 @@ const CALL: ProtocolTemplate = {
     { kind: "builtin", id: "export", group: "elsewhere" },
   ],
 };
+const CALL: ProtocolTemplate = parseProtocolTemplate(CALL_FILE)!;
 
 describe("the default template", () => {
   it("is today's structure: five groups, every section, in sidebar order", () => {
@@ -90,8 +92,12 @@ describe("the default template", () => {
     expect(templateSection(DEFAULT_TEMPLATE, "summary", tEn, "en")).toMatchObject({ label: "Summary", icon: "LayoutDashboard" });
   });
 
-  it("keeps the long texts filling the page while editing", () => {
-    expect(BUILTIN_SECTION_IDS.filter(fillsPage)).toEqual(["context", "objectives", "data-sources", "missing-data", "analysis", "regulatory"]);
+  it("holds every block and tied field the app has, once each", () => {
+    const items = templateFields(DEFAULT_TEMPLATE);
+    expect(items.filter((f) => f.block).map((f) => f.block).sort()).toEqual([...BLOCK_IDS].sort());
+    expect(items.filter((f) => f.target).map((f) => f.target).sort()).toEqual([...FIELD_TARGET_IDS].sort());
+    // Each app page keeps its id, so that a protocol's links lead there still.
+    expect(templateSectionIds(DEFAULT_TEMPLATE).slice(1).sort()).toEqual(BUILTIN_SECTION_IDS.filter((id) => id !== "summary").sort());
   });
 });
 
@@ -121,7 +127,7 @@ describe("another template", () => {
   it("travels with the protocol's backup", () => {
     const p = { ...createExampleProtocol(), template: CALL };
     const [back] = importProjectsJson(exportProjectsJson([p]));
-    expect(back.template).toEqual(parseProtocolTemplate(CALL));
+    expect(back.template).toEqual(CALL);
     expect(templateSectionIds(protocolTemplate(back))).toEqual(["summary", "context", "objectives", "timeline", "export"]);
   });
 });
@@ -139,15 +145,19 @@ describe("reading a template from a file", () => {
         "objectives",
       ],
     });
-    expect(parsed).toEqual({
+    expect(parsed).toMatchObject({
       id: "t",
       lineageId: "t",
       version: "1.0.0",
       name: { fr: "Mon template", en: "Mon template" },
       description: {},
       groups: [{ id: "g", label: { fr: "Groupe", en: "Groupe" }, hue: "slate" }],
-      sections: [{ kind: "builtin", id: "context", group: "g", label: { fr: "Contexte" } }],
     });
+    // An app page of before becomes the default template's page, under its new name.
+    expect(parsed!.sections).toHaveLength(1);
+    expect(parsed!.sections[0]).toMatchObject({ kind: "fields", id: "context", group: "g", label: { fr: "Contexte" } });
+    expect(parsed!.sections[0]).not.toHaveProperty("advanced");
+    expect(templateFields(parsed!)).toMatchObject([{ id: "context", type: "markdown", target: "context.content" }]);
   });
 
   it("gives nothing for a template without groups or sections, and the protocol keeps the default", () => {
@@ -172,7 +182,7 @@ describe("reading a template from a file", () => {
 describe("a template's own pages, made of fields", () => {
   const template = parseProtocolTemplate(FIELDS_TEMPLATE_JSON)!;
 
-  it("are read from a file: a slug id that is no built-in page's, a known icon, each field id once", () => {
+  it("are read from a file: a slug id, a known icon, each field id once", () => {
     const parsed = parseProtocolTemplate({
       id: "t",
       groups: [{ id: "g" }],
@@ -183,8 +193,8 @@ describe("a template's own pages, made of fields", () => {
         { kind: "fields", id: "b", group: "g", label: { en: "B" }, tabs: [{ id: "t1", fields: [{ id: "x", type: "text" }, { id: "y", type: "yes-no" }] }, { id: "t1", fields: [] }] },
       ],
     })!;
-    expect(parsed.sections.map((s) => s.id)).toEqual(["a", "b"]);
-    const [a, b] = parsed.sections as FieldsTemplateSection[];
+    expect(parsed.sections.map((s) => s.id)).toEqual(["context", "a", "b"]);
+    const [, a, b] = parsed.sections as FieldsTemplateSection[];
     expect(a.icon).toBeUndefined();
     expect(a.label).toEqual({ fr: "a", en: "a" });
     // "x" is the first page's: the second page keeps "y" only, in its one tab.

@@ -2,33 +2,27 @@ import { useState } from "react";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
-import { SectionHeader, SubsectionHeader } from "../ui/SectionHeader";
-import { MarkdownEditor } from "../ui/MarkdownEditor";
-import AnalysisDialog from "../analysis/AnalysisDialog";
+import { SubsectionHeader } from "../ui/SectionHeader";
+import AnalysisDialog from "./AnalysisDialog";
 import type { AnalysisSection as AnalysisData, AnalysisItem } from "@/lib/study-designer/types";
-import { BarChart3, Plus, Trash2, Pencil, Wrench } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Plus, Trash2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useUrlTab } from "@/hooks/use-url-tab";
-import { cn } from "@/lib/utils";
 import { localizedLabel } from "@/lib/study-designer/localized-labels";
 
-const ANALYSIS_TABS = ["analyses", "software"] as const;
-
-export default function AnalysisSection() {
+/**
+ * The statistical analyses, a block of the Analysis page (`template-builtins.ts`): each with its
+ * type and variables, added and edited in a dialog. The software used is a field of the page.
+ */
+export default function AnalysesBlock() {
   const { activeProject, dispatch, state, t, locale } = useStudyDesigner();
-  const [tab, setTab] = useUrlTab({ key: `analysis:${activeProject?.id}`, tabs: ANALYSIS_TABS, defaultTab: "analyses" });
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<AnalysisItem | undefined>(undefined);
   if (!activeProject) return null;
 
   const data = activeProject.analysis;
   const readOnly = !state.editMode;
-  const refs = activeProject.references;
   const variables = activeProject.variables;
-
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<AnalysisItem | undefined>(undefined);
 
   function update(changes: Partial<AnalysisData>) {
     dispatch({
@@ -94,28 +88,8 @@ export default function AnalysisSection() {
     return chips;
   }
 
-  // Editing, the software text takes the rest of the page's height (`fill` in BUILTIN_SECTIONS).
-  const fill = !readOnly && tab === "software";
-
   return (
-    <div className={cn("space-y-6", fill && "flex flex-1 flex-col")}>
-      <SectionHeader title={t("sd.analysis.title")} description={t("sd.analysis.desc")} />
-
-      {/* The analyses and the software in two tabs rather than one under the other. */}
-      <Tabs className={cn(fill && "flex-1")} value={tab} onValueChange={(v) => setTab(v as (typeof ANALYSIS_TABS)[number])}>
-        <TabsList>
-          <TabsTrigger value="analyses" className="gap-1.5 px-3">
-            <BarChart3 size={14} />
-            {t("sd.analysis.structuredTitle")}
-            {sortedAnalyses.length > 0 && <Badge variant="secondary" className="px-1.5">{sortedAnalyses.length}</Badge>}
-          </TabsTrigger>
-          <TabsTrigger value="software" className="gap-1.5 px-3">
-            <Wrench size={14} />
-            {t("sd.analysis.software")}
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="analyses">
+    <div>
       <div className="rounded-lg border border-border bg-card p-6 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <SubsectionHeader title={t("sd.analysis.structuredTitle")} description={t("sd.analysis.structuredDesc")} />
@@ -188,14 +162,6 @@ export default function AnalysisSection() {
         })}
 
       </div>
-        </TabsContent>
-
-        <TabsContent value="software" className={cn(fill && "flex flex-1 flex-col")}>
-          <div className={cn("rounded-lg border border-border bg-card p-6", fill && "flex flex-1 flex-col")}>
-            <MarkdownEditor label={t("sd.analysis.software")} info={t("sd.analysis.softwareInfo")} value={data.software} onChange={(v) => update({ software: v })} readOnly={readOnly} references={refs} fill={fill} />
-          </div>
-        </TabsContent>
-      </Tabs>
 
       <AnalysisDialog
         key={editingItem?.id ?? "__new__"}

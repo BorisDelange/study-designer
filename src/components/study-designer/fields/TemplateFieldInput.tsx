@@ -38,6 +38,8 @@ interface TemplateFieldInputProps {
   t: (key: string) => string;
   locale: string;
   references?: ReferenceItem[];
+  /** Editing, a long text grows to the height it is given (a page of texts). */
+  fill?: boolean;
 }
 
 const EMPTY = <span className="text-sm text-muted-foreground/50 italic">—</span>;
@@ -46,7 +48,7 @@ const EMPTY = <span className="text-sm text-muted-foreground/50 italic">—</spa
  * One field of a template's own page: its editor in edit mode, its value in read mode. Labels,
  * help and placeholders come from the template, in the page's language.
  */
-export function TemplateFieldInput({ field, raw, onChange, readOnly, t, locale, references }: TemplateFieldInputProps) {
+export function TemplateFieldInput({ field, raw, onChange, readOnly, t, locale, references, fill }: TemplateFieldInputProps) {
   const id = useId();
   const label = fieldText(field.label, locale);
   const info = fieldText(field.help, locale) || undefined;
@@ -86,9 +88,9 @@ export function TemplateFieldInput({ field, raw, onChange, readOnly, t, locale, 
       const text = (value as string | undefined) ?? "";
       const counter = textCounter(field, text);
       return (
-        <div className="space-y-2" data-field={field.id}>
-          <FieldLabel label={label} info={info} required={required} />
-          <MarkdownEditor hideLabel label={label} value={text} onChange={(v) => onChange(v)} placeholder={placeholder} readOnly={readOnly} references={references} minRows={6} />
+        <div className={cn("space-y-2", fill && "flex flex-1 flex-col")} data-field={field.id}>
+          {!field.hideLabel && <FieldLabel label={label} info={info} required={required} />}
+          <MarkdownEditor hideLabel label={label} value={text} onChange={(v) => onChange(v)} placeholder={placeholder} readOnly={readOnly} references={references} minRows={field.hideLabel ? 8 : 5} fill={fill} />
           {!readOnly && counter && <Counter {...counter} t={t} />}
         </div>
       );

@@ -30,7 +30,7 @@ src/
 │       ├── AppContent.tsx        # Dashboard or editor (sidebar + header + section)
 │       ├── ProjectDashboard.tsx  # Project cards, create / import (conflicts) / back up
 │       ├── ProjectMenu.tsx       # A protocol's actions, from its card or the header chip
-│       ├── SectionRouter.tsx     # activeSectionId → section component
+│       ├── SectionRouter.tsx     # activeSectionId → the Summary, or the template's page (FieldsSection)
 │       ├── context/              # StudyDesignerContext: reducer, persistence, t()
 │       ├── sections/             # One component per section
 │       ├── criteria/             # Criteria tree + one form per criterion type
@@ -296,7 +296,10 @@ version*, created only when needed (visible in Advanced mode and in every export
 
 A protocol template is a protocol's structure and its documents (`lib/study-designer/protocol-template.ts`;
 the plan: [planning/protocol-templates-plan.md](planning/protocol-templates-plan.md)). The default
-template (`DEFAULT_TEMPLATE`) is the app's, read-only. The user's are in `localStorage`
+template (`DEFAULT_TEMPLATE`, read from `default-template/template.json`, the content of its
+repository `linkr-public-content/protocol-templates/research-study`) is the app's until the user
+changes it: the library then holds it under its id, marked *Changed*, until *Reset*
+(`defaultTemplateEntry`; `ownTemplates` are the others). The user's are in `localStorage`
 `linkr-sd-protocol-templates` (`protocol-template-library.ts`, unit tested), each a `LibraryTemplate`:
 the **draft** (`template`, what the editor changes) and the **published versions** (`versions`,
 newest last). *Publish version x.y.z* (patch, minor, major) freezes the draft as that version;
@@ -326,16 +329,18 @@ Linkr's entity tabs (Overview, Readme, Licence, Exports, Versions).
 **The editor** is the open template in **design mode** (the header's Design / Preview switch).
 Its operations are pure functions over the template (`template-edit.ts`, unit tested): what the
 screen does, an MCP tool could do the same way. In the sidebar, *+* beside the template's name
-adds a page (of fields, or a built-in page not used yet) or a group, each in its dialog
+adds a page (an empty one, or one of the default template's not used yet) or a group, each in its dialog
 (`StructureDialogs`: a page's name, help, icon, group and mode; a group's name and colour); a
 page is dragged within its group; a page's or a group's menu (its button, or a right click)
-edits, moves or deletes it. On the page, drawn as the protocol will show it (the fields filled
-for the preview only), what can be configured glows under the pointer: a click on the title edits
-the page, on a field or a tab selects it; a handle moves a field, *+ Field* and *+ Tab* add one.
-The settings of the element selected are at the right (`TemplateSettingsPanel`, always there
-while a page is designed, its width dragged and remembered): texts in the page's language, a
-tab's name and icon, a field's type, help, placeholder, required, width, limits, choices or
-columns, and its id (`[[fields.<id>]]`).
+edits, moves or deletes it. On the page, drawn as the protocol will show it (the fields filled for the preview only, each
+block a card naming what it holds), what can be configured glows under the pointer: a click on the
+title edits the page, on a field, a block or a tab selects it; a handle moves it, *+ Field* adds a
+field of a type or one of the app's blocks and tied fields the template does not hold yet, *+ Tab*
+a tab. The settings of the element selected are at the right (`TemplateSettingsPanel`, always
+there while a page is designed, its width dragged and remembered): texts in the page's language,
+a tab's name and icon, a field's type (fixed for a tied field), help, placeholder, required,
+hidden label, width, limits, choices or columns, and its id (`[[fields.<id>]]`); a block's width,
+and for a fact of the study its own name and help.
 *Backup & export* stays, last. `checkTemplate` lists what to review (the header's check button):
 *Backup & export* and *General information* missing, a page id that cannot be one, a choice field
 with no choice (these block publishing), a name not written in one language, an empty group.
@@ -531,25 +536,44 @@ it from this browser's copy.
 
 ## Sections
 
-The sections the app knows are listed in `lib/study-designer/sections-config.ts`
-(`BUILTIN_SECTIONS`: label, icon, *advanced*, *fill*). *Advanced* sections show only in the
-sidebar's Advanced mode; a *fill* section is one long text whose editor takes the page's height.
+The pages the app knows are listed in `lib/study-designer/sections-config.ts`
+(`BUILTIN_SECTIONS`: label, icon, *advanced*), the ids the built-in documents and the routes know.
 
-Which of them a protocol has, in which groups and order and under which names, is its
-**template's** choice (`lib/study-designer/protocol-template.ts`, unit tested):
+Which pages a protocol has, in which groups and order, under which names, and what each page
+holds, is its **template's** choice (`lib/study-designer/protocol-template.ts`, unit tested):
 `protocol.template`, absent on every protocol today, which then follows `DEFAULT_TEMPLATE`, the
 structure below (five groups: Study, Population and data, Analysis, Conduct, Outputs, one hue
 each from `GROUP_HUES`). The sidebar (`templateNav`), the header (`templateSection`), the routes
 (a protocol opens on its Summary, `firstSection`, from the dashboard and from a URL naming no page or a page its template lacks) and the report's colours
 (`sectionHex`) read it. A template in a backup is checked on load and import
 (`parseProtocolTemplate`, in `migrateProject`): an unknown section or hue, a repeated group or
-section is dropped; one left with no group or section leaves the protocol on the default. What
+section is dropped; one left with no group or section leaves the protocol on the default. A page
+written as an app page of before (`kind: "builtin"`) is read as the default template's page of
+that id, with the name, help, group and mode it was given. What
 comes next (calls for projects, catalogs):
 [planning/protocol-templates-plan.md](planning/protocol-templates-plan.md).
 
-**A template's own pages** (`kind: "fields"`, `FieldsTemplateSection`) sit among the built-in
-ones: an id (a slug no built-in page has, which names it in the URL), a label and help in each
-language, an icon from `TEMPLATE_PAGE_ICONS`, and fields, in tabs or not. A field
+**Every page is a page of fields** (`kind: "fields"`, `FieldsTemplateSection`): an id (a slug,
+which names it in the URL; the app's pages keep theirs, `criteria`…), a label and help in each
+language, an icon from `TEMPLATE_PAGE_ICONS`, and what it holds, in tabs or not. It holds three
+kinds of items (`template-builtins.ts`, unit tested):
+
+- **the app's blocks** (`type: "block"`, `BLOCKS`): the parts with behaviour behind them, which a
+  template places but does not redefine: the identity (acronym, title, description), the study's
+  type, objective, status, version and period, the authors, the analyses, the sample size
+  calculator, and the whole tools (data model, concept sets, criteria, variables, data collection,
+  timeline, references, attachments, custom sections, scripts, backup & export). A page holding
+  one whole tool alone lets it lay the page out (`pageWholeBlock`), under the page's name
+  (`PageHeaderContext`). `blocks/BlockView.tsx` draws each.
+- **fields tied to the protocol's data** (`target`, `FIELD_TARGETS`): the context, the objectives
+  and endpoints, the data sources' design and description, the sample size, missing data,
+  software and regulatory texts. Their value is kept where the app keeps it (`targetValue`,
+  `targetUpdate`), so the exports, the SQL and older backups read it as before; their type is the
+  target's; the template gives their label, help, limits, *required*.
+- **fields of the template's own**, below.
+
+A block or a target comes once in a template; `protocolFieldValues` gives every field's value
+under its id. The default template is made of the app's pages written this way. A field
 (`lib/study-designer/template-fields.ts`, unit tested) has an id unique in the template, a type
 (short text, Markdown, number with unit and bounds, date, date range, single or multiple
 choice, yes / no, list, table of typed columns, expected file: files that join the protocol's
@@ -560,10 +584,11 @@ language, *required*, a width (full or half), and the limits a call for projects
 written: a field the template no longer has keeps its value, and every reader goes through
 `readFieldValue`, which keeps only a value of the field's type. The page is
 `sections/FieldsSection.tsx` (its tab in the URL), each field `fields/TemplateFieldInput.tsx`.
-The report, Word and Markdown exports write a page's written fields (`fields-output.ts`) after the
-built-in section before it in the template (`fieldsPagesPlacement`); Word, HTML and Markdown
-templates reach them with `[[fields.<id>]]` and `[[pages.<id>]]`; the Excel export has a sheet of
-them, a row per written field; the Linkr project carries them in its README (the Markdown
+The report, Word and Markdown exports write the app's data themselves, and a page's own written
+fields (`fields-output.ts`) after the app section the page stands for (`pageOrigin`, its first
+block or tied field), or the one before it (`fieldsPagesPlacement`, `ownFieldsPage`); Word, HTML and Markdown
+templates reach every field with `[[fields.<id>]]` and every page with `[[pages.<id>]]`; the Excel
+export has a sheet of the template's own fields, a row per written one; the Linkr project carries them in its README (the Markdown
 export). Such a template is made in the Templates page's editor (*Protocol
 templates* below).
 

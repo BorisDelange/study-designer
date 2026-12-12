@@ -7,7 +7,8 @@ import StudyDesignerMobileSidebar from "./StudyDesignerMobileSidebar";
 import SectionRouter from "./SectionRouter";
 import ProjectDashboard from "./ProjectDashboard";
 import { cn } from "@/lib/utils";
-import { fillsPage, isWidePage } from "@/lib/study-designer/sections-config";
+import { isWidePage } from "@/lib/study-designer/sections-config";
+import { fieldsPage, pageWholeBlock, protocolTemplate } from "@/lib/study-designer/protocol-template";
 import { useAppSidebar } from "@/hooks/use-app-sidebar";
 import { HEADER_SLOT_ID, SIDEBAR_SLOT_ID, isRail, setSidebarState } from "@/lib/app-sidebar-store";
 
@@ -18,7 +19,7 @@ import { HEADER_SLOT_ID, SIDEBAR_SLOT_ID, isRail, setSidebarState } from "@/lib/
  * does in Linkr.
  */
 export default function AppContent({ locale }: { locale: string }) {
-  const { state, hydrated } = useStudyDesigner();
+  const { state, hydrated, activeProject } = useStudyDesigner();
   const [mobileOpen, setMobileOpen] = useState(false);
   const sidebar = useAppSidebar();
   const inProject = hydrated && state.view !== "dashboard";
@@ -35,9 +36,10 @@ export default function AppContent({ locale }: { locale: string }) {
     return <ProjectDashboard locale={locale} />;
   }
 
-  const isFullHeight = state.activeSectionId === "scripts";
-  // Sections whose editor takes the whole height of the page while editing.
-  const fills = state.editMode && fillsPage(state.activeSectionId);
+  // The scripts' editor takes the window's height; a page's long texts fill it while editing.
+  const page = activeProject ? fieldsPage(protocolTemplate(activeProject), state.activeSectionId) : undefined;
+  const isFullHeight = !!page && pageWholeBlock(page) === "scripts";
+  const fills = state.editMode;
   // The Summary: the page's whole width and height, as a Linkr project's.
   const wide = isWidePage(state.activeSectionId);
   const rail = isRail(sidebar.width);

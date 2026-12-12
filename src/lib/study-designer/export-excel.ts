@@ -3,7 +3,7 @@ import { personAffiliation, professionLabel } from "./person";
 import ExcelJS from "exceljs";
 import { dataCollectionTableColumns, toSqlId } from "./data-collection";
 import { localizedLabel } from "./localized-labels";
-import { protocolTemplate } from "./protocol-template";
+import { protocolTemplate, ownFieldsPage } from "./protocol-template";
 import { fieldsPageOutput, type PageOutput } from "./fields-output";
 import { stripMarkdown } from "./export-data";
 
@@ -158,9 +158,10 @@ export async function exportToExcel(
     dcSheet.views = [{ state: "frozen", ySplit: 1 }];
   }
 
-  // ── The template's own pages: a row per written field ──
+  // ── The template's own fields (the app's data has its own sheets): a row per written field ──
   const pages = protocolTemplate(protocol)
-    .sections.flatMap((s) => (s.kind === "fields" ? [fieldsPageOutput(s, protocol.fields, t, locale)] : []))
+    .sections.map((s) => ownFieldsPage(s))
+    .map((s) => (s ? fieldsPageOutput(s, protocol.fields, t, locale) : null))
     .filter((o): o is PageOutput => o !== null);
   if (pages.length) {
     const sheet = wb.addWorksheet(t("sd.export.excelFields").slice(0, 31));

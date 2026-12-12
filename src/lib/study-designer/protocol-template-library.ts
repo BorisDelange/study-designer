@@ -9,8 +9,9 @@ import type { StudyProtocol } from "./types";
 /**
  * The user's protocol templates, kept in this browser (`localStorage`
  * `linkr-sd-protocol-templates`); the Word files of their exports in IndexedDB
- * (`template-store.ts`), by export id. The default template is the app's (`DEFAULT_TEMPLATE`),
- * read-only, never stored.
+ * (`template-store.ts`), by export id. The default template is the app's (`DEFAULT_TEMPLATE`)
+ * until the user changes it: then the library holds it under its id, until *Reset*
+ * (`defaultTemplateEntry`).
  *
  * A template is edited as a **draft** (`template`); *Publish* records a version
  * (`versions`, newest last), the one new protocols take. A protocol keeps its own copy, so a
@@ -43,7 +44,7 @@ function readEntry(raw: unknown): LibraryTemplate | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   const template = parseProtocolTemplate(r.template);
-  if (!template || !template.id || template.id === DEFAULT_TEMPLATE_ID) return null;
+  if (!template || !template.id) return null;
   const versions: PublishedVersion[] = [];
   for (const v of Array.isArray(r.versions) ? r.versions : []) {
     if (!v || typeof v !== "object") continue;
@@ -132,6 +133,23 @@ export function templateCopyName(list: LibraryTemplate[], source: LocalizedText,
 /** The entry with its draft changed (dated); its published versions stay. */
 export function updateDraft(entry: LibraryTemplate, template: ProtocolTemplate, now = new Date()): LibraryTemplate {
   return { ...entry, template: { ...template, id: entry.template.id, lineageId: entry.template.lineageId, updatedAt: stamp(now) } };
+}
+
+/** The default template as the app ships it, as an entry of the library: version 1.0.0, published. */
+export const BUILT_IN_ENTRY: LibraryTemplate = { template: DEFAULT_TEMPLATE, versions: [{ version: DEFAULT_TEMPLATE.version, publishedAt: "", template: DEFAULT_TEMPLATE }] };
+
+/**
+ * The default template, as this browser has it: the user's changes to it (the library's entry
+ * of its id, kept until *Reset*), else the app's.
+ */
+export function defaultTemplateEntry(library: readonly LibraryTemplate[]): { entry: LibraryTemplate; changed: boolean } {
+  const stored = library.find((e) => e.template.id === DEFAULT_TEMPLATE.id);
+  return stored ? { entry: stored, changed: true } : { entry: BUILT_IN_ENTRY, changed: false };
+}
+
+/** The library's templates other than the default one. */
+export function ownTemplates(library: readonly LibraryTemplate[]): LibraryTemplate[] {
+  return library.filter((e) => e.template.id !== DEFAULT_TEMPLATE.id);
 }
 
 /** The list with `entry` in place of the one of the same id, or added. */

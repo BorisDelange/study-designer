@@ -12,7 +12,7 @@ import { createDefaultProtocol } from "@/lib/study-designer/defaults";
 import { stampAuthored } from "@/lib/user-profile";
 import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
 import { DEFAULT_TEMPLATE_ID, localizedText } from "@/lib/study-designer/protocol-template";
-import { currentVersion } from "@/lib/study-designer/protocol-template-library";
+import { currentVersion, ownTemplates } from "@/lib/study-designer/protocol-template-library";
 
 /**
  * Edit what a protocol is called and what it is about: the acronym (its short name,
@@ -129,7 +129,7 @@ export default function ProjectEditDialog({
           <Label htmlFor={`${ids}-template`}>{t("sd.project.template")}</Label>
           <select id={`${ids}-template`} value={templateId} onChange={(e) => setTemplateId(e.target.value)} className="h-8 w-full rounded-md border border-input bg-transparent px-3 text-[13px]">
             <option value={DEFAULT_TEMPLATE_ID}>{t("sd.templates.defaultName")}</option>
-            {templates.map((e) => (
+            {ownTemplates(templates).map((e) => (
               <option key={e.template.id} value={e.template.id}>
                 {localizedText(e.template.name, locale)} · v{currentVersion(e).version}
               </option>

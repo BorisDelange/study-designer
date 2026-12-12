@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { cn } from "@/lib/utils";
 import { generateId } from "@/lib/study-designer/defaults";
-import { localizedText, protocolTemplate, templateCompletion } from "@/lib/study-designer/protocol-template";
+import { localizedText, protocolTemplate, templateCompletion, protocolFieldValues } from "@/lib/study-designer/protocol-template";
 import { taskProgress } from "@/lib/study-designer/protocol-summary";
 import type { ProtocolTask, StudyProtocol } from "@/lib/study-designer/types";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
@@ -140,7 +140,7 @@ const CARD = "flex min-h-0 flex-col rounded-xl border bg-card p-5 shadow-sm";
  */
 function CompletionCard({ project }: { project: StudyProtocol }) {
   const { dispatch, t, locale } = useStudyDesigner();
-  const pages = templateCompletion(protocolTemplate(project), project.fields).filter(({ completion }) => completion.required > 0 || completion.problems.length > 0);
+  const pages = templateCompletion(protocolTemplate(project), protocolFieldValues(protocolTemplate(project), project)).filter(({ completion }) => completion.required > 0 || completion.problems.length > 0);
   if (!pages.length) return null;
   const done = pages.every(({ completion }) => completion.problems.length === 0);
   return (

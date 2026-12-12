@@ -149,7 +149,8 @@ test("a data dictionary from a ZIP: preview, add, browse, pick in a protocol, de
   await page.getByRole("button", { name: /Jeux de concepts/ }).first().click();
   await page.getByRole("button", { name: "Importer depuis un dictionnaire" }).click();
   await page.getByRole("button", { name: /Test dictionary/ }).click();
-  await expect(page.getByText("Fréquence cardiaque")).toBeVisible();
+  // The dictionary's set, with its status (the protocol's own "Fréquence cardiaque" is listed too).
+  await expect(page.getByRole("row", { name: /Fréquence cardiaque Approuvé/ })).toBeVisible();
   // A status column and filter; deprecated sets are hidden until their status is ticked.
   await expect(page.getByText("Analyse 29", { exact: true })).toBeVisible();
   await expect(page.getByText("Analyse 30", { exact: true })).toHaveCount(0);

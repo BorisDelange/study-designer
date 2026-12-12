@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, MousePointerClick, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Link2, MousePointerClick, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { blockSpec, EXPORT_BLOCK } from "@/lib/study-designer/template-builtins";
 import { useResizableSidebar, RESIZE_HANDLE_ACTIVE, RESIZE_HANDLE_CLASS } from "@/hooks/use-resizable-sidebar";
 import { fieldsPage, localizedText, TEMPLATE_PAGE_ICONS, type LocalizedText } from "@/lib/study-designer/protocol-template";
 import {
@@ -41,7 +42,7 @@ export default function TemplateSettingsPanel() {
       <div className="h-full overflow-y-auto p-4">
         {selection ? (
           <>
-            <h2 className="mb-3 text-sm font-semibold text-foreground">{t(`sd.ptpl.settings.${selection.kind}`)}</h2>
+            <h2 className="mb-3 text-sm font-semibold text-foreground">{t(`sd.ptpl.settings.${selection.kind === "field" && findField(ws.template, selection.id)?.field.block ? "block" : selection.kind}`)}</h2>
             <div className="space-y-4">
               {selection.kind === "tab" && <TabSettings page={selection.page} id={selection.id} confirmDelete={confirmDelete} />}
               {selection.kind === "field" && <FieldSettings id={selection.id} confirmDelete={confirmDelete} />}
@@ -85,13 +86,14 @@ function TextSetting({ label, text, onChange, multiline, info, optional }: { lab
 }
 
 function Check({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
+  const { t } = useWorkspace();
   return (
     <div className="flex items-center gap-1">
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
         <span className="text-foreground">{label}</span>
       </label>
-      {hint && <InfoTip label={label}>{hint}</InfoTip>}
+      {hint && <InfoTip label={t("sd.ptpl.optionInfo")}>{hint}</InfoTip>}
     </div>
   );
 }
@@ -107,13 +109,14 @@ function NumberSetting({ label, value, onChange, min }: { label: string; value: 
 }
 
 function DeleteButton({ label, onClick, disabled, hint }: { label: string; onClick: () => void; disabled?: boolean; hint?: string }) {
+  const { t } = useWorkspace();
   return (
     <div className="flex items-center gap-1 border-t pt-4">
       <Button variant="outline" size="sm" className="gap-1 text-destructive hover:text-destructive" onClick={onClick} disabled={disabled}>
         <Trash2 size={14} />
         {label}
       </Button>
-      {hint && <InfoTip label={label}>{hint}</InfoTip>}
+      {hint && <InfoTip label={t("sd.ptpl.optionInfo")}>{hint}</InfoTip>}
     </div>
   );
 }
@@ -190,6 +193,7 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
   const [idDraft, setIdDraft] = useState(id);
   useEffect(() => setIdDraft(id), [id]);
   if (!at) return null;
+  if (at.field.block) return <BlockSettings id={id} confirmDelete={confirmDelete} />;
   const { field, page, tabId, index } = at;
   const list = page.tabs ? (page.tabs.find((x) => x.id === tabId)?.fields ?? []) : (page.fields ?? []);
   const set = (changes: Partial<TemplateField>) => ws.change(updateField(template, id, changes));
@@ -220,11 +224,21 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
 
   return (
     <>
-      <FormSelect label={t("sd.ptpl.fieldTypeLabel")} value={field.type} onChange={(v) => changeType(v as FieldType)} options={FIELD_TYPES.map((x) => ({ value: x, label: t(`sd.ptpl.fieldType.${x}`) }))} />
+      {field.target ? (
+        // Tied to the protocol's data: its type is the data's.
+        <div className="flex items-center gap-2 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+          <Link2 size={14} className="shrink-0" />
+          <span>{t("sd.ptpl.tiedField").replace("{type}", t(`sd.ptpl.fieldType.${field.type}`))}</span>
+          <InfoTip label={t("sd.ptpl.tiedFieldLabel")}>{t("sd.ptpl.tiedFieldInfo")}</InfoTip>
+        </div>
+      ) : (
+        <FormSelect label={t("sd.ptpl.fieldTypeLabel")} value={field.type} onChange={(v) => changeType(v as FieldType)} options={FIELD_TYPES.map((x) => ({ value: x, label: t(`sd.ptpl.fieldType.${x}`) }))} />
+      )}
       <TextSetting label={t("sd.ptpl.fieldLabel")} text={field.label} onChange={(label) => set({ label })} />
       <TextSetting label={t("sd.ptpl.fieldHelp")} text={field.help} onChange={(help) => set({ help })} multiline optional info={t("sd.ptpl.fieldHelpInfo")} />
       {field.type !== "yes-no" && field.type !== "table" && field.type !== "multi-choice" && field.type !== "file" && field.type !== "people" && <TextSetting label={t("sd.ptpl.fieldPlaceholder")} text={field.placeholder} onChange={(placeholder) => set({ placeholder })} optional />}
       <Check label={t("sd.ptpl.fieldRequired")} checked={field.required ?? false} onChange={(required) => set({ required: required || undefined })} />
+      {field.type === "markdown" && <Check label={t("sd.ptpl.hideLabel")} hint={t("sd.ptpl.hideLabelHint")} checked={field.hideLabel ?? false} onChange={(hideLabel) => set({ hideLabel: hideLabel || undefined })} />}
       <Check label={t("sd.ptpl.fieldHalf")} hint={t("sd.ptpl.fieldHalfHint")} checked={field.width === "half"} onChange={(half) => set({ width: half ? "half" : undefined })} />
 
       {(field.type === "text" || field.type === "markdown") && (
@@ -253,6 +267,7 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
           onChange={(items) => set({ options: items.map(({ id: oid, label }) => ({ id: oid, label })) })}
           addLabel={t("sd.ptpl.addOption")}
           newLabel={t("sd.ptpl.option")}
+          fixed={!!field.target}
         />
       )}
       {field.type === "choice" && (
@@ -345,6 +360,59 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
   );
 }
 
+/**
+ * One of the app's blocks: what it holds, its width, its place; a fact of the study (its type,
+ * status…) can be given the template's own name and help. The export block stays.
+ */
+function BlockSettings({ id, confirmDelete }: { id: string; confirmDelete: ConfirmDelete }) {
+  const ws = useWorkspace();
+  const { template, t } = ws;
+  const at = findField(template, id);
+  if (!at?.field.block) return null;
+  const { field, page, tabId, index } = at;
+  const block = field.block!;
+  const spec = blockSpec(block);
+  const list = page.tabs ? (page.tabs.find((x) => x.id === tabId)?.fields ?? []) : (page.fields ?? []);
+  const set = (changes: Partial<TemplateField>) => ws.change(updateField(template, id, changes));
+  const name = t(`sd.block.${block}`);
+  return (
+    <>
+      <div className="space-y-1 rounded-md bg-muted/50 p-3">
+        <p className="text-sm font-medium text-foreground">{name}</p>
+        <p className="text-xs text-muted-foreground">{t(`sd.block.${block}.desc`)}</p>
+      </div>
+      {spec.half && (
+        <>
+          <TextSetting label={t("sd.ptpl.fieldLabel")} text={field.label} onChange={(label) => set({ label })} optional info={`${t("sd.ptpl.blockLabelInfo")} ${t("sd.labels.inPageLanguage")}`} />
+          <TextSetting label={t("sd.ptpl.fieldHelp")} text={field.help} onChange={(help) => set({ help })} multiline optional info={t("sd.ptpl.blockLabelInfo")} />
+        </>
+      )}
+      {!spec.whole && <Check label={t("sd.ptpl.fieldHalf")} hint={t("sd.ptpl.fieldHalfHint")} checked={field.width === "half"} onChange={(half) => set({ width: half ? "half" : undefined })} />}
+      <div className="flex gap-1">
+        <Button variant="outline" size="sm" className="gap-1" disabled={index === 0} onClick={() => ws.change(moveField(template, id, page.id, tabId, index - 1))}>
+          <ArrowUp size={14} />
+          {t("sd.ptpl.moveUp")}
+        </Button>
+        <Button variant="outline" size="sm" className="gap-1" disabled={index === list.length - 1} onClick={() => ws.change(moveField(template, id, page.id, tabId, index + 1))}>
+          <ArrowDown size={14} />
+          {t("sd.ptpl.moveDown")}
+        </Button>
+      </div>
+      <DeleteButton
+        label={t("sd.ptpl.deleteBlock")}
+        disabled={block === EXPORT_BLOCK}
+        hint={block === EXPORT_BLOCK ? t("sd.ptpl.lockedHint") : t("sd.ptpl.deleteBlockHint")}
+        onClick={() =>
+          confirmDelete(name, () => {
+            ws.change(removeField(template, id));
+            ws.select(null);
+          })
+        }
+      />
+    </>
+  );
+}
+
 /** The choices of a choice field, or the columns of a table: a label each, in the page's language, an id, added and removed. */
 function ItemsEditor({
   title,
@@ -355,7 +423,10 @@ function ItemsEditor({
   types,
   allowEmpty,
   info,
+  fixed,
 }: {
+  /** The items are the data's (a tied choice): renamed only, none added or removed. */
+  fixed?: boolean;
   title: string;
   /** What the list is for, in its label's info bubble. */
   info?: string;
@@ -394,15 +465,19 @@ function ItemsEditor({
               ))}
             </select>
           )}
-          <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground hover:text-destructive" aria-label={`${ws.t("sd.ptpl.removeItem")} ${i + 1}`} disabled={!allowEmpty && items.length <= 1} onClick={() => onChange(items.filter((x) => x.id !== item.id))}>
-            <Trash2 size={14} />
-          </Button>
+          {!fixed && (
+            <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground hover:text-destructive" aria-label={`${ws.t("sd.ptpl.removeItem")} ${i + 1}`} disabled={!allowEmpty && items.length <= 1} onClick={() => onChange(items.filter((x) => x.id !== item.id))}>
+              <Trash2 size={14} />
+            </Button>
+          )}
         </div>
       ))}
-      <Button variant="outline" size="sm" className="gap-1" onClick={() => onChange([...items, { id: nextId(), label: { [ws.lang]: `${newLabel} ${items.length + 1}` }, ...(types ? { type: "text" } : {}) }])}>
-        <Plus size={14} />
-        {addLabel}
-      </Button>
+      {!fixed && (
+        <Button variant="outline" size="sm" className="gap-1" onClick={() => onChange([...items, { id: nextId(), label: { [ws.lang]: `${newLabel} ${items.length + 1}` }, ...(types ? { type: "text" } : {}) }])}>
+          <Plus size={14} />
+          {addLabel}
+        </Button>
+      )}
     </div>
   );
 }

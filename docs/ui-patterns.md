@@ -154,7 +154,8 @@ Linkr's look, rebuilt without TanStack (Linkr's file is AGPL; this one is writte
   tab (`useUrlTab`, so the tab is in the URL), a count badge on a tab that lists things. Objectives
   (primary / secondary), Sample size (text / calculator), Statistical analyses (analyses /
   software), Timeline (calendar / phases), Data collection (columns / preview), Variables, General
-  information. A tab that is one long text fills the page while editing (`fill` in `BUILTIN_SECTIONS`).
+  information. A tab made of texts only fills the page while editing, its long texts sharing the
+  height (`listFills`).
 - **Explanations behind info icons** (`FieldInfo`, `InfoTip`) beside what they explain, not as
   paragraphs under a field.
 

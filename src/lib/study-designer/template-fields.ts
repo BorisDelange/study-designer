@@ -1,5 +1,6 @@
 import { asLabelLanguage, LABEL_LANGUAGES } from "./localized-labels";
 import type { LocalizedText } from "./protocol-template";
+import { blockSpec, isBlockId, isFieldTarget, targetSpec, type BlockId, type FieldTarget } from "./template-builtins";
 
 /**
  * The fields a template can put on a page of its own: their types and options, how a
@@ -30,10 +31,22 @@ export interface TableColumn {
   type: TableColumnType;
 }
 
+/** What a page holds: a field of one of the types, or one of the app's blocks (`template-builtins.ts`). */
+export type ItemType = FieldType | "block";
+
 export interface TemplateField {
   /** Unique in the template: the key of the value in `protocol.fields`. */
   id: string;
-  type: FieldType;
+  type: ItemType;
+  /** A block of the app (`type` "block"): the criteria tree, the authors… */
+  block?: BlockId;
+  /**
+   * A field tied to the protocol's data (the context's text…): its value is kept where the app
+   * keeps it, not in `protocol.fields`; its type is the target's.
+   */
+  target?: FieldTarget;
+  /** The label kept for screen readers only (a page holding one long text). */
+  hideLabel?: boolean;
   label: LocalizedText;
   /** What the field expects, in an info bubble beside its label. */
   help?: LocalizedText;
@@ -111,6 +124,8 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is
 /** The value a protocol holds for a field, if it is one of the field's type; undefined otherwise. */
 export function readFieldValue(field: TemplateField, raw: unknown): FieldValue | undefined {
   switch (field.type) {
+    case "block":
+      return undefined;
     case "text":
     case "markdown":
       return typeof raw === "string" ? raw : undefined;
@@ -300,6 +315,7 @@ export function fieldValueText(field: TemplateField, value: FieldValue | undefin
     case "people":
       return peopleLines(field, value as PeopleEntry[], locale).join("\n");
     case "table":
+    case "block":
       return "";
   }
 }
@@ -349,9 +365,21 @@ const labelOr = (v: unknown, id: string): LocalizedText => {
  * when it is not a field.
  */
 export function parseTemplateField(raw: unknown): TemplateField | null {
-  if (!isObj(raw) || !FIELD_ID.test(str(raw.id)) || !(FIELD_TYPES as readonly string[]).includes(str(raw.type))) return null;
-  const type = raw.type as FieldType;
+  if (!isObj(raw) || !FIELD_ID.test(str(raw.id))) return null;
+  if (raw.type === "block") {
+    if (!isBlockId(raw.block)) return null;
+    const block: TemplateField = { id: str(raw.id), type: "block", block: raw.block, label: readLocalizedText(raw.label) };
+    if (raw.width === "half" || (raw.width === undefined && blockSpec(raw.block).half)) block.width = "half";
+    return block;
+  }
+  // A tied field has its target's type, whatever the file says.
+  const target = isFieldTarget(raw.target) ? raw.target : undefined;
+  const typeName = target ? targetSpec(target).type : str(raw.type);
+  if (!(FIELD_TYPES as readonly string[]).includes(typeName)) return null;
+  const type = typeName as FieldType;
   const field: TemplateField = { id: str(raw.id), type, label: labelOr(raw.label, str(raw.id)) };
+  if (target) field.target = target;
+  if (raw.hideLabel === true) field.hideLabel = true;
   const help = readLocalizedText(raw.help);
   const placeholder = readLocalizedText(raw.placeholder);
   if (hasLocalizedText(help)) field.help = help;
@@ -384,6 +412,9 @@ export function parseTemplateField(raw: unknown): TemplateField | null {
   }
   if (type === "choice" || type === "multi-choice") {
     field.options = uniqueById(raw.options, (o) => ({ id: str(o.id), label: labelOr(o.label, str(o.id)) }));
+    // A tied choice offers its target's choices, no other.
+    const fixed = target ? targetSpec(target).options : undefined;
+    if (fixed) field.options = fixed.map((id) => field.options?.find((o) => o.id === id) ?? { id, label: { fr: id, en: id } });
     if (raw.display === "chips" || raw.display === "list") field.display = raw.display;
   }
   if (type === "file") {
@@ -419,10 +450,32 @@ export function parseTemplateFields(raw: unknown, taken: Set<string>): TemplateF
   for (const item of Array.isArray(raw) ? raw : []) {
     const field = parseTemplateField(item);
     if (!field || taken.has(field.id)) continue;
+    // A block, or a tied field's target, comes once in a template.
+    const once = itemKey(field);
+    if (once && taken.has(once)) continue;
     taken.add(field.id);
+    if (once) taken.add(once);
     out.push(field);
   }
   return out;
+}
+
+/**
+ * Whether a list of fields takes the page's height while it is edited: texts only, at least
+ * one long (its editor grows to fill it).
+ */
+export function listFills(items: readonly TemplateField[]): boolean {
+  return items.some((f) => f.type === "markdown") && items.every((f) => f.type === "markdown" || f.type === "text" || f.type === "choice");
+}
+
+/** The key that keeps a block or a target to one place in a template; null for a field of its own. */
+export function itemKey(field: Pick<TemplateField, "block" | "target">): string | null {
+  return field.block ? `block:${field.block}` : field.target ? `target:${field.target}` : null;
+}
+
+/** A field of the template's own: not a block, not tied to the protocol's data. */
+export function isOwnField(field: TemplateField): boolean {
+  return field.type !== "block" && !field.target;
 }
 
 // ── Completion (calls for projects) ──

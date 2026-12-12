@@ -51,16 +51,29 @@ async function publish(page: Page, button: string | RegExp) {
   await page.getByRole("button", { name: button }).click();
 }
 
-test("templates: the default one built in; a new one designed in place, published, exported and imported back", async ({ page }) => {
+test("templates: the default one built in, changed then reset; a new one designed in place, published, exported and imported back", async ({ page }) => {
   await openTemplates(page);
   await expect(page.getByRole("heading", { name: "Templates de protocole" })).toBeVisible();
   await expect(card(page, "Template par défaut")).toContainText("Intégré");
 
-  // The default template opens read-only.
+  // The default template is edited as any other: its pages are fields and the app's blocks.
   await card(page, "Template par défaut").click();
-  await expect(page.getByText("Lecture seule")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Ajouter une page ou un groupe" })).toHaveCount(0);
+  await outline(page).getByRole("button", { name: "Informations générales", exact: true }).click();
+  await expect(page.getByText("Le sigle, le titre et la description du protocole.")).toBeVisible();
+  await page.getByText("Le sigle, le titre et la description du protocole.").click();
+  await expect(settings(page).getByRole("heading", { name: "Bloc" })).toBeVisible();
+  // A page of the app's texts: its fields are tied to the protocol's data, their type fixed.
+  await outline(page).getByRole("button", { name: "Objectifs", exact: true }).click();
+  await page.getByRole("textbox", { name: "Objectif principal" }).click();
+  await expect(settings(page)).toContainText("Lié aux données du protocole");
+  await settings(page).getByLabel("Libellé", { exact: true }).fill("Question principale");
+  await expect(page.getByRole("textbox", { name: "Question principale" })).toBeVisible();
   await page.getByRole("button", { name: "Retour aux templates" }).first().click();
+  // Changed, it says so, and comes back to the app's after asking.
+  await expect(card(page, "Template par défaut")).toContainText("Modifié");
+  await cardMenu(page, "Template par défaut", "Réinitialiser");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
+  await expect(card(page, "Template par défaut")).not.toContainText("Modifié");
 
   await newTemplate(page, "Appel régional");
   await expect(page).toHaveURL(/\/templates\?t=/);
@@ -90,11 +103,11 @@ test("templates: the default one built in; a new one designed in place, publishe
   await expect(outline(page).getByText("Annexes")).toHaveCount(0);
   await page.getByRole("button", { name: "Ajouter un champ" }).click();
   await page.getByRole("menuitem", { name: "Texte court" }).click();
-  await settings(page).getByLabel("Libellé").fill("Titre court");
+  await settings(page).getByLabel("Libellé", { exact: true }).fill("Titre court");
   await settings(page).getByLabel("Caractères max.").fill("20");
   await page.getByRole("button", { name: "Ajouter un champ" }).click();
   await page.getByRole("menuitem", { name: "Choix unique" }).click();
-  await settings(page).getByLabel("Libellé").fill("Appel");
+  await settings(page).getByLabel("Libellé", { exact: true }).fill("Appel");
   // The preview is the protocol's: the counter shows under the text.
   await page.getByRole("textbox", { name: "Titre court" }).fill("ESSAI");
   await expect(page.getByText("5 / 20 caractères")).toBeVisible();

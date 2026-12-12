@@ -1,6 +1,5 @@
 import { createContext, useContext } from "react";
 import type { LabelLanguage } from "@/lib/study-designer/localized-labels";
-import type { SectionId } from "@/lib/study-designer/types";
 import type { ProtocolTemplate } from "@/lib/study-designer/protocol-template";
 import type { LibraryTemplate } from "@/lib/study-designer/protocol-template-library";
 import type { TemplateProblem } from "@/lib/study-designer/template-edit";
@@ -10,7 +9,8 @@ export type Selection = { kind: "tab"; page: string; id: string } | { kind: "fie
 
 /** A page or a group, created or edited in a dialog (the sidebar's *+* menu, its right click). */
 export type StructureDialog =
-  | { kind: "new-page"; builtin?: SectionId }
+  /** `builtin`: one of the app's pages, copied from the default template. */
+  | { kind: "new-page"; builtin?: string }
   | { kind: "edit-page"; id: string }
   | { kind: "new-group" }
   | { kind: "edit-group"; id: string };
@@ -19,8 +19,6 @@ export interface TemplateWorkspace {
   entry: LibraryTemplate;
   /** The draft (the default template: itself). */
   template: ProtocolTemplate;
-  /** The default template, built in: shown, never changed. */
-  readOnly: boolean;
   /** Design mode: the structure is edited in place. Off, the pages show as a protocol's. */
   design: boolean;
   pageId: string;

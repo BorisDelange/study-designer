@@ -1,18 +1,21 @@
 import { generateId } from "./defaults";
 import { LABEL_LANGUAGES, type LabelLanguage } from "./localized-labels";
 import {
+  DEFAULT_TEMPLATE,
+  fieldsPage,
   pageFields,
   PAGE_ID,
   SUMMARY_SECTION,
-  type BuiltinTemplateSection,
+  templateFields,
   type FieldsTemplateSection,
   type LocalizedText,
   type ProtocolTemplate,
   type TemplateGroup,
   type TemplateSection,
 } from "./protocol-template";
-import { BUILTIN_SECTION_IDS, isBuiltinSectionId, type GroupHue } from "./sections-config";
-import { FIELD_ID, type FieldType, type TemplateField, type TemplateTab } from "./template-fields";
+import { BUILTIN_SECTION_IDS, type GroupHue } from "./sections-config";
+import { FIELD_ID, itemKey, type FieldType, type TemplateField, type TemplateTab } from "./template-fields";
+import { EXPORT_BLOCK, IDENTITY_BLOCK, type BlockId, type FieldTarget } from "./template-builtins";
 import type { SectionId } from "./types";
 
 /**
@@ -81,9 +84,29 @@ export function moveGroup(t: ProtocolTemplate, id: string, toIndex: number): Pro
 
 // ── Pages ──
 
-/** The built-in pages the template does not have yet, which *+ Page* can add. */
-export function unusedBuiltinPages(t: ProtocolTemplate): SectionId[] {
-  return BUILTIN_SECTION_IDS.filter((id) => id !== SUMMARY_SECTION && !t.sections.some((s) => s.id === id));
+/** The keys of the blocks and tied fields the template has (`itemKey`). */
+function usedItemKeys(t: ProtocolTemplate): Set<string> {
+  return new Set(templateFields(t).map(itemKey).filter((k): k is string => k !== null));
+}
+
+/**
+ * The app's pages the template does not have yet, which *+* can add: the default template's
+ * pages whose id is free and whose blocks and tied fields the template does not hold elsewhere.
+ */
+export function unusedBuiltinPages(t: ProtocolTemplate): string[] {
+  const used = usedItemKeys(t);
+  return DEFAULT_TEMPLATE.sections
+    .filter((page) => !t.sections.some((s) => s.id === page.id) && pageFields(page).every((f) => !used.has(itemKey(f) ?? "")))
+    .map((page) => page.id);
+}
+
+/** The app's blocks and tied fields the template does not hold yet, which *+ Field* can add (the default template's, in its order). */
+export function unusedAppItems(t: ProtocolTemplate): TemplateField[] {
+  const used = usedItemKeys(t);
+  return templateFields(DEFAULT_TEMPLATE).filter((f) => {
+    const key = itemKey(f);
+    return key !== null && !used.has(key);
+  });
 }
 
 /** Every id the template uses for a page, a tab or a field (they share the URL and `protocol.fields`). */
@@ -91,21 +114,37 @@ function usedIds(t: ProtocolTemplate): string[] {
   return [
     ...BUILTIN_SECTION_IDS,
     ...t.sections.map((s) => s.id),
-    ...t.sections.flatMap((s) => (s.kind === "fields" ? [...(s.tabs ?? []).map((x) => x.id), ...pageFields(s).map((f) => f.id)] : [])),
+    ...t.sections.flatMap((s) => [...(s.tabs ?? []).map((x) => x.id), ...pageFields(s).map((f) => f.id)]),
   ];
 }
 
-/** Adds a page at the end of a group: one of the template's own (empty), or a built-in one. */
+/**
+ * Adds a page at the end of a group: one of the template's own (empty), or one of the app's,
+ * as the default template has it (its fields' ids made free, its blocks and tied fields the
+ * template holds elsewhere left out).
+ */
 export function addPage(
   t: ProtocolTemplate,
   group: string,
-  page: { kind: "fields"; label: LocalizedText } | { kind: "builtin"; id: SectionId },
+  page: { kind: "fields"; label: LocalizedText } | { kind: "builtin"; id: string },
 ): { template: ProtocolTemplate; id: string } {
   const next = clone(t);
   let section: TemplateSection;
   if (page.kind === "builtin") {
-    if (next.sections.some((s) => s.id === page.id) || page.id === SUMMARY_SECTION) return { template: t, id: page.id };
-    section = { kind: "builtin", id: page.id, group };
+    const source = fieldsPage(DEFAULT_TEMPLATE, page.id);
+    if (!source || next.sections.some((s) => s.id === page.id) || page.id === SUMMARY_SECTION) return { template: t, id: page.id };
+    const used = usedItemKeys(next);
+    // The page keeps the default's ids; a field's changes only if another field has it.
+    const taken = templateFields(next).map((f) => f.id);
+    const copy = (fields: TemplateField[]) =>
+      fields
+        .filter((f) => !used.has(itemKey(f) ?? ""))
+        .map((f) => {
+          const id = taken.includes(f.id) ? freeId(f.id, taken) : f.id;
+          taken.push(id);
+          return { ...structuredClone(f), id };
+        });
+    section = { ...structuredClone(source), group, ...(source.tabs ? { tabs: source.tabs.map((tab) => ({ ...tab, fields: copy(tab.fields) })) } : { fields: copy(source.fields ?? []) }) };
   } else {
     section = { kind: "fields", id: freeId(page.label.en || page.label.fr || "page", usedIds(next)), group, label: page.label, fields: [] };
   }
@@ -117,15 +156,14 @@ export function addPage(
   return { template: next, id: section.id };
 }
 
-export function updatePage(t: ProtocolTemplate, id: string, changes: Partial<Omit<FieldsTemplateSection, "id" | "kind">> & Partial<Omit<BuiltinTemplateSection, "id" | "kind">>): ProtocolTemplate {
+export function updatePage(t: ProtocolTemplate, id: string, changes: Partial<Omit<FieldsTemplateSection, "id" | "kind">>): ProtocolTemplate {
   const next = clone(t);
   next.sections = next.sections.map((s) => {
     if (s.id !== id) return s;
-    if (s.kind === "builtin") {
-      const { group, label, help, advanced } = changes;
-      return { ...s, ...(group !== undefined ? { group } : {}), ...(label !== undefined ? { label } : {}), ...(help !== undefined ? { help } : {}), ...(advanced !== undefined ? { advanced } : {}) };
-    }
-    return { ...s, ...changes } as FieldsTemplateSection;
+    const page = { ...s, ...changes } as FieldsTemplateSection;
+    // A value left undefined removes the option.
+    for (const k of Object.keys(page) as (keyof FieldsTemplateSection)[]) if (page[k] === undefined) delete page[k];
+    return page;
   });
   return next;
 }
@@ -254,10 +292,26 @@ export function addField(
   return { template, id };
 }
 
+/**
+ * Adds one of the app's blocks or tied fields to a page, as the default template has it (its
+ * id made free); nothing when the template already holds it.
+ */
+export function addAppItem(t: ProtocolTemplate, pageId: string, tabId: string | null, item: { block: BlockId } | { target: FieldTarget }, index?: number): { template: ProtocolTemplate; id: string } | null {
+  const source = templateFields(DEFAULT_TEMPLATE).find((f) => ("block" in item ? f.block === item.block : f.target === item.target));
+  if (!source || usedItemKeys(t).has(itemKey(source) ?? "")) return null;
+  const fieldIds = templateFields(t).map((f) => f.id);
+  const id = fieldIds.includes(source.id) ? freeId(source.id, fieldIds) : source.id;
+  const template = editPage(t, pageId, (page) => {
+    const list = fieldList(page, tabId);
+    if (!list) return;
+    list.splice(index === undefined ? list.length : Math.max(0, Math.min(index, list.length)), 0, { ...structuredClone(source), id });
+  });
+  return { template, id };
+}
+
 /** Where a field is: its page, its tab (null without tabs) and its place. */
 export function findField(t: ProtocolTemplate, fieldId: string): { page: FieldsTemplateSection; tabId: string | null; index: number; field: TemplateField } | null {
   for (const s of t.sections) {
-    if (s.kind !== "fields") continue;
     const lists: [string | null, TemplateField[]][] = s.tabs ? s.tabs.map((x) => [x.id, x.fields]) : [[null, s.fields ?? []]];
     for (const [tabId, list] of lists) {
       const index = list.findIndex((f) => f.id === fieldId);
@@ -283,7 +337,8 @@ export function updateField(t: ProtocolTemplate, fieldId: string, changes: Parti
 
 export function removeField(t: ProtocolTemplate, fieldId: string): ProtocolTemplate {
   const at = findField(t, fieldId);
-  if (!at) return t;
+  // The export block stays: it is how a protocol leaves the browser.
+  if (!at || at.field.block === EXPORT_BLOCK) return t;
   return editPage(t, at.page.id, (page) => {
     fieldList(page, at.tabId)!.splice(at.index, 1);
   });
@@ -292,11 +347,11 @@ export function removeField(t: ProtocolTemplate, fieldId: string): ProtocolTempl
 /** Moves a field to a page and tab, at `index` (within its own list: the place it takes). */
 export function moveField(t: ProtocolTemplate, fieldId: string, pageId: string, tabId: string | null, index: number): ProtocolTemplate {
   const at = findField(t, fieldId);
-  if (!at) return t;
+  if (!at || (at.field.block === EXPORT_BLOCK && pageId !== at.page.id)) return t;
   const next = clone(t);
-  const fromPage = next.sections.find((s): s is FieldsTemplateSection => s.kind === "fields" && s.id === at.page.id)!;
+  const fromPage = next.sections.find((s) => s.id === at.page.id)!;
   const [field] = fieldList(fromPage, at.tabId)!.splice(at.index, 1);
-  const toPage = next.sections.find((s): s is FieldsTemplateSection => s.kind === "fields" && s.id === pageId);
+  const toPage = next.sections.find((s) => s.id === pageId);
   const list = toPage && fieldList(toPage, tabId);
   if (!list) return t;
   list.splice(Math.max(0, Math.min(index, list.length)), 0, field);
@@ -314,14 +369,15 @@ export type TemplateProblem =
   | { kind: "empty-group"; id: string };
 
 /**
- * What stops the template from being usable, or leaves it half written: *Backup & export* and
- * General information (the protocol's name) must be there; every name written in both
+ * What stops the template from being usable, or leaves it half written: the export block
+ * (*Backup & export*) and the identity block (the protocol's acronym and title) must be there; every name written in both
  * languages; a choice must offer choices; a group with no page shows nothing.
  */
 export function checkTemplate(t: ProtocolTemplate): TemplateProblem[] {
   const problems: TemplateProblem[] = [];
-  if (!t.sections.some((s) => s.id === LOCKED_PAGE)) problems.push({ kind: "no-export-page" });
-  if (!t.sections.some((s) => s.id === "general-info")) problems.push({ kind: "no-identity-page" });
+  const items = templateFields(t);
+  if (!items.some((f) => f.block === EXPORT_BLOCK)) problems.push({ kind: "no-export-page" });
+  if (!items.some((f) => f.block === IDENTITY_BLOCK)) problems.push({ kind: "no-identity-page" });
   const missing = (text: LocalizedText | undefined, target: Extract<TemplateProblem, { kind: "missing-text" }>["target"], id: string, page?: string) => {
     for (const lang of LABEL_LANGUAGES) if (!text?.[lang]?.trim()) problems.push({ kind: "missing-text", lang, target, id, ...(page ? { page } : {}) });
   };
@@ -331,11 +387,12 @@ export function checkTemplate(t: ProtocolTemplate): TemplateProblem[] {
     if (!t.sections.some((s) => s.group === g.id)) problems.push({ kind: "empty-group", id: g.id });
   }
   for (const s of t.sections) {
-    if (s.kind !== "fields") continue;
-    if (!PAGE_ID.test(s.id) || isBuiltinSectionId(s.id)) problems.push({ kind: "page-id", page: s.id });
+    if (!PAGE_ID.test(s.id) || s.id === SUMMARY_SECTION) problems.push({ kind: "page-id", page: s.id });
     missing(s.label, "page", s.id, s.id);
     for (const tab of s.tabs ?? []) missing(tab.label, "tab", tab.id, s.id);
     for (const f of pageFields(s)) {
+      // A block is named by the app.
+      if (f.type === "block") continue;
       missing(f.label, "field", f.id, s.id);
       if ((f.type === "choice" || f.type === "multi-choice") && !f.options?.length) problems.push({ kind: "no-options", page: s.id, id: f.id });
       for (const o of f.options ?? []) missing(o.label, "option", `${f.id}/${o.id}`, s.id);

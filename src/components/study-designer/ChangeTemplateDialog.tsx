@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { DialogShell } from "@/components/ui/dialog-shell";
 import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
-import { DEFAULT_TEMPLATE, DEFAULT_TEMPLATE_ID, localizedText, protocolTemplate, templateSection, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
-import { currentVersion, templateChange } from "@/lib/study-designer/protocol-template-library";
+import { DEFAULT_TEMPLATE_ID, localizedText, protocolTemplate, templateSection, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
+import { currentVersion, templateChange, defaultTemplateEntry, ownTemplates } from "@/lib/study-designer/protocol-template-library";
 import type { StudyProtocol } from "@/lib/study-designer/types";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 
@@ -15,7 +15,11 @@ export default function ChangeTemplateDialog({ project, open, onOpenChange }: { 
   const { dispatch, t, locale } = useStudyDesigner();
   const { templates } = useProtocolTemplates();
   const current = protocolTemplate(project);
-  const choices = useMemo(() => [{ id: DEFAULT_TEMPLATE_ID, template: DEFAULT_TEMPLATE }, ...templates.map((e) => ({ id: e.template.id, template: currentVersion(e) }))], [templates]);
+  const defaults = defaultTemplateEntry(templates);
+  const choices = useMemo(
+    () => [{ id: DEFAULT_TEMPLATE_ID, template: currentVersion(defaultTemplateEntry(templates).entry) }, ...ownTemplates(templates).map((e) => ({ id: e.template.id, template: currentVersion(e) }))],
+    [templates],
+  );
   const [picked, setPicked] = useState(DEFAULT_TEMPLATE_ID);
 
   // Opens on the protocol's own template: its newer version, when there is one.
@@ -40,7 +44,7 @@ export default function ChangeTemplateDialog({ project, open, onOpenChange }: { 
       confirmDisabled={!target || same}
       onConfirm={() => {
         if (!target) return;
-        dispatch({ type: "UPDATE_SECTION", projectId: project.id, section: "template", data: target.id === DEFAULT_TEMPLATE_ID ? undefined : structuredClone(target) });
+        dispatch({ type: "UPDATE_SECTION", projectId: project.id, section: "template", data: target.id === DEFAULT_TEMPLATE_ID && !defaults.changed ? undefined : structuredClone(target) });
         onOpenChange(false);
       }}
     >
