@@ -276,30 +276,35 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
  * panel and the *Add a field* dialog share it; `set` applies a change, `onType` changes the type
  * (absent: the type is shown, not chosen, here).
  */
-export function FieldForm({ field, set, onType }: { field: TemplateField; set: (changes: Partial<TemplateField>) => void; onType?: (type: FieldType) => void }) {
+export function FieldForm({ field, set, onType, wide }: { field: TemplateField; set: (changes: Partial<TemplateField>) => void; onType?: (type: FieldType) => void; wide?: boolean }) {
   const ws = useWorkspace();
   const { t } = ws;
   const unitId = useId();
   const acceptId = useId();
-  return (
+  const tied = field.target ? (
+    // Tied to the protocol's data: its type is the data's.
+    <div className="flex items-center gap-2 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+      <Link2 size={14} className="shrink-0" />
+      <span>{t("sd.ptpl.tiedField").replace("{type}", t(`sd.ptpl.fieldType.${field.type}`))}</span>
+      <InfoTip label={t("sd.ptpl.tiedFieldLabel")}>{t("sd.ptpl.tiedFieldInfo")}</InfoTip>
+    </div>
+  ) : (
+    onType && <FormSelect label={t("sd.ptpl.fieldTypeLabel")} value={field.type} onChange={(v) => onType(v as FieldType)} options={FIELD_TYPES.map((x) => ({ value: x, label: t(`sd.ptpl.fieldType.${x}`) }))} />
+  );
+  const label = <TextSetting label={t("sd.ptpl.fieldLabel")} text={field.label} onChange={(label) => set({ label })} />;
+  const help = <TextSetting label={t("sd.ptpl.fieldHelp")} text={field.help} onChange={(help) => set({ help })} multiline optional info={t("sd.ptpl.fieldHelpInfo")} />;
+  const placeholder = field.type !== "yes-no" && field.type !== "table" && field.type !== "multi-choice" && field.type !== "file" && field.type !== "people" && (
+    <TextSetting label={t("sd.ptpl.fieldPlaceholder")} text={field.placeholder} onChange={(placeholder) => set({ placeholder })} optional />
+  );
+  const checks = (
     <>
-      {field.target ? (
-        // Tied to the protocol's data: its type is the data's.
-        <div className="flex items-center gap-2 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-          <Link2 size={14} className="shrink-0" />
-          <span>{t("sd.ptpl.tiedField").replace("{type}", t(`sd.ptpl.fieldType.${field.type}`))}</span>
-          <InfoTip label={t("sd.ptpl.tiedFieldLabel")}>{t("sd.ptpl.tiedFieldInfo")}</InfoTip>
-        </div>
-      ) : (
-        onType && <FormSelect label={t("sd.ptpl.fieldTypeLabel")} value={field.type} onChange={(v) => onType(v as FieldType)} options={FIELD_TYPES.map((x) => ({ value: x, label: t(`sd.ptpl.fieldType.${x}`) }))} />
-      )}
-      <TextSetting label={t("sd.ptpl.fieldLabel")} text={field.label} onChange={(label) => set({ label })} />
-      <TextSetting label={t("sd.ptpl.fieldHelp")} text={field.help} onChange={(help) => set({ help })} multiline optional info={t("sd.ptpl.fieldHelpInfo")} />
-      {field.type !== "yes-no" && field.type !== "table" && field.type !== "multi-choice" && field.type !== "file" && field.type !== "people" && <TextSetting label={t("sd.ptpl.fieldPlaceholder")} text={field.placeholder} onChange={(placeholder) => set({ placeholder })} optional />}
       <Check label={t("sd.ptpl.fieldRequired")} checked={field.required ?? false} onChange={(required) => set({ required: required || undefined })} />
       {field.type === "markdown" && <Check label={t("sd.ptpl.hideLabel")} hint={t("sd.ptpl.hideLabelHint")} checked={field.hideLabel ?? false} onChange={(hideLabel) => set({ hideLabel: hideLabel || undefined })} />}
       <Check label={t("sd.ptpl.fieldHalf")} hint={t("sd.ptpl.fieldHalfHint")} checked={field.width === "half"} onChange={(half) => set({ width: half ? "half" : undefined })} />
-
+    </>
+  );
+  const options = (
+    <>
       {(field.type === "text" || field.type === "markdown") && (
         <div className="grid grid-cols-2 gap-2">
           <NumberSetting label={t("sd.ptpl.maxLength")} value={field.maxLength} min={1} onChange={(maxLength) => set({ maxLength })} />
@@ -374,6 +379,32 @@ export function FieldForm({ field, set, onType }: { field: TemplateField; set: (
           </div>
         </>
       )}
+    </>
+  );
+  // Wide (the Add a field dialog): the name and example side by side, the help under them, the
+  // boxes on one line, then what the type sets.
+  if (wide) {
+    return (
+      <div className="space-y-4">
+        {tied}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {label}
+          {placeholder}
+        </div>
+        {help}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">{checks}</div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 [&>*]:min-w-0">{options}</div>
+      </div>
+    );
+  }
+  return (
+    <>
+      {tied}
+      {label}
+      {help}
+      {placeholder}
+      {checks}
+      {options}
     </>
   );
 }

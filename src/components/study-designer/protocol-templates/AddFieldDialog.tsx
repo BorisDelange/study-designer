@@ -33,10 +33,10 @@ type Choice = { kind: "type"; type: FieldType } | { kind: "app"; item: TemplateF
 const choiceKey = (c: Choice) => (c.kind === "type" ? `type:${c.type}` : (itemKey(c.item) ?? c.item.id));
 
 /**
- * *Add a field*: every kind of field on the left (the types, then the app's fields tied to the
- * protocol's data and its blocks the template does not hold yet), the one picked drawn as the
- * protocol will show it in the middle (try it: nothing is kept), and its settings at the right,
- * set before it is added. Added at the end of the page's list (its tab's).
+ * *Add a field*: every kind of field in a list at the left, one line each (the types, then the
+ * app's fields tied to the protocol's data and its blocks the template does not hold yet); at the
+ * right, the settings of the one picked, set before it is added, and below them its preview, as
+ * the protocol will show it (try it: nothing is kept). Added at the end of the page's list.
  */
 export default function AddFieldDialog({ open, onOpenChange, tabId }: { open: boolean; onOpenChange: (open: boolean) => void; tabId: string | null }) {
   const ws = useWorkspace();
@@ -72,6 +72,7 @@ export default function AddFieldDialog({ open, onOpenChange, tabId }: { open: bo
     onOpenChange(false);
   }
 
+  // One line each: its icon and name; what it is for, on hover.
   const option = (c: Choice, icon: LucideIcon | undefined, label: string, description?: string) => {
     const Icon = icon;
     const selected = choiceKey(c) === choiceKey(choice);
@@ -81,25 +82,24 @@ export default function AddFieldDialog({ open, onOpenChange, tabId }: { open: bo
         type="button"
         role="option"
         aria-selected={selected}
+        title={description}
         onClick={() => pick(c)}
-        className={cn("flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors", selected ? "bg-accent text-accent-foreground" : "hover:bg-accent/50")}
+        className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] transition-colors", selected ? "bg-accent font-medium text-accent-foreground" : "text-foreground/90 hover:bg-accent/50")}
       >
-        {Icon && <Icon size={15} className="mt-0.5 shrink-0 text-muted-foreground" />}
-        <span className="min-w-0">
-          <span className="block text-[13px] font-medium text-foreground">{label}</span>
-          {description && <span className="block text-[11px] leading-4 text-muted-foreground">{description}</span>}
-        </span>
+        {Icon && <Icon size={14} className="shrink-0 text-muted-foreground" />}
+        <span className="truncate">{label}</span>
       </button>
     );
   };
 
+  const description = choice.kind === "type" ? t(`sd.ptpl.fieldTypeDesc.${choice.type}`) : choice.item.block ? t(`sd.block.${choice.item.block}.desc`) : t("sd.ptpl.tiedFieldShort");
   const tied = app.filter((f) => f.target);
   const blocks = app.filter((f) => f.block);
 
   return (
-    <DialogShell open={open} onOpenChange={onOpenChange} kind="workbench" title={t("sd.ptpl.addFieldTitle")} confirmLabel={t("sd.ptpl.add")} confirmDisabled={!draft} onConfirm={add}>
+    <DialogShell open={open} onOpenChange={onOpenChange} kind="workbench" className="sm:max-w-6xl" title={t("sd.ptpl.addFieldTitle")} confirmLabel={t("sd.ptpl.add")} confirmDisabled={!draft} onConfirm={add}>
       <div className="flex h-full min-h-0 gap-4">
-        <div role="listbox" aria-label={t("sd.ptpl.fieldKinds")} className="w-64 shrink-0 space-y-3 overflow-y-auto pr-1">
+        <div role="listbox" aria-label={t("sd.ptpl.fieldKinds")} className="w-52 shrink-0 space-y-3 overflow-y-auto border-r border-border pr-3">
           <div className="space-y-0.5">
             <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("sd.ptpl.fieldTypes")}</p>
             {FIELD_TYPES.map((type) => option({ kind: "type", type }, TYPE_ICONS[type], t(`sd.ptpl.fieldType.${type}`), t(`sd.ptpl.fieldTypeDesc.${type}`)))}
@@ -118,28 +118,30 @@ export default function AddFieldDialog({ open, onOpenChange, tabId }: { open: bo
           )}
         </div>
 
-        <section aria-label={t("sd.ptpl.previewTitle")} className="flex min-w-0 flex-1 flex-col overflow-y-auto rounded-lg border border-border bg-muted/20 p-5">
-          <p className="mb-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("sd.ptpl.previewTitle")}</p>
-          {draft && (
-            <div className="rounded-lg border border-border bg-card p-5">
-              {draft.block ? <BlockPreview field={draft} /> : <TemplateFieldInput field={{ ...draft, id: "preview" }} raw={value} onChange={setValue} readOnly={false} t={t} locale={locale} />}
+        <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
+          <section aria-label={t("sd.ptpl.settings")} className="space-y-3">
+            <div className="flex items-baseline gap-2">
+              <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("sd.ptpl.settings")}</p>
+              <p className="truncate text-xs text-muted-foreground">{description}</p>
             </div>
-          )}
-          <p className="mt-3 text-[11px] text-muted-foreground">{t("sd.ptpl.previewNote")}</p>
-        </section>
+            {draft &&
+              (draft.block ? (
+                <p className="text-sm text-muted-foreground">{t("sd.ptpl.blockNoSettings")}</p>
+              ) : (
+                <FieldForm wide field={draft} set={(changes) => setDraft((d) => (d ? ({ ...d, ...changes } as TemplateField) : d))} />
+              ))}
+          </section>
 
-        <section aria-label={t("sd.ptpl.settings")} className="w-80 shrink-0 space-y-4 overflow-y-auto pr-1">
-          <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("sd.ptpl.settings")}</p>
-          {draft &&
-            (draft.block ? (
-              <div className="space-y-1 rounded-md bg-muted/50 p-3">
-                <p className="text-sm font-medium text-foreground">{t(`sd.block.${draft.block}`)}</p>
-                <p className="text-xs text-muted-foreground">{t(`sd.block.${draft.block}.desc`)}</p>
+          <section aria-label={t("sd.ptpl.previewTitle")} className="rounded-lg border border-border bg-muted/20 p-4">
+            <p className="mb-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("sd.ptpl.previewTitle")}</p>
+            {draft && (
+              <div className="rounded-lg border border-border bg-card p-5">
+                {draft.block ? <BlockPreview field={draft} /> : <TemplateFieldInput field={{ ...draft, id: "preview" }} raw={value} onChange={setValue} readOnly={false} t={t} locale={locale} />}
               </div>
-            ) : (
-              <FieldForm field={draft} set={(changes) => setDraft((d) => (d ? ({ ...d, ...changes } as TemplateField) : d))} />
-            ))}
-        </section>
+            )}
+            <p className="mt-2 text-[11px] text-muted-foreground">{t("sd.ptpl.previewNote")}</p>
+          </section>
+        </div>
       </div>
     </DialogShell>
   );
