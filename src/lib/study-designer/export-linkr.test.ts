@@ -80,7 +80,7 @@ describe("linkrProjectFiles", () => {
 
   it("credits the protocol's creator (its profile), else its first author", () => {
     const p = protocol();
-    p.generalInfo.authors = [{ id: "a1", firstName: "Grace", lastName: "Hopper", role: "", profession: "", institution: "", email: "", orcid: "" }];
+    p.generalInfo.authors = [{ id: "a1", firstName: "Grace", lastName: "Hopper", role: "", profession: "", email: "", orcid: "" }];
     const first = JSON.parse(linkrProjectFiles(p, t, { locale: "fr", now: NOW })["entity.json"]) as Obj;
     expect(first.createdBy).toBe("Grace Hopper");
 

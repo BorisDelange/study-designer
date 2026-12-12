@@ -637,6 +637,7 @@ body:not(.paged) #book { position:absolute; left:-10000px; top:0; visibility:hid
 .author-name { font-size:13.5px; font-weight:var(--fw-semibold); color:var(--ink); }
 .author-role { font-size:11px; font-weight:var(--fw-medium); color:var(--sec, var(--blue-700)); margin-top:1px; }
 .author-sub { font-size:11.5px; color:var(--slate-600); margin-top:3px; line-height:1.4; }
+.author-affiliation { font-size:11px; color:var(--slate-500); margin-top:2px; line-height:1.35; }
 .author-contact { font-size:10.5px; color:var(--slate-500); margin-top:5px; line-height:1.5; }
 .author-contact svg { display:inline; vertical-align:-1px; }
 .orcid { font-size:8.5px; font-weight:var(--fw-semibold); color:#5a8a1f; letter-spacing:0.04em; }

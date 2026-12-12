@@ -7,14 +7,13 @@ import { FileDropZone } from "@/components/ui/file-drop-zone";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import { attachmentMarkdown, attachmentUsage, formatFileSize, opensInBrowser } from "@/lib/study-designer/attachments";
-import { asLabelLanguage, labelInLanguage, localizedLabel, withLabel, type LabelLanguage } from "@/lib/study-designer/localized-labels";
+import { asLabelLanguage, labelInLanguage, localizedLabel, withLabel } from "@/lib/study-designer/localized-labels";
 import { protocolTemplate, templateSection } from "@/lib/study-designer/protocol-template";
 import type { ProtocolAttachment } from "@/lib/study-designer/types";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { useAttachments } from "../context/AttachmentsContext";
 import { AttachmentThumb, chooseFiles } from "../attachments/AttachmentParts";
 import { SectionHeader } from "../ui/SectionHeader";
-import { LanguageSwitch } from "../ui/LanguageSwitch";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 
 /**
@@ -26,7 +25,8 @@ export default function AttachmentsSection() {
   const { activeProject, state, dispatch, t, locale } = useStudyDesigner();
   const store = useAttachments();
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
-  const [lang, setLang] = useState<LabelLanguage>(asLabelLanguage(locale));
+  // Descriptions are written in the page's language (Linkr's rule).
+  const lang = asLabelLanguage(locale);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -91,7 +91,6 @@ export default function AttachmentsSection() {
               <span className="text-xs text-muted-foreground">
                 {t("sd.attachments.count").replace("{n}", String(attachments.length))}
               </span>
-              {editable && <LanguageSwitch value={lang} onChange={setLang} t={t} />}
             </div>
             <ul aria-label={t("sd.attachments.title")} className="divide-y divide-border">
               {attachments.map((a) => {

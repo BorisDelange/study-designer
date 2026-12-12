@@ -33,7 +33,6 @@ import {
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
 import { INPUT_CLASS } from "@/components/ui/input";
-import { LanguageSwitch } from "../ui/LanguageSwitch";
 import { asLabelLanguage, labelInLanguage, localizedLabel, withLabel, type LabelLanguage } from "@/lib/study-designer/localized-labels";
 
 const ANCHOR_TYPES: TemporalAnchorType[] = ["admission", "discharge", "unit_admission", "unit_discharge", "variable_event", "text"];
@@ -355,7 +354,8 @@ export default function VariablesSection({ locale = "fr" }: { locale?: string })
   // The anchors whose fields show; all folded at first, the list then reads as an overview.
   const [openAnchors, setOpenAnchors] = useState<Set<string>>(() => new Set());
   // The language the anchors' names and descriptions are read and written in.
-  const [anchorLang, setAnchorLang] = useState<LabelLanguage>(() => asLabelLanguage(locale));
+  // Names and descriptions are written in the page's language (Linkr's rule).
+  const anchorLang = asLabelLanguage(locale);
 
   const [tab, setTab] = useUrlTab({ key: `variables:${activeProject?.id}`, tabs: VARIABLE_TABS, defaultTab: "overview" });
   const sensors = useSensors(
@@ -484,13 +484,6 @@ export default function VariablesSection({ locale = "fr" }: { locale?: string })
             <div className="flex flex-wrap items-center justify-end gap-2">
               {anchors.length > 0 && (
                 <>
-                  <LanguageSwitch
-                    className="mr-auto"
-                    value={anchorLang}
-                    onChange={setAnchorLang}
-                    missing={(l) => anchors.some((a) => !labelInLanguage(a, "name", l).trim())}
-                    t={t}
-                  />
                   <Button variant="ghost" size="sm" onClick={() => setOpenAnchors(new Set(anchors.map((a) => a.id)))}>
                     <ChevronsUpDown size={14} />
                     {t("sd.variables.expandAll")}

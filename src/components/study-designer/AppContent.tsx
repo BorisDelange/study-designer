@@ -53,7 +53,15 @@ export default function AppContent({ locale }: { locale: string }) {
 
       <StudyDesignerMobileSidebar open={mobileOpen} onClose={() => setMobileOpen(false)} />
 
-      <div className={cn("flex-1", isFullHeight ? "min-h-0 overflow-hidden" : "flex flex-col overflow-y-auto px-4 py-6 lg:px-8")}>
+      <div
+        className={cn(
+          "flex-1",
+          isFullHeight
+            ? "min-h-0 overflow-hidden"
+            : // The Summary keeps Linkr's margins: 24px at the sides and on top, 8px above the footer.
+              cn("flex flex-col overflow-y-auto", wide ? "px-6 pt-6 pb-2" : "px-4 py-6 lg:px-8"),
+        )}
+      >
         {isFullHeight ? (
           <SectionRouter locale={locale} />
         ) : (

@@ -1,3 +1,4 @@
+import { personAffiliation } from "./person";
 import JSZip from "jszip";
 import type {
   StudyProtocol,
@@ -183,7 +184,7 @@ export function linkrProjectFiles(
             createdByDetails: {
               firstName: author.firstName,
               lastName: author.lastName,
-              ...(author.institution ? { affiliation: bilingual(author.institution) } : {}),
+              ...(personAffiliation(author, "en") ? { affiliation: { en: personAffiliation(author, "en"), fr: personAffiliation(author, "fr") } } : {}),
               ...(author.profession ? { profession: bilingual(author.profession) } : {}),
               ...(author.orcid ? { orcid: author.orcid } : {}),
             },

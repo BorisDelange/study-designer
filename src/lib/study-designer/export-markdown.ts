@@ -96,7 +96,7 @@ export function exportToMarkdown(
     gi.authors.forEach((a) => {
       const fullName = [a.title, a.firstName, a.lastName].map((s) => s?.trim()).filter(Boolean).join(" ");
       const profLabel = professionLabel(a, t, locale);
-      lines.push(`| ${fullName} | ${a.role} | ${profLabel} | ${personAffiliation(a)} | ${a.email} |`);
+      lines.push(`| ${fullName} | ${a.role} | ${profLabel} | ${personAffiliation(a, locale)} | ${a.email} |`);
     });
     lines.push("");
   }

@@ -217,7 +217,7 @@ function buildTemplateData(
       const name = [a.title, a.firstName, a.lastName].map((s) => s?.trim()).filter(Boolean).join(" ");
       const parts = [name];
       if (a.role) parts.push(a.role);
-      const affiliation = personAffiliation(a);
+      const affiliation = personAffiliation(a, locale);
       if (affiliation) parts.push(affiliation);
       if (a.email) parts.push(a.email);
       return parts.join(", ");

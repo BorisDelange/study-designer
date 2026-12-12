@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { personAffiliation } from "@/lib/study-designer/person";
 import { BookUser, Search } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogShell } from "@/components/ui/dialog-shell";
@@ -96,9 +97,9 @@ export default function AuthorPickerDialog({ open, onOpenChange, library, alread
                       <AuthorAvatar author={a} size="sm" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm text-foreground">{libraryAuthorName(a) || a.email}</span>
-                        {(a.institution || listed) && (
+                        {(personAffiliation(a, locale) || listed) && (
                           <span className="block truncate text-xs text-muted-foreground">
-                            {listed ? t("sd.authors.alreadyListed") : a.institution}
+                            {listed ? t("sd.authors.alreadyListed") : personAffiliation(a, locale)}
                           </span>
                         )}
                       </span>

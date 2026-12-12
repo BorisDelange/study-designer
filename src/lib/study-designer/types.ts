@@ -1,5 +1,6 @@
 import type { LabelTranslations } from "./localized-labels";
 import type { ProtocolTemplate } from "./protocol-template";
+import type { PersonAffiliation } from "./person";
 import type { Authored, AuthorDetails } from "@/lib/user-profile";
 // ── Section identifiers ──
 
@@ -63,30 +64,26 @@ export interface Author {
   lastName: string;
   role: string;
   profession: string;
-  institution: string;
   email: string;
   orcid: string;
   /**
    * Added with the people directory's wider entry (`LIBRARY_AUTHOR_FIELDS`): absent on an
-   * author saved before, read as empty. The profession typed for "other", the specialty and
-   * the position are also written in each language (`translations`).
+   * author saved before, read as empty. The profession typed for "other" and the specialty
+   * are also written in each language (`translations`).
    */
   title?: string;
   professionOther?: string;
   specialty?: string;
-  department?: string;
-  position?: string;
-  address?: string;
-  postalCode?: string;
-  city?: string;
-  country?: string;
   phone?: string;
   website?: string;
-  idhal?: string;
-  idref?: string;
   scopusId?: string;
-  rpps?: string;
-  translations?: LabelTranslations<"professionOther" | "specialty" | "position">;
+  translations?: LabelTranslations<"professionOther" | "specialty">;
+  /**
+   * Where the person works, one line each as an article gives it, in each language
+   * (`person.ts`). An author saved before had one `institution`: `migrateProject` makes it
+   * the first line.
+   */
+  affiliations?: PersonAffiliation[];
   /**
    * `lineageId` of the entry of the app's author directory this author was added from or
    * saved to (`author-library.ts`). Optional: absent for an author never linked, and in

@@ -28,7 +28,7 @@ function protocol(acronym: string) {
 function fromFile(local: ArchiveContents): ArchiveContents {
   return {
     protocols: local.protocols.map((p) => ({ ...p, generalInfo: { ...p.generalInfo, acronym: `${p.generalInfo.acronym} v2` } })),
-    authors: local.authors.map((a) => ({ ...a, id: `file-${a.id}`, institution: "From the file" })),
+    authors: local.authors.map((a) => ({ ...a, id: `file-${a.id}`, phone: "From the file" })),
     templates: local.templates.map((t) => ({ ...t, id: `file-${t.id}` })),
     schemas: local.schemas.map((s) => ({ ...s, id: `file-${s.id}`, label: `${s.label} (file)` })),
     badgeCategories: local.badgeCategories.map((c) => ({ ...c, color: "red" as const })),
@@ -70,14 +70,14 @@ describe("resolveArchiveConflict", () => {
     const { conflicts } = planArchiveImport(here, fromFile(here));
     const [p, a, t, s, b] = conflicts.map((c) => resolveArchiveConflict(c, "replace", here, "copy"));
     expect(p.protocols[0]).toMatchObject({ id: here.protocols[0].id, generalInfo: { acronym: "IMPACT v2" } });
-    expect(a.authors[0]).toMatchObject({ id: here.authors[0].id, lineageId: here.authors[0].lineageId, institution: "From the file" });
+    expect(a.authors[0]).toMatchObject({ id: here.authors[0].id, lineageId: here.authors[0].lineageId, phone: "From the file" });
     expect(t.templates[0]).toMatchObject({ id: here.templates[0].id, lineageId: here.templates[0].lineageId });
     expect(s.schemas[0]).toMatchObject({ id: here.schemas[0].id, label: "Local OMOP (file)" });
     expect(b.badgeCategories[0]).toMatchObject({ id: "cat-phase", color: "red" });
     // Written back, the local element is replaced, not duplicated.
     const after = upsertContents(here, a);
     expect(after.authors).toHaveLength(1);
-    expect(after.authors[0].institution).toBe("From the file");
+    expect(after.authors[0].phone).toBe("From the file");
   });
 
   it("keeps both: a copy with an identity and a name of its own", () => {

@@ -33,8 +33,6 @@ import {
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
-import { LanguageSwitch } from "../ui/LanguageSwitch";
 import { asLabelLanguage, labelInLanguage, localizedLabel, withLabel, type LabelLanguage } from "@/lib/study-designer/localized-labels";
 
 const PHASE_COLORS = [
@@ -238,7 +236,8 @@ export default function TimelineSection({ locale }: { locale: string }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const [tab, setTab] = useUrlTab({ key: `timeline:${activeProject?.id}`, tabs: TIMELINE_TABS, defaultTab: "calendar" });
   // The language the phases' names and descriptions are read and written in.
-  const [lang, setLang] = useState<LabelLanguage>(() => asLabelLanguage(locale));
+  // Names and descriptions are written in the page's language (Linkr's rule).
+  const lang = asLabelLanguage(locale);
   if (!activeProject) return null;
 
   const readOnly = !state.editMode;
@@ -326,18 +325,9 @@ export default function TimelineSection({ locale }: { locale: string }) {
         </TabsContent>
 
         <TabsContent value="phases" className="space-y-4">
-          {/* The labels' language at the left, the add button at the right, above the list. */}
+          {/* The add button at the right, above the list. */}
           {(phases.length > 0 || !readOnly) && (
             <div className="flex flex-wrap items-center justify-end gap-2">
-              {phases.length > 0 && (
-                <LanguageSwitch
-                  className="mr-auto"
-                  value={lang}
-                  onChange={setLang}
-                  missing={(l) => phases.some((p) => !labelInLanguage(p, "name", l).trim())}
-                  t={t}
-                />
-              )}
               {!readOnly && (
                 <Button size="sm" className="gap-1 text-xs" onClick={addPhase}>
                   <Plus size={14} />

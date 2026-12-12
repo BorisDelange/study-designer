@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { newAffiliation } from "@/lib/study-designer/person";
 import { BookCheck, BookPlus, BookUser, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, GripVertical, Plus, Search, Trash2, UserRoundPlus } from "lucide-react";
 import {
   DndContext,
@@ -172,7 +173,7 @@ export default function AuthorsPanel({ authors, onChange, readOnly, locale, t }:
 
   function addAuthor() {
     const id = generateId();
-    onChange([...authors, { id, firstName: "", lastName: "", role: "", profession: "", institution: "", email: "", orcid: "" }]);
+    onChange([...authors, { id, firstName: "", lastName: "", role: "", profession: "", email: "", orcid: "", affiliations: [newAffiliation()] }]);
     setOpen(id, true);
     setSearch("");
   }
@@ -186,7 +187,7 @@ export default function AuthorsPanel({ authors, onChange, readOnly, locale, t }:
         lastName: profile.lastName,
         role: "",
         profession: profile.profession,
-        institution: profile.affiliation,
+        ...(profile.affiliation.trim() ? { affiliations: [newAffiliation(profile.affiliation.trim())] } : {}),
         email: profile.email,
         orcid: profile.orcid,
       },

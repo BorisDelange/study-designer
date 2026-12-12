@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { DialogShell } from "@/components/ui/dialog-shell";
 import { libraryAuthorName, libraryFields, personFields, EMPTY_LIBRARY_AUTHOR_FIELDS, type LibraryAuthor, type LibraryAuthorFields } from "@/lib/study-designer/author-library";
 import AuthorFields from "./AuthorFields";
+import { newAffiliation } from "@/lib/study-designer/person";
 
 interface AuthorEditDialogProps {
   /** The entry to edit; null creates one. */
@@ -21,7 +22,8 @@ export default function AuthorEditDialog({ author, open, onOpenChange, onSave, t
   // Reload the stored values on each opening, so a cancelled edit leaves nothing behind.
   useEffect(() => {
     if (!open) return;
-    setFields(author ? personFields(author) : { ...EMPTY_LIBRARY_AUTHOR_FIELDS });
+    // A new person starts with one affiliation line to fill in.
+    setFields(author ? personFields(author) : { ...EMPTY_LIBRARY_AUTHOR_FIELDS, affiliations: [newAffiliation()] });
     setNotes(author?.notes ?? "");
   }, [open, author]);
 

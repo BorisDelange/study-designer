@@ -107,9 +107,10 @@ describe("renderProtocolHtml", () => {
     expect(renderProtocolHtml(p, t, opts)).toContain("<strong>Ethics</strong> first");
   });
 
-  it("lists the authors with their role, institution, e-mail and ORCID", () => {
+  it("lists the authors with their role, affiliations, e-mail and ORCID", () => {
     const out = renderProtocolHtml(longReportProtocol(), t, opts);
     expect(out).toContain("Principal investigator");
+    expect(out).toContain('<div class="author-affiliation">Department of intensive care medicine, Hospital number 0</div>');
     expect(out).toContain("author0@example.org");
     expect(out).toContain("0000-0000-0000-1000");
     // Six cards a block, so a long list moves on to the next page between blocks.

@@ -23,7 +23,7 @@ function author(i: number): Author {
     lastName: `Lastname${i}`,
     role: i === 0 ? "Principal investigator" : i % 3 === 0 ? "Statistician" : "Co-investigator",
     profession: i % 2 ? "clinician" : "data_scientist",
-    institution: `Hospital number ${i}, Department of intensive care medicine`,
+    affiliations: [{ id: `affiliation-${i}`, text: `Department of intensive care medicine, Hospital number ${i}` }],
     email: `author${i}@example.org`,
     orcid: `0000-0000-0000-${String(1000 + i)}`,
   };

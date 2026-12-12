@@ -25,7 +25,7 @@ const LATER = new Date("2026-12-12T10:00:00.000Z");
 
 const ada = () =>
   newLibraryAuthor(
-    { firstName: " Ada ", lastName: "Lovelace", institution: "CHU de Rennes", email: "ada@chu-rennes.fr", orcid: "0000-0002-1825-0097", profession: "statistician" },
+    { firstName: " Ada ", lastName: "Lovelace", affiliations: [{ id: "f1", text: " CHU de Rennes " }, { id: "f2", text: " " }], email: "ada@chu-rennes.fr", orcid: "0000-0002-1825-0097", profession: "statistician" },
     { now: NOW, authored: { createdBy: "Boris D", createdByDetails: { firstName: "Boris" } } },
   );
 
@@ -35,7 +35,7 @@ const protocolAuthor = (over: Partial<Author> = {}): Author => ({
   lastName: "Lovelace",
   role: "PI",
   profession: "statistician",
-  institution: "CHU de Rennes",
+  affiliations: [{ id: "p1", text: "CHU de Rennes" }],
   email: "ada@chu-rennes.fr",
   orcid: "0000-0002-1825-0097",
   ...over,
@@ -45,6 +45,8 @@ describe("newLibraryAuthor", () => {
   it("trims the fields, dates and signs the entry, and mints an identity", () => {
     const a = ada();
     expect(a.firstName).toBe("Ada");
+    // An empty affiliation line is dropped; the others are trimmed.
+    expect(a.affiliations).toEqual([{ id: "f1", text: "CHU de Rennes" }]);
     expect(a.createdAt).toBe(NOW.toISOString());
     expect(a.updatedAt).toBe(NOW.toISOString());
     expect(a.createdBy).toBe("Boris D");
@@ -68,8 +70,8 @@ describe("storage", () => {
 });
 
 describe("matchesAuthorSearch", () => {
-  const author = protocolAuthor({ role: "Investigateur principal", institution: "Hôpital Pontchaillou" });
-  it("matches every word in the name, institution, email, ORCID or role, ignoring accents and case", () => {
+  const author = protocolAuthor({ role: "Investigateur principal", affiliations: [{ id: "p1", text: "CHU de Rennes", translations: { fr: { text: "Hôpital Pontchaillou" } } }] });
+  it("matches every word in the name, affiliations (in either language), email, ORCID or role, ignoring accents and case", () => {
     expect(matchesAuthorSearch(author, "")).toBe(true);
     expect(matchesAuthorSearch(author, "ada lovelace")).toBe(true);
     expect(matchesAuthorSearch(author, "hopital")).toBe(true);
@@ -103,7 +105,7 @@ describe("protocol authors and the directory", () => {
   it("creates an entry for an author not in the directory", () => {
     const { entry, created } = mergeFromProtocolAuthor([], protocolAuthor(), { now: NOW, authored: { createdBy: "Me" } });
     expect(created).toBe(true);
-    expect(entry).toMatchObject({ firstName: "Ada", institution: "CHU de Rennes", createdBy: "Me" });
+    expect(entry).toMatchObject({ firstName: "Ada", affiliations: [{ text: "CHU de Rennes" }], createdBy: "Me" });
     expect(entry).not.toHaveProperty("role");
   });
 
@@ -111,11 +113,11 @@ describe("protocol authors and the directory", () => {
     const existing = ada();
     const { entry, created } = mergeFromProtocolAuthor(
       [existing],
-      protocolAuthor({ libraryLineageId: existing.lineageId, institution: "AP-HP" }),
+      protocolAuthor({ libraryLineageId: existing.lineageId, affiliations: [{ id: "p2", text: "AP-HP" }] }),
       { now: LATER, authored: { createdBy: "Someone else" } },
     );
     expect(created).toBe(false);
-    expect(entry).toMatchObject({ id: existing.id, lineageId: existing.lineageId, institution: "AP-HP", createdBy: "Boris D", createdAt: NOW.toISOString(), updatedAt: LATER.toISOString() });
+    expect(entry).toMatchObject({ id: existing.id, lineageId: existing.lineageId, affiliations: [{ text: "AP-HP" }], createdBy: "Boris D", createdAt: NOW.toISOString(), updatedAt: LATER.toISOString() });
     expect(upsertLibraryAuthor([existing], entry)).toEqual([entry]);
   });
 
@@ -170,8 +172,8 @@ describe("import conflicts", () => {
 
   it("replaces under the local identity, or keeps both with an identity of its own", () => {
     const here = ada();
-    const incoming = { ...ada(), lineageId: here.lineageId, institution: "AP-HP" };
-    expect(authorAsReplacement(incoming, here)).toMatchObject({ id: here.id, lineageId: here.lineageId, institution: "AP-HP" });
+    const incoming = { ...ada(), lineageId: here.lineageId, phone: "+33 1 00 00 00 00" };
+    expect(authorAsReplacement(incoming, here)).toMatchObject({ id: here.id, lineageId: here.lineageId, phone: "+33 1 00 00 00 00" });
     const copy = authorAsCopy(incoming);
     expect(copy.lineageId).not.toBe(here.lineageId);
     expect(copy.parentLineageId).toBe(here.lineageId);

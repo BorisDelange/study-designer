@@ -45,7 +45,7 @@ async function sample(): Promise<ArchiveContents> {
   return {
     protocols: [protocol("IMPACT"), protocol("Étude B")],
     authors: [
-      newLibraryAuthor({ firstName: "Ada", lastName: "Lovelace", institution: "Inserm" }, { now: NOW }),
+      newLibraryAuthor({ firstName: "Ada", lastName: "Lovelace", affiliations: [{ id: "f1", text: "Inserm" }] }, { now: NOW }),
       newLibraryAuthor({ firstName: "Marie", lastName: "Curie" }, { now: NOW }),
     ],
     templates: [newTemplate(await docx("Protocole [[acronym]]"), "CDC Rennes.docx", { description: "Pour le CDC", now: NOW })],
@@ -101,8 +101,8 @@ describe("archive: writing and reading back", () => {
       contents.protocols.map((p) => [p.id, p.lineageId, p.generalInfo.acronym]),
     );
     expect(imported.contents.protocols[0].criteria).toEqual(contents.protocols[0].criteria);
-    expect(imported.contents.authors.map((a) => [a.lineageId, a.firstName, a.institution])).toEqual(
-      contents.authors.map((a) => [a.lineageId, a.firstName, a.institution]),
+    expect(imported.contents.authors.map((a) => [a.lineageId, a.firstName, a.affiliations])).toEqual(
+      contents.authors.map((a) => [a.lineageId, a.firstName, a.affiliations]),
     );
     const [tpl] = imported.contents.templates;
     expect(tpl).toMatchObject({ lineageId: contents.templates[0].lineageId, name: "CDC Rennes", description: "Pour le CDC", fileName: "CDC Rennes.docx" });

@@ -6,8 +6,7 @@ import { X } from "lucide-react";
 import { FieldInfo } from "../ui/FormField";
 import { INPUT_CLASS } from "@/components/ui/input";
 import { TEXTAREA_CLASS } from "@/components/ui/textarea";
-import { asLabelLanguage, labelInLanguage, localizedLabel, withLabel, type LabelLanguage } from "@/lib/study-designer/localized-labels";
-import { LanguageSwitch } from "../ui/LanguageSwitch";
+import { asLabelLanguage, labelInLanguage, localizedLabel, withLabel } from "@/lib/study-designer/localized-labels";
 
 const ANALYSIS_TYPES: AnalysisType[] = [
   "table_1",
@@ -91,7 +90,8 @@ export default function AnalysisDialog({
     description: existingItem?.description || "",
     ...(existingItem?.translations ? { translations: existingItem.translations } : {}),
   });
-  const [lang, setLang] = useState<LabelLanguage>(() => asLabelLanguage(locale));
+  // Name and description are written in the page's language (Linkr's rule).
+  const lang = asLabelLanguage(locale);
   const [endpointType, setEndpointType] = useState<"primary" | "secondary" | "other" | "">(existingItem?.endpointType || "");
   const [outcomeVariableId, setOutcomeVariableId] = useState(existingItem?.outcomeVariableId || "");
   const [covariateVariableIds, setCovariateVariableIds] = useState<string[]>(mergedCovariates);
@@ -240,12 +240,9 @@ export default function AnalysisDialog({
             </select>
           </div>
 
-          {/* Name, in the language picked at its right */}
+          {/* Name, in the page's language */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.analysisName")}</label>
-              <LanguageSwitch value={lang} onChange={setLang} missing={(l) => !labelInLanguage(labels, "name", l).trim()} t={t} />
-            </div>
+            <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.analysisName")}</label>
             <input
               value={labelInLanguage(labels, "name", lang)}
               onChange={(e) => setLabel("name", e.target.value)}

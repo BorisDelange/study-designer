@@ -1,10 +1,8 @@
-import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import UcumUnitPicker from "../../ui/UcumUnitPicker";
 import { InfoTip } from "../../ui/InfoTip";
-import { LanguageSwitch } from "../../ui/LanguageSwitch";
 import {
   conceptSetCategories,
   getConceptSetLabel,
@@ -34,7 +32,8 @@ interface ConceptSetSettingsProps {
  * (name, category, subcategory, description), then the unit and values retained.
  */
 export default function ConceptSetSettings({ set, sets, locale, readOnly, focusName, onLabel, onChange, t }: ConceptSetSettingsProps) {
-  const [lang, setLang] = useState<ConceptSetLanguage>(locale === "en" ? "en" : "fr");
+  // The labels are written in the page's language (Linkr's rule).
+  const lang: ConceptSetLanguage = locale === "en" ? "en" : "fr";
   const number = (value: string) => (value === "" ? undefined : parseFloat(value));
   const label = (field: ConceptSetLabelField) => getConceptSetLabel(set, lang, field);
   const name = label("name");
@@ -48,13 +47,6 @@ export default function ConceptSetSettings({ set, sets, locale, readOnly, focusN
         <div className="flex items-center gap-1">
           <h4 className="text-sm font-medium text-foreground">{t("sd.conceptSets.labels")}</h4>
           <InfoTip label={t("sd.conceptSets.labelsHelp")}>{t("sd.conceptSets.labelsHint")}</InfoTip>
-          <LanguageSwitch
-            value={lang}
-            onChange={setLang}
-            missing={(l) => !getConceptSetLabel(set, l, "name").trim()}
-            t={t}
-            className="ml-auto"
-          />
         </div>
 
         <div className="space-y-2">

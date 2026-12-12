@@ -256,7 +256,7 @@ export async function exportToWord(
           dataCell([a.title, a.firstName, a.lastName].map((s) => s?.trim()).filter(Boolean).join(" ")),
           dataCell(a.role),
           dataCell(profLabel),
-          dataCell(personAffiliation(a)),
+          dataCell(personAffiliation(a, locale)),
           dataCell(a.email),
           dataCell(a.orcid),
         ],

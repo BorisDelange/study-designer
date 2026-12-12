@@ -327,19 +327,21 @@ in step); IndexedDB is for the templates because they are binary. Each entry has
 `lineageId` (as protocols and templates; a "Keep both" copy records `parentLineageId`), the
 person's fields (`LIBRARY_AUTHOR_FIELDS`): title, first and last name, profession (one of
 `PROFESSIONS`, `lib/study-designer/person.ts`; for *other*, `professionOther` typed by hand),
-specialty, institution, department or unit, position, address, postal code, city, country,
-email, phone, website, ORCID, IdHAL, IdRef, Scopus Author ID, RPPS; `professionOther`,
-`specialty` and `position` are also written in each language (`translations`, as variables'
-names); `notes`, the user's own, kept in the directory and never copied to a protocol;
+specialty, email, phone, website, and the international identifiers ORCID and Scopus Author ID;
+`professionOther` and `specialty` are also written in each language (`translations`, as
+variables' names); `affiliations`, one line each as an article lists them
+(`PersonAffiliation`: `id`, `text` and its FR / EN `translations`); `notes`, the user's own, kept in the directory and never copied to a protocol;
 `createdAt` / `updatedAt` and `createdBy` / `createdByDetails` (`stampAuthored()`). The **role is
 not kept**: it is the person's role in one study, set protocol by protocol. A protocol author
 carries the same fields (the ones added since are optional: an older author reads them as
-empty). The fields are edited in tabs (`AuthorFields`: Identity, Affiliation, Contact,
-Identifiers, and Notes in the directory's dialog), with an FR / EN switch for the texts written
-in each language. `person.ts` gives the exports and cards one profession label
+empty). An author or entry saved before affiliations were lines had one `institution`: it becomes
+the first line (`migratePerson` in `migrateProject`, `readPersonAffiliations` for the directory).
+The fields are edited in tabs (`AuthorFields`: Identity, Affiliations, Contact, Identifiers, and
+Notes in the directory's dialog); the texts written in each language follow the page's language
+(see *Variables*). `person.ts` gives the exports and cards one profession label
 (`professionLabel`: a listed one translated, *other* as typed in the language asked, an older
-free-text value as it is) and one affiliation (`personAffiliation`: department, institution,
-city, country).
+free-text value as it is) and the affiliations in a language (`personAffiliations`, one per line
+on the cards and in the report; `personAffiliation`, joined by semicolons, in the tables).
 
 A protocol author links to its entry by `Author.libraryLineageId` (optional, so no migration).
 *Add from the directory* adds the entries picked (without a role, linked). *Save to the directory*
@@ -452,7 +454,7 @@ it from this browser's copy.
   and add / update / remove. The *Attachments* section (`AttachmentsSection.tsx`, group *Conduct*)
   lists them: a drop zone in edit mode, a thumbnail or an icon, the name (opens a PDF, an image or
   a text in a new tab, downloads the rest), size and date, the sections whose text uses it
-  (`attachmentUsage`, each a link to the section), the description with an FR / EN switch, copy
+  (`attachmentUsage`, each a link to the section), the description in the page's language, copy
   the Markdown, download, delete (asks first, and says when the file is still cited). The Markdown
   editor's paperclip opens `AttachmentPickerDialog`: a file dropped or chosen there joins the
   protocol and goes in at the cursor, or one already attached is inserted. A file pasted or
@@ -520,9 +522,9 @@ comes next (sections made of fields, the templates page, choosing a template):
   dropped on the way back to the list (`isBlankConceptSet`).
 - **Labels are written per language**: name, category, subcategory and description live in the data
   dictionary format's `metadata.translations.<fr|en>` (`name`, `category`, `subcategory`,
-  `shortDescription`). The set's page edits them under an FR / EN switch, starting on the page's
-  language (`getConceptSetLabel` / `setConceptSetLabel`, `concept-sets.ts`, languages in
-  `CONCEPT_SET_LANGUAGES`); a dot marks a language with no name yet. The protocol shows the labels
+  `shortDescription`). The set's page edits those of the page's language (`getConceptSetLabel` /
+  `setConceptSetLabel`, `concept-sets.ts`, languages in `CONCEPT_SET_LANGUAGES`); a field not yet
+  written in it shows the other language's text as its placeholder. The protocol shows the labels
   of its language; `name` is the fallback where a language has none: the English name, else the
   French one. A set made before labels had languages shows its `name` in both until one is written.
 - **Names are unique per language**: a name another set of the protocol already has in that
@@ -559,17 +561,17 @@ comes next (sections made of fields, the templates page, choosing a template):
   typed. The dialog's *Save* stays disabled while it is wrong.
 - **Name and description are written per language** (`translations: { fr, en }`, the shared
   `lib/study-designer/localized-labels.ts`: `localizedLabel` to show one, `labelInLanguage` /
-  `withLabel` to edit one), under an FR / EN switch (`ui/LanguageSwitch.tsx`, the concept sets'
-  too). `name` and `description` stay the labels shown where a language has none: the English
+  `withLabel` to edit one), in the page's language: the English site edits the English labels in
+  the same fields, as in Linkr, and a field not yet written shows the other language's text as its
+  placeholder. `name` and `description` stay the labels shown where a language has none: the English
   ones, else the French ones; a variable made before keeps its own until English is written. The
   pages, the data collection table, the report and the Word, Markdown and Excel exports show the
   page's language (`pageLang()` in `ExportSection`); SQL and identifiers do not depend on it. No
   migration: a variable without `translations` shows its `name` in both languages. The example
   protocol's variables are written in both.
 
-**Anchors, analyses and phases** carry the same `translations` on their name and description. The
-anchors' and the phases' lists have one FR / EN switch above them for all their cards (it starts
-on the page's language); the analysis dialog has its own beside the name. An analysis left
+**Anchors, analyses and phases** carry the same `translations` on their name and description,
+edited in the page's language too. An analysis left
 unnamed takes its type's name in the language being written. The exports show the page's
 language; the report puts the whole protocol in its language first (`protocolInLanguage`), so
 the anchor timeline and the Gantt chart read `name` as they did. SQL comments keep `name`, the

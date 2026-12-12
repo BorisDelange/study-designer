@@ -1,11 +1,14 @@
-import { useState } from "react";
-import { AtSign, Building2, Fingerprint, NotebookPen, UserRound } from "lucide-react";
+import { useId, useState } from "react";
+import { AtSign, Building2, Fingerprint, NotebookPen, Plus, Trash2, UserRound } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { FormField, FormSelect, FormTextarea } from "../ui/FormField";
-import { LanguageSwitch } from "../ui/LanguageSwitch";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { TEXTAREA_CLASS } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { FieldLabel, FormField, FormSelect } from "../ui/FormField";
 import type { LibraryAuthorFields } from "@/lib/study-designer/author-library";
-import { asLabelLanguage, labelInLanguage, withLabel, type LabelLanguage } from "@/lib/study-designer/localized-labels";
-import { PROFESSIONS, type PersonTranslatedField } from "@/lib/study-designer/person";
+import { asLabelLanguage, labelInLanguage, localizedLabel, withLabel, type LabelLanguage } from "@/lib/study-designer/localized-labels";
+import { newAffiliation, PROFESSIONS, type PersonAffiliation, type PersonTranslatedField } from "@/lib/study-designer/person";
 
 type FieldValues = LibraryAuthorFields & { role?: string };
 
@@ -20,34 +23,40 @@ interface AuthorFieldsProps {
   locale?: string;
 }
 
-const PERSON_TABS = ["identity", "affiliation", "contact", "identifiers", "notes"] as const;
+const PERSON_TABS = ["identity", "affiliations", "contact", "identifiers", "notes"] as const;
 type PersonTab = (typeof PERSON_TABS)[number];
 
 /**
  * The fields of a person, shared by a protocol's author card and the directory's edit
- * dialog, in tabs: identity (with the profession, and the one typed for "other"), affiliation,
- * contact, identifiers, and the directory's notes. The texts written in each language (the
- * profession typed, the specialty, the position) follow the FR / EN switch.
+ * dialog, in tabs: identity (with the profession, and the one typed for "other"), the
+ * affiliations (one line each, as an article lists them), contact, identifiers, and the
+ * directory's notes. The texts written in each language (the profession typed, the
+ * specialty, the affiliations) are edited in the page's language, as in Linkr: the English
+ * site edits the English text in the same fields.
  */
 export default function AuthorFields({ value, onChange, withRole, notes, t, locale = "fr" }: AuthorFieldsProps) {
   const [tab, setTab] = useState<PersonTab>("identity");
-  const [lang, setLang] = useState<LabelLanguage>(asLabelLanguage(locale));
+  const lang = asLabelLanguage(locale);
+  const notesId = useId();
 
-  const translated = (field: PersonTranslatedField) => ({
-    value: labelInLanguage({ ...value, [field]: value[field] ?? "" }, field, lang),
-    onChange: (v: string) => {
-      const next = withLabel({ ...value, [field]: value[field] ?? "" } as FieldValues & Record<PersonTranslatedField, string>, field, lang, v);
-      onChange({ [field]: next[field], translations: next.translations });
-    },
-  });
+  const translated = (field: PersonTranslatedField) => {
+    const item = { ...value, [field]: value[field] ?? "" } as FieldValues & Record<PersonTranslatedField, string>;
+    return {
+      value: labelInLanguage(item, field, lang),
+      // The other language's text, as a hint, until this one is written.
+      placeholder: localizedLabel(item, field, lang),
+      onChange: (v: string) => {
+        const next = withLabel(item, field, lang, v);
+        onChange({ [field]: next[field], translations: next.translations });
+      },
+    };
+  };
   const set = (field: keyof LibraryAuthorFields) => (v: string) => onChange({ [field]: v });
-  const missing = (l: LabelLanguage) =>
-    (value.profession === "other" && !labelInLanguage(value, "professionOther", l).trim()) ||
-    (["specialty", "position"] as const).some((f) => !!value[f].trim() && !labelInLanguage(value, f, l).trim());
+  const inPageLanguage = t("sd.labels.inPageLanguage");
 
   const tabs: { id: PersonTab; label: string; icon: typeof UserRound }[] = [
     { id: "identity", label: t("sd.person.tabIdentity"), icon: UserRound },
-    { id: "affiliation", label: t("sd.person.tabAffiliation"), icon: Building2 },
+    { id: "affiliations", label: t("sd.person.tabAffiliations"), icon: Building2 },
     { id: "contact", label: t("sd.person.tabContact"), icon: AtSign },
     { id: "identifiers", label: t("sd.person.tabIdentifiers"), icon: Fingerprint },
     ...(notes ? [{ id: "notes" as const, label: t("sd.person.tabNotes"), icon: NotebookPen }] : []),
@@ -55,21 +64,17 @@ export default function AuthorFields({ value, onChange, withRole, notes, t, loca
 
   const other = translated("professionOther");
   const specialty = translated("specialty");
-  const position = translated("position");
 
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(v as PersonTab)} className="min-h-[21.5rem]">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <TabsList className="self-start!">
-          {tabs.map(({ id, label, icon: Icon }) => (
-            <TabsTrigger key={id} value={id} className="gap-1.5 px-3">
-              <Icon size={14} />
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <LanguageSwitch value={lang} onChange={setLang} missing={missing} t={t} />
-      </div>
+      <TabsList>
+        {tabs.map(({ id, label, icon: Icon }) => (
+          <TabsTrigger key={id} value={id} className="gap-1.5 px-3">
+            <Icon size={14} />
+            {label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
 
       <TabsContent value="identity">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,7rem)_1fr_1fr]">
@@ -96,26 +101,28 @@ export default function AuthorFields({ value, onChange, withRole, notes, t, loca
             tooltip={t("sd.generalInfo.professionTooltip")}
           />
           {value.profession === "other" ? (
-            <FormField label={`${t("sd.person.professionOther")} (${lang.toUpperCase()})`} value={other.value} onChange={other.onChange} placeholder={t("sd.person.professionOtherPlaceholder")} />
+            <FormField
+              label={t("sd.person.professionOther")}
+              value={other.value}
+              onChange={other.onChange}
+              placeholder={other.placeholder || t("sd.person.professionOtherPlaceholder")}
+              tooltip={inPageLanguage}
+            />
           ) : (
             <span className="hidden sm:block" />
           )}
-          <FormField label={`${t("sd.person.specialty")} (${lang.toUpperCase()})`} value={specialty.value} onChange={specialty.onChange} placeholder={t("sd.person.specialtyPlaceholder")} />
+          <FormField
+            label={t("sd.person.specialty")}
+            value={specialty.value}
+            onChange={specialty.onChange}
+            placeholder={specialty.placeholder || t("sd.person.specialtyPlaceholder")}
+            tooltip={inPageLanguage}
+          />
         </div>
       </TabsContent>
 
-      <TabsContent value="affiliation">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormField label={t("sd.generalInfo.authorInstitution")} value={value.institution} onChange={set("institution")} tooltip={t("sd.generalInfo.institutionTooltip")} />
-          <FormField label={t("sd.person.department")} value={value.department} onChange={set("department")} placeholder={t("sd.person.departmentPlaceholder")} />
-          <FormField label={`${t("sd.person.position")} (${lang.toUpperCase()})`} value={position.value} onChange={position.onChange} placeholder={t("sd.person.positionPlaceholder")} className="sm:col-span-2" />
-          <FormField label={t("sd.person.address")} value={value.address} onChange={set("address")} className="sm:col-span-2" />
-          <div className="grid grid-cols-[minmax(0,7rem)_1fr] gap-3 sm:col-span-2 sm:grid-cols-[minmax(0,7rem)_1fr_1fr]">
-            <FormField label={t("sd.person.postalCode")} value={value.postalCode} onChange={set("postalCode")} />
-            <FormField label={t("sd.person.city")} value={value.city} onChange={set("city")} />
-            <FormField label={t("sd.person.country")} value={value.country} onChange={set("country")} className="col-span-2 sm:col-span-1" />
-          </div>
-        </div>
+      <TabsContent value="affiliations">
+        <AffiliationLines affiliations={value.affiliations ?? []} onChange={(affiliations) => onChange({ affiliations })} lang={lang} t={t} />
       </TabsContent>
 
       <TabsContent value="contact">
@@ -129,18 +136,78 @@ export default function AuthorFields({ value, onChange, withRole, notes, t, loca
       <TabsContent value="identifiers">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField label={t("sd.generalInfo.authorOrcid")} value={value.orcid} onChange={set("orcid")} placeholder="0000-0000-0000-0000" tooltip={t("sd.generalInfo.orcidTooltip")} />
-          <FormField label="IdHAL" value={value.idhal} onChange={set("idhal")} tooltip={t("sd.person.idhalTooltip")} />
-          <FormField label="IdRef" value={value.idref} onChange={set("idref")} tooltip={t("sd.person.idrefTooltip")} />
           <FormField label="Scopus Author ID" value={value.scopusId} onChange={set("scopusId")} tooltip={t("sd.person.scopusTooltip")} />
-          <FormField label="RPPS" value={value.rpps} onChange={set("rpps")} tooltip={t("sd.person.rppsTooltip")} />
         </div>
       </TabsContent>
 
       {notes && (
-        <TabsContent value="notes">
-          <FormTextarea label={t("sd.person.tabNotes")} value={notes.value} onChange={notes.onChange} placeholder={t("sd.person.notesPlaceholder")} tooltip={t("sd.person.notesTooltip")} />
+        // The notes take the dialog's whole height.
+        <TabsContent value="notes" className="flex flex-col gap-2">
+          <FieldLabel label={t("sd.person.tabNotes")} info={t("sd.person.notesTooltip")} htmlFor={notesId} />
+          <textarea
+            id={notesId}
+            value={notes.value}
+            onChange={(e) => notes.onChange(e.target.value)}
+            placeholder={t("sd.person.notesPlaceholder")}
+            className={cn(TEXTAREA_CLASS, "min-h-40 flex-1 resize-none")}
+          />
         </TabsContent>
       )}
     </Tabs>
+  );
+}
+
+/**
+ * The affiliations, one line each in the page's language, as an article lists them: lines
+ * are added and removed; an empty one is dropped on saving.
+ */
+function AffiliationLines({
+  affiliations,
+  onChange,
+  lang,
+  t,
+}: {
+  affiliations: PersonAffiliation[];
+  onChange: (next: PersonAffiliation[]) => void;
+  lang: LabelLanguage;
+  t: (key: string) => string;
+}) {
+  const update = (id: string, text: string) => onChange(affiliations.map((a) => (a.id === id ? withLabel(a, "text", lang, text) : a)));
+  const numbered = (key: string, i: number) => t(key).replace("{n}", String(i + 1));
+  return (
+    <div className="space-y-2">
+      <FieldLabel label={t("sd.person.affiliations")} info={`${t("sd.person.affiliationsHelp")} ${t("sd.labels.inPageLanguage")}`} />
+      {affiliations.length === 0 && <p className="text-sm text-muted-foreground">{t("sd.person.noAffiliation")}</p>}
+      <ol className="space-y-2">
+        {affiliations.map((a, i) => (
+          <li key={a.id} className="flex items-center gap-2">
+            <span className="w-4 shrink-0 text-right text-xs tabular-nums text-muted-foreground" aria-hidden>
+              {i + 1}
+            </span>
+            <Input
+              value={labelInLanguage(a, "text", lang)}
+              onChange={(e) => update(a.id, e.target.value)}
+              placeholder={localizedLabel(a, "text", lang) || t("sd.person.affiliationPlaceholder")}
+              aria-label={numbered("sd.person.affiliationN", i)}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="shrink-0 text-muted-foreground hover:text-destructive"
+              aria-label={numbered("sd.person.removeAffiliation", i)}
+              title={numbered("sd.person.removeAffiliation", i)}
+              onClick={() => onChange(affiliations.filter((x) => x.id !== a.id))}
+            >
+              <Trash2 size={14} />
+            </Button>
+          </li>
+        ))}
+      </ol>
+      <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => onChange([...affiliations, newAffiliation()])}>
+        <Plus size={14} />
+        {t("sd.person.addAffiliation")}
+      </Button>
+    </div>
   );
 }

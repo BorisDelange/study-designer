@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Copy, Download, Pencil, Trash2 } from "lucide-react";
 import { stampAuthored } from "@/lib/user-profile";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
@@ -38,6 +38,9 @@ export default function ProjectMenu({ project, trigger, align = "end", isOpen = 
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [backupError, setBackupError] = useState<{ message: string; detail: string } | null>(null);
+  // Opened with the mouse: focus does not come back to the trigger on closing, so the chip
+  // shows no focus ring after a click (Linkr's chip is not focusable). The keyboard keeps it.
+  const byPointer = useRef(false);
 
   function handleBackup() {
     downloadProtocolBackup(project)
@@ -53,14 +56,24 @@ export default function ProjectMenu({ project, trigger, align = "end", isOpen = 
         <DropdownMenuTrigger
           asChild
           // Linkr's header chips also open on a right click.
+          onPointerDown={() => (byPointer.current = true)}
+          onKeyDown={() => (byPointer.current = false)}
           onContextMenu={(e) => {
             e.preventDefault();
+            byPointer.current = true;
             setMenuOpen((o) => !o);
           }}
         >
           {trigger}
         </DropdownMenuTrigger>
-        <DropdownMenuContent align={align} className="min-w-52" onClick={(e) => e.stopPropagation()}>
+        <DropdownMenuContent
+          align={align}
+          className="min-w-52"
+          onClick={(e) => e.stopPropagation()}
+          onCloseAutoFocus={(e) => {
+            if (byPointer.current) e.preventDefault();
+          }}
+        >
           <DropdownMenuItem onClick={() => setEditOpen(true)}>
             <Pencil size={14} />
             {t("sd.project.edit")}

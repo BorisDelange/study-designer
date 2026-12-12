@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { getStudyDesignerLabels } from "@/lib/i18n";
-import { cleanPersonTranslations, personAffiliation, personText, professionLabel, PROFESSIONS } from "./person";
+import {
+  affiliationsKey,
+  cleanAffiliations,
+  cleanPersonTranslations,
+  migratePerson,
+  personAffiliation,
+  personAffiliations,
+  personText,
+  professionLabel,
+  PROFESSIONS,
+} from "./person";
+import { createDefaultProtocol } from "./defaults";
+import { importProjectsJson } from "./persistence";
 import {
   exportAuthorLibrary,
   isInSyncWithLibrary,
@@ -40,21 +52,69 @@ describe("a person's profession", () => {
   });
 });
 
-describe("a person's affiliation and texts", () => {
-  it("reads from the narrowest: department, institution, city, country", () => {
-    expect(personAffiliation({ department: "Réanimation médicale", institution: "CHU de Rennes", city: "Rennes", country: "" })).toBe("Réanimation médicale, CHU de Rennes, Rennes");
-    expect(personAffiliation({})).toBe("");
+describe("a person's affiliations and texts", () => {
+  const rennes = {
+    id: "a1",
+    text: "Medical intensive care unit, Rennes University Hospital",
+    translations: { fr: { text: "Service de réanimation médicale, CHU de Rennes" }, en: { text: "Medical intensive care unit, Rennes University Hospital" } },
+  };
+
+  it("lists the affiliations in the page's language, else as written, empty ones left out", () => {
+    const p = { affiliations: [rennes, { id: "a2", text: "Inserm U1099" }, { id: "a3", text: "  " }] };
+    expect(personAffiliations(p, "fr")).toEqual(["Service de réanimation médicale, CHU de Rennes", "Inserm U1099"]);
+    expect(personAffiliation(p, "en")).toBe("Medical intensive care unit, Rennes University Hospital; Inserm U1099");
+    expect(personAffiliation({}, "fr")).toBe("");
   });
 
-  it("gives the specialty and position in each language", () => {
+  it("cleans affiliations read from outside: trimmed, ids given, empty lines dropped", () => {
+    const clean = cleanAffiliations([{ text: " Inserm " }, { id: "x", text: "" }, "oops", { id: "y", text: "", translations: { fr: { text: "CHU" } } }]);
+    expect(clean).toHaveLength(2);
+    expect(clean[0].text).toBe("Inserm");
+    expect(clean[0].id).toBeTruthy();
+    expect(clean[1]).toEqual({ id: "y", text: "CHU", translations: { fr: { text: "CHU" } } });
+    expect(cleanAffiliations("x")).toEqual([]);
+  });
+
+  it("compares affiliations by their texts, not their ids", () => {
+    expect(affiliationsKey([{ id: "a", text: "CHU" }])).toBe(affiliationsKey([{ id: "b", text: " CHU " }]));
+    expect(affiliationsKey([{ id: "a", text: "CHU" }])).not.toBe(affiliationsKey([{ id: "a", text: "AP-HP" }]));
+  });
+
+  it("gives the specialty in each language", () => {
     const p = { specialty: "Intensive care", translations: { fr: { specialty: "Réanimation" }, en: { specialty: "Intensive care" } } };
     expect(personText(p, "specialty", "fr")).toBe("Réanimation");
-    expect(personText(p, "position", "fr")).toBe("");
+    expect(personText(p, "professionOther", "fr")).toBe("");
   });
 
-  it("cleans translations: trimmed, empty ones dropped", () => {
-    expect(cleanPersonTranslations({ fr: { specialty: " Réa ", position: "" }, en: { position: "  " }, de: { specialty: "x" } })).toEqual({ fr: { specialty: "Réa" } });
+  it("cleans translations: trimmed, empty and retired ones dropped", () => {
+    expect(cleanPersonTranslations({ fr: { specialty: " Réa ", position: "Chef" }, en: { specialty: "  " }, de: { specialty: "x" } })).toEqual({ fr: { specialty: "Réa" } });
     expect(cleanPersonTranslations("x")).toBeUndefined();
+  });
+});
+
+describe("a person saved before affiliations were lines", () => {
+  it("gets its institution, and the parts typed with it, as its first affiliation", () => {
+    const old = { id: "a", firstName: "Ada", institution: "CHU de Rennes", department: "Réanimation", city: "Rennes", country: "", rpps: "1", idhal: "x", position: "PH" };
+    const migrated = migratePerson(old);
+    expect(migrated.affiliations).toEqual([{ id: expect.any(String), text: "Réanimation, CHU de Rennes, Rennes" }]);
+    for (const retired of ["institution", "department", "city", "country", "rpps", "idhal", "position"]) expect(migrated).not.toHaveProperty(retired);
+    expect(migrated.firstName).toBe("Ada");
+  });
+
+  it("keeps the affiliations of a person already up to date, and gives none to one without", () => {
+    expect(migratePerson({ affiliations: [{ id: "k", text: "Inserm" }] }).affiliations).toEqual([{ id: "k", text: "Inserm" }]);
+    expect(migratePerson({ firstName: "Ada", institution: "" })).toEqual({ firstName: "Ada" });
+  });
+
+  it("is migrated in a stored protocol and in a directory file", () => {
+    const protocol = { ...createDefaultProtocol(), id: "p1" };
+    (protocol.generalInfo.authors as unknown[]) = [{ id: "a", firstName: "Ada", lastName: "L", role: "", profession: "", institution: "Inserm", email: "", orcid: "" }];
+    const [loaded] = importProjectsJson(JSON.stringify({ projects: [protocol] }));
+    expect(loaded.generalInfo.authors[0]).toMatchObject({ affiliations: [{ text: "Inserm" }] });
+    expect(loaded.generalInfo.authors[0]).not.toHaveProperty("institution");
+
+    const [entry] = parseAuthorLibraryFile(JSON.stringify({ format: "study-designer-authors", authors: [{ firstName: "Ada", institution: "Inserm" }] }), NOW);
+    expect(entry.affiliations).toEqual([{ id: expect.any(String), text: "Inserm" }]);
   });
 });
 
@@ -67,9 +127,9 @@ describe("the directory's wider entry", () => {
         lastName: "Martin",
         profession: "other",
         professionOther: "Midwife",
-        department: "Maternité",
+        affiliations: [{ id: "m", text: "Maternity unit", translations: { fr: { text: "Maternité" }, en: { text: "Maternity unit" } } }],
         phone: "+33 2 99 00 00 00",
-        rpps: "10000000000",
+        scopusId: "57000000000",
         translations: { fr: { professionOther: "Sage-femme" }, en: { professionOther: "Midwife" } },
       },
       { now: NOW, notes: "Disponible le mardi" },
@@ -78,7 +138,7 @@ describe("the directory's wider entry", () => {
   it("travels in the directory file with its translations and notes", () => {
     const e = entry();
     const [back] = parseAuthorLibraryFile(exportAuthorLibrary([e], NOW), NOW);
-    expect(back).toMatchObject({ title: "Dr", phone: "+33 2 99 00 00 00", rpps: "10000000000", notes: "Disponible le mardi", translations: e.translations });
+    expect(back).toMatchObject({ title: "Dr", phone: "+33 2 99 00 00 00", scopusId: "57000000000", notes: "Disponible le mardi", translations: e.translations, affiliations: e.affiliations });
   });
 
   it("goes into a protocol without the notes, and stays in step with it", () => {
@@ -87,6 +147,8 @@ describe("the directory's wider entry", () => {
     expect(author).not.toHaveProperty("notes");
     expect(author.translations).toEqual(e.translations);
     expect(isInSyncWithLibrary(author, e)).toBe(true);
+    // An affiliation written in the other language is a change to save.
+    expect(isInSyncWithLibrary({ ...author, affiliations: [{ id: "m", text: "Maternity unit", translations: { fr: { text: "Maternité" } } }] }, e)).toBe(false);
     // Another language's text is a change to save.
     const edited = { ...author, translations: { ...author.translations, fr: { professionOther: "Maïeuticienne" } } };
     expect(isInSyncWithLibrary(edited, e)).toBe(false);
@@ -97,7 +159,7 @@ describe("the directory's wider entry", () => {
 
   it("keeps its notes through an edit of its fields, and changes them when asked", () => {
     const e = entry();
-    expect(updateLibraryAuthor(e, { city: "Rennes" }, NOW).notes).toBe("Disponible le mardi");
+    expect(updateLibraryAuthor(e, { phone: "+33 1" }, NOW).notes).toBe("Disponible le mardi");
     expect(updateLibraryAuthor(e, {}, NOW, "")).not.toHaveProperty("notes");
   });
 

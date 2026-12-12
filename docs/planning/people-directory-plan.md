@@ -25,8 +25,9 @@ that sends to `/people`; the protocols' `createdBy` (who made the protocol) is u
 
 Today: first and last name, profession, institution, email, ORCID, lineage, authorship. Added:
 
-- **Affiliations**, several, each an institution, a department or unit, a position; one marked
-  main. Calls ask for the institution *and* the lab or department.
+- **Affiliations**, several, each one line of text as an article's author list gives it
+  (department, institution, city, country), written in each language; lines added and removed
+  (decided 2026-12-12: simpler than one field per part). The first is the main one.
 - **Title** (Dr, Pr) and **phone**, both optional.
 - **Cost profile** (budget plan): the grid and grade the person is paid on, the default for a
   budget line that names them.
@@ -65,11 +66,12 @@ Exports: each block is written as a list (report, Word, Markdown), its placehold
 
 1. **Rename** the page and its labels (FR / EN), `/people` with `/authors` sending there, docs.
    No data change. Built 2026-12-12.
-2. **The entry** (built 2026-12-12, one affiliation): title, profession with *other* typed in
-   each language, specialty and position in each language, department, address, city, country,
-   phone, website, IdHAL, IdRef, Scopus, RPPS, notes; a wide dialog in tabs; the cards and
-   exports. Left: **several affiliations** (a person with a hospital and a university post),
-   and the profile page's own fields (its profession has no *other* text). M.
+2. **The entry** (built 2026-12-12): title, profession with *other* typed in each language,
+   specialty in each language, several affiliations (one line each, in each language), email,
+   phone, website, the international identifiers (ORCID, Scopus Author ID; the French ones, RPPS,
+   IdHAL and IdRef, left out on 2026-12-12), notes; a wide dialog in tabs; the cards and exports.
+   Texts in each language are edited in the page's language, as in Linkr. Left: the profile
+   page's own fields (its profession has no *other* text, its affiliation is one line). M.
 3. **People blocks** in templates (with step 2 of the template plan): several lists, roles from
    the template, required roles and counts checked, per-list fields. M.
 4. **Cost profiles** on entries, with the budget plan. S.

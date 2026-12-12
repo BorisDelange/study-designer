@@ -38,7 +38,7 @@ function creatorRows(author: LibraryAuthor, t: (key: string) => string): [string
 export default function LibraryAuthorCard({ author, t, locale, onEdit, onDelete }: LibraryAuthorCardProps) {
   const name = libraryAuthorName(author) || author.email;
   const profession = personProfession(author, t, locale);
-  const affiliation = personAffiliation(author);
+  const affiliation = personAffiliation(author, locale);
   return (
     <Card
       data-testid="library-author-card"

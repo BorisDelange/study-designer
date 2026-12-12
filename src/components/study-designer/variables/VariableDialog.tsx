@@ -2,11 +2,10 @@ import { useState, useMemo, useRef, useEffect, useId } from "react";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { FieldInfo, FormField, FormSelect, FormTextarea } from "../ui/FormField";
 import { InfoTip } from "../ui/InfoTip";
-import { LanguageSwitch } from "../ui/LanguageSwitch";
 import { DialogShell } from "@/components/ui/dialog-shell";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toSqlId, variableIdError } from "@/lib/study-designer/data-collection";
-import { asLabelLanguage, labelInLanguage, localizedLabel, withLabel, type LabelLanguage } from "@/lib/study-designer/localized-labels";
+import { asLabelLanguage, labelInLanguage, localizedLabel, withLabel } from "@/lib/study-designer/localized-labels";
 import { getConceptSetName } from "@/lib/study-designer/concept-sets";
 import type {
   VariableDefinition,
@@ -147,7 +146,8 @@ export default function VariableDialog({
     description: editingVariable?.description || "",
     translations: editingVariable?.translations,
   });
-  const [lang, setLang] = useState<LabelLanguage>(asLabelLanguage(locale));
+  // Name and description are written in the page's language (Linkr's rule).
+  const lang = asLabelLanguage(locale);
   const [tab, setTab] = useState<DialogTab>("info");
   const [sqlId, setSqlId] = useState(editingVariable?.sqlId || "");
   // The identifier follows the name until it is typed in, or when the variable already has one.
@@ -267,9 +267,8 @@ export default function VariableDialog({
         </TabsList>
 
         <TabsContent value="info" className="space-y-5">
-          {/* The language of the name and description; the identifier has none. */}
+          {/* How the name and description follow the page's language; the identifier has none. */}
           <div className="flex items-center justify-end gap-1">
-            <LanguageSwitch value={lang} onChange={setLang} missing={(l) => !labelInLanguage(labels, "name", l).trim()} t={t} />
             <InfoTip label={t("sd.variables.labelsHelp")}>{t("sd.variables.labelsHint")}</InfoTip>
           </div>
           {/* Name and identifier side by side, their labels on one line (FormField both). */}

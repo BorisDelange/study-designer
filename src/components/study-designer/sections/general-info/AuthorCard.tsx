@@ -1,5 +1,5 @@
 import { Building2, Mail, Phone } from "lucide-react";
-import { personAffiliation, personText, professionLabel } from "@/lib/study-designer/person";
+import { personAffiliations, personText, professionLabel } from "@/lib/study-designer/person";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import type { Author } from "@/lib/study-designer/types";
 import { cn } from "@/lib/utils";
@@ -48,8 +48,7 @@ export function AuthorCard({ author, t, locale }: { author: Author; t: T; locale
   const name = [author.title, author.firstName, author.lastName].map((s) => s?.trim()).filter(Boolean).join(" ") || t("sd.generalInfo.authorName");
   const profession = professionLabel(author, t, locale);
   const specialty = personText(author, "specialty", locale);
-  const position = personText(author, "position", locale);
-  const affiliation = personAffiliation(author);
+  const affiliations = personAffiliations(author, locale);
   return (
     <div className="flex items-start gap-3 rounded-xl border bg-card p-4 shadow-sm">
       <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold", avatarClass(name))} aria-hidden>
@@ -66,12 +65,12 @@ export function AuthorCard({ author, t, locale }: { author: Author; t: T; locale
             {specialty && <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-secondary-foreground">{specialty}</span>}
           </div>
         )}
-        {(affiliation || position) && (
-          <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        {affiliations.map((affiliation, i) => (
+          <div key={i} className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <Building2 size={12} className="shrink-0" />
-            <TruncatedText text={[position, affiliation].filter(Boolean).join(" · ")} />
+            <TruncatedText text={affiliation} />
           </div>
-        )}
+        ))}
         {(author.email || author.phone || author.orcid) && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             {author.email && (

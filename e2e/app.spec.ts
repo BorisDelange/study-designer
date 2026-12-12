@@ -296,11 +296,8 @@ test("variables: added in a dialog with two tabs, a required identifier, the nam
   await expect(save).toBeDisabled();
   await id.fill("hr_h6");
 
-  // The name in English: empty until written, the identifier unchanged.
-  await dialog.getByRole("group", { name: "Langue des libellés" }).getByRole("button", { name: "Anglais" }).click();
-  await expect(name).toHaveValue("");
-  await name.fill("Heart rate at H6");
-  await expect(id).toHaveValue("hr_h6");
+  // No language switch: the name is written in the page's language.
+  await expect(dialog.getByRole("group", { name: "Langue des libellés" })).toHaveCount(0);
 
   await dialog.getByRole("tab", { name: "Définition" }).click();
   await expect(dialog.getByRole("radio", { name: "Concept set" })).toHaveAttribute("aria-checked", "true");
@@ -335,35 +332,36 @@ test("anchors: folding cards, expand or collapse all, added from the top", async
   await expect(cards.last().locator("button[aria-expanded]")).toHaveAttribute("aria-expanded", "true");
 });
 
-test("anchors, phases and analyses: names and descriptions in French and English", async ({ page }) => {
+test("anchors and phases: names written in the page's language, the English site editing the English ones", async ({ page }) => {
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
   const nav = page.locator("aside").first();
 
-  // Anchors: in the page's language, one switch for every card.
+  // Anchors: in the page's language, no switch.
   await nav.getByRole("button", { name: "Variables et ancrages" }).click();
   await page.getByRole("tab", { name: "Ancrages" }).click();
   const cards = page.getByTestId("anchor-card");
   await expect(cards.first()).toContainText("Admission à l'hôpital");
-  const languages = page.getByRole("group", { name: "Langue des libellés" });
-  await languages.getByRole("button", { name: "Anglais" }).click();
+  await expect(page.getByRole("group", { name: "Langue des libellés" })).toHaveCount(0);
+
+  // The English site, on the same page: the English names, edited in the same fields.
+  await page.getByRole("button", { name: "Passer en anglais" }).click();
+  await expect(page).toHaveURL(/\/en\/protocols\//);
+  await waitForIsland(page, "StudyDesignerApp");
   await expect(cards.first()).toContainText("Hospital admission");
   await cards.first().locator("button[aria-expanded]").click();
-  await cards.first().getByLabel("Nom de l'ancrage").fill("Hospital admission (first)");
-  await languages.getByRole("button", { name: "Français" }).click();
-  await expect(cards.first().getByLabel("Nom de l'ancrage")).toHaveValue("Admission à l'hôpital");
+  await cards.first().getByLabel("Anchor name").fill("Hospital admission (first)");
+  await nav.getByRole("button", { name: "Timeline" }).click();
+  await page.getByRole("tab", { name: /Study phases/ }).click();
+  await expect(page.getByLabel("Phase name").first()).toHaveValue("Protocol and approvals");
 
-  // Phases: the same switch above the list.
-  await nav.getByRole("button", { name: "Chronologie" }).click();
-  await page.getByRole("tab", { name: /Phases de l'étude/ }).click();
-  const phaseNames = page.getByLabel("Nom de la phase");
-  await expect(phaseNames.first()).toHaveValue("Protocole et autorisations");
-  await page.getByRole("group", { name: "Langue des libellés" }).getByRole("button", { name: "Anglais" }).click();
-  await expect(phaseNames.first()).toHaveValue("Protocol and approvals");
-
-  // Analyses: listed in the page's language, the dialog with its own switch.
-  await nav.getByRole("button", { name: "Analyses statistiques" }).click();
-  await expect(page.getByText("Modèle de prédiction de la mortalité")).toBeVisible();
+  // Back in French: the French names are untouched.
+  await page.getByRole("button", { name: "Switch to French" }).click();
+  await waitForIsland(page, "StudyDesignerApp");
+  await expect(page.getByLabel("Nom de la phase").first()).toHaveValue("Protocole et autorisations");
+  await nav.getByRole("button", { name: "Variables et ancrages" }).click();
+  await page.getByRole("tab", { name: "Ancrages" }).click();
+  await expect(cards.first()).toContainText("Admission à l'hôpital");
 });
 
 test("the Markdown editor: Linkr's toolbar, undoable, its syntax help, formulas, checklists and footnotes", async ({ page }) => {
@@ -819,16 +817,6 @@ test("concept sets: a table with category and subcategory, sorted, filtered, cat
   await expect(page.getByRole("heading", { name: "Score local de sédation" })).toBeVisible();
   await page.getByLabel("Catégorie", { exact: true }).fill("Neurologie");
   await page.getByLabel("Sous-catégorie").fill("Sédation");
-  // English is empty and shows the French name as a hint until written.
-  const languages = page.getByRole("group", { name: "Langue des libellés" });
-  await expect(languages.getByRole("button", { name: "Anglais" })).toHaveAttribute("title", "Pas encore de nom dans cette langue");
-  await languages.getByRole("button", { name: "Anglais" }).click();
-  await expect(name).toHaveValue("");
-  await expect(name).toHaveAttribute("placeholder", "Score local de sédation");
-  await name.fill("Local sedation score");
-  await page.getByLabel("Catégorie", { exact: true }).fill("Neurology");
-  await languages.getByRole("button", { name: "Français" }).click();
-  await expect(name).toHaveValue("Score local de sédation");
   await page.getByRole("button", { name: "Retour à la liste" }).click();
   const created = page.getByRole("row", { name: /Score local de sédation/ });
   await expect(created).toContainText("Neurologie");
@@ -1040,8 +1028,8 @@ test("a protocol opens on its Summary: README and to-do list side by side, licen
   await page.getByRole("textbox", { name: "Nouvelle tâche…" }).fill("Écrire le README");
   await page.getByRole("button", { name: "Ajouter", exact: true }).click();
   await page.getByRole("textbox", { name: "Notes" }).fill("Réunion du 12 décembre");
-  await page.getByRole("tab", { name: "README" }).click();
-  await page.getByRole("textbox", { name: "README" }).fill("## Pourquoi\n\nPrédire la mortalité.");
+  await page.getByRole("tab", { name: "Readme" }).click();
+  await page.getByRole("textbox", { name: "Readme" }).fill("## Pourquoi\n\nPrédire la mortalité.");
 
   await page.getByRole("tab", { name: "Vue d'ensemble" }).click();
   await expect(page.getByRole("heading", { name: "Pourquoi" })).toBeVisible();

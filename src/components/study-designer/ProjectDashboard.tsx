@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { personAffiliation } from "@/lib/study-designer/person";
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import type { AuthorDetails } from "@/lib/user-profile";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
@@ -29,13 +30,13 @@ import { projectDisplayName as displayName } from "@/lib/study-designer/project-
 import { cardMenuTriggerClass } from "@/lib/utils";
 
 /** Who made the protocol, as Linkr's cards show it; a protocol made before authoring shows its first listed author. */
-function cardAuthor(project: StudyProtocol): { name: string; details?: AuthorDetails } | null {
+function cardAuthor(project: StudyProtocol, locale: string): { name: string; details?: AuthorDetails } | null {
   if (project.createdBy) return { name: project.createdBy, details: project.createdByDetails };
   const a = project.generalInfo?.authors?.find((x) => x.firstName || x.lastName);
   if (!a) return null;
   return {
     name: [a.firstName, a.lastName].filter(Boolean).join(" "),
-    details: { firstName: a.firstName, lastName: a.lastName, affiliation: a.institution, profession: a.profession, email: a.email, orcid: a.orcid },
+    details: { firstName: a.firstName, lastName: a.lastName, affiliation: personAffiliation(a, locale), profession: a.profession, email: a.email, orcid: a.orcid },
   };
 }
 
@@ -165,7 +166,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
             const status = project.generalInfo?.status || "draft";
             const title = project.generalInfo?.title;
             const description = project.generalInfo?.description;
-            const author = cardAuthor(project);
+            const author = cardAuthor(project, locale);
 
             return (
               <Card

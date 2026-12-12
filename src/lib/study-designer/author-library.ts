@@ -1,7 +1,7 @@
 import { generateId } from "./defaults";
 import type { Author } from "./types";
 import type { AuthorDetails, Authored } from "@/lib/user-profile";
-import { cleanPersonTranslations, type PersonTranslations } from "./person";
+import { affiliationsKey, cleanAffiliations, cleanPersonTranslations, readPersonAffiliations, type PersonAffiliation, type PersonTranslations } from "./person";
 
 /**
  * The app's author directory: people the user adds to protocols, kept in this browser
@@ -17,10 +17,10 @@ import { cleanPersonTranslations, type PersonTranslations } from "./person";
  */
 
 /**
- * The fields a directory entry shares with a protocol author: identity, profession,
- * affiliation, contact, identifiers. `professionOther`, `specialty` and `position` are also
- * written in each language (`translations`, as variables' names: the own field holds the
- * English text, else the French one).
+ * The fields a directory entry shares with a protocol author: identity, profession, contact,
+ * identifiers (the international ones). `professionOther` and `specialty` are also written in
+ * each language (`translations`, as variables' names: the own field holds the English text,
+ * else the French one). The affiliations are lines of their own (`affiliations`).
  */
 export const LIBRARY_AUTHOR_FIELDS = [
   "title",
@@ -29,24 +29,14 @@ export const LIBRARY_AUTHOR_FIELDS = [
   "profession",
   "professionOther",
   "specialty",
-  "institution",
-  "department",
-  "position",
-  "address",
-  "postalCode",
-  "city",
-  "country",
   "email",
   "phone",
   "website",
   "orcid",
-  "idhal",
-  "idref",
   "scopusId",
-  "rpps",
 ] as const;
 export type LibraryAuthorField = (typeof LIBRARY_AUTHOR_FIELDS)[number];
-export type LibraryAuthorFields = Record<LibraryAuthorField, string> & { translations?: PersonTranslations };
+export type LibraryAuthorFields = Record<LibraryAuthorField, string> & { affiliations?: PersonAffiliation[]; translations?: PersonTranslations };
 
 export interface LibraryAuthor extends LibraryAuthorFields, Authored {
   id: string;
@@ -67,12 +57,13 @@ export const AUTHOR_LIBRARY_VERSION = 1;
 
 export const EMPTY_LIBRARY_AUTHOR_FIELDS: LibraryAuthorFields = Object.fromEntries(LIBRARY_AUTHOR_FIELDS.map((k) => [k, ""])) as unknown as LibraryAuthorFields;
 
-type PersonSource = Partial<Record<LibraryAuthorField, string>> & { translations?: unknown };
+type PersonSource = Partial<Record<LibraryAuthorField, string>> & { affiliations?: unknown; translations?: unknown };
 
 /** Every field present, as typed (not trimmed): the value a form edits. */
 export function personFields(source: PersonSource): LibraryAuthorFields {
   const out = { ...EMPTY_LIBRARY_AUTHOR_FIELDS };
   for (const key of LIBRARY_AUTHOR_FIELDS) out[key] = typeof source[key] === "string" ? source[key] : "";
+  out.affiliations = Array.isArray(source.affiliations) ? (source.affiliations as PersonAffiliation[]) : [];
   if (source.translations && typeof source.translations === "object") out.translations = source.translations as PersonTranslations;
   return out;
 }
@@ -81,10 +72,12 @@ function str(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-/** The directory fields of a protocol author or an entry, trimmed; translations cleaned. */
+/** The directory fields of a protocol author or an entry, trimmed; affiliations and translations cleaned. */
 export function libraryFields(source: PersonSource): LibraryAuthorFields {
   const out = { ...EMPTY_LIBRARY_AUTHOR_FIELDS };
   for (const key of LIBRARY_AUTHOR_FIELDS) out[key] = (typeof source[key] === "string" ? source[key] : "").trim();
+  const affiliations = cleanAffiliations(source.affiliations);
+  if (affiliations.length) out.affiliations = affiliations;
   const translations = cleanPersonTranslations(source.translations);
   if (translations) out.translations = translations;
   return out;
@@ -109,7 +102,7 @@ export function newLibraryAuthor(fields: Partial<LibraryAuthorFields>, options: 
 
 /** The entry with new field values (and notes, if given); identity, authoring and creation date stay. */
 export function updateLibraryAuthor(entry: LibraryAuthor, fields: Partial<LibraryAuthorFields>, now = new Date(), notes?: string): LibraryAuthor {
-  const { translations: _old, notes: oldNotes, ...rest } = entry;
+  const { translations: _old, affiliations: _oldAffiliations, notes: oldNotes, ...rest } = entry;
   const next: LibraryAuthor = { ...rest, ...libraryFields({ ...entry, ...fields }), updatedAt: now.toISOString() };
   const kept = (notes ?? oldNotes ?? "").trim();
   if (kept) next.notes = kept;
@@ -123,15 +116,28 @@ export function sortLibraryAuthors<T extends LibraryAuthorFields>(authors: T[]):
 }
 
 /**
- * Words of a search, all found in the author's name, institution, email, ORCID or (for a
- * protocol author) role. Accents and case are ignored.
+ * Words of a search, all found in the author's name, specialty, affiliations, email, ORCID or
+ * (for a protocol author) role. Accents and case are ignored.
  */
-export function matchesAuthorSearch(author: Partial<Record<LibraryAuthorField | "role", string>>, search: string): boolean {
+export function matchesAuthorSearch(
+  author: Partial<Record<LibraryAuthorField | "role", string>> & { affiliations?: PersonAffiliation[] },
+  search: string,
+): boolean {
   const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const words = fold(search).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   const text = fold(
-    [author.firstName, author.lastName, author.institution, author.department, author.city, author.specialty, author.email, author.orcid, author.role].filter(Boolean).join(" "),
+    [
+      author.firstName,
+      author.lastName,
+      author.specialty,
+      ...(author.affiliations ?? []).flatMap((a) => [a.text, a.translations?.fr?.text, a.translations?.en?.text]),
+      author.email,
+      author.orcid,
+      author.role,
+    ]
+      .filter(Boolean)
+      .join(" "),
   );
   return words.every((w) => text.includes(w));
 }
@@ -169,7 +175,11 @@ export function findLibraryEntry(library: LibraryAuthor[], author: Partial<Autho
 export function isInSyncWithLibrary(author: Partial<Author>, entry: LibraryAuthor): boolean {
   const a = libraryFields(author);
   const e = libraryFields(entry);
-  return LIBRARY_AUTHOR_FIELDS.every((k) => a[k] === e[k]) && JSON.stringify(a.translations ?? {}) === JSON.stringify(e.translations ?? {});
+  return (
+    LIBRARY_AUTHOR_FIELDS.every((k) => a[k] === e[k]) &&
+    JSON.stringify(a.translations ?? {}) === JSON.stringify(e.translations ?? {}) &&
+    affiliationsKey(a.affiliations) === affiliationsKey(e.affiliations)
+  );
 }
 
 /**
@@ -214,7 +224,11 @@ function authorDetails(value: unknown): AuthorDetails | undefined {
 function readEntry(raw: unknown, now: string): LibraryAuthor | null {
   if (!raw || typeof raw !== "object") return null;
   const e = raw as Record<string, unknown>;
-  const fields = libraryFields({ ...Object.fromEntries(LIBRARY_AUTHOR_FIELDS.map((k) => [k, str(e[k]) ?? ""])), translations: e.translations });
+  const fields = libraryFields({
+    ...Object.fromEntries(LIBRARY_AUTHOR_FIELDS.map((k) => [k, str(e[k]) ?? ""])),
+    affiliations: readPersonAffiliations(e),
+    translations: e.translations,
+  });
   const notes = str(e.notes)?.trim();
   if (!libraryAuthorName(fields) && !fields.email) return null;
   const createdBy = str(e.createdBy);

@@ -60,7 +60,7 @@ export async function exportToExcel(
       { header: t("sd.generalInfo.authorFirstName"), key: "firstName", width: 20 },
       { header: t("sd.generalInfo.authorRole"), key: "role", width: 20 },
       { header: t("sd.generalInfo.authorProfession"), key: "profession", width: 20 },
-      { header: t("sd.generalInfo.authorInstitution"), key: "institution", width: 30 },
+      { header: t("sd.generalInfo.authorInstitution"), key: "affiliations", width: 40 },
       { header: t("sd.generalInfo.authorEmail"), key: "email", width: 30 },
       { header: "ORCID", key: "orcid", width: 25 },
     ];
@@ -68,7 +68,7 @@ export async function exportToExcel(
       ...a,
       firstName: [a.title, a.firstName].map((x) => x?.trim()).filter(Boolean).join(" "),
       profession: professionLabel(a, t, locale),
-      institution: personAffiliation(a),
+      affiliations: personAffiliation(a, locale),
     }));
     styleHeader(authorsSheet);
   }

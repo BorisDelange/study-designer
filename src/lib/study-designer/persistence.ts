@@ -1,5 +1,6 @@
 import { parseProtocolTemplate } from "./protocol-template";
 import { parseProtocolLicense, parseProtocolTasks } from "./protocol-summary";
+import { migratePerson } from "./person";
 import type { StudyDesignerState, StudyProtocol } from "./types";
 import { createDefaultProtocol, createInitialState } from "./defaults";
 import { adoptLegacyDataModels } from "./data-model-library";
@@ -53,6 +54,10 @@ function migrateProject(p: any): void {
     const license = parseProtocolLicense(p.license);
     if (license) p.license = license;
     else delete p.license;
+  }
+  // Authors saved before affiliations were lines: their institution becomes the first one.
+  if (isPlainObject(p) && isPlainObject(p.generalInfo) && Array.isArray(p.generalInfo.authors)) {
+    p.generalInfo.authors = p.generalInfo.authors.map((a: unknown) => (isPlainObject(a) ? migratePerson(a) : a));
   }
   fillMissingFields(p);
 }
