@@ -50,8 +50,13 @@ export function isBuiltinSectionId(id: unknown): id is SectionId {
 }
 
 /** Whether the section is one long text that fills the page while editing. */
-export function fillsPage(id: SectionId): boolean {
-  return BUILTIN_SECTIONS[id]?.fill ?? false;
+export function fillsPage(id: string): boolean {
+  return isBuiltinSectionId(id) ? (BUILTIN_SECTIONS[id].fill ?? false) : false;
+}
+
+/** Whether the page takes the window's full width and height (the Summary). */
+export function isWidePage(id: string): boolean {
+  return isBuiltinSectionId(id) ? (BUILTIN_SECTIONS[id].wide ?? false) : false;
 }
 
 /**

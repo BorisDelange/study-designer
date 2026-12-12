@@ -1,0 +1,141 @@
+import { describe, expect, it } from "vitest";
+import { getStudyDesignerLabels } from "@/lib/i18n";
+import { createDefaultProtocol } from "./defaults";
+import {
+  countWords,
+  fieldValueText,
+  isFieldEmpty,
+  numberOutOfRange,
+  parseTemplateField,
+  readFieldValue,
+  textCounter,
+  type TemplateField,
+} from "./template-fields";
+import { fieldsPageOutput } from "./fields-output";
+import { fieldsPage, parseProtocolTemplate, pageFields } from "./protocol-template";
+import { FIELDS_TEMPLATE_JSON, FIELDS_VALUES } from "./testing/fields-template";
+import { exportToMarkdown } from "./export-markdown";
+import { renderProtocolHtml } from "./report/render-html";
+import { attachmentUsage } from "./attachments";
+import { importProjectsJson } from "./persistence";
+
+const fr = getStudyDesignerLabels("fr");
+const t = (key: string) => fr[key] ?? key;
+const template = parseProtocolTemplate(FIELDS_TEMPLATE_JSON)!;
+const page = fieldsPage(template, "funding")!;
+const field = (id: string) => pageFields(page).find((f) => f.id === id)!;
+
+describe("a template field's value", () => {
+  it("is read only when it is of the field's type", () => {
+    expect(readFieldValue(field("summary"), "x")).toBe("x");
+    expect(readFieldValue(field("summary"), 3)).toBeUndefined();
+    expect(readFieldValue(field("duration"), 24)).toBe(24);
+    expect(readFieldValue(field("duration"), "24")).toBeUndefined();
+    expect(readFieldValue(field("duration"), Number.NaN)).toBeUndefined();
+    expect(readFieldValue(field("start"), "2027-01-15")).toBe("2027-01-15");
+    expect(readFieldValue(field("start"), "15/01/2027")).toBeUndefined();
+    expect(readFieldValue(field("period"), { start: "2027-01-01", end: "bad" })).toEqual({ start: "2027-01-01", end: "" });
+    expect(readFieldValue(field("call"), "national")).toBe("national");
+    // A choice the template no longer offers is not one.
+    expect(readFieldValue(field("call"), "european")).toBeUndefined();
+    expect(readFieldValue(field("partners"), ["company", "gone", "hospital"])).toEqual(["hospital", "company"]);
+    expect(readFieldValue(field("multicentre"), false)).toBe(false);
+    expect(readFieldValue(field("keywords"), ["a", 2, "b"])).toEqual(["a", "b"]);
+    expect(readFieldValue(field("costs"), [{ cells: { item: "x", other: "y", amount: 3 } }, "bad"])).toEqual([{ id: "row-1", cells: { item: "x" } }]);
+  });
+
+  it("is empty when nothing is written", () => {
+    expect(isFieldEmpty(field("summary"), "  ")).toBe(true);
+    expect(isFieldEmpty(field("multicentre"), false)).toBe(false);
+    expect(isFieldEmpty(field("keywords"), ["", " "])).toBe(true);
+    expect(isFieldEmpty(field("costs"), [{ id: "r", cells: { item: " " } }])).toBe(true);
+    expect(isFieldEmpty(field("duration"), undefined)).toBe(true);
+  });
+
+  it("is written out as a line in the language", () => {
+    expect(fieldValueText(field("duration"), 24, t, "fr")).toBe("24 mo");
+    expect(fieldValueText(field("start"), "2027-01-15", t, "fr")).toBe("15 janvier 2027");
+    expect(fieldValueText(field("period"), { start: "2027-01-01", end: "" }, t, "en")).toBe("1 January 2027 → …");
+    expect(fieldValueText(field("partners"), ["hospital", "university"], t, "en")).toBe("Hospital, University");
+    expect(fieldValueText(field("multicentre"), true, t, "fr")).toBe("Oui");
+    expect(fieldValueText(field("keywords"), ["a", " ", "b"], t, "fr")).toBe("a\nb");
+  });
+});
+
+describe("a template field's checks", () => {
+  it("counts characters or words against the call's limit", () => {
+    expect(countWords("  un  deux\ntrois ")).toBe(3);
+    expect(textCounter(field("summary"), "un deux trois quatre cinq six")).toEqual({ count: 6, max: 5, unit: "words", over: true });
+    expect(textCounter(field("acronym-long"), "ESSAI")).toEqual({ count: 5, max: 20, unit: "characters", over: false });
+    expect(textCounter(field("duration"), "1")).toBeNull();
+  });
+
+  it("tells a number outside its bounds", () => {
+    expect(numberOutOfRange(field("duration"), 0)).toBe("min");
+    expect(numberOutOfRange(field("duration"), 61)).toBe("max");
+    expect(numberOutOfRange(field("duration"), 12)).toBeNull();
+    expect(numberOutOfRange(field("duration"), undefined)).toBeNull();
+  });
+});
+
+describe("a template field read from a file", () => {
+  it("keeps a known type, an id, and options and columns with unique ids", () => {
+    expect(parseTemplateField({ id: "x", type: "rich-text" })).toBeNull();
+    expect(parseTemplateField({ id: "has space", type: "text" })).toBeNull();
+    const choice = parseTemplateField({ id: "c", type: "choice", options: [{ id: "a", label: "A" }, { id: "a" }, { id: "b" }, "x"], display: "grid" }) as TemplateField;
+    expect(choice.label).toEqual({ fr: "c", en: "c" });
+    expect(choice.options).toEqual([{ id: "a", label: { fr: "A", en: "A" } }, { id: "b", label: { fr: "b", en: "b" } }]);
+    expect(choice.display).toBeUndefined();
+    expect(parseTemplateField({ id: "t", type: "table", columns: [] })).toBeNull();
+    const table = parseTemplateField({ id: "t", type: "table", columns: [{ id: "a", type: "money" }], minRows: 3, maxRows: 2 }) as TemplateField;
+    expect(table.columns).toEqual([{ id: "a", label: { fr: "a", en: "a" }, type: "text" }]);
+    expect(table.maxRows).toBeUndefined();
+    const n = parseTemplateField({ id: "n", type: "number", min: 5, max: 1, decimals: 2.7, maxLength: 3 }) as TemplateField;
+    expect(n).toMatchObject({ min: 5, decimals: 2 });
+    expect(n.max).toBeUndefined();
+    expect(n.maxLength).toBeUndefined();
+  });
+});
+
+describe("a template's own page in the documents", () => {
+  const protocol = () => ({ ...createDefaultProtocol(), template, fields: FIELDS_VALUES });
+
+  it("lists the written fields, tab by tab, leaving the empty ones out", () => {
+    const out = fieldsPageOutput(page, FIELDS_VALUES, t, "fr")!;
+    expect(out.title).toBe("Dossier de financement");
+    expect(out.parts.map((p) => p.title)).toEqual(["Projet", "Budget"]);
+    expect(out.parts[0].fields.find((f) => f.id === "keywords")).toEqual({ id: "keywords", label: "Mots-clés", kind: "list", items: ["données", "OMOP"] });
+    expect(out.parts[1].fields[0]).toEqual({ id: "costs", label: "Dépenses", kind: "table", headers: ["Poste", "Montant (€)"], rows: [["Ingénieur", "45\u202f000"]] });
+    expect(fieldsPageOutput(page, {}, t, "fr")).toBeNull();
+  });
+
+  it("goes in the report and the Markdown after the section before it in the template", () => {
+    const p = protocol();
+    p.objectives = { ...p.objectives, primaryObjective: "Objectif principal" };
+    p.dataSources = { ...p.dataSources, description: "Entrepôt" };
+    const md = exportToMarkdown(p, t, "fr");
+    const at = (s: string) => md.indexOf(s);
+    expect(at("## Dossier de financement")).toBeGreaterThan(at("## Objectifs"));
+    expect(at("## Dossier de financement")).toBeLessThan(at("## Source de données"));
+    expect(md).toContain("**Durée**\n\n24 mo");
+    expect(md).toContain("| Poste | Montant (€) |");
+    expect(md).toContain("- [Dossier de financement]");
+
+    const html = renderProtocolHtml(p, t, { locale: "fr", generatedAt: new Date("2026-12-12T10:00:00Z"), appVersion: "1.1.0" });
+    expect(html).toContain('<div class="field-k">Multicentrique</div><p>Oui</p>');
+    expect(html.indexOf(">Dossier de financement<")).toBeGreaterThan(html.indexOf(">Objectifs<"));
+  });
+
+  it("names the page an attachment is cited on", () => {
+    const p = { ...protocol(), fields: { summary: "Voir ![schéma](attachments/schema.png)" } };
+    expect(attachmentUsage(p, "schema.png")).toEqual(["funding"]);
+  });
+
+  it("keeps its values in a backup, a malformed set of values dropped", () => {
+    const [kept] = importProjectsJson(JSON.stringify({ projects: [protocol()] }));
+    expect(kept.fields).toEqual(FIELDS_VALUES);
+    expect(fieldsPage(kept.template!, "funding")).toBeTruthy();
+    const [dropped] = importProjectsJson(JSON.stringify({ projects: [{ ...protocol(), fields: ["x"] }] }));
+    expect(dropped).not.toHaveProperty("fields");
+  });
+});

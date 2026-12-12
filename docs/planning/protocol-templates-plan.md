@@ -240,6 +240,12 @@ Each step leaves the app working, and the default template keeps today's screens
 2. **Fields and blocks**: the model above (pages with tabs and blocks), the field types with
    their editors and read views, `protocol.fields`, their report / Word / Markdown output; today's
    text pages as mapped fields; custom sections moved to fields (migration step). L.
+   *Built 2026-12-12*: a template's own pages (`kind: "fields"`), in tabs or not, with every field
+   type of the table above but *People* and *Expected file*; values in `protocol.fields`; editors
+   and read views; the report, Word and Markdown output, each page after the built-in section
+   before it. *Left*: built-in blocks inside a page, the *People* and *Expected file* types,
+   today's text pages as mapped fields, custom sections moved to fields, the Excel export and the
+   Word templates' placeholders.
 3. **The Templates page**: the list, a template's page with Overview, Exports (Word only at
    first, the current library moved in), More (README, licence, export, versioning); import /
    export as an entity folder; the archive kind. M.

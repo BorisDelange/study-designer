@@ -1,7 +1,7 @@
 import { resolveByIdPrefix, shortenIdAmong } from "@/lib/short-id";
 import { isBuiltinSectionId } from "./sections-config";
-import { firstSection, protocolTemplate, templateSectionIds } from "./protocol-template";
-import type { SectionId, StudyDesignerState, StudyProtocol } from "./types";
+import { firstSection, PAGE_ID, protocolTemplate, templateSectionIds } from "./protocol-template";
+import type { StudyDesignerState, StudyProtocol } from "./types";
 
 /**
  * The app's URLs, on Linkr's model: one path per page, the protocol named by a short
@@ -22,7 +22,7 @@ import type { SectionId, StudyDesignerState, StudyProtocol } from "./types";
 
 export type Route =
   | { view: "dashboard" }
-  | { view: "editor"; projectParam: string; sectionId: SectionId | null };
+  | { view: "editor"; projectParam: string; sectionId: string | null };
 
 
 /** "/en" for English pages, "" for French ones (served at the root). */
@@ -35,7 +35,8 @@ export function parseRoute(pathname: string, base: string): Route {
   if (base && (path === base || path.startsWith(`${base}/`))) path = path.slice(base.length);
   const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "protocols" && parts[1]) {
-    const sectionId = isBuiltinSectionId(parts[2]) ? parts[2] : null;
+    // A built-in page, or one of a template's own (checked against the protocol's template).
+    const sectionId = isBuiltinSectionId(parts[2]) || PAGE_ID.test(parts[2] ?? "") ? parts[2] : null;
     return { view: "editor", projectParam: parts[1], sectionId };
   }
   return { view: "dashboard" };

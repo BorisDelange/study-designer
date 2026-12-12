@@ -19,9 +19,11 @@ import ExportSection from "./sections/ExportSection";
 import DataCollectionSection from "./sections/DataCollectionSection";
 import AttachmentsSection from "./sections/AttachmentsSection";
 import SummarySection from "./sections/SummarySection";
+import FieldsSection from "./sections/FieldsSection";
+import { fieldsPage, protocolTemplate } from "@/lib/study-designer/protocol-template";
 
 export default function SectionRouter({ locale }: { locale: string }) {
-  const { state } = useStudyDesigner();
+  const { state, activeProject } = useStudyDesigner();
 
   switch (state.activeSectionId) {
     case "summary":
@@ -65,6 +67,8 @@ export default function SectionRouter({ locale }: { locale: string }) {
     case "export":
       return <ExportSection />;
     default:
+      // A page of the protocol's template's own, made of fields.
+      if (activeProject && fieldsPage(protocolTemplate(activeProject), state.activeSectionId)) return <FieldsSection pageId={state.activeSectionId} />;
       return <GeneralInfoSection locale={locale} />;
   }
 }

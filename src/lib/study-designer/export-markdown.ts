@@ -4,6 +4,35 @@ import { localizedLabel } from "./localized-labels";
 import { attachmentMarkdown, formatFileSize, protocolAttachments } from "./attachments";
 import { licenseName, licenseUrl } from "./protocol-summary";
 import { personAffiliation, professionLabel } from "./person";
+import { fieldsPagesPlacement, protocolTemplate } from "./protocol-template";
+import { fieldsPageOutput, type PageOutput } from "./fields-output";
+
+/** The built-in sections the Markdown writes, in its order: the template's own pages go among them. */
+const MARKDOWN_SECTIONS = ["general-info", "context", "objectives", "data-sources", "criteria", "concept-sets", "variables", "sample-size", "missing-data", "analysis", "timeline", "regulatory", "references", "custom-sections", "attachments"];
+
+/** A template page's written fields: a tab's name as a sub-heading, each field under its label. */
+function writeFieldsPage(out: PageOutput, lines: string[]): void {
+  lines.push(`## ${out.title}`);
+  lines.push("");
+  for (const part of out.parts) {
+    if (part.title) {
+      lines.push(`### ${part.title}`);
+      lines.push("");
+    }
+    for (const f of part.fields) {
+      lines.push(`**${f.label}**`);
+      lines.push("");
+      if (f.kind === "list") f.items.forEach((x, i) => lines.push(`${i + 1}. ${x}`));
+      else if (f.kind === "table") {
+        const cell = (c: string) => c.replace(/\|/g, "\\|").replace(/\n/g, " ");
+        lines.push(`| ${f.headers.map(cell).join(" | ")} |`);
+        lines.push(`|${f.headers.map(() => "---").join("|")}|`);
+        for (const r of f.rows) lines.push(`| ${r.map(cell).join(" | ")} |`);
+      } else lines.push(f.text);
+      lines.push("");
+    }
+  }
+}
 
 function toSqlId(name: string): string {
   return name
@@ -61,6 +90,11 @@ export function exportToMarkdown(
   lines.push("");
   lines.push("## Table of contents");
   lines.push("");
+  // The template's own pages, each after the built-in section before it in the template.
+  const placement = fieldsPagesPlacement(protocolTemplate(protocol), MARKDOWN_SECTIONS);
+  const pagesAfter = (anchor: string) =>
+    (placement.get(anchor) ?? []).map((p) => fieldsPageOutput(p, protocol.fields, t, locale)).filter((o): o is PageOutput => o !== null);
+  const emitPages = (anchor: string) => pagesAfter(anchor).forEach((out) => writeFieldsPage(out, lines));
   const tocSections: [string, boolean][] = [];
   if (gi.authors.length > 0) tocSections.push([t("sd.general.authors"), true]);
   if (context.content) tocSections.push([t("sd.nav.context"), true]);
@@ -78,14 +112,44 @@ export function exportToMarkdown(
   customSections.forEach((s) => { if (s.title || s.content) tocSections.push([s.title || t("sd.customSections.sectionTitle"), true]); });
   const attachments = protocolAttachments(protocol);
   if (attachments.length > 0) tocSections.push([t("sd.nav.attachments"), true]);
+  // The section each entry above stands for, in the same order and conditions.
+  function tocIdsOf(): string[] {
+    const ids: string[] = [];
+    if (gi.authors.length > 0) ids.push("general-info");
+    if (context.content) ids.push("context");
+    if (objectives.primaryObjective || objectives.secondaryObjectives.length > 0) ids.push("objectives");
+    if (dataSources.description || dataSources.studyDesign) ids.push("data-sources");
+    if (criteria.children.length > 0) ids.push("criteria");
+    if (conceptSets.length > 0) ids.push("concept-sets");
+    if (variables.length > 0) ids.push("variables");
+    if (sampleSize.content) ids.push("sample-size");
+    if (missingData.content) ids.push("missing-data");
+    if (analysis.analyses.length > 0 || analysis.software) ids.push("analysis");
+    if (timeline.phases.length > 0) ids.push("timeline");
+    if (regulatory.regulatoryProcedures) ids.push("regulatory");
+    if (references.length > 0) ids.push("references");
+    customSections.forEach((cs) => { if (cs.title || cs.content) ids.push("custom-sections"); });
+    if (attachments.length > 0) ids.push("attachments");
+    return ids;
+  }
 
-  tocSections.forEach(([title]) => {
+  // The template's pages in the table of contents, where they go in the text.
+  const tocTitles = tocSections.map(([title]) => title);
+  const tocWithPages: string[] = [...pagesAfter("").map((o) => o.title)];
+  const tocIds = tocIdsOf();
+  MARKDOWN_SECTIONS.forEach((id) => {
+    tocTitles.forEach((title, i) => { if (tocIds[i] === id) tocWithPages.push(title); });
+    tocWithPages.push(...pagesAfter(id).map((o) => o.title));
+  });
+  tocWithPages.forEach((title) => {
     const anchor = title.toLowerCase().replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, "-");
     lines.push(`- [${title}](#${anchor})`);
   });
   lines.push("");
   lines.push("---");
   lines.push("");
+
+  emitPages("");
 
   // Authors
   if (gi.authors.length > 0) {
@@ -101,6 +165,8 @@ export function exportToMarkdown(
     lines.push("");
   }
 
+  emitPages("general-info");
+
   // Context
   if (context.content) {
     lines.push(`## ${t("sd.nav.context")}`);
@@ -108,6 +174,8 @@ export function exportToMarkdown(
     lines.push(context.content);
     lines.push("");
   }
+
+  emitPages("context");
 
   // Objectives
   if (objectives.primaryObjective || objectives.secondaryObjectives.length > 0) {
@@ -129,6 +197,8 @@ export function exportToMarkdown(
     }
   }
 
+  emitPages("objectives");
+
   // Data sources
   if (dataSources.description || dataSources.studyDesign) {
     lines.push(`## ${t("sd.nav.dataSources")}`);
@@ -143,6 +213,8 @@ export function exportToMarkdown(
     }
   }
 
+  emitPages("data-sources");
+
   // Criteria
   if (criteria.children.length > 0) {
     lines.push(`## ${t("sd.nav.criteria")}`);
@@ -150,6 +222,8 @@ export function exportToMarkdown(
     renderCriteriaTree(criteria, lines, t, 0);
     lines.push("");
   }
+
+  emitPages("criteria");
 
   // Concept Sets
   if (conceptSets.length > 0) {
@@ -169,6 +243,8 @@ export function exportToMarkdown(
     });
   }
 
+  emitPages("concept-sets");
+
   // Variables
   if (variables.length > 0) {
     lines.push(`## ${t("sd.nav.variables")}`);
@@ -184,6 +260,8 @@ export function exportToMarkdown(
     lines.push("");
   }
 
+  emitPages("variables");
+
   // Sample size
   if (sampleSize.content) {
     lines.push(`## ${t("sd.nav.sampleSize")}`);
@@ -192,6 +270,8 @@ export function exportToMarkdown(
     lines.push("");
   }
 
+  emitPages("sample-size");
+
   // Missing data
   if (missingData.content) {
     lines.push(`## ${t("sd.nav.missingData")}`);
@@ -199,6 +279,8 @@ export function exportToMarkdown(
     lines.push(missingData.content);
     lines.push("");
   }
+
+  emitPages("missing-data");
 
   // Analysis
   if (analysis.analyses.length > 0 || analysis.software) {
@@ -232,6 +314,8 @@ export function exportToMarkdown(
     if (analysis.software) { lines.push(`### ${t("sd.analysis.software")}`); lines.push(""); lines.push(analysis.software); lines.push(""); }
   }
 
+  emitPages("analysis");
+
   // Timeline
   if (timeline.phases.length > 0) {
     lines.push(`## ${t("sd.nav.timeline")}`);
@@ -244,6 +328,8 @@ export function exportToMarkdown(
     lines.push("");
   }
 
+  emitPages("timeline");
+
   // Regulatory
   if (regulatory.regulatoryProcedures) {
     lines.push(`## ${t("sd.nav.regulatory")}`);
@@ -251,6 +337,8 @@ export function exportToMarkdown(
     lines.push(regulatory.regulatoryProcedures);
     lines.push("");
   }
+
+  emitPages("regulatory");
 
   // References
   if (references.length > 0) {
@@ -263,6 +351,8 @@ export function exportToMarkdown(
     lines.push("");
   }
 
+  emitPages("references");
+
   // Custom sections
   customSections.forEach((s) => {
     if (s.title || s.content) {
@@ -272,6 +362,8 @@ export function exportToMarkdown(
       lines.push("");
     }
   });
+
+  emitPages("custom-sections");
 
   // Attachments: links to the files, which the export puts beside the text (attachments/).
   if (attachments.length > 0) {
@@ -284,6 +376,8 @@ export function exportToMarkdown(
     }
     lines.push("");
   }
+
+  emitPages("attachments");
 
   return lines.join("\n");
 }

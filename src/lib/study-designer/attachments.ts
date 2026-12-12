@@ -1,4 +1,5 @@
 import type { ProtocolAttachment, SectionId, StudyProtocol } from "./types";
+import { pageFields, protocolTemplate } from "./protocol-template";
 
 /**
  * Files attached to a protocol, as Linkr's README attachments: a Markdown text names one
@@ -153,15 +154,24 @@ const TEXT_FIELDS: [keyof StudyProtocol, SectionId][] = [
 ];
 
 /** The sections whose text shows or links the file, in sidebar order, each once. */
-export function attachmentUsage(protocol: StudyProtocol, fileName: string): SectionId[] {
+export function attachmentUsage(protocol: StudyProtocol, fileName: string): string[] {
   const plain = `${ATTACHMENTS_FOLDER}${fileName}`;
   const encoded = `${ATTACHMENTS_FOLDER}${encodeURI(fileName)}`;
-  const out: SectionId[] = [];
+  const cites = (value: unknown) => {
+    const text = JSON.stringify(value);
+    return text.includes(plain) || text.includes(encoded);
+  };
+  const out: string[] = [];
   for (const [field, section] of TEXT_FIELDS) {
     const value = protocol[field];
     if (value === undefined || out.includes(section)) continue;
-    const text = JSON.stringify(value);
-    if (text.includes(plain) || text.includes(encoded)) out.push(section);
+    if (cites(value)) out.push(section);
+  }
+  // The template's own pages: their fields' values.
+  for (const page of protocolTemplate(protocol).sections) {
+    if (page.kind !== "fields") continue;
+    const values = pageFields(page).map((f) => protocol.fields?.[f.id]);
+    if (values.some((v) => v !== undefined && cites(v))) out.push(page.id);
   }
   return out;
 }

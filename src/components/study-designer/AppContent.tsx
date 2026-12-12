@@ -7,7 +7,7 @@ import StudyDesignerMobileSidebar from "./StudyDesignerMobileSidebar";
 import SectionRouter from "./SectionRouter";
 import ProjectDashboard from "./ProjectDashboard";
 import { cn } from "@/lib/utils";
-import { BUILTIN_SECTIONS, fillsPage } from "@/lib/study-designer/sections-config";
+import { fillsPage, isWidePage } from "@/lib/study-designer/sections-config";
 import { useAppSidebar } from "@/hooks/use-app-sidebar";
 import { HEADER_SLOT_ID, SIDEBAR_SLOT_ID, isRail, setSidebarState } from "@/lib/app-sidebar-store";
 
@@ -39,7 +39,7 @@ export default function AppContent({ locale }: { locale: string }) {
   // Sections whose editor takes the whole height of the page while editing.
   const fills = state.editMode && fillsPage(state.activeSectionId);
   // The Summary: the page's whole width and height, as a Linkr project's.
-  const wide = BUILTIN_SECTIONS[state.activeSectionId]?.wide ?? false;
+  const wide = isWidePage(state.activeSectionId);
   const rail = isRail(sidebar.width);
   // The slots are found once their islands are on the page: the sidebar's only after
   // it has hydrated, so React never hydrates over what the portal put there.

@@ -17,7 +17,8 @@ import { describeBadge, type BadgeCategory } from "../badge-categories";
 import { formatReferenceCitation } from "../reference-utils";
 import { getConceptSetName } from "../concept-sets";
 import { dataCollectionColumnLabel } from "../data-collection";
-import { protocolTemplate, sectionHex } from "../protocol-template";
+import { fieldsPagesPlacement, protocolTemplate, sectionHex, type FieldsTemplateSection } from "../protocol-template";
+import { fieldsPageOutput, type PageOutput } from "../fields-output";
 import type { SectionId } from "../types";
 import { anchorTimelineFigures, ANCHOR_PALETTE, orderedAnchors, TIMELINE_WIDTH_LANDSCAPE, windowText } from "./anchor-timeline";
 import { describeCriterion } from "./describe-criteria";
@@ -126,6 +127,47 @@ function landscapeAttr(key: string | undefined): string {
   return key ? ` data-landscape="${esc(key)}"` : "";
 }
 
+/**
+ * The template's own pages written in, put among the report's sections: each after the
+ * built-in section before it in the template (the authors stand for General information).
+ */
+function placeFieldsPages(sections: Section[], protocol: StudyProtocol, t: T, lang: string): void {
+  const template = protocolTemplate(protocol);
+  const anchorOf = (s: Section) => (s.id === "authors" ? "general-info" : s.id);
+  const placement = fieldsPagesPlacement(template, sections.map(anchorOf));
+  const page = (p: FieldsTemplateSection): Section[] => {
+    const out = fieldsPageOutput(p, protocol.fields, t, lang);
+    return out ? [{ id: out.id, title: out.title, icon: "document", body: fieldsPageBody(out) }] : [];
+  };
+  const placed: Section[] = (placement.get("") ?? []).flatMap(page);
+  sections.forEach((s, i) => {
+    placed.push(s);
+    const id = anchorOf(s);
+    // After the last section of that id (custom sections share one).
+    if (sections.slice(i + 1).some((x) => anchorOf(x) === id)) return;
+    placed.push(...(placement.get(id) ?? []).flatMap(page));
+  });
+  sections.splice(0, sections.length, ...placed);
+}
+
+/** A template page's written fields: a tab's name as a sub-heading, each field under its label. */
+function fieldsPageBody(out: PageOutput): string {
+  return out.parts
+    .map((part) => {
+      const fields = part.fields
+        .map((f) => {
+          const label = `<div class="field-k">${esc(f.label)}</div>`;
+          if (f.kind === "markdown") return `<div class="field">${label}${md(f.text)}</div>`;
+          if (f.kind === "list") return `<div class="field">${label}<ol class="num-list">${f.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></div>`;
+          if (f.kind === "table") return `<div class="field">${label}${tableBlock("", f.headers, f.rows.map((r) => r.map(esc)))}</div>`;
+          return `<div class="field">${label}<p>${esc(f.text).replace(/\n/g, "<br>")}</p></div>`;
+        })
+        .join("");
+      return (part.title ? h3(part.title) : "") + fields;
+    })
+    .join("");
+}
+
 /** A sub-heading with the section's colour, kept with what follows it. */
 function h3(title: string): string {
   return `<h3>${esc(title)}</h3>`;
@@ -188,7 +230,8 @@ function conceptSetUses(set: ConceptSet, protocol: StudyProtocol, lang: string):
 // ── The report ──
 
 interface Section {
-  id: SectionId | "authors" | "annex";
+  /** A built-in page's id, a template page's id, or "authors" / "annex". */
+  id: SectionId | "authors" | "annex" | (string & {});
   title: string;
   icon: ReportIcon;
   body: string;
@@ -440,6 +483,9 @@ function renderReport(source: StudyProtocol, t: T, opts: ReportOptions): string 
         .join("")}</ul>`,
     });
   }
+
+  // ── The template's own pages, each after the built-in section before it in the template ──
+  placeFieldsPages(sections, protocol, t, lang);
 
   // ── Appendix: every concept of every set, compact, on its own pages ──
   if (conceptSets.some((cs) => cs.expression.items.length)) {

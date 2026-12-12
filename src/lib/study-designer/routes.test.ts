@@ -21,8 +21,10 @@ describe("parseRoute", () => {
     expect(parseRoute("/en/protocols/1a2b3c4d/objectives", "/en")).toEqual({ view: "editor", projectParam: "1a2b3c4d", sectionId: "objectives" });
   });
 
-  it("drops an unknown section rather than opening an empty page", () => {
-    expect(parseRoute("/protocols/1a2b3c4d/nope", "")).toEqual({ view: "editor", projectParam: "1a2b3c4d", sectionId: null });
+  it("keeps a page id for the protocol's template to judge, and drops what cannot be one", () => {
+    // A slug may name a page of the template's own; `applyRoute` opens the first page if not.
+    expect(parseRoute("/protocols/1a2b3c4d/nope", "")).toEqual({ view: "editor", projectParam: "1a2b3c4d", sectionId: "nope" });
+    expect(parseRoute("/protocols/1a2b3c4d/No%20pe", "")).toEqual({ view: "editor", projectParam: "1a2b3c4d", sectionId: null });
   });
 });
 

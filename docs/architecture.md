@@ -482,8 +482,24 @@ each from `GROUP_HUES`). The sidebar (`templateNav`), the header (`templateSecti
 (`sectionHex`) read it. A template in a backup is checked on load and import
 (`parseProtocolTemplate`, in `migrateProject`): an unknown section or hue, a repeated group or
 section is dropped; one left with no group or section leaves the protocol on the default. What
-comes next (sections made of fields, the templates page, choosing a template):
+comes next (the templates page, the editor, choosing a template):
 [planning/protocol-templates-plan.md](planning/protocol-templates-plan.md).
+
+**A template's own pages** (`kind: "fields"`, `FieldsTemplateSection`) sit among the built-in
+ones: an id (a slug no built-in page has, which names it in the URL), a label and help in each
+language, an icon from `TEMPLATE_PAGE_ICONS`, and fields, in tabs or not. A field
+(`lib/study-designer/template-fields.ts`, unit tested) has an id unique in the template, a type
+(short text, Markdown, number with unit and bounds, date, date range, single or multiple
+choice, yes / no, list, table of typed columns), a label, help and placeholder in each
+language, *required*, a width (full or half), and the limits a call for projects sets
+(characters or words, shown as a counter). Values live in `protocol.fields[fieldId]`, kept as
+written: a field the template no longer has keeps its value, and every reader goes through
+`readFieldValue`, which keeps only a value of the field's type. The page is
+`sections/FieldsSection.tsx` (its tab in the URL), each field `fields/TemplateFieldInput.tsx`.
+The report, Word and Markdown exports write a page's written fields (`fields-output.ts`) after the
+built-in section before it in the template (`fieldsPagesPlacement`); the Excel export, the Word
+templates' placeholders and the Linkr project do not carry them yet. There is no screen to make
+such a template yet: one arrives with a protocol's backup.
 
 | Id | Content |
 |---|---|

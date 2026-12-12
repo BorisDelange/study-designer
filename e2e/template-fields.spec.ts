@@ -1,0 +1,76 @@
+import { expect, openApp, test } from "./fixtures";
+import { FIELDS_TEMPLATE_JSON } from "../src/lib/study-designer/testing/fields-template";
+
+/** A protocol whose template adds a page of its own, "Dossier de financement", made of fields. */
+const BACKUP = JSON.stringify({
+  version: 2,
+  projects: [
+    {
+      id: "0f1e2d3c-4b5a-4968-8776-655443322110",
+      name: "FUND",
+      generalInfo: { acronym: "FUND", title: "Protocole sur template" },
+      template: FIELDS_TEMPLATE_JSON,
+    },
+  ],
+});
+
+test("a template's own page: its fields edited in tabs, read back, kept on reload", async ({ page }) => {
+  await openApp(page);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Importer" }).click();
+  await (await chooser).setFiles({ name: "fund.json", mimeType: "application/json", buffer: Buffer.from(BACKUP) });
+  await page.getByRole("button", { name: "FUND", exact: true }).click();
+
+  // The page sits in the sidebar where the template puts it, after the objectives.
+  const nav = page.locator("aside").first();
+  const items = nav.getByRole("button");
+  await expect(items.filter({ hasText: "Objectifs" }).or(items.filter({ hasText: "Dossier de financement" }))).toHaveText(["Objectifs", "Dossier de financement"]);
+  await nav.getByRole("button", { name: "Dossier de financement" }).click();
+  await expect(page).toHaveURL(/\/protocols\/0f1e2d3c\/funding/);
+  await expect(page.getByRole("heading", { name: "Dossier de financement", level: 2 })).toBeVisible();
+
+  const edit = page.getByRole("banner").getByRole("button", { name: "Modifier", exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // Project tab: one field of each type.
+  await expect(page.getByRole("tab", { name: "Projet" })).toHaveAttribute("aria-selected", "true");
+  const summary = page.getByRole("textbox", { name: "Résumé" });
+  await summary.fill("un deux trois quatre cinq six");
+  await expect(page.getByText("6 / 5 mots")).toHaveClass(/text-destructive/);
+  await summary.fill("Un résumé court.");
+  await page.getByLabel("Titre court").fill("ESSAI");
+  await expect(page.getByText("5 / 20 caractères")).toBeVisible();
+  await page.getByLabel("Durée").fill("0");
+  await expect(page.getByText("Au moins 1.")).toBeVisible();
+  await page.getByLabel("Durée").fill("24");
+  await expect(page.getByText("Au moins 1.")).toHaveCount(0);
+  await page.getByLabel("Début").fill("2027-01-15");
+  await page.getByRole("group", { name: "Appel" }).getByRole("button", { name: "National" }).click();
+  const partners = page.getByRole("group", { name: "Partenaires" });
+  await partners.getByRole("button", { name: "Université" }).click();
+  await partners.getByRole("button", { name: "Hôpital" }).click();
+  await expect(partners.getByRole("button", { name: "Hôpital" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("group", { name: "Multicentrique" }).getByRole("button", { name: "Oui" }).click();
+
+  // Budget tab: a table, rows added and removed.
+  await page.getByRole("tab", { name: "Budget" }).click();
+  await expect(page).toHaveURL(/tab=budget/);
+  await page.getByRole("button", { name: "Ajouter une ligne" }).click();
+  await page.getByRole("button", { name: "Ajouter une ligne" }).click();
+  await page.getByRole("textbox", { name: "Poste 1" }).fill("Ingénieur");
+  await page.getByRole("spinbutton", { name: "Montant (€) 1" }).fill("45000");
+  await page.getByRole("button", { name: "Retirer la ligne 2" }).click();
+  await expect(page.getByRole("textbox", { name: "Poste 2" })).toHaveCount(0);
+
+  // Read mode, after a reload: the values as written.
+  await page.reload();
+  await page.getByRole("banner").getByRole("button", { name: "Lecture", exact: true }).click();
+  await expect(page.getByRole("cell", { name: "Ingénieur" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "45 000" })).toBeVisible();
+  await page.getByRole("tab", { name: "Projet" }).click();
+  await expect(page.locator('[data-field="duration"]')).toContainText("24");
+  await expect(page.locator('[data-field="start"]')).toContainText("15 janvier 2027");
+  await expect(page.locator('[data-field="partners"]')).toContainText("Hôpital, Université");
+  await expect(page.locator('[data-field="multicentre"]')).toContainText("Oui");
+  await expect(page.locator('[data-field="summary"]')).toContainText("Un résumé court.");
+});

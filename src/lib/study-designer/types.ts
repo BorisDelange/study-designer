@@ -721,6 +721,12 @@ export interface StudyProtocol {
    */
   tasks?: ProtocolTask[];
   notes?: string;
+  /**
+   * The values of the fields of the template's own pages, by field id (`template-fields.ts`).
+   * Kept as written: a field the template no longer has keeps its value. Absent until one is
+   * written.
+   */
+  fields?: Record<string, unknown>;
 }
 
 /** A task of the protocol's to-do list. */
@@ -780,7 +786,8 @@ export interface ProtocolScript {
 export interface StudyDesignerState {
   projects: StudyProtocol[];
   activeProjectId: string | null;
-  activeSectionId: SectionId;
+  /** A built-in page's `SectionId`, or the id of one of the protocol template's own pages. */
+  activeSectionId: string;
   sidebarCollapsed: boolean;
   view: "dashboard" | "editor";
   editMode: boolean;
@@ -790,7 +797,7 @@ export interface StudyDesignerState {
 
 export type StudyDesignerAction =
   | { type: "SET_ACTIVE_PROJECT"; projectId: string }
-  | { type: "SET_ACTIVE_SECTION"; sectionId: SectionId }
+  | { type: "SET_ACTIVE_SECTION"; sectionId: string }
   | { type: "TOGGLE_SIDEBAR" }
   | { type: "CREATE_PROJECT"; project: StudyProtocol }
   | { type: "DELETE_PROJECT"; projectId: string }

@@ -7,6 +7,11 @@ import {
   ShadingType, PageBreak,
 } from "docx";
 import { localizedLabel } from "./localized-labels";
+import { fieldsPagesPlacement, protocolTemplate } from "./protocol-template";
+import { fieldsPageOutput, type PageOutput } from "./fields-output";
+
+/** The built-in sections the Word document writes, in its order: the template's own pages go among them. */
+const WORD_SECTIONS = ["general-info", "context", "objectives", "data-sources", "concept-sets", "criteria", "sample-size", "variables", "missing-data", "analysis", "timeline", "regulatory", "references", "custom-sections"];
 
 // ── Styling constants ──
 
@@ -179,6 +184,30 @@ function dataCell(text: string, width?: number): TableCell {
   });
 }
 
+/** A template page's written fields: a tab's name as a heading, each field under its label. */
+function writeFieldsPage(out: PageOutput, children: (Paragraph | Table | TableOfContents)[]): void {
+  children.push(heading1(out.title));
+  for (const part of out.parts) {
+    if (part.title) children.push(heading2(part.title));
+    for (const f of part.fields) {
+      if (f.kind === "text" && !f.text.includes("\n")) {
+        children.push(fieldValueParagraph(f.label, f.text));
+        continue;
+      }
+      children.push(heading3(f.label));
+      if (f.kind === "markdown") addTextContent(f.text, children);
+      else if (f.kind === "list") f.items.forEach((x) => children.push(bulletItem(x)));
+      else if (f.kind === "table") {
+        children.push(new Table({
+          rows: [new TableRow({ children: f.headers.map((h) => headerCell(h)) }), ...f.rows.map((r) => new TableRow({ children: r.map((c) => dataCell(c)) }))],
+          width: { size: 100, type: WidthType.PERCENTAGE },
+        }));
+        children.push(emptyParagraph());
+      } else f.text.split("\n").forEach((line) => children.push(textParagraph(line)));
+    }
+  }
+}
+
 export async function exportToWord(
   protocol: StudyProtocol,
   t: (key: string) => string,
@@ -188,6 +217,13 @@ export async function exportToWord(
   const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, customSections, anchors, conceptSets } = protocol;
 
   const children: (Paragraph | Table | TableOfContents)[] = [];
+  // The template's own pages, each after the built-in section before it in the template.
+  const placement = fieldsPagesPlacement(protocolTemplate(protocol), WORD_SECTIONS);
+  const emitPages = (anchor: string) =>
+    (placement.get(anchor) ?? []).forEach((p) => {
+      const out = fieldsPageOutput(p, protocol.fields, t, locale);
+      if (out) writeFieldsPage(out, children);
+    });
   const anchorName = (id: string) => {
     const a = anchors.find((x) => x.id === id);
     return (a && localizedLabel(a, "name", locale)) || id;
@@ -243,6 +279,8 @@ export async function exportToWord(
   }));
   children.push(new Paragraph({ children: [new PageBreak()] }));
 
+  emitPages("");
+
   // ── General Information ──
   children.push(heading1(t("sd.nav.generalInfo")));
 
@@ -291,11 +329,15 @@ export async function exportToWord(
   }
   children.push(emptyParagraph());
 
+  emitPages("general-info");
+
   // ── Context ──
   if (context.content) {
     children.push(heading1(t("sd.nav.context")));
     addTextContent(context.content, children);
   }
+
+  emitPages("context");
 
   // ── Objectives ──
   if (objectives.primaryObjective || objectives.secondaryObjectives.length > 0) {
@@ -320,6 +362,8 @@ export async function exportToWord(
     }
   }
 
+  emitPages("objectives");
+
   // ── Data Sources ──
   if (dataSources.description || dataSources.studyDesign) {
     children.push(heading1(t("sd.nav.dataSources")));
@@ -331,6 +375,8 @@ export async function exportToWord(
       addTextContent(dataSources.description, children);
     }
   }
+
+  emitPages("data-sources");
 
   // ── Concept Sets ──
   if (conceptSets.length > 0) {
@@ -348,6 +394,8 @@ export async function exportToWord(
     });
   }
 
+  emitPages("concept-sets");
+
   // ── Criteria ──
   if (criteria.children.length > 0) {
     children.push(heading1(t("sd.nav.criteria")));
@@ -355,11 +403,15 @@ export async function exportToWord(
     children.push(emptyParagraph());
   }
 
+  emitPages("criteria");
+
   // ── Sample Size ──
   if (sampleSize.content) {
     children.push(heading1(t("sd.nav.sampleSize")));
     addTextContent(sampleSize.content, children);
   }
+
+  emitPages("sample-size");
 
   // ── Variables (table) ──
   if (variables.length > 0) {
@@ -401,11 +453,15 @@ export async function exportToWord(
     children.push(emptyParagraph());
   }
 
+  emitPages("variables");
+
   // ── Missing Data ──
   if (missingData.content) {
     children.push(heading1(t("sd.nav.missingData")));
     addTextContent(missingData.content, children);
   }
+
+  emitPages("missing-data");
 
   // ── Analysis ──
   if (analysis.analyses.length > 0 || analysis.software) {
@@ -443,6 +499,8 @@ export async function exportToWord(
     }
   }
 
+  emitPages("analysis");
+
   // ── Timeline ──
   if (timeline.phases.length > 0) {
     children.push(heading1(t("sd.nav.timeline")));
@@ -474,11 +532,15 @@ export async function exportToWord(
     children.push(emptyParagraph());
   }
 
+  emitPages("timeline");
+
   // ── Regulatory ──
   if (regulatory.regulatoryProcedures) {
     children.push(heading1(t("sd.nav.regulatory")));
     addTextContent(regulatory.regulatoryProcedures, children);
   }
+
+  emitPages("regulatory");
 
   // ── References ──
   if (references.length > 0) {
@@ -490,6 +552,8 @@ export async function exportToWord(
     children.push(emptyParagraph());
   }
 
+  emitPages("references");
+
   // ── Custom Sections ──
   customSections.forEach((s) => {
     if (s.title || s.content) {
@@ -497,6 +561,8 @@ export async function exportToWord(
       if (s.content) addTextContent(s.content, children);
     }
   });
+
+  emitPages("custom-sections");
 
   const doc = new Document({
     creator: "Linkr Study Designer",

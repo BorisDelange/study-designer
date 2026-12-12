@@ -11,8 +11,14 @@ import {
   templateNav,
   templateSection,
   templateSectionIds,
+  fieldsPagesPlacement,
+  templateFields,
+  TEMPLATE_PAGE_ICONS,
+  type FieldsTemplateSection,
   type ProtocolTemplate,
 } from "./protocol-template";
+import { FIELDS_TEMPLATE_JSON } from "./testing/fields-template";
+import { LUCIDE_ICONS } from "@/components/study-designer/icons";
 import { applyRoute, parseRoute } from "./routes";
 import { BUILTIN_SECTION_IDS, fillsPage, GROUP_HUES } from "./sections-config";
 import { createInitialState } from "./defaults";
@@ -160,5 +166,57 @@ describe("reading a template from a file", () => {
 
   it("reads the default template back as it is", () => {
     expect(parseProtocolTemplate(JSON.parse(JSON.stringify(DEFAULT_TEMPLATE)))).toEqual(DEFAULT_TEMPLATE);
+  });
+});
+
+describe("a template's own pages, made of fields", () => {
+  const template = parseProtocolTemplate(FIELDS_TEMPLATE_JSON)!;
+
+  it("are read from a file: a slug id that is no built-in page's, a known icon, each field id once", () => {
+    const parsed = parseProtocolTemplate({
+      id: "t",
+      groups: [{ id: "g" }],
+      sections: [
+        { kind: "fields", id: "context", group: "g", fields: [] },
+        { kind: "fields", id: "Not A Slug", group: "g" },
+        { kind: "fields", id: "a", group: "g", icon: "Skull", fields: [{ id: "x", type: "text" }] },
+        { kind: "fields", id: "b", group: "g", label: { en: "B" }, tabs: [{ id: "t1", fields: [{ id: "x", type: "text" }, { id: "y", type: "yes-no" }] }, { id: "t1", fields: [] }] },
+      ],
+    })!;
+    expect(parsed.sections.map((s) => s.id)).toEqual(["a", "b"]);
+    const [a, b] = parsed.sections as FieldsTemplateSection[];
+    expect(a.icon).toBeUndefined();
+    expect(a.label).toEqual({ fr: "a", en: "a" });
+    // "x" is the first page's: the second page keeps "y" only, in its one tab.
+    expect(b.tabs).toEqual([{ id: "t1", label: { fr: "t1", en: "t1" }, fields: [{ id: "y", type: "yes-no", label: { fr: "y", en: "y" } }] }]);
+    expect(templateFields(parsed).map((f) => f.id)).toEqual(["x", "y"]);
+  });
+
+  it("show in the sidebar and the header in their group, and have their URL", () => {
+    const nav = templateNav(template, tFr, "fr");
+    expect(nav[0].sections.map((s) => s.id)).toEqual(["general-info", "context", "objectives", "funding"]);
+    expect(nav[0].sections[3]).toMatchObject({ label: "Dossier de financement", icon: "Euro", help: "Ce que l'appel demande." });
+    expect(templateSection(template, "funding", tEn, "en")?.label).toBe("Funding application");
+    expect(templateSectionIds(template)).toContain("funding");
+
+    const protocol = { ...createExampleProtocol(), template };
+    const state = { ...createInitialState(), projects: [protocol] };
+    const route = parseRoute(`/protocols/${protocol.id.slice(0, 8)}/funding`, "");
+    expect(route).toEqual({ view: "editor", projectParam: protocol.id.slice(0, 8), sectionId: "funding" });
+    expect(applyRoute(state, route).activeSectionId).toBe("funding");
+    // The same page in a protocol on the default template opens its first page.
+    const plain = { ...state, projects: [{ ...protocol, template: undefined }] };
+    expect(applyRoute(plain, route).activeSectionId).toBe(firstSection());
+  });
+
+  it("go in a document after the built-in section before them that the document writes", () => {
+    expect(fieldsPagesPlacement(template, ["context", "objectives", "variables"]).get("objectives")?.map((p) => p.id)).toEqual(["funding"]);
+    // A document that does not write the objectives puts the page after the context.
+    expect(fieldsPagesPlacement(template, ["context", "variables"]).get("context")?.map((p) => p.id)).toEqual(["funding"]);
+    expect(fieldsPagesPlacement(template, ["variables"]).get("")?.map((p) => p.id)).toEqual(["funding"]);
+  });
+
+  it("wear icons the app has", () => {
+    for (const name of TEMPLATE_PAGE_ICONS) expect(LUCIDE_ICONS[name], name).toBeTruthy();
   });
 });

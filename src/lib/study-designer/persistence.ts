@@ -50,6 +50,8 @@ function migrateProject(p: any): void {
   if (isPlainObject(p) && "readme" in p && typeof p.readme !== "string") delete p.readme;
   if (isPlainObject(p) && "notes" in p && typeof p.notes !== "string") delete p.notes;
   if (isPlainObject(p) && "tasks" in p) p.tasks = parseProtocolTasks(p.tasks);
+  // The values of the template's own fields: a plain object, else none.
+  if (isPlainObject(p) && "fields" in p && !isPlainObject(p.fields)) delete p.fields;
   if (isPlainObject(p) && "license" in p) {
     const license = parseProtocolLicense(p.license);
     if (license) p.license = license;

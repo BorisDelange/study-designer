@@ -646,6 +646,9 @@ body:not(.paged) #book { position:absolute; left:-10000px; top:0; visibility:hid
 .callout-primary { border:1px solid color-mix(in srgb, var(--sec) 30%, white); border-left:4px solid var(--sec); background:color-mix(in srgb, var(--sec) 6%, white); border-radius:6px; }
 .callout-k { display:flex; align-items:center; gap:6px; font-size:10.5px; font-weight:var(--fw-semibold); text-transform:uppercase; letter-spacing:0.1em; color:color-mix(in srgb, var(--sec) 80%, black); margin:0 0 5px; }
 .callout-k svg { flex:none; }
+.field { margin:0 0 14px; }
+.field-k { font-size:11.5px; font-weight:var(--fw-semibold); color:color-mix(in srgb, var(--sec) 80%, black); margin:0 0 4px; }
+.field p { margin:0; }
 .md-compact + .callout-k { margin-top:12px; }
 .md-compact > * { margin-bottom:6px !important; }
 .md-compact > :last-child { margin-bottom:0 !important; }
