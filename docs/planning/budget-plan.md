@@ -71,6 +71,7 @@ template plan's export formats gain **Excel (`.xlsx`)**, a workbook with placeho
 
 ## Open questions
 
-- One currency (euro) or several?
+- ~~One currency or several?~~ Decided 2026-12-12: euro and US dollar for now. Each table and
+  each budget is in one currency; no conversion.
 - Indexation by year (a grid of 2026 used for a project running to 2029)?
 - Partners: the protocol's sites (data sources, participating centres), or a list of their own?
