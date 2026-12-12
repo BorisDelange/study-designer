@@ -1,4 +1,5 @@
 import { formatReferenceCitation } from "./reference-utils";
+import { documentLabels, documentProtocol } from "./document-view";
 import { personAffiliation, professionLabel } from "./person";
 import type { StudyProtocol, CriteriaGroupNode, CriterionNode, CriteriaTreeNode, ReferenceItem } from "./types";
 import {
@@ -209,11 +210,14 @@ function writeFieldsPage(out: PageOutput, children: (Paragraph | Table | TableOf
 }
 
 export async function exportToWord(
-  protocol: StudyProtocol,
-  t: (key: string) => string,
+  source: StudyProtocol,
+  appT: (key: string) => string,
   /** The language of the labels written in each language (a variable's name). */
   locale = "fr",
 ): Promise<Blob> {
+  // What the protocol's template holds, under the names it gives (`document-view.ts`).
+  const protocol = documentProtocol(source);
+  const t = documentLabels(appT, protocolTemplate(protocol), locale);
   const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, customSections, anchors, conceptSets } = protocol;
 
   const children: (Paragraph | Table | TableOfContents)[] = [];

@@ -1,4 +1,5 @@
 import { formatReferenceCitation } from "./reference-utils";
+import { documentLabels, documentProtocol } from "./document-view";
 import type { StudyProtocol, ReferenceItem } from "./types";
 import { localizedLabel } from "./localized-labels";
 import { attachmentMarkdown, formatFileSize, protocolAttachments } from "./attachments";
@@ -45,11 +46,14 @@ function toSqlId(name: string): string {
 
 
 export function exportToMarkdown(
-  protocol: StudyProtocol,
-  t: (key: string) => string,
+  source: StudyProtocol,
+  appT: (key: string) => string,
   /** The language of the labels written in each language (a variable's name). */
   locale = "fr",
 ): string {
+  // What the protocol's template holds, under the names it gives (`document-view.ts`).
+  const protocol = documentProtocol(source);
+  const t = documentLabels(appT, protocolTemplate(protocol), locale);
   const lines: string[] = [];
   const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, customSections, anchors, conceptSets } = protocol;
   const anchorName = (id: string) => {

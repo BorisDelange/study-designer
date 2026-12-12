@@ -12,6 +12,7 @@
  * item, tables by row, the anchor timeline by figure), so nothing is cut mid-way:
  * see report-template.ts and docs/architecture.md.
  */
+import { documentLabels, documentProtocol } from "../document-view";
 import type { ConceptSet, CriteriaTreeNode, ProtocolBadge, StudyProtocol } from "../types";
 import { describeBadge, type BadgeCategory } from "../badge-categories";
 import { formatReferenceCitation } from "../reference-utils";
@@ -241,7 +242,9 @@ interface Section {
 export function renderProtocolHtml(source: StudyProtocol, t: T, opts: ReportOptions): string {
   reportAttachmentUrls = opts.attachmentUrls ?? {};
   try {
-    return renderReport(source, t, opts);
+    // What the protocol's template holds, under the names it gives (`document-view.ts`).
+    const protocol = documentProtocol(source);
+    return renderReport(protocol, documentLabels(t, protocolTemplate(protocol), opts.locale.slice(0, 2)), opts);
   } finally {
     reportAttachmentUrls = {};
   }

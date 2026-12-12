@@ -194,6 +194,36 @@ export function pageWholeBlock(page: FieldsTemplateSection): BlockId | undefined
   return block && blockSpec(block).whole ? block : undefined;
 }
 
+/**
+ * Whether the template holds one of the app's sections (one of its blocks or tied fields): the
+ * built-in documents write only the sections the protocol's template has.
+ */
+export function holdsAppSection(template: ProtocolTemplate, section: SectionId): boolean {
+  return templateFields(template).some((f) => (f.block ? blockSpec(f.block).section === section : f.target ? targetSection(f.target) === section : false));
+}
+
+/**
+ * The title the template gives one of the app's sections in the built-in documents: the name of
+ * the page that stands for it (`pageOrigin`), else of the tied field that holds it alone; only
+ * when the template renamed it (the default template's names leave the documents' own).
+ */
+export function appSectionTitle(template: ProtocolTemplate, section: SectionId, locale: string): string | undefined {
+  const named = (t: ProtocolTemplate): string | undefined => {
+    const page = t.sections.find((p) => pageOrigin(p) === section);
+    if (page) return localizedText(page.label, locale) || undefined;
+    const tied = templateFields(t).filter((f) => f.target && targetSection(f.target) === section);
+    return tied.length === 1 ? localizedText(tied[0].label, locale) || undefined : undefined;
+  };
+  const own = named(template);
+  return own && own !== named(DEFAULT_TEMPLATE) ? own : undefined;
+}
+
+/** A tied field's label in the documents, when the template renamed it from the default template's. */
+export function targetTitle(template: ProtocolTemplate, target: FieldTarget, locale: string): string | undefined {
+  const own = localizedText(targetField(template, target)?.label, locale);
+  return own && own !== localizedText(targetField(DEFAULT_TEMPLATE, target)?.label, locale) ? own : undefined;
+}
+
 /** Every field and block of the template, page after page. */
 export function templateFields(template: ProtocolTemplate): TemplateField[] {
   return template.sections.flatMap((s) => pageFields(s));

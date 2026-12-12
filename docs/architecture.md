@@ -586,7 +586,12 @@ language, *required*, a width (full or half), and the limits a call for projects
 written: a field the template no longer has keeps its value, and every reader goes through
 `readFieldValue`, which keeps only a value of the field's type. The page is
 `sections/FieldsSection.tsx` (its tab in the URL), each field `fields/TemplateFieldInput.tsx`.
-The report, Word and Markdown exports write the app's data themselves, and a page's own written
+The report, Word and Markdown exports write the app's data themselves, as the protocol's template
+holds it (`document-view.ts`, unit tested): a section the template leaves out is not written
+(`documentProtocol` empties it, but never what another part points to: the references, the
+attachments, the variables the analyses use, the concept sets the criteria or variables use), and a
+page or a tied field the template renamed is titled with its new name (`documentLabels`); a
+protocol on the default template is written exactly as before. They add a page's own written
 fields (`fields-output.ts`) after the app section the page stands for (`pageOrigin`, its first
 block or tied field), or the one before it (`fieldsPagesPlacement`, `ownFieldsPage`); Word, HTML and Markdown
 templates reach every field with `[[fields.<id>]]` and every page with `[[pages.<id>]]`; the Excel
