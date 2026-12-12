@@ -25,15 +25,37 @@ interface AttachmentsValue {
 
 const AttachmentsContext = createContext<AttachmentsValue | null>(null);
 
+/** The open protocol's attachments, for its sections, its README and its texts. */
 export function AttachmentsProvider({ children }: { children: ReactNode }) {
   const { activeProject, dispatch } = useStudyDesigner();
   const attachments = useMemo(() => protocolAttachments(activeProject), [activeProject]);
+  const projectId = activeProject?.id;
+  const onChange = useCallback(
+    (next: ProtocolAttachment[]) => {
+      if (projectId) dispatch({ type: "UPDATE_SECTION", projectId, section: "attachments", data: next });
+    },
+    [dispatch, projectId],
+  );
+  return (
+    <AttachmentsStoreProvider attachments={attachments} onChange={onChange}>
+      {children}
+    </AttachmentsStoreProvider>
+  );
+}
+
+/**
+ * An entity's attachments (a protocol's, a template's, a cost table's README files): their
+ * details as the entity holds them (`attachments`), changed through `onChange`; the bytes in
+ * IndexedDB. `onRemoved` runs once one is taken out (an entity other than a protocol frees its
+ * bytes there; a protocol's go when no protocol holds them, `StudyDesignerContext`).
+ */
+export function AttachmentsStoreProvider({ attachments, onChange, onRemoved, children }: { attachments: ProtocolAttachment[]; onChange: (next: ProtocolAttachment[]) => void; onRemoved?: (id: string) => void; children: ReactNode }) {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const urlsRef = useRef(urls);
   urlsRef.current = urls;
-  // The latest list, for actions run after an await.
-  const latest = useRef({ projectId: activeProject?.id, attachments });
-  latest.current = { projectId: activeProject?.id, attachments };
+  // The latest list and callbacks, for actions run after an await.
+  const latest = useRef({ attachments, onChange, onRemoved });
+  latest.current = { attachments, onChange, onRemoved };
 
   const idsKey = attachments.map((a) => a.id).join("\n");
   useEffect(() => {
@@ -71,13 +93,7 @@ export function AttachmentsProvider({ children }: { children: ReactNode }) {
   // Every address is revoked when the app goes.
   useEffect(() => () => Object.values(urlsRef.current).forEach((u) => URL.revokeObjectURL(u)), []);
 
-  const save = useCallback(
-    (next: ProtocolAttachment[]) => {
-      const projectId = latest.current.projectId;
-      if (projectId) dispatch({ type: "UPDATE_SECTION", projectId, section: "attachments", data: next });
-    },
-    [dispatch],
-  );
+  const save = useCallback((next: ProtocolAttachment[]) => latest.current.onChange(next), []);
 
   const add = useCallback(
     async (files: File[]) => {
@@ -104,7 +120,13 @@ export function AttachmentsProvider({ children }: { children: ReactNode }) {
     [save],
   );
 
-  const remove = useCallback((id: string) => save(latest.current.attachments.filter((a) => a.id !== id)), [save]);
+  const remove = useCallback(
+    (id: string) => {
+      save(latest.current.attachments.filter((a) => a.id !== id));
+      latest.current.onRemoved?.(id);
+    },
+    [save],
+  );
 
   const urlFor = useCallback(
     (fileName: string) => {

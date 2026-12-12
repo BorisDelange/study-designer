@@ -8,6 +8,8 @@ import { useUrlTab } from "@/hooks/use-url-tab";
 import { costTableName, type CostTable, type LibraryCostTable } from "@/lib/study-designer/cost-references";
 import type { Organization } from "@/lib/study-designer/organization-library";
 import { EntityLicensePanel } from "../ui/EntityLicensePanel";
+import { AttachmentsStoreProvider } from "../context/AttachmentsContext";
+import { releaseEntityAttachments } from "@/lib/study-designer/archive-store";
 import { EntityReadmePanel } from "../ui/EntityReadmePanel";
 import CostInfoPanel from "./CostInfoPanel";
 import CostRowsEditor from "./CostRowsEditor";
@@ -127,7 +129,14 @@ export default function CostTablePage({ entry, listHref, onBack, onChange, onExp
               <CostInfoPanel table={table} onChange={onChange} organizations={organizations} t={t} locale={locale} />
             </TabsContent>
             <TabsContent value="readme" className="flex min-h-[70vh] flex-col pt-4">
-              <EntityReadmePanel value={table.readme ?? ""} onSave={(readme) => onChange({ ...table, readme: readme || undefined })} placeholder={t("sd.cost.readmePlaceholder")} emptyText={t("sd.readme.empty")} />
+              <AttachmentsStoreProvider
+                attachments={table.attachments ?? []}
+                onChange={(attachments) => onChange({ ...table, attachments: attachments.length ? attachments : undefined })}
+                // After the table is saved without it: its bytes go once nothing holds them.
+                onRemoved={(id) => setTimeout(() => void releaseEntityAttachments([id]))}
+              >
+                <EntityReadmePanel value={table.readme ?? ""} onSave={(readme) => onChange({ ...table, readme: readme || undefined })} placeholder={t("sd.cost.readmePlaceholder")} emptyText={t("sd.readme.empty")} />
+              </AttachmentsStoreProvider>
             </TabsContent>
             <TabsContent value="license" className="flex min-h-[70vh] flex-col pt-4">
               <EntityLicensePanel license={table.license} onChange={(license) => onChange({ ...table, license })} />

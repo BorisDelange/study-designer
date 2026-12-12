@@ -4,7 +4,8 @@ import { fileSlug } from "./backup";
 import { generateId } from "./defaults";
 import { localizedText, type LocalizedText } from "./protocol-template";
 import { parseProtocolLicense } from "./protocol-summary";
-import type { ProtocolLicense } from "./types";
+import type { ProtocolAttachment, ProtocolLicense } from "./types";
+import { readAttachmentFiles, readAttachmentList, writeAttachmentFiles, type EntityAttachmentBytes } from "./entity-attachments";
 
 /**
  * Cost references (plan: `docs/planning/budget-plan.md`): the tables a budget takes its costs
@@ -113,6 +114,8 @@ export interface CostTable extends Authored {
   sources: CostSource[];
   readme?: string;
   license?: ProtocolLicense;
+  /** The files its README shows or cites (`entity-attachments.ts`); their bytes in IndexedDB. */
+  attachments?: ProtocolAttachment[];
   salary: SalaryGrid;
   units: UnitCostRow[];
   rates: RateRow[];
@@ -331,6 +334,7 @@ export function readCostTable(raw: unknown, now = stamp(new Date())): CostTable 
   const org = isObj(raw.organization) ? { ...optional("lineageId", str(raw.organization.lineageId)), name: readText(raw.organization.name) } : undefined;
   const description = readText(raw.description);
   const license = parseProtocolLicense(raw.license);
+  const attachments = readAttachmentList(raw.attachments);
   return {
     id: withId(raw),
     lineageId: str(raw.lineageId) || generateId(),
@@ -346,6 +350,7 @@ export function readCostTable(raw: unknown, now = stamp(new Date())): CostTable 
     sources: (Array.isArray(raw.sources) ? raw.sources : []).map(readSource).filter((s): s is CostSource => s !== null),
     ...optional("readme", str(raw.readme)),
     ...(license ? { license } : {}),
+    ...(attachments ? { attachments } : {}),
     salary: readSalary(raw.salary),
     units: (Array.isArray(raw.units) ? raw.units : []).filter(isObj).map((r) => ({
       id: withId(r),
@@ -415,9 +420,15 @@ export function costTableZipName(table: CostTable): string {
   return `study-designer-cost-reference-${costTableSlug(table)}.zip`;
 }
 
-/** Writes a table under `root`: `entity.json` (type, identity, version, licence, authorship), `cost-table.json` (the table), `README.md`. */
-export function writeCostTableFolder(zip: JSZip, root: string, entry: LibraryCostTable, appVersion = ""): void {
-  const t = entry.table;
+/**
+ * Writes a table under `root`: `entity.json` (type, identity, version, licence, authorship),
+ * `cost-table.json` (the table), `README.md`, and its README's files in `attachments/` (from
+ * `attachmentBytes`, by attachment id; one missing is left out).
+ */
+export function writeCostTableFolder(zip: JSZip, root: string, entry: LibraryCostTable, appVersion = "", attachmentBytes: EntityAttachmentBytes = new Map()): void {
+  const attachments = writeAttachmentFiles(zip, root, entry.table.attachments, attachmentBytes);
+  const { attachments: _all, ...rest } = entry.table;
+  const t: CostTable = attachments.length ? { ...rest, attachments } : rest;
   zip.file(
     `${root}${ENTITY_FILE}`,
     JSON.stringify(
@@ -443,27 +454,38 @@ export function writeCostTableFolder(zip: JSZip, root: string, entry: LibraryCos
   if (t.readme?.trim()) zip.file(`${root}README.md`, t.readme);
 }
 
-export async function packCostTable(entry: LibraryCostTable, appVersion = ""): Promise<ArrayBuffer> {
+export async function packCostTable(entry: LibraryCostTable, appVersion = "", attachmentBytes: EntityAttachmentBytes = new Map()): Promise<ArrayBuffer> {
   const zip = new JSZip();
-  writeCostTableFolder(zip, "", entry, appVersion);
+  writeCostTableFolder(zip, "", entry, appVersion, attachmentBytes);
   return zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
 }
 
+/** A table read from its folder, with its README's files by attachment id. */
+export interface ReadCostTable {
+  entry: LibraryCostTable;
+  attachmentFiles: Map<string, Uint8Array>;
+}
+
 /** A table from a folder written by `writeCostTableFolder`, under a new local id; null when the folder holds none. */
-export async function readCostTableFolder(zip: JSZip, root: string): Promise<LibraryCostTable | null> {
+export async function readCostTableFolder(zip: JSZip, root: string): Promise<ReadCostTable | null> {
   const file = zip.file(`${root}${COST_TABLE_FILE}`);
   if (!file) return null;
+  let entry: LibraryCostTable | null;
   try {
-    const entry = readCostEntry(JSON.parse(await file.async("string")));
-    if (!entry) return null;
-    return { table: { ...entry.table, id: generateId() } };
+    entry = readCostEntry(JSON.parse(await file.async("string")));
   } catch {
     return null;
   }
+  if (!entry) return null;
+  const table: CostTable = { ...entry.table, id: generateId() };
+  const { kept, files } = await readAttachmentFiles(zip, root, table.attachments);
+  if (kept.length) table.attachments = kept;
+  else delete table.attachments;
+  return { entry: { table }, attachmentFiles: files };
 }
 
 /** The tables a ZIP holds: one at its root, or one per folder. Throws `not-a-cost-table` when it holds none. */
-export async function unpackCostTables(data: ArrayBuffer | Uint8Array): Promise<LibraryCostTable[]> {
+export async function unpackCostTables(data: ArrayBuffer | Uint8Array): Promise<ReadCostTable[]> {
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(data);
@@ -473,7 +495,7 @@ export async function unpackCostTables(data: ArrayBuffer | Uint8Array): Promise<
   const roots = Object.keys(zip.files)
     .filter((p) => p === COST_TABLE_FILE || p.endsWith(`/${COST_TABLE_FILE}`))
     .map((p) => p.slice(0, p.length - COST_TABLE_FILE.length));
-  const out: LibraryCostTable[] = [];
+  const out: ReadCostTable[] = [];
   for (const root of roots) {
     const read = await readCostTableFolder(zip, root);
     if (read) out.push(read);

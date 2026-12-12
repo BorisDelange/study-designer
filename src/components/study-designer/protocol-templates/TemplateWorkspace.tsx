@@ -1,3 +1,4 @@
+import { loadEntityAttachmentBytes } from "@/lib/study-designer/archive-store";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, ArrowLeft, Braces, CheckCircle2, Copy, Download, Eye, LayoutTemplate, MoreHorizontal, PencilRuler, Trash2, RotateCcw } from "lucide-react";
@@ -126,7 +127,7 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
   }
 
   async function exportZip() {
-    const { data, missing } = await packTemplate(entry!, await loadExportFiles(), APP_VERSION);
+    const { data, missing } = await packTemplate(entry!, await loadExportFiles(), APP_VERSION, await loadEntityAttachmentBytes([entry!.template.attachments]));
     downloadBlob(new Blob([data], { type: "application/zip" }), templateZipName(template!));
     if (missing.length) setError(t("sd.ptpl.exportMissingFiles"));
   }

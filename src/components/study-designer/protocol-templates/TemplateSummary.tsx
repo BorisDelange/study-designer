@@ -20,6 +20,8 @@ import {
 import { fetchTemplateFiles } from "@/lib/study-designer/linkr-catalog";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { storeExportFiles } from "./template-files";
+import { releaseEntityAttachments, storeEntityAttachmentBytes } from "@/lib/study-designer/archive-store";
+import { AttachmentsStoreProvider } from "../context/AttachmentsContext";
 import { projectDisplayName } from "@/lib/study-designer/project-names";
 import { FieldLabel, FormField, FormTextarea } from "../ui/FormField";
 import { VersionField } from "@/components/ui/version-field";
@@ -86,7 +88,14 @@ export default function TemplateSummary() {
           <Overview />
         </TabsContent>
         <TabsContent value="readme" className="flex min-h-0 flex-1 flex-col">
-          <EntityReadmePanel value={template.readme ?? ""} onSave={(readme) => ws.change({ ...template, readme: readme || undefined })} placeholder={t("sd.ptpl.readmePlaceholder")} emptyText={t("sd.readme.empty")} editable={editable} />
+          <AttachmentsStoreProvider
+            attachments={template.attachments ?? []}
+            onChange={(attachments) => ws.change({ ...template, attachments: attachments.length ? attachments : undefined })}
+            // After the template is saved without it: its bytes go once nothing holds them.
+            onRemoved={(id) => setTimeout(() => void releaseEntityAttachments([id]))}
+          >
+            <EntityReadmePanel value={template.readme ?? ""} onSave={(readme) => ws.change({ ...template, readme: readme || undefined })} placeholder={t("sd.ptpl.readmePlaceholder")} emptyText={t("sd.readme.empty")} editable={editable} />
+          </AttachmentsStoreProvider>
         </TabsContent>
         <TabsContent value="license" className="flex min-h-0 flex-1 flex-col">
           <EntityLicensePanel license={template.license} onChange={(license) => ws.change({ ...template, license })} editable={editable} />
@@ -184,7 +193,7 @@ function Overview() {
 function DefaultTemplateUpdate() {
   const ws = useWorkspace();
   const { entry, t } = ws;
-  const [state, setState] = useState<{ kind: "idle" | "checking" | "installing" } | { kind: "error"; message: string } | { kind: "latest"; version: string } | { kind: "newer"; read: LibraryTemplate; files: Map<string, ArrayBuffer> }>({ kind: "idle" });
+  const [state, setState] = useState<{ kind: "idle" | "checking" | "installing" } | { kind: "error"; message: string } | { kind: "latest"; version: string } | { kind: "newer"; read: LibraryTemplate; files: Map<string, ArrayBuffer>; attachmentFiles: Map<string, Uint8Array> }>({ kind: "idle" });
   const [confirm, setConfirm] = useState(false);
   const current = currentVersion(entry).version;
   const repo = DEFAULT_TEMPLATE_SOURCE.url.replace(/\.git$/, "");
@@ -196,7 +205,7 @@ function DefaultTemplateUpdate() {
       const own = read && asDefaultTemplate(read.entry);
       if (!read || !own) return setState({ kind: "error", message: t("sd.ptpl.updateNotTemplate") });
       const version = currentVersion(own).version;
-      setState(compareVersions(version, current) > 0 ? { kind: "newer", read: own, files: read.files } : { kind: "latest", version: current });
+      setState(compareVersions(version, current) > 0 ? { kind: "newer", read: own, files: read.files, attachmentFiles: read.attachmentFiles } : { kind: "latest", version: current });
     } catch {
       setState({ kind: "error", message: t("sd.ptpl.updateError") });
     }
@@ -204,10 +213,11 @@ function DefaultTemplateUpdate() {
 
   async function install() {
     if (state.kind !== "newer") return;
-    const { read, files } = state;
+    const { read, files, attachmentFiles } = state;
     setState({ kind: "installing" });
     try {
       await storeExportFiles(files);
+      await storeEntityAttachmentBytes([read.template.attachments], attachmentFiles);
       ws.changeEntry(read);
       setState({ kind: "latest", version: currentVersion(read).version });
     } catch {

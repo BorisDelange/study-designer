@@ -1,3 +1,4 @@
+import { loadEntityAttachmentBytes, releaseEntityAttachments } from "@/lib/study-designer/archive-store";
 import { useState } from "react";
 import { Coins, Plus, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -66,12 +67,15 @@ export default function CostReferencesPage({ t, locale }: { t: (key: string) => 
   const open = (entry: LibraryCostTable, list = tables) => navigate(costTableHref(window.location.pathname, entry, list));
 
   async function exportZip(entry: LibraryCostTable) {
-    downloadBlob(new Blob([await packCostTable(entry, APP_VERSION)], { type: "application/zip" }), costTableZipName(entry.table));
+    downloadBlob(new Blob([await packCostTable(entry, APP_VERSION, await loadEntityAttachmentBytes([entry.table.attachments]))], { type: "application/zip" }), costTableZipName(entry.table));
   }
 
   function remove(entry: LibraryCostTable) {
     confirmDelete(costTableName(entry.table, locale), () => {
-      if (store(tables.filter((e) => e.table.id !== entry.table.id)) && opened?.table.id === entry.table.id) navigate(listHref(), { replace: true });
+      if (!store(tables.filter((e) => e.table.id !== entry.table.id))) return;
+      // Its README's files, once nothing else holds them.
+      void releaseEntityAttachments((entry.table.attachments ?? []).map((a) => a.id));
+      if (opened?.table.id === entry.table.id) navigate(listHref(), { replace: true });
     });
   }
 

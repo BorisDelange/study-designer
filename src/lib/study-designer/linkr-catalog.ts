@@ -158,12 +158,21 @@ export async function fetchTemplateFiles(entry: CatalogEntry, fetchFn: Fetch = (
   if (entity !== undefined) out["entity.json"] = entity;
   if (readme !== undefined) out["README.md"] = readme;
   let ids: string[] = [];
+  let attachments: string[] = [];
   try {
-    const parsed = JSON.parse(structure) as { template?: { exports?: unknown } };
-    const all = [parsed.template];
-    ids = [...new Set(all.flatMap((tpl) => (Array.isArray(tpl?.exports) ? tpl.exports : [])).filter((e): e is { id: string; format: string; builtin?: string } => isObj(e) && typeof e.id === "string" && e.format === "docx" && !e.builtin).map((e) => e.id))];
+    const parsed = JSON.parse(structure) as { template?: { exports?: unknown; attachments?: unknown } };
+    const exports = Array.isArray(parsed.template?.exports) ? parsed.template.exports : [];
+    ids = [...new Set(exports.filter((e): e is { id: string; format: string; builtin?: string } => isObj(e) && typeof e.id === "string" && e.format === "docx" && !e.builtin).map((e) => e.id))];
+    const listed = Array.isArray(parsed.template?.attachments) ? parsed.template.attachments : [];
+    attachments = [...new Set(listed.filter((a): a is { fileName: string } => isObj(a) && typeof a.fileName === "string").map((a) => a.fileName))];
   } catch {
     throw new CatalogError("malformed");
+  }
+  // The README's files, as the template lists them (a safe name only).
+  for (const name of attachments) {
+    if (!/^[A-Za-z0-9._-]+$/.test(name)) continue;
+    const bytes = await optional(fetchBytes(source, `${prefix}attachments/${name}`, fetchFn));
+    if (bytes) out[`attachments/${name}`] = bytes;
   }
   for (const id of ids) {
     if (!/^[A-Za-z0-9_-]+$/.test(id)) continue;

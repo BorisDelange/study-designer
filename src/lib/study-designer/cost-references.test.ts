@@ -1,3 +1,4 @@
+import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import {
   amountInput,
@@ -154,12 +155,24 @@ describe("cost tables", () => {
 describe("cost table files", () => {
   it("travel as Linkr's entity tree and come back under a new local id", async () => {
     const entry = { table: { ...grid().table, readme: "# Grille", version: "1.0.0" } };
-    const [back] = await unpackCostTables(await packCostTable(entry, "1.1.0"));
+    const [{ entry: back }] = await unpackCostTables(await packCostTable(entry, "1.1.0"));
     expect(back.table.id).not.toBe(entry.table.id);
     expect(back.table.version).toBe("1.0.0");
     expect(costTableFingerprint(back.table)).toBe(costTableFingerprint(entry.table));
     expect(back.table.lineageId).toBe(entry.table.lineageId);
     await expect(unpackCostTables(new Uint8Array([1, 2, 3]))).rejects.toThrow("not-a-cost-table");
+  });
+
+  it("carry their README's files in attachments/; one whose bytes are missing is left out", async () => {
+    const chart = { id: "att-1", fileName: "grille.png", mimeType: "image/png", size: 3, description: "", createdAt: "2026-12-12" };
+    const lost = { ...chart, id: "att-2", fileName: "perdu.pdf" };
+    const entry = { table: { ...grid().table, readme: "![grille](attachments/grille.png)", attachments: [chart, lost] } };
+    const data = await packCostTable(entry, "", new Map([["att-1", new Uint8Array([7, 8, 9])]]));
+    const zip = await JSZip.loadAsync(data);
+    expect(zip.file("attachments/grille.png")).not.toBeNull();
+    const [read] = await unpackCostTables(data);
+    expect(read.entry.table.attachments).toEqual([chart]);
+    expect([...read.attachmentFiles.get("att-1")!]).toEqual([7, 8, 9]);
   });
 
   it("are recognized by lineage on import: Replace keeps the local id, Keep both records its source", () => {

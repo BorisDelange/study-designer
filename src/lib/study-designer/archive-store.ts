@@ -9,7 +9,8 @@ import { loadDataModelLibrary, saveDataModelLibrary } from "./data-model-library
 import { attachmentIds, protocolAttachments, releasedAttachmentIds } from "./attachments";
 import { deleteAttachmentFiles, getAttachmentFiles, putAttachmentFiles } from "./attachment-store";
 import { loadState, storeState } from "./persistence";
-import type { StudyProtocol } from "./types";
+import type { ProtocolAttachment, StudyProtocol } from "./types";
+import { heldAttachmentIds } from "./entity-attachments";
 import { listTemplates, saveTemplates } from "./template-store";
 import { archivedTemplate } from "./archive";
 import { adoptProtocolTemplates, libraryTemplateList, docxExportIds, loadTemplateLibrary, saveTemplateLibrary } from "./protocol-template-library";
@@ -49,6 +50,41 @@ export async function loadAttachmentBytes(protocols: readonly StudyProtocol[]): 
   const out = new Map<string, ArrayBuffer>();
   for (const [id, blob] of blobs) out.set(id, await blob.arrayBuffer());
   return out;
+}
+
+/** The bytes of these attachments (a template's, a cost table's), by id. */
+export async function loadEntityAttachmentBytes(lists: Iterable<readonly ProtocolAttachment[] | undefined>): Promise<Map<string, ArrayBuffer>> {
+  const blobs = await getAttachmentFiles(heldAttachmentIds(lists));
+  const out = new Map<string, ArrayBuffer>();
+  for (const [id, blob] of blobs) out.set(id, await blob.arrayBuffer());
+  return out;
+}
+
+/** Stores the bytes of these attachments from a file just read; others are ignored. */
+export async function storeEntityAttachmentBytes(lists: Iterable<readonly ProtocolAttachment[] | undefined>, files: Map<string, Uint8Array>): Promise<void> {
+  const wanted = new Map<string, Blob>();
+  for (const list of lists) {
+    for (const a of list ?? []) {
+      const data = files.get(a.id);
+      if (data) wanted.set(a.id, new Blob([data as BlobPart], { type: a.mimeType }));
+    }
+  }
+  if (wanted.size) await putAttachmentFiles(wanted);
+}
+
+/**
+ * Deletes the bytes of these attachments that nothing stored holds any more: no protocol,
+ * template or cost table (a deleted entity, a file removed from a README). A copy shares its
+ * source's files, so a file goes with the last one holding it.
+ */
+export async function releaseEntityAttachments(ids: Iterable<string>): Promise<void> {
+  const held = new Set([
+    ...attachmentIds(loadState().projects),
+    ...heldAttachmentIds(loadTemplateLibrary().map((e) => e.template.attachments)),
+    ...heldAttachmentIds(loadCostLibrary().map((e) => e.table.attachments)),
+  ]);
+  const gone = [...ids].filter((id) => !held.has(id));
+  if (gone.length) await deleteAttachmentFiles(gone);
 }
 
 /** Stores the bytes of these protocols' attachments, from a file just read; others are ignored. */
@@ -92,6 +128,7 @@ export async function writeLocalChanges(
     saveOrganizationLibrary(upsertContents({ ...emptyContents(), organizations: loadOrganizationLibrary() }, changes).organizations);
   }
   if (changes.costReferences.length) {
+    await storeEntityAttachmentBytes(changes.costReferences.map((e) => e.table.attachments), attachmentFiles);
     const merged = upsertContents({ ...emptyContents(), costReferences: loadCostLibrary().map(archivedCostTable) }, changes).costReferences;
     saveCostLibrary(merged.map(({ id: _id, ...entry }) => entry));
   }
@@ -99,6 +136,7 @@ export async function writeLocalChanges(
     saveBadgeCategories(upsertContents({ ...emptyContents(), badgeCategories: loadBadgeCategories() }, changes).badgeCategories);
   }
   if (changes.templates.length) {
+    await storeEntityAttachmentBytes(changes.templates.map((e) => e.template.attachments), attachmentFiles);
     // The Word files the templates name, then the templates (without the archive's key).
     const wanted = docxExportIds(libraryTemplateList(changes.templates));
     const files = [...templateFiles].filter(([id]) => wanted.has(id)).map(([id, data]) => ({ ...newTemplate(data, `${id}.docx`), id }));

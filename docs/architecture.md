@@ -385,7 +385,8 @@ folder to commit by hand.
 **Files.** A template travels as a ZIP in Linkr's entity tree (`study-designer-template-<slug>.zip`):
 `entity.json` (`type: "protocol-template"`, entity id, names, lineage, version, licence,
 authorship, app version), `template.json` (the template), `README.md`, and its Word
-files in `exports/<id>.docx`. Importing one whose lineage is here asks: Replace or Keep both.
+files in `exports/<id>.docx`, its README's files in `attachments/<fileName>`. Importing one whose
+lineage is here asks: Replace or Keep both.
 
 ### People directory
 
@@ -493,9 +494,9 @@ authors/<first-last>.json    one author directory file each, a single entry (exp
 organizations/<name>.json    one organisation each, in its stored format; absent from older
                                archives, left aside by an older Study Designer
 cost-references/<slug>/      one cost table each, as its page exports it (entity.json,
-                               cost-table.json, README.md); absent from older archives
+                               cost-table.json, README.md, attachments/); absent from older archives
 templates/<slug>/            one protocol template each, as the Templates page exports it
-  entity.json, template.json   (writeTemplateFolder), its Word files in exports/<id>.docx.
+  entity.json, template.json   (writeTemplateFolder), its Word files in exports/<id>.docx, its README's files in attachments/.
   exports/<id>.docx            Version 2 held the Word library (templates/manifest.json and the
                                .docx files), still read: into a template holding them
 schemas/<entityId>/          one Linkr schema preset folder each (linkrPresetFiles):
@@ -948,7 +949,11 @@ Exchange with Linkr (`lib/study-designer/linkr-*.ts`):
 ### README and licence
 
 Protocols, templates and cost tables, the entities that are shared, each have a **README** and a
-**Licence** tab, as Linkr's (`ui/EntityReadmePanel.tsx`, `ui/EntityLicensePanel.tsx`). Each takes
+**Licence** tab, as Linkr's. A template's and a cost table's README hold files as a protocol's does
+(`attachments` on the entity, the bytes in the attachments' IndexedDB, `AttachmentsStoreProvider`;
+`entity-attachments.ts`, unit tested): their ZIP, the archive and a catalog install carry them in
+`attachments/<fileName>`; a file goes from IndexedDB once no protocol, template or cost table holds it
+(`releaseEntityAttachments`: a file removed, an entity deleted or replaced). The panels are as Linkr's (`ui/EntityReadmePanel.tsx`, `ui/EntityLicensePanel.tsx`). Each takes
 the whole page, read by default, its buttons at the top right. The README: *Attachments* (when the
 entity holds files: `AttachmentsManagerDialog`, drop or choose, copy a file's Markdown, delete after
 asking) and *Edit*; editing, the text beside its rendering (`MarkdownEditor` `split`), *Cancel* and

@@ -277,7 +277,7 @@ export async function buildArchive(
 
   for (const entry of contents.templates) {
     const folder = uniquePath(used, "templates/", templateSlug(entry.template), "/");
-    writeTemplateFolder(zip, folder, entry, templateFiles, appVersion);
+    writeTemplateFolder(zip, folder, entry, templateFiles, appVersion, attachmentFiles);
     manifest.contents.templates.push({ name: archiveItemName("templates", entry, ""), lineageId: entry.template.lineageId, path: folder });
   }
 
@@ -289,7 +289,7 @@ export async function buildArchive(
 
   for (const entry of contents.costReferences) {
     const folder = uniquePath(used, "cost-references/", costTableSlug(entry.table), "/");
-    writeCostTableFolder(zip, folder, entry, appVersion);
+    writeCostTableFolder(zip, folder, entry, appVersion, attachmentFiles);
     manifest.contents.costReferences.push({ name: archiveItemName("costReferences", entry, ""), lineageId: entry.table.lineageId, path: folder });
   }
 
@@ -455,6 +455,7 @@ async function readArchive(zip: JSZip, manifest: ArchiveManifest, now: Date, lan
       }
       contents.templates.push(archivedTemplate(read.entry));
       for (const [id, data] of read.files) result.templateFiles.set(id, data);
+      for (const [id, data] of read.attachmentFiles) result.attachmentFiles.set(id, data);
     }
   }
 
@@ -480,8 +481,10 @@ async function readArchive(zip: JSZip, manifest: ArchiveManifest, now: Date, lan
   for (const entry of manifest.contents.costReferences) {
     const folder = entry.path.endsWith("/") ? entry.path : `${entry.path}/`;
     const read = zip.file(`${folder}${COST_TABLE_FILE}`) ? await readCostTableFolder(zip, folder) : null;
-    if (read) contents.costReferences.push(archivedCostTable(read));
-    else problems.push({ kind: "costReferences", name: entry.name || entry.path, problem: zip.file(`${folder}${COST_TABLE_FILE}`) ? "unreadable" : "missing" });
+    if (read) {
+      contents.costReferences.push(archivedCostTable(read.entry));
+      for (const [id, data] of read.attachmentFiles) result.attachmentFiles.set(id, data);
+    } else problems.push({ kind: "costReferences", name: entry.name || entry.path, problem: zip.file(`${folder}${COST_TABLE_FILE}`) ? "unreadable" : "missing" });
   }
 
   const categoryEntries = manifest.contents.badgeCategories;
@@ -574,7 +577,7 @@ async function readZipFile(data: ArrayBuffer, name: string, now: Date, lang: str
     const read = await readTemplateFolder(zip, "");
     if (!read) throw new ArchiveError("unrecognized");
     contents.templates = [archivedTemplate(read.entry)];
-    return { source: "templates", contents, problems, attachmentFiles: new Map(), templateFiles: read.files };
+    return { source: "templates", contents, problems, attachmentFiles: read.attachmentFiles, templateFiles: read.files };
   }
 
   // A protocol's backup: the protocol and its attachments.

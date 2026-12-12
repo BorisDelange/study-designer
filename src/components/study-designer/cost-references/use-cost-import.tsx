@@ -10,7 +10,9 @@ import {
   upsertCostTable,
   type CostTableConflict,
   type LibraryCostTable,
+  type ReadCostTable,
 } from "@/lib/study-designer/cost-references";
+import { releaseEntityAttachments, storeEntityAttachmentBytes } from "@/lib/study-designer/archive-store";
 import { compareVersions } from "@/lib/study-designer/protocol-template-library";
 import type { CatalogEntry } from "@/lib/study-designer/linkr-catalog";
 import type { EntryInstallState } from "../catalog/CatalogBrowser";
@@ -47,14 +49,24 @@ export function useCostImport({ tables, save, t, locale }: { tables: LibraryCost
   }
 
   async function receive(data: ArrayBuffer) {
-    let read: LibraryCostTable[];
+    let read: ReadCostTable[];
     try {
       read = await unpackCostTables(data);
     } catch {
       setError(t("sd.cost.notACostTable"));
       return;
     }
-    const { fresh, conflicts: found } = partitionCostImport(current.current, read);
+    try {
+      for (const r of read) await storeEntityAttachmentBytes([r.entry.table.attachments], r.attachmentFiles);
+    } catch (err) {
+      console.error("Storing a cost table's files failed:", err);
+      setError(t("sd.cost.storageError"));
+      return;
+    }
+    const { fresh, conflicts: found } = partitionCostImport(
+      current.current,
+      read.map((r) => r.entry),
+    );
     if (fresh.length) store([...current.current, ...fresh]);
     setConflicts(found);
   }
@@ -75,7 +87,10 @@ export function useCostImport({ tables, save, t, locale }: { tables: LibraryCost
           if (conflict) store([...current.current, costTableAsCopy(conflict.incoming, { fr: "copie", en: "copy" })]);
         }}
         onOverwrite={() => {
-          if (conflict) store(upsertCostTable(current.current, costTableAsReplacement(conflict.incoming, conflict.existing)));
+          if (!conflict) return;
+          store(upsertCostTable(current.current, costTableAsReplacement(conflict.incoming, conflict.existing)));
+          // The files the replaced table's README held and the new one does not.
+          void releaseEntityAttachments((conflict.existing.table.attachments ?? []).map((a) => a.id));
         }}
       />
       <ErrorDialog open={error !== null} onClose={() => setError(null)} title={t("sd.cost.errorTitle")} message={error ?? ""} />

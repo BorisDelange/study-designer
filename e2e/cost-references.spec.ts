@@ -71,6 +71,14 @@ test("cost references: a salary grid made in place, its loaded costs computed, s
   await page.getByRole("textbox", { name: "Readme" }).fill("Grille d'exemple.");
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.getByText("Grille d'exemple.")).toBeVisible();
+  // A file for the README, kept with the table.
+  await page.getByRole("button", { name: "Pièces jointes" }).click();
+  const filesDialog = page.getByRole("dialog", { name: "Pièces jointes" });
+  const picker = page.waitForEvent("filechooser");
+  await filesDialog.getByRole("button", { name: /^Déposez des fichiers ici/ }).click();
+  await (await picker).setFiles({ name: "grille.png", mimeType: "image/png", buffer: Buffer.from([137, 80, 78, 71]) });
+  await expect(filesDialog.getByText("grille.png")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("tab", { name: "Licence" }).click();
   await page.getByRole("button", { name: "Choisir une licence" }).click();
   await page.getByRole("radio", { name: /CC0/ }).click();
@@ -94,6 +102,7 @@ test("cost references: a salary grid made in place, its loaded costs computed, s
   const bytes = readFileSync((await zip.path())!);
   const files = await JSZip.loadAsync(bytes);
   expect(JSON.parse(await files.file("entity.json")!.async("string"))).toMatchObject({ type: "cost-reference", version: "1.0.0" });
+  expect(files.file("attachments/grille.png")).not.toBeNull();
 
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Importer" }).click();

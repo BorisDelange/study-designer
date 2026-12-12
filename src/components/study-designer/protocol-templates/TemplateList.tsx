@@ -1,3 +1,4 @@
+import { loadEntityAttachmentBytes } from "@/lib/study-designer/archive-store";
 import { useMemo, useState } from "react";
 import { Copy, Download, FolderOpen, LayoutTemplate, MoreHorizontal, Plus, Search, Trash2, Upload, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -84,7 +85,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
   }
 
   async function exportZip(entry: LibraryTemplate) {
-    const { data, missing } = await packTemplate(entry, await loadExportFiles(), APP_VERSION);
+    const { data, missing } = await packTemplate(entry, await loadExportFiles(), APP_VERSION, await loadEntityAttachmentBytes([entry.template.attachments]));
     downloadBlob(new Blob([data], { type: "application/zip" }), templateZipName(entry.template));
     if (missing.length) setError(t("sd.ptpl.exportMissingFiles"));
   }

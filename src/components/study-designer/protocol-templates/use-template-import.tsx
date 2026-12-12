@@ -16,6 +16,7 @@ import {
 import type { CatalogEntry } from "@/lib/study-designer/linkr-catalog";
 import type { EntryInstallState } from "../catalog/CatalogBrowser";
 import { storeExportFiles } from "./template-files";
+import { releaseEntityAttachments, storeEntityAttachmentBytes } from "@/lib/study-designer/archive-store";
 
 /** The "copy" word in both languages, for the names of copies. */
 export function copyLabels(): { fr: string; en: string } {
@@ -66,7 +67,10 @@ export function useTemplateImport({ templates, save, t, locale }: { templates: L
       read.map((r) => r.entry),
     );
     await guard(async () => {
-      for (const r of read) await storeExportFiles(r.files);
+      for (const r of read) {
+        await storeExportFiles(r.files);
+        await storeEntityAttachmentBytes([r.entry.template.attachments], r.attachmentFiles);
+      }
       if (fresh.length) save([...current.current, ...fresh]);
       setConflicts(found);
     });
@@ -88,7 +92,12 @@ export function useTemplateImport({ templates, save, t, locale }: { templates: L
           if (conflict) void guard(() => save([...current.current, templateAsCopy(conflict.incoming, current.current, copyLabels())]));
         }}
         onOverwrite={() => {
-          if (conflict) void guard(() => save(upsertLibraryTemplate(current.current, templateAsReplacement(conflict.incoming, conflict.existing))));
+          if (conflict)
+            void guard(async () => {
+              save(upsertLibraryTemplate(current.current, templateAsReplacement(conflict.incoming, conflict.existing)));
+              // The files the replaced template's README held and the new one does not.
+              await releaseEntityAttachments((conflict.existing.template.attachments ?? []).map((a) => a.id));
+            });
         }}
       />
       <ErrorDialog open={error !== null} onClose={() => setError(null)} title={t("sd.ptpl.errorTitle")} message={error ?? ""} />

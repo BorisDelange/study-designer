@@ -13,7 +13,8 @@ import DEFAULT_TEMPLATE_FILE from "./default-template/template.json" with { type
  * `default-template.config.json`.
  */
 const DEFAULT_TEMPLATE_JSON: { sections: unknown[] } = (DEFAULT_TEMPLATE_FILE as { template: { sections: unknown[] } }).template;
-import type { ProtocolLicense, SectionId, StudyProtocol } from "./types";
+import type { ProtocolAttachment, ProtocolLicense, SectionId, StudyProtocol } from "./types";
+import { readAttachmentList } from "./entity-attachments";
 import type { AuthorDetails } from "@/lib/user-profile";
 import { parseProtocolLicense } from "./protocol-summary";
 
@@ -139,6 +140,8 @@ export interface ProtocolTemplate {
   /** The template's README (Markdown) and licence, as a protocol's Summary has them. */
   readme?: string;
   license?: ProtocolLicense;
+  /** The files its README shows or cites (`entity-attachments.ts`); their bytes in IndexedDB. */
+  attachments?: ProtocolAttachment[];
   /** Simple / Advanced: on, the sidebar has the switch and advanced pages hide in Simple mode. */
   options?: { modes?: boolean };
   exports?: ExportTemplate[];
@@ -489,6 +492,8 @@ export function parseProtocolTemplate(raw: unknown): ProtocolTemplate | null {
   };
   if (str(raw.parentLineageId)) template.parentLineageId = str(raw.parentLineageId);
   if (str(raw.readme)) template.readme = str(raw.readme);
+  const attachments = readAttachmentList(raw.attachments);
+  if (attachments) template.attachments = attachments;
   const license = parseProtocolLicense(raw.license);
   if (license) template.license = license;
   if (isObj(raw.options) && typeof raw.options.modes === "boolean") template.options = { modes: raw.options.modes };
