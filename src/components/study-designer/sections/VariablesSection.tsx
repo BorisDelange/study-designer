@@ -158,7 +158,7 @@ function SortableAnchorRow({
   lang: LabelLanguage;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: anchor.id });
-  const style = { transform: CSS.Transform.toString(transform), transition };
+  const style = { transform: CSS.Translate.toString(transform), transition };
   const ids = useId();
 
   const meta = anchorTypeMeta[anchor.type] || anchorTypeMeta.text;

@@ -18,7 +18,7 @@ import {
   updateTab,
   withText,
 } from "@/lib/study-designer/template-edit";
-import { FIELD_ID, FIELD_TYPES, TABLE_COLUMN_TYPES, type FieldType, type TableColumnType, type TemplateField } from "@/lib/study-designer/template-fields";
+import { FIELD_ID, FIELD_TYPES, FIELD_WIDTHS, isFieldWidth, TABLE_COLUMN_TYPES, type FieldType, type TableColumnType, type TemplateField } from "@/lib/study-designer/template-fields";
 import { FieldLabel, FormSelect } from "../ui/FormField";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { InfoTip } from "../ui/InfoTip";
@@ -82,6 +82,21 @@ function TextSetting({ label, text, onChange, multiline, info, optional }: { lab
       {/* An optional text left empty in both languages is not missing. */}
       {!value.trim() && (!optional || hint) && <p className="text-[11px] text-amber-700 dark:text-amber-400">{ws.t("sd.ptpl.missingInLang")}</p>}
     </div>
+  );
+}
+
+/** The share of a line a field or block takes: a quarter, a third, a half, the whole. */
+function WidthSetting({ field, set, t }: { field: TemplateField; set: (changes: Partial<TemplateField>) => void; t: (key: string) => string }) {
+  const current = field.width ?? "full";
+  return (
+    <FormSelect
+      label={t("sd.ptpl.fieldWidth")}
+      info={t("sd.ptpl.fieldWidthInfo")}
+      value={current}
+      // A block half wide by default keeps "full" when set so; a field needs no "full".
+      onChange={(v) => isFieldWidth(v) && set({ width: v === "full" && !field.block ? undefined : v })}
+      options={FIELD_WIDTHS.map((w) => ({ value: w, label: t(`sd.ptpl.fieldWidth.${w}`) }))}
+    />
   );
 }
 
@@ -300,7 +315,6 @@ export function FieldForm({ field, set, onType, wide }: { field: TemplateField; 
     <>
       <Check label={t("sd.ptpl.fieldRequired")} checked={field.required ?? false} onChange={(required) => set({ required: required || undefined })} />
       {field.type === "markdown" && <Check label={t("sd.ptpl.hideLabel")} hint={t("sd.ptpl.hideLabelHint")} checked={field.hideLabel ?? false} onChange={(hideLabel) => set({ hideLabel: hideLabel || undefined })} />}
-      <Check label={t("sd.ptpl.fieldHalf")} hint={t("sd.ptpl.fieldHalfHint")} checked={field.width === "half"} onChange={(half) => set({ width: half ? "half" : undefined })} />
     </>
   );
   const options = (
@@ -392,7 +406,12 @@ export function FieldForm({ field, set, onType, wide }: { field: TemplateField; 
           {placeholder}
         </div>
         {help}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">{checks}</div>
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+          <div className="w-44">
+            <WidthSetting field={field} set={set} t={t} />
+          </div>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pb-2">{checks}</div>
+        </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 [&>*]:min-w-0">{options}</div>
       </div>
     );
@@ -403,6 +422,7 @@ export function FieldForm({ field, set, onType, wide }: { field: TemplateField; 
       {label}
       {help}
       {placeholder}
+      <WidthSetting field={field} set={set} t={t} />
       {checks}
       {options}
     </>
@@ -436,7 +456,7 @@ function BlockSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
           <TextSetting label={t("sd.ptpl.fieldHelp")} text={field.help} onChange={(help) => set({ help })} multiline optional info={t("sd.ptpl.blockLabelInfo")} />
         </>
       )}
-      {!spec.whole && <Check label={t("sd.ptpl.fieldHalf")} hint={t("sd.ptpl.fieldHalfHint")} checked={field.width === "half"} onChange={(half) => set({ width: half ? "half" : undefined })} />}
+      {!spec.whole && <WidthSetting field={field} set={set} t={t} />}
       <div className="flex gap-1">
         <Button variant="outline" size="sm" className="gap-1" disabled={index === 0} onClick={() => ws.change(moveField(template, id, page.id, tabId, index - 1))}>
           <ArrowUp size={14} />

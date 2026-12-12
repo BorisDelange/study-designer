@@ -36,6 +36,16 @@ describe("the app's blocks", () => {
   it("are read with their block id, half width when the block is", () => {
     expect(parseTemplateField({ id: "s", type: "block", block: "status" })).toEqual({ id: "s", type: "block", block: "status", label: {}, width: "half" });
     expect(parseTemplateField({ id: "s", type: "block", block: "nothing" })).toBeNull();
+    // Set to the whole line, a block half wide by default stays so; another needs no "full".
+    expect(parseTemplateField({ id: "s", type: "block", block: "status", width: "full" })).toMatchObject({ width: "full" });
+    expect(parseTemplateField({ id: "s", type: "block", block: "status", width: "quarter" })).toMatchObject({ width: "quarter" });
+    expect(parseTemplateField({ id: "a", type: "block", block: "authors", width: "full" })).not.toHaveProperty("width");
+  });
+
+  it("take a quarter, a third, a half or the whole line; an unknown width is the whole line", () => {
+    for (const width of ["quarter", "third", "half"]) expect(parseTemplateField({ id: "x", type: "text", width })).toMatchObject({ width });
+    expect(parseTemplateField({ id: "x", type: "text", width: "full" })).not.toHaveProperty("width");
+    expect(parseTemplateField({ id: "x", type: "text", width: "2/3" })).not.toHaveProperty("width");
   });
 
   it("come once in a template, as tied fields do", () => {

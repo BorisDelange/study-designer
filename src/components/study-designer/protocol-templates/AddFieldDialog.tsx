@@ -7,6 +7,7 @@ import { blockSpec } from "@/lib/study-designer/template-builtins";
 import { addAppItem, addField, newField, unusedAppItems, updateField } from "@/lib/study-designer/template-edit";
 import { FIELD_TYPES, itemKey, type FieldType, type FieldValue, type TemplateField } from "@/lib/study-designer/template-fields";
 import { TemplateFieldInput } from "../fields/TemplateFieldInput";
+import { FIELD_GRID, fieldSpan } from "../fields/field-width";
 import { LUCIDE_ICONS } from "../icons";
 import { FieldForm } from "./TemplateSettingsPanel";
 import { BlockPreview } from "./TemplatePageView";
@@ -35,8 +36,9 @@ const choiceKey = (c: Choice) => (c.kind === "type" ? `type:${c.type}` : (itemKe
 /**
  * *Add a field*: every kind of field in a list at the left, one line each (the types, then the
  * app's fields tied to the protocol's data and its blocks the template does not hold yet); at the
- * right, the settings of the one picked, set before it is added, and below them its preview, as
- * the protocol will show it (try it: nothing is kept). Added at the end of the page's list.
+ * right, the settings of the one picked, set before it is added, and below them, past a rule, its
+ * preview, as the protocol will show it at its width (it can be tried: nothing is kept). Added at
+ * the end of the page's list.
  */
 export default function AddFieldDialog({ open, onOpenChange, tabId }: { open: boolean; onOpenChange: (open: boolean) => void; tabId: string | null }) {
   const ws = useWorkspace();
@@ -118,7 +120,8 @@ export default function AddFieldDialog({ open, onOpenChange, tabId }: { open: bo
           )}
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
+        {/* Padded so that a focused or selected control's ring is not cut by the scrolling edge. */}
+        <div className="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto px-2 pb-2">
           <section aria-label={t("sd.ptpl.settings")} className="space-y-3">
             <div className="flex items-baseline gap-2">
               <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("sd.ptpl.settings")}</p>
@@ -132,14 +135,17 @@ export default function AddFieldDialog({ open, onOpenChange, tabId }: { open: bo
               ))}
           </section>
 
-          <section aria-label={t("sd.ptpl.previewTitle")} className="rounded-lg border border-border bg-muted/20 p-4">
-            <p className="mb-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("sd.ptpl.previewTitle")}</p>
+          <hr className="border-border" />
+
+          <section aria-label={t("sd.ptpl.previewTitle")} className="space-y-3">
+            <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("sd.ptpl.previewTitle")}</p>
             {draft && (
-              <div className="rounded-lg border border-border bg-card p-5">
-                {draft.block ? <BlockPreview field={draft} /> : <TemplateFieldInput field={{ ...draft, id: "preview" }} raw={value} onChange={setValue} readOnly={false} t={t} locale={locale} />}
+              <div className={FIELD_GRID}>
+                <div className={fieldSpan(draft)} data-testid="field-preview">
+                  {draft.block ? <BlockPreview field={draft} /> : <TemplateFieldInput field={{ ...draft, id: "preview" }} raw={value} onChange={setValue} readOnly={false} t={t} locale={locale} />}
+                </div>
               </div>
             )}
-            <p className="mt-2 text-[11px] text-muted-foreground">{t("sd.ptpl.previewNote")}</p>
           </section>
         </div>
       </div>

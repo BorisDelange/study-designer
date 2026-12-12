@@ -127,7 +127,7 @@ function PageItem({ section, color }: { section: NavSection; color: string }) {
   return (
     <li
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn("group/page relative", isDragging && "z-10 opacity-80")}
       onContextMenu={ws.design ? menu.openAt : undefined}
     >

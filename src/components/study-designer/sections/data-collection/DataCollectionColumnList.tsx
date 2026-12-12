@@ -63,7 +63,7 @@ interface ColumnRowProps {
 
 function ColumnRow({ column, readOnly, onEdit, onDelete, t }: ColumnRowProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: column.id, disabled: readOnly });
-  const style = { transform: CSS.Transform.toString(transform), transition };
+  const style = { transform: CSS.Translate.toString(transform), transition };
   const label = dataCollectionColumnLabel(column, t);
   const KindIcon = KIND_ICONS[column.kind];
 

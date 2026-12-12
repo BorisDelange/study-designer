@@ -325,7 +325,7 @@ function SortableTask({
   return (
     <li
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
+      style={{ transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }}
       className="group flex items-center gap-2 rounded-md px-1 py-1 hover:bg-muted/50"
     >
       {editable && (

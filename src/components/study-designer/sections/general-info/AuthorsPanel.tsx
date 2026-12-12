@@ -57,7 +57,7 @@ interface EditableAuthorCardProps {
 /** An author in edit mode: a header that folds the card (avatar, name, role), then the fields. */
 function EditableAuthorCard({ author, expanded, sortable, libraryEntry, onToggle, onUpdate, onRemove, onSaveToLibrary, t, locale }: EditableAuthorCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: author.id, disabled: !sortable });
-  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
+  const style = { transform: CSS.Translate.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
   const name = profileDisplayName(author) || t("sd.generalInfo.authorName");
   const inSync = libraryEntry !== undefined && author.libraryLineageId === libraryEntry.lineageId && isInSyncWithLibrary(author, libraryEntry);
   const Chevron = expanded ? ChevronDown : ChevronRight;

@@ -52,8 +52,8 @@ export interface TemplateField {
   help?: LocalizedText;
   placeholder?: LocalizedText;
   required?: boolean;
-  /** "half": two such fields share a line. Full by default. */
-  width?: "full" | "half";
+  /** The share of a line it takes (`FIELD_WIDTHS`): a quarter, a third, a half, the whole. Full by default. */
+  width?: FieldWidth;
   /** Text and Markdown: the most characters, or words, a call for projects allows. */
   maxLength?: number;
   maxWords?: number;
@@ -359,6 +359,14 @@ const labelOr = (v: unknown, id: string): LocalizedText => {
   return hasLocalizedText(text) ? text : { fr: id, en: id };
 };
 
+/** The widths a field or a block can take, narrowest first: its share of a line. */
+export const FIELD_WIDTHS = ["quarter", "third", "half", "full"] as const;
+export type FieldWidth = (typeof FIELD_WIDTHS)[number];
+
+export function isFieldWidth(v: unknown): v is FieldWidth {
+  return (FIELD_WIDTHS as readonly unknown[]).includes(v);
+}
+
 /**
  * One field of a template from a file, made safe: a known type, an id, a label (its id when it
  * has none), options and columns with unique ids, numbers where numbers are expected. Null
@@ -369,7 +377,10 @@ export function parseTemplateField(raw: unknown): TemplateField | null {
   if (raw.type === "block") {
     if (!isBlockId(raw.block)) return null;
     const block: TemplateField = { id: str(raw.id), type: "block", block: raw.block, label: readLocalizedText(raw.label) };
-    if (raw.width === "half" || (raw.width === undefined && blockSpec(raw.block).half)) block.width = "half";
+    // A block half wide by default keeps "full" when set so; another block needs no "full".
+    const half = !!blockSpec(raw.block).half;
+    if (isFieldWidth(raw.width) && (raw.width !== "full" || half)) block.width = raw.width;
+    else if (!isFieldWidth(raw.width) && half) block.width = "half";
     return block;
   }
   // A tied field has its target's type, whatever the file says.
@@ -385,7 +396,7 @@ export function parseTemplateField(raw: unknown): TemplateField | null {
   if (hasLocalizedText(help)) field.help = help;
   if (hasLocalizedText(placeholder)) field.placeholder = placeholder;
   if (raw.required === true) field.required = true;
-  if (raw.width === "half") field.width = "half";
+  if (isFieldWidth(raw.width) && raw.width !== "full") field.width = raw.width;
   if (type === "text" || type === "markdown") {
     const maxLength = positive(raw.maxLength);
     const maxWords = positive(raw.maxWords);

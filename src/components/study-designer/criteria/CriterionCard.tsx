@@ -195,7 +195,7 @@ export function CriterionCard({ node, onUpdate, onRemove, t, readOnly }: Criteri
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: node.id });
 
   const style = {
-    transform: CSS.Transform.toString(transform),
+    transform: CSS.Translate.toString(transform),
     transition,
     zIndex: isDragging ? 50 : undefined,
   };

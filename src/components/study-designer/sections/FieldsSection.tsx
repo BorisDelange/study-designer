@@ -9,6 +9,7 @@ import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { PageHeaderContext, PageTabsContext, SectionHeader } from "../ui/SectionHeader";
 import { TemplateFieldInput } from "../fields/TemplateFieldInput";
 import { BlockView } from "../blocks/BlockView";
+import { FIELD_GRID, fieldSpan } from "../fields/field-width";
 import { LUCIDE_ICONS } from "../icons";
 
 /**
@@ -61,7 +62,7 @@ export default function FieldsSection({ pageId }: { pageId: string }) {
 
   /**
    * A list of fields and blocks: fields in a card (a run of them shares one), blocks on their
-   * own; half-width ones two to a line. Editing, a list of texts takes the page's height, its
+   * own; each takes its share of a line (a quarter, a third, a half, the whole). Editing, a list of texts takes the page's height, its
    * long texts sharing it.
    */
   const body = (items: TemplateField[]) => {
@@ -84,11 +85,11 @@ export default function FieldsSection({ pageId }: { pageId: string }) {
       else if (Array.isArray(last)) last.push(item);
       else runs.push([item]);
     }
-    const width = (f: TemplateField) => cn(f.width !== "half" && "sm:col-span-2");
+    const width = (f: TemplateField) => fieldSpan(f);
     const cells: ReactNode[] = runs.map((run) =>
       Array.isArray(run) ? (
-        <div key={run[0].id} className="rounded-lg border border-border bg-card p-6 sm:col-span-2">
-          <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
+        <div key={run[0].id} className="rounded-lg border border-border bg-card p-6 sm:col-span-12">
+          <div className={cn(FIELD_GRID, "gap-x-4 gap-y-6")}>
             {run.map((field) => (
               <div key={field.id} className={width(field)}>
                 {input(field, false)}
@@ -105,7 +106,7 @@ export default function FieldsSection({ pageId }: { pageId: string }) {
     );
     return (
       <PageHeaderContext.Provider value="hidden">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{cells}</div>
+        <div className={cn(FIELD_GRID, "gap-3")}>{cells}</div>
       </PageHeaderContext.Provider>
     );
   };

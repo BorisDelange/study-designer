@@ -62,7 +62,7 @@ function SortablePhase({ phase, readOnly, locale, lang, t, refs, onUpdate, onRem
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: phase.id });
 
   const style = {
-    transform: CSS.Transform.toString(transform),
+    transform: CSS.Translate.toString(transform),
     transition,
     opacity: isDragging ? 0.5 : 1,
   };

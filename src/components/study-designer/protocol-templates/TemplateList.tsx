@@ -39,12 +39,6 @@ import { copyLabels, templateEntryState, useTemplateImport } from "./use-templat
 
 type T = (key: string) => string;
 
-/** A template's formats, as its card lists them. */
-function formats(template: ProtocolTemplate): string[] {
-  const kinds = new Set((template.exports ?? []).map((e) => (e.format === "docx" ? "Word" : e.format === "html" ? "HTML / PDF" : "Markdown")));
-  return [...kinds];
-}
-
 /**
  * The protocol templates, as the protocols' dashboard lists protocols: Import and New in the
  * header, a card each, the default template first (built in; changed, it can be reset). A
@@ -204,11 +198,6 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
                         {builtIn && <Badge variant="secondary">{t("sd.ptpl.builtIn")}</Badge>}
                         {builtIn && defaults.edited && <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-400">{t("sd.ptpl.changed")}</Badge>}
                         {published ? <Badge variant="outline">v{published}</Badge> : <Badge variant="outline">{t("sd.ptpl.draft")}</Badge>}
-                        {formats(template).map((f) => (
-                          <Badge key={f} variant="outline" className="text-muted-foreground">
-                            {f}
-                          </Badge>
-                        ))}
                         <span className="text-[10px] text-muted-foreground">{t(used === 1 ? "sd.ptpl.usedOne" : "sd.ptpl.usedMany").replace("{n}", String(used))}</span>
                       </div>
                     </div>

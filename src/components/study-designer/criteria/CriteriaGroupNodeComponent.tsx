@@ -87,7 +87,7 @@ export function CriteriaGroupNodeComponent({
   } = useSortable({ id: node.id });
 
   const sortableStyle = {
-    transform: CSS.Transform.toString(transform),
+    transform: CSS.Translate.toString(transform),
     transition,
     zIndex: isDragging ? 50 : undefined,
   };

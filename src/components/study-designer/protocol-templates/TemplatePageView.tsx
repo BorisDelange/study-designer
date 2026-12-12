@@ -12,6 +12,7 @@ import { addTab, moveField } from "@/lib/study-designer/template-edit";
 import { blockSpec } from "@/lib/study-designer/template-builtins";
 import { type FieldValue, type TemplateField } from "@/lib/study-designer/template-fields";
 import { TemplateFieldInput } from "../fields/TemplateFieldInput";
+import { FIELD_GRID, fieldSpan } from "../fields/field-width";
 import { SectionHeader } from "../ui/SectionHeader";
 import { LUCIDE_ICONS } from "../icons";
 import { useWorkspace } from "./workspace-context";
@@ -152,7 +153,7 @@ function FieldList({ tabId, fields, values, setValue }: { tabId: string | null; 
       {fields.length === 0 && <p className="text-sm text-muted-foreground">{ws.design ? t("sd.ptpl.noFieldYet") : t("sd.fields.emptyPage")}</p>}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={fields.map((f) => f.id)} strategy={verticalListSortingStrategy}>
-          <div className="grid grid-cols-1 gap-x-4 gap-y-4 sm:grid-cols-2">
+          <div className={cn(FIELD_GRID, "gap-x-4 gap-y-4")}>
             {fields.map((field) => (
               <SortableField key={field.id} field={field}>
                 {field.block ? (
@@ -177,10 +178,10 @@ function SortableField({ field, children }: { field: TemplateField; children: Re
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
         "group/field relative rounded-md",
-        field.width !== "half" && "sm:col-span-2",
+        fieldSpan(field),
         ws.design && cn("-m-2 cursor-pointer p-2", DESIGN_HOVER),
         selected && DESIGN_SELECTED,
         isDragging && "z-10 opacity-80",
