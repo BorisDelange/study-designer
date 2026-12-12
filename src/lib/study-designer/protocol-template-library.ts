@@ -99,6 +99,8 @@ export function newLibraryTemplate(
   const now = stamp(options.now ?? new Date());
   const id = generateId();
   const { createdBy: _by, createdByDetails: _details, ...rest } = structuredClone(source);
+  // The default template's README speaks of its repository, not of a template made from it.
+  if (source.lineageId === DEFAULT_TEMPLATE.lineageId) delete rest.readme;
   return {
     template: {
       ...rest,

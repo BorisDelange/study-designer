@@ -5,7 +5,14 @@ import { FIELD_ID, fieldsCompletion, fieldText, hasLocalizedText, isOwnField, pa
 import { blockSpec, targetSpec, targetValue, type BlockId, type FieldTarget } from "./template-builtins";
 
 const targetSection = (target: FieldTarget): SectionId => targetSpec(target).section;
-import DEFAULT_TEMPLATE_JSON from "./default-template/template.json" with { type: "json" };
+import DEFAULT_TEMPLATE_FILE from "./default-template/template.json" with { type: "json" };
+
+/**
+ * The default template as its repository writes it (`template.json`: the template and its
+ * versions), copied here by `scripts/fetch-default-template.mjs` from the tag named in
+ * `default-template.config.json`.
+ */
+const DEFAULT_TEMPLATE_JSON: { sections: unknown[] } = (DEFAULT_TEMPLATE_FILE as { template: { sections: unknown[] } }).template;
 import type { ProtocolLicense, SectionId, StudyProtocol } from "./types";
 import type { AuthorDetails } from "@/lib/user-profile";
 import { parseProtocolLicense } from "./protocol-summary";
@@ -394,7 +401,7 @@ function readFieldsPage(s: Obj, taken: Set<string>): FieldsTemplateSection | nul
 
 /** The default template's page of that id, as its file writes it. */
 function defaultRawPage(id: string): Obj | undefined {
-  const sections = (DEFAULT_TEMPLATE_JSON as { sections: unknown[] }).sections;
+  const sections = DEFAULT_TEMPLATE_JSON.sections;
   return sections.find((x): x is Obj => isObj(x) && x.id === id);
 }
 
@@ -474,7 +481,8 @@ export function templateCompletion(template: ProtocolTemplate, values: Record<st
 
 /**
  * Today's structure, as a template: five groups, every page the app knows, made of its fields
- * and blocks. Read from `default-template/template.json`, the file its repository holds.
+ * and blocks. Read from `default-template/template.json`, installed from its repository
+ * (`linkr-public-content/protocol-templates/research-study`).
  */
 // Last in the module: read with the parser above, once its helpers exist.
 export const DEFAULT_TEMPLATE: ProtocolTemplate = parseProtocolTemplate(DEFAULT_TEMPLATE_JSON)!;

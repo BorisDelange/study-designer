@@ -24,6 +24,9 @@ pnpm-debug.log*
 # astro
 .astro/
 
+# clones of the default content (scripts/fetch-default-template.mjs)
+.cache/
+
 # tests
 test-results/
 playwright-report/

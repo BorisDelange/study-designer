@@ -1,709 +1,1510 @@
 {
-  "id": "study-designer-default",
-  "lineageId": "study-designer-default",
-  "version": "1.0.0",
-  "name": {
-    "fr": "Template par défaut",
-    "en": "Default template"
-  },
-  "description": {
-    "fr": "La structure de Study Designer : étude, population et données, analyse, mise en œuvre, sorties.",
-    "en": "Study Designer's structure: study, population and data, analysis, conduct, outputs."
-  },
-  "options": {
-    "modes": true
-  },
-  "groups": [
-    {
-      "id": "study",
-      "label": {
-        "fr": "Étude",
-        "en": "Study"
-      },
-      "hue": "blue"
+  "template": {
+    "id": "study-designer-default",
+    "lineageId": "study-designer-default",
+    "version": "1.0.0",
+    "name": {
+      "fr": "Template par défaut",
+      "en": "Default template"
     },
-    {
-      "id": "data",
-      "label": {
-        "fr": "Population et données",
-        "en": "Population and data"
-      },
-      "hue": "emerald"
+    "description": {
+      "fr": "La structure de Study Designer : étude, population et données, analyse, mise en œuvre, sorties.",
+      "en": "Study Designer's structure: study, population and data, analysis, conduct, outputs."
     },
-    {
-      "id": "analysis",
-      "label": {
-        "fr": "Analyse",
-        "en": "Analysis"
-      },
-      "hue": "amber"
-    },
-    {
-      "id": "conduct",
-      "label": {
-        "fr": "Mise en œuvre",
-        "en": "Conduct"
-      },
-      "hue": "violet"
-    },
-    {
-      "id": "outputs",
-      "label": {
-        "fr": "Sorties",
-        "en": "Outputs"
-      },
-      "hue": "slate"
-    }
-  ],
-  "sections": [
-    {
-      "kind": "fields",
-      "id": "general-info",
-      "group": "study",
-      "label": {
-        "fr": "Informations générales",
-        "en": "General Information"
-      },
-      "help": {
-        "fr": "Titre, auteurs, type d'étude et dates.",
-        "en": "Title, authors, study type and dates."
-      },
-      "icon": "FileText",
-      "tabs": [
-        {
-          "id": "details",
-          "label": {
-            "fr": "Détails",
-            "en": "Details"
-          },
-          "icon": "FileText",
-          "fields": [
-            {
-              "id": "identity",
-              "type": "block",
-              "block": "identity"
-            },
-            {
-              "id": "study-type",
-              "type": "block",
-              "block": "study-type"
-            },
-            {
-              "id": "study-objective",
-              "type": "block",
-              "block": "study-objective"
-            },
-            {
-              "id": "status",
-              "type": "block",
-              "block": "status"
-            },
-            {
-              "id": "version",
-              "type": "block",
-              "block": "version"
-            },
-            {
-              "id": "study-period",
-              "type": "block",
-              "block": "study-period"
-            }
-          ]
+    "groups": [
+      {
+        "id": "study",
+        "label": {
+          "fr": "Étude",
+          "en": "Study"
         },
-        {
-          "id": "authors",
-          "label": {
-            "fr": "Auteurs",
-            "en": "Authors"
-          },
-          "icon": "Users",
-          "fields": [
-            {
-              "id": "authors",
-              "type": "block",
-              "block": "authors"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "context",
-      "group": "study",
-      "label": {
-        "fr": "Contexte et justification",
-        "en": "Context & Rationale"
+        "hue": "blue"
       },
-      "help": {
-        "fr": "Contexte scientifique, état de l'art et justification de l'étude : ce que l'on sait, ce qui manque encore, et en quoi l'étude y répond. Insérez des citations depuis la barre d'outils.",
-        "en": "Scientific background, state of the art and rationale: what is known, what is still missing, and how the study addresses it. Insert citations from the toolbar."
-      },
-      "icon": "BookOpen",
-      "fields": [
-        {
-          "id": "context",
-          "type": "markdown",
-          "target": "context.content",
-          "label": {
-            "fr": "Contexte et justification",
-            "en": "Context & Rationale"
-          },
-          "hideLabel": true
-        }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "objectives",
-      "group": "study",
-      "label": {
-        "fr": "Objectifs",
-        "en": "Objectives"
-      },
-      "help": {
-        "fr": "Objectifs primaires et secondaires, critères de jugement.",
-        "en": "Primary and secondary objectives, study endpoints."
-      },
-      "icon": "Target",
-      "tabs": [
-        {
-          "id": "primary",
-          "label": {
-            "fr": "Principal",
-            "en": "Primary"
-          },
-          "icon": "Target",
-          "fields": [
-            {
-              "id": "primary-objective",
-              "type": "markdown",
-              "target": "objectives.primaryObjective",
-              "label": {
-                "fr": "Objectif principal",
-                "en": "Primary objective"
-              },
-              "help": {
-                "fr": "Une seule question principale, formulée précisément : population, exposition ou intervention, comparateur, critère (ex. : « Évaluer l'association entre l'hyperlactatémie à l'admission et la mortalité à J28 chez les patients de réanimation »).",
-                "en": "A single main question, stated precisely: population, exposure or intervention, comparator, outcome (e.g. \"Assess the association between hyperlactataemia at admission and day-28 mortality in ICU patients\")."
-              }
-            },
-            {
-              "id": "primary-endpoint",
-              "type": "markdown",
-              "target": "objectives.primaryEndpoint",
-              "label": {
-                "fr": "Critère de jugement principal",
-                "en": "Primary endpoint"
-              },
-              "help": {
-                "fr": "La mesure qui répond à l'objectif principal : quelle variable, mesurée quand et comment (ex. : décès toutes causes dans les 28 jours suivant l'admission en réanimation).",
-                "en": "The measure that answers the primary objective: which variable, measured when and how (e.g. all-cause death within 28 days of ICU admission)."
-              }
-            }
-          ]
+      {
+        "id": "data",
+        "label": {
+          "fr": "Population et données",
+          "en": "Population and data"
         },
-        {
-          "id": "secondary",
-          "label": {
-            "fr": "Secondaires",
-            "en": "Secondary"
-          },
-          "icon": "ListChecks",
-          "fields": [
-            {
-              "id": "secondary-objectives",
-              "type": "list",
-              "target": "objectives.secondaryObjectives",
-              "label": {
-                "fr": "Objectifs secondaires",
-                "en": "Secondary objectives"
-              },
-              "help": {
-                "fr": "Les questions complémentaires, une par ligne. Chacune devrait avoir son critère de jugement dans la liste suivante.",
-                "en": "The additional questions, one per line. Each should have its endpoint in the next list."
-              }
-            },
-            {
-              "id": "secondary-endpoints",
-              "type": "list",
-              "target": "objectives.secondaryEndpoints",
-              "label": {
-                "fr": "Critères de jugement secondaires",
-                "en": "Secondary endpoints"
-              },
-              "help": {
-                "fr": "Un critère par objectif secondaire, dans le même ordre (ex. : durée de séjour en réanimation, recours à la ventilation mécanique invasive).",
-                "en": "One endpoint per secondary objective, in the same order (e.g. ICU length of stay, use of invasive mechanical ventilation)."
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "data-sources",
-      "group": "data",
-      "label": {
-        "fr": "Source de données",
-        "en": "Data Source"
+        "hue": "emerald"
       },
-      "help": {
-        "fr": "Décrivez la source de données utilisée pour l'étude.",
-        "en": "Describe the data source used for the study."
-      },
-      "icon": "Database",
-      "fields": [
-        {
-          "id": "study-design",
-          "type": "choice",
-          "target": "dataSources.studyDesign",
-          "label": {
-            "fr": "Design de l'étude",
-            "en": "Study design"
-          },
-          "help": {
-            "fr": "Monocentrique : les données d'un seul établissement. Multicentrique : celles de plusieurs établissements, chacun avec sa base ou dans un entrepôt commun.",
-            "en": "Single-centre: data from one institution. Multicentre: data from several institutions, each with its own database or in a shared warehouse."
-          },
-          "display": "list",
-          "options": [
-            {
-              "id": "monocentric",
-              "label": {
-                "fr": "Monocentrique",
-                "en": "Monocentric"
-              }
-            },
-            {
-              "id": "multicentric",
-              "label": {
-                "fr": "Multicentrique",
-                "en": "Multicentric"
-              }
-            }
-          ]
+      {
+        "id": "analysis",
+        "label": {
+          "fr": "Analyse",
+          "en": "Analysis"
         },
-        {
-          "id": "data-sources-description",
-          "type": "markdown",
-          "target": "dataSources.description",
-          "label": {
-            "fr": "Description des sources de données",
-            "en": "Data sources description"
+        "hue": "amber"
+      },
+      {
+        "id": "conduct",
+        "label": {
+          "fr": "Mise en œuvre",
+          "en": "Conduct"
+        },
+        "hue": "violet"
+      },
+      {
+        "id": "outputs",
+        "label": {
+          "fr": "Sorties",
+          "en": "Outputs"
+        },
+        "hue": "slate"
+      }
+    ],
+    "sections": [
+      {
+        "kind": "fields",
+        "id": "general-info",
+        "group": "study",
+        "label": {
+          "fr": "Informations générales",
+          "en": "General Information"
+        },
+        "help": {
+          "fr": "Titre, auteurs, type d'étude et dates.",
+          "en": "Title, authors, study type and dates."
+        },
+        "icon": "FileText",
+        "tabs": [
+          {
+            "id": "details",
+            "label": {
+              "fr": "Détails",
+              "en": "Details"
+            },
+            "icon": "FileText",
+            "fields": [
+              {
+                "id": "identity",
+                "type": "block",
+                "block": "identity",
+                "label": {}
+              },
+              {
+                "id": "study-type",
+                "type": "block",
+                "block": "study-type",
+                "label": {},
+                "width": "half"
+              },
+              {
+                "id": "study-objective",
+                "type": "block",
+                "block": "study-objective",
+                "label": {},
+                "width": "half"
+              },
+              {
+                "id": "status",
+                "type": "block",
+                "block": "status",
+                "label": {},
+                "width": "half"
+              },
+              {
+                "id": "version",
+                "type": "block",
+                "block": "version",
+                "label": {},
+                "width": "half"
+              },
+              {
+                "id": "study-period",
+                "type": "block",
+                "block": "study-period",
+                "label": {}
+              }
+            ]
           },
-          "help": {
-            "fr": "Pour chaque source : établissement, type de base (entrepôt de données de santé, registre, base médico-administrative), période couverte, population, modèle de données et version (ex. : OMOP CDM 5.4), terminologies (SNOMED CT, LOINC, CIM-10).",
-            "en": "For each source: institution, kind of database (clinical data warehouse, registry, claims database), period covered, population, data model and version (e.g. OMOP CDM 5.4), terminologies (SNOMED CT, LOINC, ICD-10)."
+          {
+            "id": "authors",
+            "label": {
+              "fr": "Auteurs",
+              "en": "Authors"
+            },
+            "icon": "Users",
+            "fields": [
+              {
+                "id": "authors",
+                "type": "block",
+                "block": "authors",
+                "label": {}
+              }
+            ]
           }
-        }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "schema",
-      "group": "data",
-      "label": {
-        "fr": "Modèle de données",
-        "en": "Data model"
+        ]
       },
-      "help": {
-        "fr": "Le modèle de données de l'entrepôt que le protocole interroge : il dit au SQL généré où trouver patients, séjours et événements. Les modèles se gèrent sur la page Modèles de données.",
-        "en": "The data model of the warehouse the protocol queries: it tells the generated SQL where to find patients, visits and events. Models are managed on the Data models page."
-      },
-      "icon": "Network",
-      "advanced": true,
-      "fields": [
-        {
-          "id": "schema",
-          "type": "block",
-          "block": "schema"
-        }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "concept-sets",
-      "group": "data",
-      "label": {
-        "fr": "Jeux de concepts",
-        "en": "Concept Sets"
-      },
-      "help": {
-        "fr": "Les jeux de concepts du protocole : importez-les depuis un dictionnaire de référence ou créez-les manuellement.",
-        "en": "The protocol's concept sets: import them from a reference dictionary or create them manually."
-      },
-      "icon": "Library",
-      "fields": [
-        {
-          "id": "concept-sets",
-          "type": "block",
-          "block": "concept-sets"
-        }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "criteria",
-      "group": "data",
-      "label": {
-        "fr": "Population et critères",
-        "en": "Population & Criteria"
-      },
-      "help": {
-        "fr": "Construisez vos critères de sélection avec des opérateurs AND, OR et NOT.",
-        "en": "Build your selection criteria using AND, OR, and NOT operators."
-      },
-      "icon": "Filter",
-      "fields": [
-        {
-          "id": "criteria",
-          "type": "block",
-          "block": "criteria"
-        }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "variables",
-      "group": "data",
-      "label": {
-        "fr": "Variables et ancrages",
-        "en": "Variables & Anchors"
-      },
-      "help": {
-        "fr": "Définissez les variables de l'étude avec leurs concept sets, ancrages temporels et fonctions d'agrégation.",
-        "en": "Define study variables with concept sets, temporal anchors, and aggregate functions."
-      },
-      "icon": "Variable",
-      "fields": [
-        {
-          "id": "variables",
-          "type": "block",
-          "block": "variables"
-        }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "data-collection",
-      "group": "data",
-      "label": {
-        "fr": "Recueil de données",
-        "en": "Data collection"
-      },
-      "help": {
-        "fr": "Le tableau à remplir pendant le recueil : les colonnes ci-dessous, puis une colonne par variable de la page Variables et ancrages. L'export Excel (page Sauvegarde et export) l'écrit dans l'onglet « Recueil de données ».",
-        "en": "The table filled in during data collection: the columns below, then one column per variable of the Variables & Anchors page. The Excel export (Backup & export page) writes it in the “Data collection” sheet."
-      },
-      "icon": "Sheet",
-      "fields": [
-        {
-          "id": "data-collection",
-          "type": "block",
-          "block": "data-collection"
-        }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "sample-size",
-      "group": "analysis",
-      "label": {
-        "fr": "Taille d'échantillon",
-        "en": "Sample Size"
-      },
-      "help": {
-        "fr": "Justification et calcul de la taille d'échantillon : hypothèses (effet attendu, risques α et β, fréquence de l'issue…), méthode et sources. Sur des données existantes, justifiez la taille disponible ou la précision attendue. En mode édition, le calculateur insère son résultat ici.",
-        "en": "Sample size justification and calculation: assumptions (expected effect, α and β risks, outcome frequency…), method and sources. With existing data, justify the size available or the precision expected. In edit mode, the calculator inserts its result here."
-      },
-      "icon": "Calculator",
-      "tabs": [
-        {
-          "id": "text",
-          "label": {
-            "fr": "Texte",
-            "en": "Text"
-          },
-          "icon": "FileText",
-          "fields": [
-            {
-              "id": "sample-size",
-              "type": "markdown",
-              "target": "sampleSize.content",
-              "label": {
-                "fr": "Justification et calcul de la taille d'échantillon",
-                "en": "Sample size justification and calculation"
-              },
-              "hideLabel": true
-            }
-          ]
+      {
+        "kind": "fields",
+        "id": "context",
+        "group": "study",
+        "label": {
+          "fr": "Contexte et justification",
+          "en": "Context & Rationale"
         },
-        {
-          "id": "calculator",
-          "label": {
-            "fr": "Calculateur",
-            "en": "Calculator"
-          },
-          "icon": "Calculator",
-          "fields": [
-            {
-              "id": "sample-size-calculator",
-              "type": "block",
-              "block": "sample-size-calculator"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "missing-data",
-      "group": "analysis",
-      "label": {
-        "fr": "Données manquantes",
-        "en": "Missing Data"
-      },
-      "help": {
-        "fr": "Stratégie de gestion des données manquantes : variables concernées et proportion attendue, mécanisme supposé (MCAR, MAR, MNAR), méthode retenue (analyse en cas complets, imputation multiple…) et analyses de sensibilité.",
-        "en": "Missing data strategy: variables affected and expected proportion, assumed mechanism (MCAR, MAR, MNAR), method chosen (complete-case analysis, multiple imputation…) and sensitivity analyses."
-      },
-      "icon": "AlertTriangle",
-      "fields": [
-        {
-          "id": "missing-data",
-          "type": "markdown",
-          "target": "missingData.content",
-          "label": {
-            "fr": "Stratégie de gestion des données manquantes",
-            "en": "Missing data management strategy"
-          },
-          "hideLabel": true
-        }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "analysis",
-      "group": "analysis",
-      "label": {
-        "fr": "Analyses statistiques",
-        "en": "Statistical Analyses"
-      },
-      "help": {
-        "fr": "Définissez les analyses statistiques prévues pour votre étude.",
-        "en": "Define the statistical analyses planned for your study."
-      },
-      "icon": "BarChart3",
-      "tabs": [
-        {
-          "id": "analyses",
-          "label": {
-            "fr": "Analyses structurées",
-            "en": "Structured Analyses"
-          },
-          "icon": "BarChart3",
-          "fields": [
-            {
-              "id": "analyses",
-              "type": "block",
-              "block": "analyses"
-            }
-          ]
+        "help": {
+          "fr": "Contexte scientifique, état de l'art et justification de l'étude : ce que l'on sait, ce qui manque encore, et en quoi l'étude y répond. Insérez des citations depuis la barre d'outils.",
+          "en": "Scientific background, state of the art and rationale: what is known, what is still missing, and how the study addresses it. Insert citations from the toolbar."
         },
-        {
-          "id": "software",
-          "label": {
-            "fr": "Logiciels et outils",
-            "en": "Software and tools"
-          },
-          "icon": "Wrench",
-          "fields": [
-            {
-              "id": "statistical-software",
-              "type": "markdown",
-              "target": "analysis.software",
-              "label": {
-                "fr": "Logiciels et outils",
-                "en": "Software and tools"
+        "icon": "BookOpen",
+        "fields": [
+          {
+            "id": "context",
+            "type": "markdown",
+            "label": {
+              "fr": "Contexte et justification",
+              "en": "Context & Rationale"
+            },
+            "target": "context.content",
+            "hideLabel": true
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "objectives",
+        "group": "study",
+        "label": {
+          "fr": "Objectifs",
+          "en": "Objectives"
+        },
+        "help": {
+          "fr": "Objectifs primaires et secondaires, critères de jugement.",
+          "en": "Primary and secondary objectives, study endpoints."
+        },
+        "icon": "Target",
+        "tabs": [
+          {
+            "id": "primary",
+            "label": {
+              "fr": "Principal",
+              "en": "Primary"
+            },
+            "icon": "Target",
+            "fields": [
+              {
+                "id": "primary-objective",
+                "type": "markdown",
+                "label": {
+                  "fr": "Objectif principal",
+                  "en": "Primary objective"
+                },
+                "target": "objectives.primaryObjective",
+                "help": {
+                  "fr": "Une seule question principale, formulée précisément : population, exposition ou intervention, comparateur, critère (ex. : « Évaluer l'association entre l'hyperlactatémie à l'admission et la mortalité à J28 chez les patients de réanimation »).",
+                  "en": "A single main question, stated precisely: population, exposure or intervention, comparator, outcome (e.g. \"Assess the association between hyperlactataemia at admission and day-28 mortality in ICU patients\")."
+                }
               },
-              "help": {
-                "fr": "Les logiciels, leurs versions et les principaux packages utilisés, pour que l'analyse soit reproductible (ex. : R 4.4.1 avec survival et mice).",
-                "en": "The software, its versions and the main packages used, so the analysis can be reproduced (e.g. R 4.4.1 with survival and mice)."
+              {
+                "id": "primary-endpoint",
+                "type": "markdown",
+                "label": {
+                  "fr": "Critère de jugement principal",
+                  "en": "Primary endpoint"
+                },
+                "target": "objectives.primaryEndpoint",
+                "help": {
+                  "fr": "La mesure qui répond à l'objectif principal : quelle variable, mesurée quand et comment (ex. : décès toutes causes dans les 28 jours suivant l'admission en réanimation).",
+                  "en": "The measure that answers the primary objective: which variable, measured when and how (e.g. all-cause death within 28 days of ICU admission)."
+                }
               }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "timeline",
-      "group": "conduct",
-      "label": {
-        "fr": "Chronologie",
-        "en": "Timeline"
-      },
-      "help": {
-        "fr": "Phases de l'étude et visualisation temporelle des variables.",
-        "en": "Study phases and variable temporal visualization."
-      },
-      "icon": "Calendar",
-      "fields": [
-        {
-          "id": "timeline",
-          "type": "block",
-          "block": "timeline"
-        }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "regulatory",
-      "group": "conduct",
-      "label": {
-        "fr": "Réglementation",
-        "en": "Regulatory"
-      },
-      "help": {
-        "fr": "Démarches réglementaires de l'étude : avis du comité d'éthique, formalités auprès de l'autorité de protection des données (en France, par exemple, la conformité à une méthodologie de référence de la CNIL comme la MR-004), information des patients et droit d'opposition, enregistrement de l'étude.",
-        "en": "The study's regulatory steps: ethics committee opinion, formalities with the data protection authority (in France, for example, compliance with a CNIL reference methodology such as MR-004), patient information and right to object, study registration."
-      },
-      "icon": "Shield",
-      "fields": [
-        {
-          "id": "regulatory",
-          "type": "markdown",
-          "target": "regulatory.regulatoryProcedures",
-          "label": {
-            "fr": "Démarches réglementaires",
-            "en": "Regulatory procedures"
+            ]
           },
-          "hideLabel": true
+          {
+            "id": "secondary",
+            "label": {
+              "fr": "Secondaires",
+              "en": "Secondary"
+            },
+            "icon": "ListChecks",
+            "fields": [
+              {
+                "id": "secondary-objectives",
+                "type": "list",
+                "label": {
+                  "fr": "Objectifs secondaires",
+                  "en": "Secondary objectives"
+                },
+                "target": "objectives.secondaryObjectives",
+                "help": {
+                  "fr": "Les questions complémentaires, une par ligne. Chacune devrait avoir son critère de jugement dans la liste suivante.",
+                  "en": "The additional questions, one per line. Each should have its endpoint in the next list."
+                }
+              },
+              {
+                "id": "secondary-endpoints",
+                "type": "list",
+                "label": {
+                  "fr": "Critères de jugement secondaires",
+                  "en": "Secondary endpoints"
+                },
+                "target": "objectives.secondaryEndpoints",
+                "help": {
+                  "fr": "Un critère par objectif secondaire, dans le même ordre (ex. : durée de séjour en réanimation, recours à la ventilation mécanique invasive).",
+                  "en": "One endpoint per secondary objective, in the same order (e.g. ICU length of stay, use of invasive mechanical ventilation)."
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "data-sources",
+        "group": "data",
+        "label": {
+          "fr": "Source de données",
+          "en": "Data Source"
+        },
+        "help": {
+          "fr": "Décrivez la source de données utilisée pour l'étude.",
+          "en": "Describe the data source used for the study."
+        },
+        "icon": "Database",
+        "fields": [
+          {
+            "id": "study-design",
+            "type": "choice",
+            "label": {
+              "fr": "Design de l'étude",
+              "en": "Study design"
+            },
+            "target": "dataSources.studyDesign",
+            "help": {
+              "fr": "Monocentrique : les données d'un seul établissement. Multicentrique : celles de plusieurs établissements, chacun avec sa base ou dans un entrepôt commun.",
+              "en": "Single-centre: data from one institution. Multicentre: data from several institutions, each with its own database or in a shared warehouse."
+            },
+            "options": [
+              {
+                "id": "monocentric",
+                "label": {
+                  "fr": "Monocentrique",
+                  "en": "Monocentric"
+                }
+              },
+              {
+                "id": "multicentric",
+                "label": {
+                  "fr": "Multicentrique",
+                  "en": "Multicentric"
+                }
+              }
+            ],
+            "display": "list"
+          },
+          {
+            "id": "data-sources-description",
+            "type": "markdown",
+            "label": {
+              "fr": "Description des sources de données",
+              "en": "Data sources description"
+            },
+            "target": "dataSources.description",
+            "help": {
+              "fr": "Pour chaque source : établissement, type de base (entrepôt de données de santé, registre, base médico-administrative), période couverte, population, modèle de données et version (ex. : OMOP CDM 5.4), terminologies (SNOMED CT, LOINC, CIM-10).",
+              "en": "For each source: institution, kind of database (clinical data warehouse, registry, claims database), period covered, population, data model and version (e.g. OMOP CDM 5.4), terminologies (SNOMED CT, LOINC, ICD-10)."
+            }
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "schema",
+        "group": "data",
+        "label": {
+          "fr": "Modèle de données",
+          "en": "Data model"
+        },
+        "help": {
+          "fr": "Le modèle de données de l'entrepôt que le protocole interroge : il dit au SQL généré où trouver patients, séjours et événements. Les modèles se gèrent sur la page Modèles de données.",
+          "en": "The data model of the warehouse the protocol queries: it tells the generated SQL where to find patients, visits and events. Models are managed on the Data models page."
+        },
+        "icon": "Network",
+        "advanced": true,
+        "fields": [
+          {
+            "id": "schema",
+            "type": "block",
+            "block": "schema",
+            "label": {}
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "concept-sets",
+        "group": "data",
+        "label": {
+          "fr": "Jeux de concepts",
+          "en": "Concept Sets"
+        },
+        "help": {
+          "fr": "Les jeux de concepts du protocole : importez-les depuis un dictionnaire de référence ou créez-les manuellement.",
+          "en": "The protocol's concept sets: import them from a reference dictionary or create them manually."
+        },
+        "icon": "Library",
+        "fields": [
+          {
+            "id": "concept-sets",
+            "type": "block",
+            "block": "concept-sets",
+            "label": {}
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "criteria",
+        "group": "data",
+        "label": {
+          "fr": "Population et critères",
+          "en": "Population & Criteria"
+        },
+        "help": {
+          "fr": "Construisez vos critères de sélection avec des opérateurs AND, OR et NOT.",
+          "en": "Build your selection criteria using AND, OR, and NOT operators."
+        },
+        "icon": "Filter",
+        "fields": [
+          {
+            "id": "criteria",
+            "type": "block",
+            "block": "criteria",
+            "label": {}
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "variables",
+        "group": "data",
+        "label": {
+          "fr": "Variables et ancrages",
+          "en": "Variables & Anchors"
+        },
+        "help": {
+          "fr": "Définissez les variables de l'étude avec leurs concept sets, ancrages temporels et fonctions d'agrégation.",
+          "en": "Define study variables with concept sets, temporal anchors, and aggregate functions."
+        },
+        "icon": "Variable",
+        "fields": [
+          {
+            "id": "variables",
+            "type": "block",
+            "block": "variables",
+            "label": {}
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "data-collection",
+        "group": "data",
+        "label": {
+          "fr": "Recueil de données",
+          "en": "Data collection"
+        },
+        "help": {
+          "fr": "Le tableau à remplir pendant le recueil : les colonnes ci-dessous, puis une colonne par variable de la page Variables et ancrages. L'export Excel (page Sauvegarde et export) l'écrit dans l'onglet « Recueil de données ».",
+          "en": "The table filled in during data collection: the columns below, then one column per variable of the Variables & Anchors page. The Excel export (Backup & export page) writes it in the “Data collection” sheet."
+        },
+        "icon": "Sheet",
+        "fields": [
+          {
+            "id": "data-collection",
+            "type": "block",
+            "block": "data-collection",
+            "label": {}
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "sample-size",
+        "group": "analysis",
+        "label": {
+          "fr": "Taille d'échantillon",
+          "en": "Sample Size"
+        },
+        "help": {
+          "fr": "Justification et calcul de la taille d'échantillon : hypothèses (effet attendu, risques α et β, fréquence de l'issue…), méthode et sources. Sur des données existantes, justifiez la taille disponible ou la précision attendue. En mode édition, le calculateur insère son résultat ici.",
+          "en": "Sample size justification and calculation: assumptions (expected effect, α and β risks, outcome frequency…), method and sources. With existing data, justify the size available or the precision expected. In edit mode, the calculator inserts its result here."
+        },
+        "icon": "Calculator",
+        "tabs": [
+          {
+            "id": "text",
+            "label": {
+              "fr": "Texte",
+              "en": "Text"
+            },
+            "icon": "FileText",
+            "fields": [
+              {
+                "id": "sample-size",
+                "type": "markdown",
+                "label": {
+                  "fr": "Justification et calcul de la taille d'échantillon",
+                  "en": "Sample size justification and calculation"
+                },
+                "target": "sampleSize.content",
+                "hideLabel": true
+              }
+            ]
+          },
+          {
+            "id": "calculator",
+            "label": {
+              "fr": "Calculateur",
+              "en": "Calculator"
+            },
+            "icon": "Calculator",
+            "fields": [
+              {
+                "id": "sample-size-calculator",
+                "type": "block",
+                "block": "sample-size-calculator",
+                "label": {}
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "missing-data",
+        "group": "analysis",
+        "label": {
+          "fr": "Données manquantes",
+          "en": "Missing Data"
+        },
+        "help": {
+          "fr": "Stratégie de gestion des données manquantes : variables concernées et proportion attendue, mécanisme supposé (MCAR, MAR, MNAR), méthode retenue (analyse en cas complets, imputation multiple…) et analyses de sensibilité.",
+          "en": "Missing data strategy: variables affected and expected proportion, assumed mechanism (MCAR, MAR, MNAR), method chosen (complete-case analysis, multiple imputation…) and sensitivity analyses."
+        },
+        "icon": "AlertTriangle",
+        "fields": [
+          {
+            "id": "missing-data",
+            "type": "markdown",
+            "label": {
+              "fr": "Stratégie de gestion des données manquantes",
+              "en": "Missing data management strategy"
+            },
+            "target": "missingData.content",
+            "hideLabel": true
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "analysis",
+        "group": "analysis",
+        "label": {
+          "fr": "Analyses statistiques",
+          "en": "Statistical Analyses"
+        },
+        "help": {
+          "fr": "Définissez les analyses statistiques prévues pour votre étude.",
+          "en": "Define the statistical analyses planned for your study."
+        },
+        "icon": "BarChart3",
+        "tabs": [
+          {
+            "id": "analyses",
+            "label": {
+              "fr": "Analyses structurées",
+              "en": "Structured Analyses"
+            },
+            "icon": "BarChart3",
+            "fields": [
+              {
+                "id": "analyses",
+                "type": "block",
+                "block": "analyses",
+                "label": {}
+              }
+            ]
+          },
+          {
+            "id": "software",
+            "label": {
+              "fr": "Logiciels et outils",
+              "en": "Software and tools"
+            },
+            "icon": "Wrench",
+            "fields": [
+              {
+                "id": "statistical-software",
+                "type": "markdown",
+                "label": {
+                  "fr": "Logiciels et outils",
+                  "en": "Software and tools"
+                },
+                "target": "analysis.software",
+                "help": {
+                  "fr": "Les logiciels, leurs versions et les principaux packages utilisés, pour que l'analyse soit reproductible (ex. : R 4.4.1 avec survival et mice).",
+                  "en": "The software, its versions and the main packages used, so the analysis can be reproduced (e.g. R 4.4.1 with survival and mice)."
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "timeline",
+        "group": "conduct",
+        "label": {
+          "fr": "Chronologie",
+          "en": "Timeline"
+        },
+        "help": {
+          "fr": "Phases de l'étude et visualisation temporelle des variables.",
+          "en": "Study phases and variable temporal visualization."
+        },
+        "icon": "Calendar",
+        "fields": [
+          {
+            "id": "timeline",
+            "type": "block",
+            "block": "timeline",
+            "label": {}
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "regulatory",
+        "group": "conduct",
+        "label": {
+          "fr": "Réglementation",
+          "en": "Regulatory"
+        },
+        "help": {
+          "fr": "Démarches réglementaires de l'étude : avis du comité d'éthique, formalités auprès de l'autorité de protection des données (en France, par exemple, la conformité à une méthodologie de référence de la CNIL comme la MR-004), information des patients et droit d'opposition, enregistrement de l'étude.",
+          "en": "The study's regulatory steps: ethics committee opinion, formalities with the data protection authority (in France, for example, compliance with a CNIL reference methodology such as MR-004), patient information and right to object, study registration."
+        },
+        "icon": "Shield",
+        "fields": [
+          {
+            "id": "regulatory",
+            "type": "markdown",
+            "label": {
+              "fr": "Démarches réglementaires",
+              "en": "Regulatory procedures"
+            },
+            "target": "regulatory.regulatoryProcedures",
+            "hideLabel": true
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "references",
+        "group": "conduct",
+        "label": {
+          "fr": "Références",
+          "en": "References"
+        },
+        "help": {
+          "fr": "Bibliographie du protocole. Ajoutez des références manuellement, via DOI, ou importez depuis BibTeX/RIS.",
+          "en": "Protocol bibliography. Add references manually, via DOI, or import from BibTeX/RIS."
+        },
+        "icon": "BookMarked",
+        "fields": [
+          {
+            "id": "references",
+            "type": "block",
+            "block": "references",
+            "label": {}
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "attachments",
+        "group": "conduct",
+        "label": {
+          "fr": "Pièces jointes",
+          "en": "Attachments"
+        },
+        "help": {
+          "fr": "Les fichiers joints au protocole : figures, courriers d'autorisation, dictionnaire de données… Ils restent dans ce navigateur, avec le protocole, et partent dans sa sauvegarde. Un texte du protocole montre une image jointe ou renvoie vers un fichier avec le trombone de son éditeur.",
+          "en": "Files attached to the protocol: figures, approval letters, a data dictionary… They stay in this browser with the protocol and go into its backup. A text of the protocol shows an attached image or links to a file through the paperclip of its editor."
+        },
+        "icon": "Paperclip",
+        "fields": [
+          {
+            "id": "attachments",
+            "type": "block",
+            "block": "attachments",
+            "label": {}
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "custom-sections",
+        "group": "conduct",
+        "label": {
+          "fr": "Sections personnalisées",
+          "en": "Custom Sections"
+        },
+        "help": {
+          "fr": "Ajoutez des sections libres à votre protocole.",
+          "en": "Add custom sections to your protocol."
+        },
+        "icon": "LayoutList",
+        "advanced": true,
+        "fields": [
+          {
+            "id": "custom-sections",
+            "type": "block",
+            "block": "custom-sections",
+            "label": {}
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "scripts",
+        "group": "outputs",
+        "label": {
+          "fr": "Scripts",
+          "en": "Scripts"
+        },
+        "help": {
+          "fr": "Les scripts SQL du protocole : générés à partir de vos critères, variables et jeux de concepts, puis modifiables.",
+          "en": "The protocol's SQL scripts: generated from your criteria, variables and concept sets, then editable."
+        },
+        "icon": "Code",
+        "advanced": true,
+        "fields": [
+          {
+            "id": "scripts",
+            "type": "block",
+            "block": "scripts",
+            "label": {}
+          }
+        ]
+      },
+      {
+        "kind": "fields",
+        "id": "export",
+        "group": "outputs",
+        "label": {
+          "fr": "Sauvegarde et export",
+          "en": "Backup & export"
+        },
+        "help": {
+          "fr": "Gardez une copie de votre protocole, et produisez-le sous forme de documents.",
+          "en": "Keep a copy of your protocol, and produce it as documents."
+        },
+        "icon": "Download",
+        "fields": [
+          {
+            "id": "export",
+            "type": "block",
+            "block": "export",
+            "label": {}
+          }
+        ]
+      }
+    ],
+    "options": {
+      "modes": true
+    },
+    "exports": [
+      {
+        "id": "builtin-report",
+        "format": "html",
+        "builtin": "report",
+        "name": {
+          "fr": "Rapport HTML / PDF",
+          "en": "HTML / PDF report"
         }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "references",
-      "group": "conduct",
-      "label": {
-        "fr": "Références",
-        "en": "References"
       },
-      "help": {
-        "fr": "Bibliographie du protocole. Ajoutez des références manuellement, via DOI, ou importez depuis BibTeX/RIS.",
-        "en": "Protocol bibliography. Add references manually, via DOI, or import from BibTeX/RIS."
-      },
-      "icon": "BookMarked",
-      "fields": [
-        {
-          "id": "references",
-          "type": "block",
-          "block": "references"
+      {
+        "id": "builtin-word",
+        "format": "docx",
+        "builtin": "word",
+        "name": {
+          "fr": "Document Word",
+          "en": "Word document"
         }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "attachments",
-      "group": "conduct",
-      "label": {
-        "fr": "Pièces jointes",
-        "en": "Attachments"
       },
-      "help": {
-        "fr": "Les fichiers joints au protocole : figures, courriers d'autorisation, dictionnaire de données… Ils restent dans ce navigateur, avec le protocole, et partent dans sa sauvegarde. Un texte du protocole montre une image jointe ou renvoie vers un fichier avec le trombone de son éditeur.",
-        "en": "Files attached to the protocol: figures, approval letters, a data dictionary… They stay in this browser with the protocol and go into its backup. A text of the protocol shows an attached image or links to a file through the paperclip of its editor."
-      },
-      "icon": "Paperclip",
-      "fields": [
-        {
-          "id": "attachments",
-          "type": "block",
-          "block": "attachments"
+      {
+        "id": "builtin-markdown",
+        "format": "md",
+        "builtin": "markdown",
+        "name": {
+          "fr": "Markdown",
+          "en": "Markdown"
         }
-      ]
-    },
+      }
+    ],
+    "readme": "# Research study — Study Designer's default protocol template\n\nThe protocol template [Study Designer](https://framagit.org/interhop/linkr/study-designer) uses by\ndefault: the structure of a research protocol on health data (an observational study on a\nclinical data warehouse, mapped to OMOP), in five groups.\n\n| Group | Pages |\n|---|---|\n| Study | General information, Context and rationale, Objectives |\n| Population and data | Data sources, Data model, Concept sets, Population and criteria, Variables and anchors, Data collection |\n| Analysis | Sample size, Missing data, Statistical analyses |\n| Conduct | Timeline, Regulatory, References, Attachments, Custom sections |\n| Outputs | Scripts, Backup & export |\n\nEach page holds fields (texts written in French and English) and Study Designer's blocks (the\ncriteria tree, the variables, the authors…). The app's texts are fields tied to the protocol's\ndata, so that the exports and the SQL read them as before.\n\n## Files\n\n- `entity.json`: the entity's identity, as Linkr writes it (`type: \"protocol-template\"`,\n  `lineageId`, `version`).\n- `template.json`: the template (groups, pages, fields, blocks, exports) and its published\n  versions.\n- `README.md`: this file.\n\n## How Study Designer uses it\n\nStudy Designer installs this template when it is built, from a tag of this repository\n(`npm run template:fetch`), as Linkr installs its default content from `linkr-public-content`.\nIn the app, the template can be changed on the *Templates* page, and reset to this version.\n\nA change here is a new tag (`v1.1.0`…), then the tag named in Study Designer's\n`default-template.config.json`.\n\n---\n\n# Étude de recherche — le template de protocole par défaut de Study Designer\n\nLe template de protocole que Study Designer utilise par défaut : la structure d'un protocole de\nrecherche sur données de santé (une étude observationnelle sur entrepôt de données, alignée sur\nOMOP), en cinq groupes : Étude, Population et données, Analyse, Mise en œuvre, Sorties.\n\nChaque page contient des champs (textes écrits en français et en anglais) et des blocs de Study\nDesigner (l'arbre des critères, les variables, les auteurs…). Study Designer l'installe à la\nconstruction de l'application, depuis un tag de ce dépôt ; dans l'application, il se modifie\ndepuis la page *Templates* et se réinitialise à cette version.\n",
+    "createdAt": "2026-12-12T00:00:00.000Z",
+    "updatedAt": "2026-12-12T00:00:00.000Z"
+  },
+  "versions": [
     {
-      "kind": "fields",
-      "id": "custom-sections",
-      "group": "conduct",
-      "label": {
-        "fr": "Sections personnalisées",
-        "en": "Custom Sections"
-      },
-      "help": {
-        "fr": "Ajoutez des sections libres à votre protocole.",
-        "en": "Add custom sections to your protocol."
-      },
-      "icon": "LayoutList",
-      "advanced": true,
-      "fields": [
-        {
-          "id": "custom-sections",
-          "type": "block",
-          "block": "custom-sections"
-        }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "scripts",
-      "group": "outputs",
-      "label": {
-        "fr": "Scripts",
-        "en": "Scripts"
-      },
-      "help": {
-        "fr": "Les scripts SQL du protocole : générés à partir de vos critères, variables et jeux de concepts, puis modifiables.",
-        "en": "The protocol's SQL scripts: generated from your criteria, variables and concept sets, then editable."
-      },
-      "icon": "Code",
-      "advanced": true,
-      "fields": [
-        {
-          "id": "scripts",
-          "type": "block",
-          "block": "scripts"
-        }
-      ]
-    },
-    {
-      "kind": "fields",
-      "id": "export",
-      "group": "outputs",
-      "label": {
-        "fr": "Sauvegarde et export",
-        "en": "Backup & export"
-      },
-      "help": {
-        "fr": "Gardez une copie de votre protocole, et produisez-le sous forme de documents.",
-        "en": "Keep a copy of your protocol, and produce it as documents."
-      },
-      "icon": "Download",
-      "fields": [
-        {
-          "id": "export",
-          "type": "block",
-          "block": "export"
-        }
-      ]
-    }
-  ],
-  "exports": [
-    {
-      "id": "builtin-report",
-      "builtin": "report"
-    },
-    {
-      "id": "builtin-word",
-      "builtin": "word"
-    },
-    {
-      "id": "builtin-markdown",
-      "builtin": "markdown"
+      "version": "1.0.0",
+      "publishedAt": "2026-12-12T00:00:00.000Z",
+      "template": {
+        "id": "study-designer-default",
+        "lineageId": "study-designer-default",
+        "version": "1.0.0",
+        "name": {
+          "fr": "Template par défaut",
+          "en": "Default template"
+        },
+        "description": {
+          "fr": "La structure de Study Designer : étude, population et données, analyse, mise en œuvre, sorties.",
+          "en": "Study Designer's structure: study, population and data, analysis, conduct, outputs."
+        },
+        "groups": [
+          {
+            "id": "study",
+            "label": {
+              "fr": "Étude",
+              "en": "Study"
+            },
+            "hue": "blue"
+          },
+          {
+            "id": "data",
+            "label": {
+              "fr": "Population et données",
+              "en": "Population and data"
+            },
+            "hue": "emerald"
+          },
+          {
+            "id": "analysis",
+            "label": {
+              "fr": "Analyse",
+              "en": "Analysis"
+            },
+            "hue": "amber"
+          },
+          {
+            "id": "conduct",
+            "label": {
+              "fr": "Mise en œuvre",
+              "en": "Conduct"
+            },
+            "hue": "violet"
+          },
+          {
+            "id": "outputs",
+            "label": {
+              "fr": "Sorties",
+              "en": "Outputs"
+            },
+            "hue": "slate"
+          }
+        ],
+        "sections": [
+          {
+            "kind": "fields",
+            "id": "general-info",
+            "group": "study",
+            "label": {
+              "fr": "Informations générales",
+              "en": "General Information"
+            },
+            "help": {
+              "fr": "Titre, auteurs, type d'étude et dates.",
+              "en": "Title, authors, study type and dates."
+            },
+            "icon": "FileText",
+            "tabs": [
+              {
+                "id": "details",
+                "label": {
+                  "fr": "Détails",
+                  "en": "Details"
+                },
+                "icon": "FileText",
+                "fields": [
+                  {
+                    "id": "identity",
+                    "type": "block",
+                    "block": "identity",
+                    "label": {}
+                  },
+                  {
+                    "id": "study-type",
+                    "type": "block",
+                    "block": "study-type",
+                    "label": {},
+                    "width": "half"
+                  },
+                  {
+                    "id": "study-objective",
+                    "type": "block",
+                    "block": "study-objective",
+                    "label": {},
+                    "width": "half"
+                  },
+                  {
+                    "id": "status",
+                    "type": "block",
+                    "block": "status",
+                    "label": {},
+                    "width": "half"
+                  },
+                  {
+                    "id": "version",
+                    "type": "block",
+                    "block": "version",
+                    "label": {},
+                    "width": "half"
+                  },
+                  {
+                    "id": "study-period",
+                    "type": "block",
+                    "block": "study-period",
+                    "label": {}
+                  }
+                ]
+              },
+              {
+                "id": "authors",
+                "label": {
+                  "fr": "Auteurs",
+                  "en": "Authors"
+                },
+                "icon": "Users",
+                "fields": [
+                  {
+                    "id": "authors",
+                    "type": "block",
+                    "block": "authors",
+                    "label": {}
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "context",
+            "group": "study",
+            "label": {
+              "fr": "Contexte et justification",
+              "en": "Context & Rationale"
+            },
+            "help": {
+              "fr": "Contexte scientifique, état de l'art et justification de l'étude : ce que l'on sait, ce qui manque encore, et en quoi l'étude y répond. Insérez des citations depuis la barre d'outils.",
+              "en": "Scientific background, state of the art and rationale: what is known, what is still missing, and how the study addresses it. Insert citations from the toolbar."
+            },
+            "icon": "BookOpen",
+            "fields": [
+              {
+                "id": "context",
+                "type": "markdown",
+                "label": {
+                  "fr": "Contexte et justification",
+                  "en": "Context & Rationale"
+                },
+                "target": "context.content",
+                "hideLabel": true
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "objectives",
+            "group": "study",
+            "label": {
+              "fr": "Objectifs",
+              "en": "Objectives"
+            },
+            "help": {
+              "fr": "Objectifs primaires et secondaires, critères de jugement.",
+              "en": "Primary and secondary objectives, study endpoints."
+            },
+            "icon": "Target",
+            "tabs": [
+              {
+                "id": "primary",
+                "label": {
+                  "fr": "Principal",
+                  "en": "Primary"
+                },
+                "icon": "Target",
+                "fields": [
+                  {
+                    "id": "primary-objective",
+                    "type": "markdown",
+                    "label": {
+                      "fr": "Objectif principal",
+                      "en": "Primary objective"
+                    },
+                    "target": "objectives.primaryObjective",
+                    "help": {
+                      "fr": "Une seule question principale, formulée précisément : population, exposition ou intervention, comparateur, critère (ex. : « Évaluer l'association entre l'hyperlactatémie à l'admission et la mortalité à J28 chez les patients de réanimation »).",
+                      "en": "A single main question, stated precisely: population, exposure or intervention, comparator, outcome (e.g. \"Assess the association between hyperlactataemia at admission and day-28 mortality in ICU patients\")."
+                    }
+                  },
+                  {
+                    "id": "primary-endpoint",
+                    "type": "markdown",
+                    "label": {
+                      "fr": "Critère de jugement principal",
+                      "en": "Primary endpoint"
+                    },
+                    "target": "objectives.primaryEndpoint",
+                    "help": {
+                      "fr": "La mesure qui répond à l'objectif principal : quelle variable, mesurée quand et comment (ex. : décès toutes causes dans les 28 jours suivant l'admission en réanimation).",
+                      "en": "The measure that answers the primary objective: which variable, measured when and how (e.g. all-cause death within 28 days of ICU admission)."
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "secondary",
+                "label": {
+                  "fr": "Secondaires",
+                  "en": "Secondary"
+                },
+                "icon": "ListChecks",
+                "fields": [
+                  {
+                    "id": "secondary-objectives",
+                    "type": "list",
+                    "label": {
+                      "fr": "Objectifs secondaires",
+                      "en": "Secondary objectives"
+                    },
+                    "target": "objectives.secondaryObjectives",
+                    "help": {
+                      "fr": "Les questions complémentaires, une par ligne. Chacune devrait avoir son critère de jugement dans la liste suivante.",
+                      "en": "The additional questions, one per line. Each should have its endpoint in the next list."
+                    }
+                  },
+                  {
+                    "id": "secondary-endpoints",
+                    "type": "list",
+                    "label": {
+                      "fr": "Critères de jugement secondaires",
+                      "en": "Secondary endpoints"
+                    },
+                    "target": "objectives.secondaryEndpoints",
+                    "help": {
+                      "fr": "Un critère par objectif secondaire, dans le même ordre (ex. : durée de séjour en réanimation, recours à la ventilation mécanique invasive).",
+                      "en": "One endpoint per secondary objective, in the same order (e.g. ICU length of stay, use of invasive mechanical ventilation)."
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "data-sources",
+            "group": "data",
+            "label": {
+              "fr": "Source de données",
+              "en": "Data Source"
+            },
+            "help": {
+              "fr": "Décrivez la source de données utilisée pour l'étude.",
+              "en": "Describe the data source used for the study."
+            },
+            "icon": "Database",
+            "fields": [
+              {
+                "id": "study-design",
+                "type": "choice",
+                "label": {
+                  "fr": "Design de l'étude",
+                  "en": "Study design"
+                },
+                "target": "dataSources.studyDesign",
+                "help": {
+                  "fr": "Monocentrique : les données d'un seul établissement. Multicentrique : celles de plusieurs établissements, chacun avec sa base ou dans un entrepôt commun.",
+                  "en": "Single-centre: data from one institution. Multicentre: data from several institutions, each with its own database or in a shared warehouse."
+                },
+                "options": [
+                  {
+                    "id": "monocentric",
+                    "label": {
+                      "fr": "Monocentrique",
+                      "en": "Monocentric"
+                    }
+                  },
+                  {
+                    "id": "multicentric",
+                    "label": {
+                      "fr": "Multicentrique",
+                      "en": "Multicentric"
+                    }
+                  }
+                ],
+                "display": "list"
+              },
+              {
+                "id": "data-sources-description",
+                "type": "markdown",
+                "label": {
+                  "fr": "Description des sources de données",
+                  "en": "Data sources description"
+                },
+                "target": "dataSources.description",
+                "help": {
+                  "fr": "Pour chaque source : établissement, type de base (entrepôt de données de santé, registre, base médico-administrative), période couverte, population, modèle de données et version (ex. : OMOP CDM 5.4), terminologies (SNOMED CT, LOINC, CIM-10).",
+                  "en": "For each source: institution, kind of database (clinical data warehouse, registry, claims database), period covered, population, data model and version (e.g. OMOP CDM 5.4), terminologies (SNOMED CT, LOINC, ICD-10)."
+                }
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "schema",
+            "group": "data",
+            "label": {
+              "fr": "Modèle de données",
+              "en": "Data model"
+            },
+            "help": {
+              "fr": "Le modèle de données de l'entrepôt que le protocole interroge : il dit au SQL généré où trouver patients, séjours et événements. Les modèles se gèrent sur la page Modèles de données.",
+              "en": "The data model of the warehouse the protocol queries: it tells the generated SQL where to find patients, visits and events. Models are managed on the Data models page."
+            },
+            "icon": "Network",
+            "advanced": true,
+            "fields": [
+              {
+                "id": "schema",
+                "type": "block",
+                "block": "schema",
+                "label": {}
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "concept-sets",
+            "group": "data",
+            "label": {
+              "fr": "Jeux de concepts",
+              "en": "Concept Sets"
+            },
+            "help": {
+              "fr": "Les jeux de concepts du protocole : importez-les depuis un dictionnaire de référence ou créez-les manuellement.",
+              "en": "The protocol's concept sets: import them from a reference dictionary or create them manually."
+            },
+            "icon": "Library",
+            "fields": [
+              {
+                "id": "concept-sets",
+                "type": "block",
+                "block": "concept-sets",
+                "label": {}
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "criteria",
+            "group": "data",
+            "label": {
+              "fr": "Population et critères",
+              "en": "Population & Criteria"
+            },
+            "help": {
+              "fr": "Construisez vos critères de sélection avec des opérateurs AND, OR et NOT.",
+              "en": "Build your selection criteria using AND, OR, and NOT operators."
+            },
+            "icon": "Filter",
+            "fields": [
+              {
+                "id": "criteria",
+                "type": "block",
+                "block": "criteria",
+                "label": {}
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "variables",
+            "group": "data",
+            "label": {
+              "fr": "Variables et ancrages",
+              "en": "Variables & Anchors"
+            },
+            "help": {
+              "fr": "Définissez les variables de l'étude avec leurs concept sets, ancrages temporels et fonctions d'agrégation.",
+              "en": "Define study variables with concept sets, temporal anchors, and aggregate functions."
+            },
+            "icon": "Variable",
+            "fields": [
+              {
+                "id": "variables",
+                "type": "block",
+                "block": "variables",
+                "label": {}
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "data-collection",
+            "group": "data",
+            "label": {
+              "fr": "Recueil de données",
+              "en": "Data collection"
+            },
+            "help": {
+              "fr": "Le tableau à remplir pendant le recueil : les colonnes ci-dessous, puis une colonne par variable de la page Variables et ancrages. L'export Excel (page Sauvegarde et export) l'écrit dans l'onglet « Recueil de données ».",
+              "en": "The table filled in during data collection: the columns below, then one column per variable of the Variables & Anchors page. The Excel export (Backup & export page) writes it in the “Data collection” sheet."
+            },
+            "icon": "Sheet",
+            "fields": [
+              {
+                "id": "data-collection",
+                "type": "block",
+                "block": "data-collection",
+                "label": {}
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "sample-size",
+            "group": "analysis",
+            "label": {
+              "fr": "Taille d'échantillon",
+              "en": "Sample Size"
+            },
+            "help": {
+              "fr": "Justification et calcul de la taille d'échantillon : hypothèses (effet attendu, risques α et β, fréquence de l'issue…), méthode et sources. Sur des données existantes, justifiez la taille disponible ou la précision attendue. En mode édition, le calculateur insère son résultat ici.",
+              "en": "Sample size justification and calculation: assumptions (expected effect, α and β risks, outcome frequency…), method and sources. With existing data, justify the size available or the precision expected. In edit mode, the calculator inserts its result here."
+            },
+            "icon": "Calculator",
+            "tabs": [
+              {
+                "id": "text",
+                "label": {
+                  "fr": "Texte",
+                  "en": "Text"
+                },
+                "icon": "FileText",
+                "fields": [
+                  {
+                    "id": "sample-size",
+                    "type": "markdown",
+                    "label": {
+                      "fr": "Justification et calcul de la taille d'échantillon",
+                      "en": "Sample size justification and calculation"
+                    },
+                    "target": "sampleSize.content",
+                    "hideLabel": true
+                  }
+                ]
+              },
+              {
+                "id": "calculator",
+                "label": {
+                  "fr": "Calculateur",
+                  "en": "Calculator"
+                },
+                "icon": "Calculator",
+                "fields": [
+                  {
+                    "id": "sample-size-calculator",
+                    "type": "block",
+                    "block": "sample-size-calculator",
+                    "label": {}
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "missing-data",
+            "group": "analysis",
+            "label": {
+              "fr": "Données manquantes",
+              "en": "Missing Data"
+            },
+            "help": {
+              "fr": "Stratégie de gestion des données manquantes : variables concernées et proportion attendue, mécanisme supposé (MCAR, MAR, MNAR), méthode retenue (analyse en cas complets, imputation multiple…) et analyses de sensibilité.",
+              "en": "Missing data strategy: variables affected and expected proportion, assumed mechanism (MCAR, MAR, MNAR), method chosen (complete-case analysis, multiple imputation…) and sensitivity analyses."
+            },
+            "icon": "AlertTriangle",
+            "fields": [
+              {
+                "id": "missing-data",
+                "type": "markdown",
+                "label": {
+                  "fr": "Stratégie de gestion des données manquantes",
+                  "en": "Missing data management strategy"
+                },
+                "target": "missingData.content",
+                "hideLabel": true
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "analysis",
+            "group": "analysis",
+            "label": {
+              "fr": "Analyses statistiques",
+              "en": "Statistical Analyses"
+            },
+            "help": {
+              "fr": "Définissez les analyses statistiques prévues pour votre étude.",
+              "en": "Define the statistical analyses planned for your study."
+            },
+            "icon": "BarChart3",
+            "tabs": [
+              {
+                "id": "analyses",
+                "label": {
+                  "fr": "Analyses structurées",
+                  "en": "Structured Analyses"
+                },
+                "icon": "BarChart3",
+                "fields": [
+                  {
+                    "id": "analyses",
+                    "type": "block",
+                    "block": "analyses",
+                    "label": {}
+                  }
+                ]
+              },
+              {
+                "id": "software",
+                "label": {
+                  "fr": "Logiciels et outils",
+                  "en": "Software and tools"
+                },
+                "icon": "Wrench",
+                "fields": [
+                  {
+                    "id": "statistical-software",
+                    "type": "markdown",
+                    "label": {
+                      "fr": "Logiciels et outils",
+                      "en": "Software and tools"
+                    },
+                    "target": "analysis.software",
+                    "help": {
+                      "fr": "Les logiciels, leurs versions et les principaux packages utilisés, pour que l'analyse soit reproductible (ex. : R 4.4.1 avec survival et mice).",
+                      "en": "The software, its versions and the main packages used, so the analysis can be reproduced (e.g. R 4.4.1 with survival and mice)."
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "timeline",
+            "group": "conduct",
+            "label": {
+              "fr": "Chronologie",
+              "en": "Timeline"
+            },
+            "help": {
+              "fr": "Phases de l'étude et visualisation temporelle des variables.",
+              "en": "Study phases and variable temporal visualization."
+            },
+            "icon": "Calendar",
+            "fields": [
+              {
+                "id": "timeline",
+                "type": "block",
+                "block": "timeline",
+                "label": {}
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "regulatory",
+            "group": "conduct",
+            "label": {
+              "fr": "Réglementation",
+              "en": "Regulatory"
+            },
+            "help": {
+              "fr": "Démarches réglementaires de l'étude : avis du comité d'éthique, formalités auprès de l'autorité de protection des données (en France, par exemple, la conformité à une méthodologie de référence de la CNIL comme la MR-004), information des patients et droit d'opposition, enregistrement de l'étude.",
+              "en": "The study's regulatory steps: ethics committee opinion, formalities with the data protection authority (in France, for example, compliance with a CNIL reference methodology such as MR-004), patient information and right to object, study registration."
+            },
+            "icon": "Shield",
+            "fields": [
+              {
+                "id": "regulatory",
+                "type": "markdown",
+                "label": {
+                  "fr": "Démarches réglementaires",
+                  "en": "Regulatory procedures"
+                },
+                "target": "regulatory.regulatoryProcedures",
+                "hideLabel": true
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "references",
+            "group": "conduct",
+            "label": {
+              "fr": "Références",
+              "en": "References"
+            },
+            "help": {
+              "fr": "Bibliographie du protocole. Ajoutez des références manuellement, via DOI, ou importez depuis BibTeX/RIS.",
+              "en": "Protocol bibliography. Add references manually, via DOI, or import from BibTeX/RIS."
+            },
+            "icon": "BookMarked",
+            "fields": [
+              {
+                "id": "references",
+                "type": "block",
+                "block": "references",
+                "label": {}
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "attachments",
+            "group": "conduct",
+            "label": {
+              "fr": "Pièces jointes",
+              "en": "Attachments"
+            },
+            "help": {
+              "fr": "Les fichiers joints au protocole : figures, courriers d'autorisation, dictionnaire de données… Ils restent dans ce navigateur, avec le protocole, et partent dans sa sauvegarde. Un texte du protocole montre une image jointe ou renvoie vers un fichier avec le trombone de son éditeur.",
+              "en": "Files attached to the protocol: figures, approval letters, a data dictionary… They stay in this browser with the protocol and go into its backup. A text of the protocol shows an attached image or links to a file through the paperclip of its editor."
+            },
+            "icon": "Paperclip",
+            "fields": [
+              {
+                "id": "attachments",
+                "type": "block",
+                "block": "attachments",
+                "label": {}
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "custom-sections",
+            "group": "conduct",
+            "label": {
+              "fr": "Sections personnalisées",
+              "en": "Custom Sections"
+            },
+            "help": {
+              "fr": "Ajoutez des sections libres à votre protocole.",
+              "en": "Add custom sections to your protocol."
+            },
+            "icon": "LayoutList",
+            "advanced": true,
+            "fields": [
+              {
+                "id": "custom-sections",
+                "type": "block",
+                "block": "custom-sections",
+                "label": {}
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "scripts",
+            "group": "outputs",
+            "label": {
+              "fr": "Scripts",
+              "en": "Scripts"
+            },
+            "help": {
+              "fr": "Les scripts SQL du protocole : générés à partir de vos critères, variables et jeux de concepts, puis modifiables.",
+              "en": "The protocol's SQL scripts: generated from your criteria, variables and concept sets, then editable."
+            },
+            "icon": "Code",
+            "advanced": true,
+            "fields": [
+              {
+                "id": "scripts",
+                "type": "block",
+                "block": "scripts",
+                "label": {}
+              }
+            ]
+          },
+          {
+            "kind": "fields",
+            "id": "export",
+            "group": "outputs",
+            "label": {
+              "fr": "Sauvegarde et export",
+              "en": "Backup & export"
+            },
+            "help": {
+              "fr": "Gardez une copie de votre protocole, et produisez-le sous forme de documents.",
+              "en": "Keep a copy of your protocol, and produce it as documents."
+            },
+            "icon": "Download",
+            "fields": [
+              {
+                "id": "export",
+                "type": "block",
+                "block": "export",
+                "label": {}
+              }
+            ]
+          }
+        ],
+        "options": {
+          "modes": true
+        },
+        "exports": [
+          {
+            "id": "builtin-report",
+            "format": "html",
+            "builtin": "report",
+            "name": {
+              "fr": "Rapport HTML / PDF",
+              "en": "HTML / PDF report"
+            }
+          },
+          {
+            "id": "builtin-word",
+            "format": "docx",
+            "builtin": "word",
+            "name": {
+              "fr": "Document Word",
+              "en": "Word document"
+            }
+          },
+          {
+            "id": "builtin-markdown",
+            "format": "md",
+            "builtin": "markdown",
+            "name": {
+              "fr": "Markdown",
+              "en": "Markdown"
+            }
+          }
+        ],
+        "readme": "# Research study — Study Designer's default protocol template\n\nThe protocol template [Study Designer](https://framagit.org/interhop/linkr/study-designer) uses by\ndefault: the structure of a research protocol on health data (an observational study on a\nclinical data warehouse, mapped to OMOP), in five groups.\n\n| Group | Pages |\n|---|---|\n| Study | General information, Context and rationale, Objectives |\n| Population and data | Data sources, Data model, Concept sets, Population and criteria, Variables and anchors, Data collection |\n| Analysis | Sample size, Missing data, Statistical analyses |\n| Conduct | Timeline, Regulatory, References, Attachments, Custom sections |\n| Outputs | Scripts, Backup & export |\n\nEach page holds fields (texts written in French and English) and Study Designer's blocks (the\ncriteria tree, the variables, the authors…). The app's texts are fields tied to the protocol's\ndata, so that the exports and the SQL read them as before.\n\n## Files\n\n- `entity.json`: the entity's identity, as Linkr writes it (`type: \"protocol-template\"`,\n  `lineageId`, `version`).\n- `template.json`: the template (groups, pages, fields, blocks, exports) and its published\n  versions.\n- `README.md`: this file.\n\n## How Study Designer uses it\n\nStudy Designer installs this template when it is built, from a tag of this repository\n(`npm run template:fetch`), as Linkr installs its default content from `linkr-public-content`.\nIn the app, the template can be changed on the *Templates* page, and reset to this version.\n\nA change here is a new tag (`v1.1.0`…), then the tag named in Study Designer's\n`default-template.config.json`.\n\n---\n\n# Étude de recherche — le template de protocole par défaut de Study Designer\n\nLe template de protocole que Study Designer utilise par défaut : la structure d'un protocole de\nrecherche sur données de santé (une étude observationnelle sur entrepôt de données, alignée sur\nOMOP), en cinq groupes : Étude, Population et données, Analyse, Mise en œuvre, Sorties.\n\nChaque page contient des champs (textes écrits en français et en anglais) et des blocs de Study\nDesigner (l'arbre des critères, les variables, les auteurs…). Study Designer l'installe à la\nconstruction de l'application, depuis un tag de ce dépôt ; dans l'application, il se modifie\ndepuis la page *Templates* et se réinitialise à cette version.\n",
+        "createdAt": "2026-12-12T00:00:00.000Z",
+        "updatedAt": "2026-12-12T00:00:00.000Z"
+      }
     }
   ]
 }

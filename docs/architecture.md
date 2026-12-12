@@ -1066,6 +1066,16 @@ None at load. Only on a user's action:
   Catalog tab (`fetchCatalogEntries`, `fetchTemplateFiles`). Nothing is kept: the next visit asks
   again.
 
+**At build time**, not in the browser: `npm run build` first runs
+`scripts/fetch-default-template.mjs` (`npm run template:fetch`), which clones the default
+template's repository (`framagit.org/interhop/linkr/linkr-public-content/protocol-templates/research-study`)
+at the tag named in `default-template.config.json`, as Linkr's `data:fetch` installs its default
+content. The clone is cached in `.cache/default-template/<tag>`; the files land in
+`src/lib/study-designer/default-template/` (`template.json`, and `source.json`: the URL, tag and
+commit), committed, so that development and the tests need no network. Without network, the
+build keeps the copy in place if it is that tag's, and fails loudly otherwise; `--offline` never
+calls. A new version of the default template is a new tag there, then that tag here.
+
 The SQL editor is not one of them: Monaco is part of the site's bundle (`sql/load-monaco.ts`),
 where `@monaco-editor/react` would otherwise fetch it from `cdn.jsdelivr.net`.
 

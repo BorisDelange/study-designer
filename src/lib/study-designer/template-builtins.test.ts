@@ -113,3 +113,11 @@ describe("the default template, as this browser has it", () => {
     expect(ownTemplates(library)).toEqual([mine]);
   });
 });
+
+describe("a template made from the default one", () => {
+  it("leaves out its README, which speaks of the default template's repository", async () => {
+    const { newLibraryTemplate } = await import("./protocol-template-library");
+    expect(DEFAULT_TEMPLATE.readme).toContain("Study Designer");
+    expect(newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "Mien" }).template).not.toHaveProperty("readme");
+  });
+});
