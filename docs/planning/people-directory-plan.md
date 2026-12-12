@@ -31,9 +31,14 @@ Today: first and last name, profession, institution, email, ORCID, lineage, auth
 - **Cost profile** (budget plan): the grid and grade the person is paid on, the default for a
   budget line that names them.
 
+A person's **role is never in the directory** (decided 2026-12-12): the entry holds who the person
+is (identity, affiliations, contact); the role is set in each protocol, list by list.
+
 Personal data: the directory stays in the browser, but a protocol's backup carries the people it
-names, and a protocol published to a catalog would publish them. Publishing (and a *Share* export)
-asks whether to leave out contact details (email, phone), and templates never hold people.
+names. A protocol can be versioned to a public or a private repository, as the user chooses
+(Linkr's Git and catalogs). **Exporting for versioning** (the entity folder, a push) offers
+*Leave out contact details* (email, phone; names, affiliations and ORCID stay), decided
+2026-12-12. The backup to a colleague stays whole. Templates never hold people.
 
 ## A protocol's people
 
@@ -43,7 +48,7 @@ template, as many as it needs:
 | Setting | Example |
 |---|---|
 | Its title (FR / EN) | *Équipe projet* / *Project team* |
-| The roles offered (FR / EN, stable ids), or free text | principal investigator, project lead, methodology lead, data manager, statistician, DPO |
+| The roles offered (FR / EN, stable ids), or free text; a person's role is per list | principal investigator, project lead, methodology lead, data manager, statistician, DPO |
 | Roles required, and how many | exactly one principal investigator |
 | Minimum / maximum people | at least 2 |
 | The person's details asked | ORCID required, email required |
@@ -66,7 +71,3 @@ Exports: each block is written as a list (report, Word, Markdown), its placehold
    the template, required roles and counts checked, per-list fields. M.
 4. **Cost profiles** on entries, with the budget plan. S.
 
-## Open questions
-
-- Should a person's role be per list (proposed) or one role per protocol?
-- Leave out contact details from a published protocol by default?

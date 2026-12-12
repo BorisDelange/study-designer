@@ -19,7 +19,6 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Server mode: the open questions of [dual-mode-plan.md](dual-mode-plan.md) §4 | M |
 | Published versions of a protocol (snapshots, history, diff): the proposal below (*Versions*). The archive of everything is built | L |
 | Protocol templates: [protocol-templates-plan.md](protocol-templates-plan.md), its open questions (the rules for a protocol's template on import; an export of another template; which calls first, with their official forms) | S |
-| People: [people-directory-plan.md](people-directory-plan.md): one role per list? contact details left out of a published protocol? | S |
 | Budgets: [budget-plan.md](budget-plan.md): currencies, indexation by year, partners | S |
 
 ## Build
