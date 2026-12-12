@@ -24,6 +24,7 @@ import { describeCriterion } from "./describe-criteria";
 import { markdownToHtml } from "./markdown-html";
 import { formatFileSize } from "../attachments";
 import { licenseName } from "../protocol-summary";
+import { personAffiliation, personText, professionLabel } from "../person";
 import { GROUP_HEX, icon, type ReportIcon } from "./report-icons";
 import { LINKR_LOGO_SVG, PAGINATE_SCRIPT, REPORT_STYLE, TOOLTIP_SCRIPT } from "./report-template";
 import { ganttPhases, type LandscapeElementKey, type ReportLayout } from "./report-options";
@@ -239,8 +240,8 @@ function renderReport(source: StudyProtocol, t: T, opts: ReportOptions): string 
   // ── Study ──
   if (gi.authors.length) {
     const cards = gi.authors.map((a) => {
-      const sub = [a.profession ? t(`sd.profession.${a.profession}`) : "", a.institution].filter(Boolean).map(esc).join(" · ");
-      const contact = [a.email ? `${icon("email", 11)} ${esc(a.email)}` : "", a.orcid ? `<span class="orcid">ORCID</span> ${esc(a.orcid)}` : ""].filter(Boolean).join("<br>");
+      const sub = [professionLabel(a, t, lang), personText(a, "specialty", lang), personText(a, "position", lang), personAffiliation(a)].filter(Boolean).map(esc).join(" · ");
+      const contact = [a.email ? `${icon("email", 11)} ${esc(a.email)}` : "", a.phone ? esc(a.phone) : "", a.orcid ? `<span class="orcid">ORCID</span> ${esc(a.orcid)}` : ""].filter(Boolean).join("<br>");
       return `<div class="author"><div class="author-name">${esc(authorName(a))}</div>${a.role ? `<div class="author-role">${esc(a.role)}</div>` : ""}${sub ? `<div class="author-sub">${sub}</div>` : ""}${contact ? `<div class="author-contact">${contact}</div>` : ""}</div>`;
     });
     // Two cards a row, three rows a block: a long list moves on to the next page between blocks.

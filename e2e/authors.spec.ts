@@ -25,8 +25,16 @@ async function addAuthor(page: Page, fields: { first: string; last: string; role
   await card.getByLabel("Prénom").fill(fields.first);
   await card.getByLabel("Nom", { exact: true }).fill(fields.last);
   if (fields.role) await card.getByLabel("Rôle").fill(fields.role);
-  if (fields.institution) await card.getByLabel("Institution").fill(fields.institution);
-  if (fields.email) await card.getByLabel("Email").fill(fields.email);
+  // The other fields are in the card's tabs.
+  if (fields.institution) {
+    await card.getByRole("tab", { name: "Affiliation" }).click();
+    await card.getByLabel("Institution").fill(fields.institution);
+  }
+  if (fields.email) {
+    await card.getByRole("tab", { name: "Coordonnées" }).click();
+    await card.getByLabel("Email").fill(fields.email);
+  }
+  await card.getByRole("tab", { name: "Identité" }).click();
 }
 
 async function newLibraryAuthor(page: Page, first: string, last: string, institution = "") {
@@ -34,7 +42,10 @@ async function newLibraryAuthor(page: Page, first: string, last: string, institu
   const dialog = page.getByRole("dialog", { name: "Nouvelle personne" });
   await dialog.getByLabel("Prénom").fill(first);
   await dialog.getByLabel("Nom", { exact: true }).fill(last);
-  if (institution) await dialog.getByLabel("Institution").fill(institution);
+  if (institution) {
+    await dialog.getByRole("tab", { name: "Affiliation" }).click();
+    await dialog.getByLabel("Institution").fill(institution);
+  }
   await dialog.getByRole("button", { name: "Créer" }).click();
   await expect(dialog).toHaveCount(0);
 }
@@ -109,6 +120,7 @@ test("author directory: save from a protocol, add to another protocol, update it
   // A change in the protocol can be carried back to the directory.
   const ada = authorCard(page, "Ada Lovelace");
   await ada.getByRole("button", { name: "Déplier : Ada Lovelace" }).click();
+  await ada.getByRole("tab", { name: "Affiliation" }).click();
   await ada.getByLabel("Institution").fill("Inserm U1099");
   await ada.getByRole("button", { name: "Mettre à jour l'annuaire" }).click();
   await expect(ada.getByTestId("author-in-library")).toBeVisible();
@@ -126,6 +138,7 @@ test("author directory: edit, delete after asking, export all and import back wi
 
   await libraryCard(page, "Marie Curie").click();
   const edit = page.getByRole("dialog", { name: "Modifier la personne" });
+  await edit.getByRole("tab", { name: "Coordonnées" }).click();
   await edit.getByLabel("Email").fill("marie.curie@radium.fr");
   await edit.getByRole("button", { name: "Enregistrer" }).click();
   await expect(libraryCard(page, "Marie Curie")).toContainText("marie.curie@radium.fr");
@@ -196,4 +209,44 @@ test("the directory is the People page; the Authors page's addresses lead to it"
   await page.goto("/en/authors");
   await expect(page).toHaveURL(/\/en\/people\/?$/);
   await expect(page.getByRole("heading", { name: "People directory" })).toBeVisible();
+});
+
+test("a person: tabs for identity, affiliation, contact, identifiers and notes; 'other' profession typed in each language", async ({ page }) => {
+  await openAuthors(page);
+  await page.getByRole("button", { name: "Nouvelle personne" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouvelle personne" });
+  await expect(dialog.getByRole("tab")).toHaveText(["Identité", "Affiliation", "Coordonnées", "Identifiants", "Notes"]);
+  await dialog.getByLabel("Titre").fill("Dr");
+  await dialog.getByLabel("Prénom").fill("Camille");
+  await dialog.getByLabel("Nom", { exact: true }).fill("Martin");
+
+  // "Other": a field beside the list, in the language picked.
+  await expect(dialog.getByLabel("Profession (précisez) (FR)")).toHaveCount(0);
+  await dialog.getByLabel("Profession", { exact: true }).selectOption({ label: "Autre" });
+  await dialog.getByLabel("Profession (précisez) (FR)").fill("Sage-femme");
+  await dialog.getByRole("group", { name: "Langue des libellés" }).getByRole("button", { name: "Anglais" }).click();
+  await expect(dialog.getByLabel("Profession (précisez) (EN)")).toHaveValue("");
+  await dialog.getByLabel("Profession (précisez) (EN)").fill("Midwife");
+
+  await dialog.getByRole("tab", { name: "Affiliation" }).click();
+  await dialog.getByLabel("Institution").fill("CHU de Rennes");
+  await dialog.getByLabel("Service ou unité").fill("Maternité");
+  await dialog.getByRole("tab", { name: "Coordonnées" }).click();
+  await dialog.getByLabel("Téléphone").fill("+33 2 99 00 00 00");
+  await dialog.getByRole("tab", { name: "Identifiants" }).click();
+  await dialog.getByLabel("RPPS").fill("10000000000");
+  await dialog.getByRole("tab", { name: "Notes" }).click();
+  await dialog.getByRole("textbox", { name: "Notes" }).fill("Disponible le mardi");
+  await dialog.getByRole("button", { name: "Créer" }).click();
+
+  // The card, in French: the profession typed, the department first.
+  const card = libraryCard(page, "Camille Martin");
+  await expect(card).toContainText("Sage-femme");
+  await expect(card).toContainText("Maternité, CHU de Rennes");
+  await expect(card).toContainText("+33 2 99 00 00 00");
+  // Kept: the notes come back in the dialog.
+  await card.click();
+  const edit = page.getByRole("dialog", { name: "Modifier la personne" });
+  await edit.getByRole("tab", { name: "Notes" }).click();
+  await expect(edit.getByRole("textbox", { name: "Notes" })).toHaveValue("Disponible le mardi");
 });

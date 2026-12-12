@@ -1,4 +1,5 @@
 import { formatReferenceCitation } from "./reference-utils";
+import { personAffiliation, professionLabel } from "./person";
 import type { StudyProtocol, CriteriaGroupNode, CriterionNode, CriteriaTreeNode, ReferenceItem } from "./types";
 import {
   Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType,
@@ -249,13 +250,13 @@ export async function exportToWord(
   if (gi.authors.length > 0) {
     children.push(heading2(t("sd.general.authors")));
     const authorRows = gi.authors.map((a) => {
-      const profLabel = a.profession ? t(`sd.profession.${a.profession}`) : "";
+      const profLabel = professionLabel(a, t, locale);
       return new TableRow({
         children: [
-          dataCell(`${a.firstName} ${a.lastName}`.trim()),
+          dataCell([a.title, a.firstName, a.lastName].map((s) => s?.trim()).filter(Boolean).join(" ")),
           dataCell(a.role),
           dataCell(profLabel),
-          dataCell(a.institution),
+          dataCell(personAffiliation(a)),
           dataCell(a.email),
           dataCell(a.orcid),
         ],

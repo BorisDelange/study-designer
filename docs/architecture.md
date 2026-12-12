@@ -324,10 +324,22 @@ archive's `authors` kind keep their names). The people the user adds to protocol
 `{ version: 1, authors }`: entries are a few hundred bytes of text, read synchronously like the
 profile (`useSyncExternalStore`, a window event and the `storage` event keep every screen and tab
 in step); IndexedDB is for the templates because they are binary. Each entry has `id`,
-`lineageId` (as protocols and templates; a "Keep both" copy records `parentLineageId`), first and
-last name, profession, institution, email, ORCID, `createdAt` / `updatedAt` and `createdBy` /
-`createdByDetails` (`stampAuthored()`). The **role is not kept**: it is the person's role in one
-study, set protocol by protocol.
+`lineageId` (as protocols and templates; a "Keep both" copy records `parentLineageId`), the
+person's fields (`LIBRARY_AUTHOR_FIELDS`): title, first and last name, profession (one of
+`PROFESSIONS`, `lib/study-designer/person.ts`; for *other*, `professionOther` typed by hand),
+specialty, institution, department or unit, position, address, postal code, city, country,
+email, phone, website, ORCID, IdHAL, IdRef, Scopus Author ID, RPPS; `professionOther`,
+`specialty` and `position` are also written in each language (`translations`, as variables'
+names); `notes`, the user's own, kept in the directory and never copied to a protocol;
+`createdAt` / `updatedAt` and `createdBy` / `createdByDetails` (`stampAuthored()`). The **role is
+not kept**: it is the person's role in one study, set protocol by protocol. A protocol author
+carries the same fields (the ones added since are optional: an older author reads them as
+empty). The fields are edited in tabs (`AuthorFields`: Identity, Affiliation, Contact,
+Identifiers, and Notes in the directory's dialog), with an FR / EN switch for the texts written
+in each language. `person.ts` gives the exports and cards one profession label
+(`professionLabel`: a listed one translated, *other* as typed in the language asked, an older
+free-text value as it is) and one affiliation (`personAffiliation`: department, institution,
+city, country).
 
 A protocol author links to its entry by `Author.libraryLineageId` (optional, so no migration).
 *Add from the directory* adds the entries picked (without a role, linked). *Save to the directory*

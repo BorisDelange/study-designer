@@ -67,6 +67,27 @@ export interface Author {
   email: string;
   orcid: string;
   /**
+   * Added with the people directory's wider entry (`LIBRARY_AUTHOR_FIELDS`): absent on an
+   * author saved before, read as empty. The profession typed for "other", the specialty and
+   * the position are also written in each language (`translations`).
+   */
+  title?: string;
+  professionOther?: string;
+  specialty?: string;
+  department?: string;
+  position?: string;
+  address?: string;
+  postalCode?: string;
+  city?: string;
+  country?: string;
+  phone?: string;
+  website?: string;
+  idhal?: string;
+  idref?: string;
+  scopusId?: string;
+  rpps?: string;
+  translations?: LabelTranslations<"professionOther" | "specialty" | "position">;
+  /**
    * `lineageId` of the entry of the app's author directory this author was added from or
    * saved to (`author-library.ts`). Optional: absent for an author never linked, and in
    * protocols saved before the directory, which need no migration.

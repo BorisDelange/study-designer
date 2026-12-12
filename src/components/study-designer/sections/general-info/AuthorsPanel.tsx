@@ -20,6 +20,7 @@ import { useProfile } from "@/hooks/use-profile";
 import { useAuthorLibrary } from "@/hooks/use-author-library";
 import {
   findLibraryEntry,
+  personFields,
   isInSyncWithLibrary,
   matchesAuthorSearch,
   mergeFromProtocolAuthor,
@@ -32,6 +33,7 @@ import type { Author } from "@/lib/study-designer/types";
 import { profileDisplayName, stampAuthored } from "@/lib/user-profile";
 import { useConfirmDelete } from "../../ui/useConfirmDelete";
 import AuthorFields from "../../authors/AuthorFields";
+import { professionLabel } from "@/lib/study-designer/person";
 import AuthorPickerDialog from "../../authors/AuthorPickerDialog";
 import { AuthorAvatar, AuthorCard } from "./AuthorCard";
 
@@ -48,10 +50,11 @@ interface EditableAuthorCardProps {
   onRemove: () => void;
   onSaveToLibrary: () => void;
   t: T;
+  locale: string;
 }
 
 /** An author in edit mode: a header that folds the card (avatar, name, role), then the fields. */
-function EditableAuthorCard({ author, expanded, sortable, libraryEntry, onToggle, onUpdate, onRemove, onSaveToLibrary, t }: EditableAuthorCardProps) {
+function EditableAuthorCard({ author, expanded, sortable, libraryEntry, onToggle, onUpdate, onRemove, onSaveToLibrary, t, locale }: EditableAuthorCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: author.id, disabled: !sortable });
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
   const name = profileDisplayName(author) || t("sd.generalInfo.authorName");
@@ -87,7 +90,7 @@ function EditableAuthorCard({ author, expanded, sortable, libraryEntry, onToggle
           )}
           {author.profession && (
             <span className="hidden shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-secondary-foreground sm:inline">
-              {t(`sd.profession.${author.profession}`)}
+              {professionLabel(author, t, locale)}
             </span>
           )}
         </button>
@@ -119,7 +122,7 @@ function EditableAuthorCard({ author, expanded, sortable, libraryEntry, onToggle
       </div>
       {expanded && (
         <div className="border-t px-4 pb-4 pt-3">
-          <AuthorFields value={author} onChange={onUpdate} withRole t={t} />
+          <AuthorFields value={{ ...personFields(author), role: author.role }} onChange={onUpdate} withRole t={t} locale={locale} />
         </div>
       )}
     </div>
@@ -262,7 +265,7 @@ export default function AuthorsPanel({ authors, onChange, readOnly, locale, t }:
         ) : readOnly ? (
           <div className="grid gap-3 sm:grid-cols-2">
             {filtered.map((author) => (
-              <AuthorCard key={author.id} author={author} t={t} />
+              <AuthorCard key={author.id} author={author} t={t} locale={locale} />
             ))}
           </div>
         ) : (
@@ -281,6 +284,7 @@ export default function AuthorsPanel({ authors, onChange, readOnly, locale, t }:
                     onRemove={() => confirmDelete(profileDisplayName(author), () => onChange(authors.filter((a) => a.id !== author.id)))}
                     onSaveToLibrary={() => saveToLibrary(author)}
                     t={t}
+                    locale={locale}
                   />
                 ))}
               </div>

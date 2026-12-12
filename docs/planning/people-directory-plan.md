@@ -65,8 +65,11 @@ Exports: each block is written as a list (report, Word, Markdown), its placehold
 
 1. **Rename** the page and its labels (FR / EN), `/people` with `/authors` sending there, docs.
    No data change. Built 2026-12-12.
-2. **The entry**: affiliations, title, phone; the form and the cards; import of the older entries
-   (an institution becomes the main affiliation). M.
+2. **The entry** (built 2026-12-12, one affiliation): title, profession with *other* typed in
+   each language, specialty and position in each language, department, address, city, country,
+   phone, website, IdHAL, IdRef, Scopus, RPPS, notes; a wide dialog in tabs; the cards and
+   exports. Left: **several affiliations** (a person with a hospital and a university post),
+   and the profile page's own fields (its profession has no *other* text). M.
 3. **People blocks** in templates (with step 2 of the template plan): several lists, roles from
    the template, required roles and counts checked, per-list fields. M.
 4. **Cost profiles** on entries, with the budget plan. S.

@@ -14,6 +14,7 @@ import type {
   TemporalAnchor,
   VariableDefinition,
 } from "./types";
+import { personAffiliation } from "./person";
 import { formatReferenceCitation } from "./reference-utils";
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
@@ -213,10 +214,11 @@ function buildTemplateData(
   // Authors
   const authors = gi.authors
     .map((a) => {
-      const name = `${a.firstName} ${a.lastName}`.trim();
+      const name = [a.title, a.firstName, a.lastName].map((s) => s?.trim()).filter(Boolean).join(" ");
       const parts = [name];
       if (a.role) parts.push(a.role);
-      if (a.institution) parts.push(a.institution);
+      const affiliation = personAffiliation(a);
+      if (affiliation) parts.push(affiliation);
       if (a.email) parts.push(a.email);
       return parts.join(", ");
     })

@@ -1,4 +1,5 @@
 import type { StudyProtocol } from "./types";
+import { personAffiliation, professionLabel } from "./person";
 import ExcelJS from "exceljs";
 import { dataCollectionTableColumns, toSqlId } from "./data-collection";
 import { localizedLabel } from "./localized-labels";
@@ -65,7 +66,9 @@ export async function exportToExcel(
     ];
     gi.authors.forEach((a) => authorsSheet.addRow({
       ...a,
-      profession: a.profession ? t(`sd.profession.${a.profession}`) : "",
+      firstName: [a.title, a.firstName].map((x) => x?.trim()).filter(Boolean).join(" "),
+      profession: professionLabel(a, t, locale),
+      institution: personAffiliation(a),
     }));
     styleHeader(authorsSheet);
   }

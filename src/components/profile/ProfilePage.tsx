@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
+import { PROFESSIONS } from "@/lib/study-designer/person";
 import { Check, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,7 +9,6 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EMPTY_PROFILE, isValidOrcid, loadProfile, saveProfile, type UserProfile } from "@/lib/user-profile";
 
-const PROFESSIONS = ["clinician", "data_scientist", "statistician", "other"] as const;
 const NONE = "__none__";
 
 /**

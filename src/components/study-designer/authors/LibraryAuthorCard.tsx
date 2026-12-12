@@ -1,4 +1,5 @@
-import { Building2, Mail, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Building2, Mail, MoreHorizontal, Pencil, Phone, Trash2 } from "lucide-react";
+import { personAffiliation, professionLabel as personProfession } from "@/lib/study-designer/person";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CardMetaFooter } from "@/components/ui/card-meta-footer";
@@ -36,7 +37,8 @@ function creatorRows(author: LibraryAuthor, t: (key: string) => string): [string
 /** A person of the directory: a click opens the edit dialog; the "…" menu holds the rest. */
 export default function LibraryAuthorCard({ author, t, locale, onEdit, onDelete }: LibraryAuthorCardProps) {
   const name = libraryAuthorName(author) || author.email;
-  const profession = professionLabel(author.profession, t);
+  const profession = personProfession(author, t, locale);
+  const affiliation = personAffiliation(author);
   return (
     <Card
       data-testid="library-author-card"
@@ -92,10 +94,16 @@ export default function LibraryAuthorCard({ author, t, locale, onEdit, onDelete 
             </DropdownMenu>
           </div>
           <div className="mt-2 space-y-1 text-xs text-muted-foreground">
-            {author.institution && (
+            {affiliation && (
               <div className="flex min-w-0 items-center gap-1.5">
                 <Building2 size={12} className="shrink-0" />
-                <TruncatedText text={author.institution} />
+                <TruncatedText text={affiliation} />
+              </div>
+            )}
+            {author.phone && (
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Phone size={12} className="shrink-0" />
+                <TruncatedText text={author.phone} />
               </div>
             )}
             {author.email && (

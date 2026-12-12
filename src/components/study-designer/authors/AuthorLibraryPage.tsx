@@ -63,9 +63,9 @@ export default function AuthorLibraryPage({ t, locale }: AuthorLibraryPageProps)
     }
   }
 
-  function handleSave(fields: Parameters<typeof newLibraryAuthor>[0]) {
-    if (editing) store(upsertLibraryAuthor(authors, updateLibraryAuthor(editing, fields)));
-    else store([...authors, newLibraryAuthor(fields, { authored: stampAuthored() })]);
+  function handleSave(fields: Parameters<typeof newLibraryAuthor>[0], notes: string) {
+    if (editing) store(upsertLibraryAuthor(authors, updateLibraryAuthor(editing, fields, new Date(), notes)));
+    else store([...authors, newLibraryAuthor(fields, { authored: stampAuthored(), notes })]);
   }
 
   async function handleImport() {
@@ -150,6 +150,7 @@ export default function AuthorLibraryPage({ t, locale }: AuthorLibraryPageProps)
         onOpenChange={(open) => { if (!open) setEditing(undefined); }}
         onSave={handleSave}
         t={t}
+        locale={locale}
       />
 
       {confirmDialog}

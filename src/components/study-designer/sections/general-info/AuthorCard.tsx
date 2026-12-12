@@ -1,4 +1,5 @@
-import { Building2, Mail } from "lucide-react";
+import { Building2, Mail, Phone } from "lucide-react";
+import { personAffiliation, personText, professionLabel } from "@/lib/study-designer/person";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import type { Author } from "@/lib/study-designer/types";
 import { cn } from "@/lib/utils";
@@ -43,8 +44,12 @@ export function AuthorAvatar({ author, size = "md" }: { author: Pick<Author, "fi
 }
 
 /** An author in read mode: avatar, name, role and profession as chips, then how to reach them. */
-export function AuthorCard({ author, t }: { author: Author; t: T }) {
-  const name = `${author.firstName} ${author.lastName}`.trim() || t("sd.generalInfo.authorName");
+export function AuthorCard({ author, t, locale }: { author: Author; t: T; locale: string }) {
+  const name = [author.title, author.firstName, author.lastName].map((s) => s?.trim()).filter(Boolean).join(" ") || t("sd.generalInfo.authorName");
+  const profession = professionLabel(author, t, locale);
+  const specialty = personText(author, "specialty", locale);
+  const position = personText(author, "position", locale);
+  const affiliation = personAffiliation(author);
   return (
     <div className="flex items-start gap-3 rounded-xl border bg-card p-4 shadow-sm">
       <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold", avatarClass(name))} aria-hidden>
@@ -52,28 +57,33 @@ export function AuthorCard({ author, t }: { author: Author; t: T }) {
       </span>
       <div className="min-w-0 flex-1 space-y-1.5">
         <TruncatedText text={name} className="text-sm font-medium text-foreground" />
-        {(author.role || author.profession) && (
+        {(author.role || profession || specialty) && (
           <div className="flex flex-wrap gap-1.5">
             {author.role && (
               <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-950 dark:text-violet-300">{author.role}</span>
             )}
-            {author.profession && (
-              <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-secondary-foreground">{t(`sd.profession.${author.profession}`)}</span>
-            )}
+            {profession && <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-secondary-foreground">{profession}</span>}
+            {specialty && <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-secondary-foreground">{specialty}</span>}
           </div>
         )}
-        {author.institution && (
+        {(affiliation || position) && (
           <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
             <Building2 size={12} className="shrink-0" />
-            <TruncatedText text={author.institution} />
+            <TruncatedText text={[position, affiliation].filter(Boolean).join(" · ")} />
           </div>
         )}
-        {(author.email || author.orcid) && (
+        {(author.email || author.phone || author.orcid) && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             {author.email && (
               <a href={`mailto:${author.email}`} className="flex min-w-0 items-center gap-1.5 text-muted-foreground hover:text-foreground hover:underline">
                 <Mail size={12} className="shrink-0" />
                 <span className="truncate">{author.email}</span>
+              </a>
+            )}
+            {author.phone && (
+              <a href={`tel:${author.phone.replace(/\s+/g, "")}`} className="flex min-w-0 items-center gap-1.5 text-muted-foreground hover:text-foreground hover:underline">
+                <Phone size={12} className="shrink-0" />
+                <span className="truncate">{author.phone}</span>
               </a>
             )}
             {author.orcid && (

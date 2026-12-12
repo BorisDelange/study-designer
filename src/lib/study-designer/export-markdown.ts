@@ -3,6 +3,7 @@ import type { StudyProtocol, ReferenceItem } from "./types";
 import { localizedLabel } from "./localized-labels";
 import { attachmentMarkdown, formatFileSize, protocolAttachments } from "./attachments";
 import { licenseName, licenseUrl } from "./protocol-summary";
+import { personAffiliation, professionLabel } from "./person";
 
 function toSqlId(name: string): string {
   return name
@@ -93,9 +94,9 @@ export function exportToMarkdown(
     lines.push(`| ${t("sd.generalInfo.authorName")} | ${t("sd.generalInfo.authorRole")} | ${t("sd.generalInfo.authorProfession")} | ${t("sd.generalInfo.authorInstitution")} | ${t("sd.generalInfo.authorEmail")} |`);
     lines.push("|---|---|---|---|---|");
     gi.authors.forEach((a) => {
-      const fullName = `${a.firstName} ${a.lastName}`.trim();
-      const profLabel = a.profession ? t(`sd.profession.${a.profession}`) : "";
-      lines.push(`| ${fullName} | ${a.role} | ${profLabel} | ${a.institution} | ${a.email} |`);
+      const fullName = [a.title, a.firstName, a.lastName].map((s) => s?.trim()).filter(Boolean).join(" ");
+      const profLabel = professionLabel(a, t, locale);
+      lines.push(`| ${fullName} | ${a.role} | ${profLabel} | ${personAffiliation(a)} | ${a.email} |`);
     });
     lines.push("");
   }
