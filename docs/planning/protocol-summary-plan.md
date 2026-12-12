@@ -17,7 +17,8 @@ licence, which its export writes beside its `entity.json`.
 
 A **Résumé** / **Summary** page, first entry of the protocol's sidebar, above the template's
 groups and outside them: every protocol has it, whatever its template, as every protocol has
-*Backup & export*. A protocol opens on it. Its tabs, in `?tab=`:
+*Backup & export*. A protocol opens on it (decided 2026-12-12), as a Linkr project does. Its
+tabs, in `?tab=`:
 
 - **Overview**:
   - the protocol's card: acronym, title, status, version, badges, who created it and when;
@@ -26,17 +27,23 @@ groups and outside them: every protocol has it, whatever its template, as every 
   - **counts**, each a link to its page: authors and people, concept sets, criteria, variables,
     analyses, phases, references, attachments, as the template has those pages;
   - **completion**, once templates have required fields and limits: per page, what is missing;
-  - the README's start, and the open tasks.
+  - the README's start, the open tasks, the latest notes.
 - **Readme**: Markdown, the protocol's editor with its attachments: what the protocol is for, how
   to read it, its history. Exported as `README.md` beside `protocol.json`.
 - **Licence**: a licence picked from a list (Creative Commons for a protocol: CC BY 4.0, CC BY-SA,
   CC0…, as Linkr's licence picker), or *All rights reserved*, with its text. Written in the
   entity's `license` field and as `LICENSE` in its export; it matters once protocols are
   published in catalogs.
-- **Tasks** (later): a short to-do list (a checklist with an owner from the protocol's people and
-  a date), as Linkr's.
+- **Tasks**: a to-do list, as Linkr's: a task has a title, a state (to do, done), an owner from
+  the protocol's people, a due date, and may point to a page of the protocol ("write the sample
+  size justification").
+- **Notes**: dated notes in Markdown (a meeting, a reviewer's remark, a decision and why), newest
+  first, each with its author (the profile) and optional link to a page.
 - **Versioning**: the protocol's version and, once built, its published versions (planner,
   *Versions*); in server mode, Linkr's Git tab.
+
+Tasks and notes are the protocol's working material (decided 2026-12-12): they are in its backup
+and the archive, but **not** in the Linkr export, the reports or the export templates.
 
 General information keeps the fields; the Summary shows them and links to them.
 
@@ -46,10 +53,6 @@ General information keeps the fields; the Summary shows them and links to them.
    the protocol (added fields, no migration); in the backup, the archive and the reports' cover
    (the licence). M.
 2. Versioning tab, with the protocols' published versions. (Planner, *Versions*.)
-3. Completion, with step 7 of the template plan. S.
-4. Tasks. S.
-
-## Open questions
-
-- Does the protocol open on its Summary (as Linkr's projects) or on General information?
-- Tasks: worth it in Study Designer, or left to Linkr's project once the study runs?
+3. Tasks and notes (`protocol.tasks`, `protocol.notes`, added fields), left out of the Linkr
+   export and the documents. M.
+4. Completion, with step 7 of the template plan. S.
