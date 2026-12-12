@@ -74,4 +74,6 @@ template plan's export formats gain **Excel (`.xlsx`)**, a workbook with placeho
 - ~~One currency or several?~~ Decided 2026-12-12: euro and US dollar for now. Each table and
   each budget is in one currency; no conversion.
 - Indexation by year (a grid of 2026 used for a project running to 2029)?
-- Partners: the protocol's sites (data sources, participating centres), or a list of their own?
+- ~~Partners~~ Decided 2026-12-12: the protocol's partners, set in the protocol (not in the
+  budget), each an organisation; the budget splits its lines among them. Organisations to come
+  to the People page (Linkr's `Organization`), a person's affiliation pointing to one.
