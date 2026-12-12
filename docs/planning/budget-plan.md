@@ -19,7 +19,7 @@ fictitious.
 
 ## Cost references: a page of their own
 
-A sidebar page, **Coûts de référence** / **Cost references** (name to decide), listing reference
+A sidebar page, **Coûts de référence** / **Cost references** (name decided 2026-12-12), listing reference
 tables. Each table is an entity like a data model or a template: lineage, version, licence,
 author, organisation, README, export as a folder, the archive, Linkr's catalogs (a funder's grid
 published once, installed by everyone answering the call). Three kinds:
@@ -71,7 +71,6 @@ template plan's export formats gain **Excel (`.xlsx`)**, a workbook with placeho
 
 ## Open questions
 
-- The page's name: *Coûts de référence*, *Grilles de coûts*, *Budgets*?
 - One currency (euro) or several?
 - Indexation by year (a grid of 2026 used for a project running to 2029)?
 - Partners: the protocol's sites (data sources, participating centres), or a list of their own?

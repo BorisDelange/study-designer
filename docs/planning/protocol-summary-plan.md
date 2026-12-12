@@ -1,0 +1,55 @@
+# A protocol's Summary page (plan)
+
+*Drafted 2026-12-12, from the user's request: a Summary page as Linkr's projects have, with
+README and licence. Nothing built. Related: [protocol-templates-plan.md](protocol-templates-plan.md)
+(an open template has the same page).*
+
+## What Linkr does
+
+A Linkr project opens on **Résumé** / **Summary** (`features/projects/SummaryPage.tsx`, read for
+its behaviour), first entry of the project's sidebar, with four tabs: **Vue d'ensemble** /
+**Overview** (counts of the project's databases, cohorts, datasets, dashboards, reports; the
+README's start; the open tasks; recent activity), **Readme** (Markdown with attachments),
+**Licence**, **Tâches** / **Tasks**. Every versionable entity also carries a README and a
+licence, which its export writes beside its `entity.json`.
+
+## Here
+
+A **Résumé** / **Summary** page, first entry of the protocol's sidebar, above the template's
+groups and outside them: every protocol has it, whatever its template, as every protocol has
+*Backup & export*. A protocol opens on it. Its tabs, in `?tab=`:
+
+- **Overview**:
+  - the protocol's card: acronym, title, status, version, badges, who created it and when;
+  - its **template**: name and version, *Version x.y.z available* when the library holds a newer
+    one, with *Update* (template plan, *A protocol's template on import*);
+  - **counts**, each a link to its page: authors and people, concept sets, criteria, variables,
+    analyses, phases, references, attachments, as the template has those pages;
+  - **completion**, once templates have required fields and limits: per page, what is missing;
+  - the README's start, and the open tasks.
+- **Readme**: Markdown, the protocol's editor with its attachments: what the protocol is for, how
+  to read it, its history. Exported as `README.md` beside `protocol.json`.
+- **Licence**: a licence picked from a list (Creative Commons for a protocol: CC BY 4.0, CC BY-SA,
+  CC0…, as Linkr's licence picker), or *All rights reserved*, with its text. Written in the
+  entity's `license` field and as `LICENSE` in its export; it matters once protocols are
+  published in catalogs.
+- **Tasks** (later): a short to-do list (a checklist with an owner from the protocol's people and
+  a date), as Linkr's.
+- **Versioning**: the protocol's version and, once built, its published versions (planner,
+  *Versions*); in server mode, Linkr's Git tab.
+
+General information keeps the fields; the Summary shows them and links to them.
+
+## Order of work
+
+1. The page with Overview (card, counts, template), Readme and Licence; `readme` and `license` on
+   the protocol (added fields, no migration); in the backup, the archive and the reports' cover
+   (the licence). M.
+2. Versioning tab, with the protocols' published versions. (Planner, *Versions*.)
+3. Completion, with step 7 of the template plan. S.
+4. Tasks. S.
+
+## Open questions
+
+- Does the protocol open on its Summary (as Linkr's projects) or on General information?
+- Tasks: worth it in Study Designer, or left to Linkr's project once the study runs?

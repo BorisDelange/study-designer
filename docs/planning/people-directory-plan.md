@@ -13,9 +13,8 @@ is a directory of **people**, and a protocol has several **lists of people**, ea
 
 ## Naming
 
-Proposed: **Personnes** / **People** for the page and its sidebar entry (`/people`, `/en/people`),
-*Annuaire des personnes* / *People directory* as its title. "Contacts" reads as an address book;
-"Annuaire" alone is less clear in a sidebar. Inside a protocol, each list keeps its own name
+Decided (2026-12-12): **Personnes** / **People** for the page and its sidebar entry (`/people`,
+`/en/people`), *Annuaire des personnes* / *People directory* as its title. Inside a protocol, each list keeps its own name
 (*Auteurs du protocole*, *Équipe projet*, *Comité de pilotage*), set by the template.
 
 What stays: the `linkr-sd-authors` storage key and the archive's `authors` kind (internal names,
@@ -69,6 +68,5 @@ Exports: each block is written as a list (report, Word, Markdown), its placehold
 
 ## Open questions
 
-- *Personnes* / *People*, or another name?
 - Should a person's role be per list (proposed) or one role per protocol?
 - Leave out contact details from a published protocol by default?

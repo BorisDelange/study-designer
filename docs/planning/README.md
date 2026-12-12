@@ -18,9 +18,10 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Version source once a server exists: keep `package.json`, or a root `VERSION` file both sides read, as Linkr does? | S |
 | Server mode: the open questions of [dual-mode-plan.md](dual-mode-plan.md) §4 | M |
 | Published versions of a protocol (snapshots, history, diff): the proposal below (*Versions*). The archive of everything is built | L |
-| Protocol templates: [protocol-templates-plan.md](protocol-templates-plan.md), its open questions (a copy of the template in each protocol, or a reference; today's Word templates moved into a copy of the default; an export of another template; which calls first, with their official forms) | S |
-| People: [people-directory-plan.md](people-directory-plan.md): rename *Authors* to *People*? one role per list? contact details left out of a published protocol? | S |
-| Budgets: [budget-plan.md](budget-plan.md): the cost references page's name, currencies, indexation by year, partners | S |
+| Protocol templates: [protocol-templates-plan.md](protocol-templates-plan.md), its open questions (the rules for a protocol's template on import; an export of another template; which calls first, with their official forms) | S |
+| People: [people-directory-plan.md](people-directory-plan.md): one role per list? contact details left out of a published protocol? | S |
+| Budgets: [budget-plan.md](budget-plan.md): currencies, indexation by year, partners | S |
+| A protocol's Summary: [protocol-summary-plan.md](protocol-summary-plan.md): open a protocol on its Summary? tasks here or in Linkr? | S |
 
 ## Build
 
@@ -29,7 +30,8 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Item | Effort |
 |---|---|
 | Protocol templates, steps 2 to 8 of [protocol-templates-plan.md](protocol-templates-plan.md): fields and blocks, the Templates page (protocol templates, with their exports and versioning), the graphical editor, choosing and changing a protocol's template, HTML / PDF / Markdown export templates, calls for projects, Linkr's catalogs | L |
-| People, [people-directory-plan.md](people-directory-plan.md): the page renamed, affiliations, People blocks with roles set by the template | M |
+| People, [people-directory-plan.md](people-directory-plan.md): the page renamed *Personnes* / *People*, affiliations, People blocks with roles set by the template | M |
+| A protocol's Summary page (Overview, Readme, Licence, Versioning), [protocol-summary-plan.md](protocol-summary-plan.md) | M |
 | Budgets, [budget-plan.md](budget-plan.md): cost references (salary grids, unit costs, rates) as shared entities, the Budget block, its exports (Excel workbook template) | L |
 | The General information treatment (tiles with an icon and a hue per field, chips for categories, the period as a timeline, author cards) for the other sections | L |
 | Dates through Linkr's `DatePickerField` (its own calendar) instead of the browser's `<input type="date">` | S |

@@ -108,11 +108,31 @@ refuses to save a template without them.
 **Simple / Advanced** is a template option. Off, the sidebar has no switch and every page shows;
 on, a page marked advanced shows only in Advanced mode, as today.
 
-A protocol keeps a **copy of its template** (`protocol.template`, with its lineage and version),
-not a reference: its backup stays complete on another computer or in a catalog, and a change to
-the template does not move a protocol under its author. *Update to version x.y.z* is on request,
-as a protocol's data model is today: fields are matched by id, and the values of fields that are
-gone stay in a *Not in the template* block, never dropped.
+A protocol keeps a **copy of its template** (`protocol.template`) **with the template's
+identity**: its `lineageId` (the id shared by every copy and version of the template, Linkr's
+term) and its `version`. The copy keeps its backup complete on another computer or in a catalog,
+and a change to the template never moves a protocol under its author; the lineage ties it back to
+the library's template. *Update to version x.y.z* is on request, as a protocol's data model is
+today: fields are matched by id, and the values of fields that are gone stay in a *Not in the
+template* block, never dropped.
+
+## A protocol's template on import
+
+Importing a protocol (a backup, the archive, a catalog) compares its template's copy with the
+library's template of the same lineage. A version number alone does not prove the content: each
+side also has a content fingerprint (a hash of the structure and exports, written into the copy).
+
+| The library holds | What happens |
+|---|---|
+| No template of that lineage | The protocol's copy is **added to the library**, said so in the import's summary, so that new protocols can use it. |
+| The same version, same content | Nothing. |
+| A **newer** version | The protocol keeps its copy: what was written against version 1.0 stays as written. Its Summary and its header say *Version 1.2 of the template is available*; *Update* shows what would change (pages added, removed or renamed; values that would go to *Not in the template*) before doing it. |
+| An **older** version | The import asks, in its conflict queue: **Update my template** to the protocol's version (the other protocols keep their own copies, and are then offered the update), **Keep mine**, or **Keep both** (the copy enters the library under a new lineage, recording the one it came from). |
+| The same version with **another content** (edited without a version bump) | Asked as an older version is, so that two different templates never share a version. |
+
+To make the last case rare, a template is edited as a **draft**: the library's template keeps its
+published version until *Publish version x.y.z* (the bump buttons of `VersionField`), as the
+protocols' published versions (planner, *Versions*). Protocols only ever take published versions.
 
 ## Export templates
 
@@ -135,43 +155,51 @@ A template carries the documents its protocols are written out as, each one an `
   imported and when rendered: no `<script>`, no event attributes, no `javascript:` or remote
   addresses, CSS without `url()` to another site. Only the report's own script runs.
 
-**The Word templates of today** move into templates. Proposed: on the first visit after the
-change, if the library holds Word templates, a copy of the default template is made,
-*Default template (my exports)*, holding them; the library's page goes away. To decide.
+**The Word templates of today** move into templates (decided 2026-12-12): on the first visit
+after the change, if the library holds Word templates, a copy of the default template is made,
+*Default template (my exports)* / *Template par défaut (mes exports)*, holding them, and the
+Word template library's page goes away. The protocols that used the default template are offered
+that copy (their structure is the same).
 
 ## The Templates page
 
-Protocol templates only, built as Linkr's entity pages (the Schemas page):
+Protocol templates only.
 
-- **The list**: cards (name, description, version, author, date, how many protocols use it, its
-  formats), *New* (from the default or a copy), *Import*, a *Catalog* tab (below). The default
-  template is the first card, marked *Built-in*, read-only.
-- **A template's page**, its tabs in the URL (`useUrlTab`):
-  - **Overview**: identity, version, licence, the protocols that use it, its README.
-  - **Structure**: the editor (below).
-  - **Exports**: its export templates: add (a file, or from the starters), replace, download,
-    the placeholders a file uses and the ones it does not know (`PlaceholderReport`, as today).
-  - **More ▾** (`EntitySecondaryTabsTrigger`, Linkr's): README, Licence, Export (downloads the
-    template's ZIP), Versioning.
-- **Versioning**, as for protocols: the semver field with its bump buttons (`VersionField`), and,
-  once the protocols' published versions exist (planner, *Versions*), the same *Publish version*
-  and history for templates. In server mode, Linkr's Git tab (`GitRepositoryTab`).
+- **The list** (the site's sidebar, as the protocols' dashboard): cards (name, description,
+  version, author, date, how many protocols use it, its formats), *New* (from the default or a
+  copy), *Import*, a *Catalog* tab (below). The default template is the first card, marked
+  *Built-in*, read-only.
+- **An open template is laid out as an open protocol** (decided 2026-12-12): the sidebar becomes
+  the template's own, the one its protocols will have, and is edited in place. From top to bottom:
+  *← Templates*, the template's name (a chip with its menu: edit, duplicate, export, delete),
+  *Summary*, then its groups and pages, and *Backup & export*, locked at the end.
+  - **Summary**, Linkr's entity tabs: **Overview** (identity, version, licence, the protocols that
+    use it, the README's start), **README**, **Licence**, **Exports**, **Versioning** (the draft,
+    *Publish version*, the published versions; Linkr's Git tab in server mode).
+  - **Exports**: its export templates: add (a file, or from the starters), replace, download, the
+    placeholders a file uses and the ones it does not know (`PlaceholderReport`, as today).
 
-## The template editor (Structure tab)
+## The template editor
 
 A graphical editor over one JSON document, so that what the screen does, an MCP tool can do
-later (see *MCP*).
+later (see *MCP*). It is the protocol's own screen in **design mode** (what the read / edit
+switch is to a protocol, *Design* is to a template): what is edited is what the protocol will
+look like.
 
-- **Left, the outline**: groups (a dot in their colour), their pages (icon and name), a page's
-  tabs, then its blocks, as a tree. Drag and drop to reorder or move (dnd-kit, as the anchors);
-  *+ Group*, *+ Page* (a new page, or a built-in page not yet used), *+ Tab*, *+ Block*. A page
-  that lacks a translation, or a required setting, shows a dot, as the language switch does.
-- **Middle, the page as the protocol will show it**: a live preview, in read or edit mode and in
-  either language, using the same components as the protocol. A click on a block selects it.
-- **Right, the selected item's settings**: for a group, its name (FR / EN switch) and colour
-  (`ColorButton`, the group hues); for a page, its name, icon (a picker of curated Lucide icons),
-  help, advanced, required; for a field, its type, label, info bubble, placeholder, required,
-  limits, options, width; for a built-in block, its options.
+- **The sidebar is the outline**: groups (a dot in their colour) and their pages (icon and name),
+  as a protocol shows them. In design mode, drag and drop moves a page within or between groups
+  and reorders groups (dnd-kit, as the anchors); *+ Page* under each group, *+ Group* at the end
+  (a new page, or a built-in page not yet used). A page that lacks a translation or a required
+  setting shows a dot. With the Simple / Advanced option on, the switch shows, and advanced pages
+  are marked.
+- **The main area is the selected page**, drawn with the protocol's components, its tabs and
+  blocks selectable: *+* between two blocks adds one (a field type, or a built-in block), a
+  block's handle moves it, *+ Tab* adds a tab. A preview switch shows it in read or edit mode, in
+  either language.
+- **A settings panel at the right**, for what is selected: a group's name (FR / EN switch) and
+  colour (`ColorButton`, the group hues); a page's name, icon (a picker of curated Lucide icons),
+  help, advanced, required; a field's type, label, info bubble, placeholder, required, limits,
+  options, width; a built-in block's options.
 - **A check before saving**: identity fields placed, *Backup & export* present, ids unique, every
   label written in both languages or flagged, choice options with ids; listed in a panel, each a
   link to the item.
@@ -233,11 +261,14 @@ Each step leaves the app working, and the default template keeps today's screens
   protocol template, in four formats (Word, HTML, PDF, Markdown); templates are versioned like
   protocols and shared through Linkr's catalogs; *Backup & export* is always there; Simple /
   Advanced is a template option.
+- 2026-12-12: a protocol keeps a copy of its template with the template's lineage and version;
+  importing a protocol whose template the library lacks adds that template (see *A protocol's
+  template on import*). Today's Word templates move into a copy of the default template. An open
+  template is laid out as an open protocol, its sidebar edited in place.
 
 ## Open questions
 
-- A copy of the template in each protocol (proposed), or a reference to the library's?
-- Today's Word templates: moved into a copy of the default template (proposed)?
 - Can a protocol use an export of another template than its own (a hospital's Word layout for a
   call's structure)? Proposed: no at first; copy the export into the template.
+- The rules of *A protocol's template on import* (proposed, to confirm).
 - Which calls first? Their official forms are needed.
