@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, FilePlus, FolderPlus, GripVertical, Lock, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, FilePlus, FolderPlus, GripVertical, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
@@ -118,7 +118,7 @@ export default function TemplateSidebar() {
 
 function PageItem({ section, color }: { section: NavSection; color: string }) {
   const ws = useWorkspace();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const menu = useContextMenuAt();
   const locked = section.id === LOCKED_PAGE;
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: section.id, disabled: !ws.design || locked });
   const Icon = LUCIDE_ICONS[section.icon];
@@ -129,11 +129,7 @@ function PageItem({ section, color }: { section: NavSection; color: string }) {
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn("group/page relative", isDragging && "z-10 opacity-80")}
-      onContextMenu={(e) => {
-        if (!ws.design) return;
-        e.preventDefault();
-        setMenuOpen(true);
-      }}
+      onContextMenu={ws.design ? menu.openAt : undefined}
     >
       <button
         type="button"
@@ -142,7 +138,7 @@ function PageItem({ section, color }: { section: NavSection; color: string }) {
           ws.goToPage(section.id);
           ws.select(null);
         }}
-        className={cn(sidebarItemClass(active), ws.design && "pr-12")}
+        className={cn(sidebarItemClass(active), ws.design && "pr-7")}
       >
         {Icon && <Icon className={color} />}
         <span className="truncate">{section.label}</span>
@@ -162,24 +158,23 @@ function PageItem({ section, color }: { section: NavSection; color: string }) {
               <GripVertical size={12} />
             </span>
           )}
-          <ItemMenu
-            open={menuOpen}
-            onOpenChange={setMenuOpen}
-            label={ws.t("sd.ptpl.pageActions").replace("{name}", section.label)}
-            hoverClass="group-hover/page:opacity-100"
-            onEdit={() => ws.openDialog({ kind: "edit-page", id: section.id })}
-            onDelete={
-              locked
-                ? undefined
-                : () =>
-                    ws.confirmDelete(section.label, () => {
-                      ws.change(removePage(ws.template, section.id));
-                      ws.select(null);
-                      if (ws.pageId === section.id) ws.goToPage("summary");
-                    })
-            }
-          />
         </span>
+      )}
+      {ws.design && (
+        <ItemMenu
+          menu={menu}
+          onEdit={() => ws.openDialog({ kind: "edit-page", id: section.id })}
+          onDelete={
+            locked
+              ? undefined
+              : () =>
+                  ws.confirmDelete(section.label, () => {
+                    ws.change(removePage(ws.template, section.id));
+                    ws.select(null);
+                    if (ws.pageId === section.id) ws.goToPage("summary");
+                  })
+          }
+        />
       )}
     </li>
   );
@@ -188,7 +183,7 @@ function PageItem({ section, color }: { section: NavSection; color: string }) {
 /** A group's label; designing, its menu (edit, move, delete) opens on its button or a right click. */
 function GroupLabel({ id, label, dot, empty }: { id: string; label: string; dot: string; empty?: boolean }) {
   const ws = useWorkspace();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const menu = useContextMenuAt();
   const { template, t } = ws;
   const index = template.groups.findIndex((g) => g.id === id);
   const hasPages = template.sections.some((s) => s.group === id);
@@ -196,50 +191,52 @@ function GroupLabel({ id, label, dot, empty }: { id: string; label: string; dot:
   return (
     <div
       className="group/label relative flex h-8 items-center gap-2 rounded-md px-2 text-xs font-medium text-sidebar-foreground/70"
-      onContextMenu={(e) => {
-        if (!ws.design) return;
-        e.preventDefault();
-        setMenuOpen(true);
-      }}
+      tabIndex={ws.design ? 0 : undefined}
+      onContextMenu={ws.design ? menu.openAt : undefined}
     >
       <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", dot)} />
       <span className={cn("truncate", empty && "text-sidebar-foreground/50")}>{label || <em className="text-muted-foreground">{t("sd.ptpl.unnamed")}</em>}</span>
       {empty && <span className="text-[10px] text-sidebar-foreground/50">{t("sd.ptpl.emptyGroup")}</span>}
       {ws.design && (
-        <span className="ml-auto flex items-center">
-          <ItemMenu
-            open={menuOpen}
-            onOpenChange={setMenuOpen}
-            label={t("sd.ptpl.groupActions").replace("{name}", name)}
-            hoverClass="group-hover/label:opacity-100"
-            onEdit={() => ws.openDialog({ kind: "edit-group", id })}
-            onMoveUp={index > 0 ? () => ws.change(moveGroup(template, id, index - 1)) : undefined}
-            onMoveDown={index < template.groups.length - 1 ? () => ws.change(moveGroup(template, id, index + 1)) : undefined}
-            onDelete={hasPages || template.groups.length <= 1 ? undefined : () => ws.confirmDelete(name, () => ws.change(removeGroup(template, id)))}
-            deleteHint={hasPages ? t("sd.ptpl.deleteGroupHint") : undefined}
-          />
-        </span>
+        <ItemMenu
+          menu={menu}
+          onEdit={() => ws.openDialog({ kind: "edit-group", id })}
+          onMoveUp={index > 0 ? () => ws.change(moveGroup(template, id, index - 1)) : undefined}
+          onMoveDown={index < template.groups.length - 1 ? () => ws.change(moveGroup(template, id, index + 1)) : undefined}
+          onDelete={hasPages || template.groups.length <= 1 ? undefined : () => ws.confirmDelete(name, () => ws.change(removeGroup(template, id)))}
+          deleteHint={hasPages ? t("sd.ptpl.deleteGroupHint") : undefined}
+        />
       )}
     </div>
   );
 }
 
-/** The actions of a page or a group: a button shown on hover, also opened by a right click. */
+/** Where a right click (or the context-menu key) opened an item's menu, within the item. */
+function useContextMenuAt() {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  return {
+    at,
+    close: () => setAt(null),
+    openAt: (e: React.MouseEvent<HTMLElement>) => {
+      e.preventDefault();
+      const box = e.currentTarget.getBoundingClientRect();
+      // The context-menu key gives no pointer position: the menu then opens under the item.
+      const keyed = e.clientX === 0 && e.clientY === 0;
+      setAt(keyed ? { x: 8, y: box.height } : { x: e.clientX - box.left, y: e.clientY - box.top });
+    },
+  };
+}
+
+/** The actions of a page or a group, opened where it was right-clicked. */
 function ItemMenu({
-  open,
-  onOpenChange,
-  label,
-  hoverClass,
+  menu,
   onEdit,
   onMoveUp,
   onMoveDown,
   onDelete,
   deleteHint,
 }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  label: string;
-  hoverClass: string;
+  menu: ReturnType<typeof useContextMenuAt>;
   onEdit: () => void;
   onMoveUp?: () => void;
   onMoveDown?: () => void;
@@ -249,15 +246,9 @@ function ItemMenu({
   const { t } = useWorkspace();
   const moves = onMoveUp !== undefined || onMoveDown !== undefined;
   return (
-    <DropdownMenu open={open} onOpenChange={onOpenChange}>
+    <DropdownMenu open={menu.at !== null} onOpenChange={(open) => !open && menu.close()}>
       <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          className={cn("flex size-5 items-center justify-center rounded text-muted-foreground opacity-0 hover:bg-sidebar-accent hover:text-foreground focus-visible:opacity-100", hoverClass, open && "opacity-100")}
-        >
-          <MoreHorizontal size={12} />
-        </button>
+        <span aria-hidden className="pointer-events-none absolute size-0" style={{ left: menu.at?.x ?? 0, top: menu.at?.y ?? 0 }} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-44" onCloseAutoFocus={(e) => e.preventDefault()}>
         <DropdownMenuItem onClick={onEdit}>

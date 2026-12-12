@@ -97,7 +97,7 @@ test("templates: the default one built in, changed then reset; a new one designe
   const groupDialog = page.getByRole("dialog", { name: "Nouveau groupe" });
   await groupDialog.getByLabel("Nom du groupe").fill("Annexes");
   await groupDialog.getByRole("button", { name: "Créer" }).click();
-  await outline(page).getByRole("button", { name: "Actions du groupe Annexes" }).click();
+  await outline(page).getByText("Annexes", { exact: true }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Supprimer" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
   await expect(outline(page).getByText("Annexes")).toHaveCount(0);

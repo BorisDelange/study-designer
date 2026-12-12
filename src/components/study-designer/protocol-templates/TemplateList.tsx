@@ -173,7 +173,13 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
         <SearchInput value={search} onChange={setSearch} placeholder={t("sd.ptpl.search")} clearLabel={t("sd.common.clear")} />
 
         {!loaded ? null : shown.length === 0 ? (
-          <EmptyState icon={Search} title={t("sd.ptpl.noMatch")} variant="filtered" />
+          search ? (
+            <EmptyState icon={Search} title={t("sd.ptpl.noMatch")} variant="filtered" />
+          ) : (
+            <Card className="mt-4">
+              <EmptyState icon={LayoutTemplate} title={t("sd.ptpl.empty")} description={t("sd.ptpl.emptyDesc")} />
+            </Card>
+          )
         ) : (
           <CardGrid className="mt-4">
             {shown.map(({ entry, template }) => {
@@ -273,11 +279,6 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
           </CardGrid>
         )}
 
-        {!loaded ? null : ownTemplates(templates).length === 0 && !search && (
-          <Card className="mt-6">
-            <EmptyState icon={LayoutTemplate} title={t("sd.ptpl.empty")} description={t("sd.ptpl.emptyDesc")} />
-          </Card>
-        )}
           </TabsContent>
         </Tabs>
       </PageContainer>
