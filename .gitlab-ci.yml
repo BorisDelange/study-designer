@@ -17,6 +17,8 @@ test:
 build:
   stage: build
   script:
+    # git: the build installs the default protocol template from its repository.
+    - apk add --no-cache git
     - npm ci
     - npm run build
   artifacts:
@@ -28,6 +30,7 @@ build:
 pages:
   stage: deploy
   script:
+    - apk add --no-cache git
     - npm ci
     - npm run build
     - rm -rf public
