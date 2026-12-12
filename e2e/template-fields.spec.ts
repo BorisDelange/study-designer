@@ -54,6 +54,10 @@ test("a template's own page: its fields edited in tabs, read back, kept on reloa
   await partners.getByRole("button", { name: "Hôpital" }).click();
   await expect(partners.getByRole("button", { name: "Hôpital" })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("group", { name: "Multicentrique" }).getByRole("button", { name: "Oui" }).click();
+  // People: typed here, with a role the template offers.
+  await page.getByRole("button", { name: "Ajouter une personne" }).click();
+  await page.getByRole("textbox", { name: "Nom 1" }).fill("Ada Lovelace");
+  await page.getByRole("combobox", { name: "Rôle 1" }).selectOption({ label: "Investigateur principal" });
 
   // Budget tab: a table, rows added and removed.
   await page.getByRole("tab", { name: "Budget" }).click();
@@ -83,6 +87,7 @@ test("a template's own page: its fields edited in tabs, read back, kept on reloa
   await expect(page.locator('[data-field="start"]')).toContainText("15 janvier 2027");
   await expect(page.locator('[data-field="partners"]')).toContainText("Hôpital, Université");
   await expect(page.locator('[data-field="multicentre"]')).toContainText("Oui");
+  await expect(page.locator('[data-field="team"]')).toContainText("Ada Lovelace — Investigateur principal");
   await expect(page.locator('[data-field="summary"]')).toContainText("Un résumé court.");
 
   // The attachments page says where the file is given.

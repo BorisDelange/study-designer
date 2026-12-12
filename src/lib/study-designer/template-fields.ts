@@ -11,7 +11,7 @@ import type { LocalizedText } from "./protocol-template";
  * keeps only a value of the field's type.
  */
 
-export const FIELD_TYPES = ["text", "markdown", "number", "date", "date-range", "choice", "multi-choice", "yes-no", "list", "table", "file"] as const;
+export const FIELD_TYPES = ["text", "markdown", "number", "date", "date-range", "choice", "multi-choice", "yes-no", "list", "table", "file", "people"] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
 /** The types a table's column can have. */
@@ -79,13 +79,26 @@ export interface TableRow {
   cells: Record<string, string>;
 }
 
+/**
+ * A person of a People field (a project team, a steering committee): as typed, or taken from
+ * the people directory (`libraryLineageId`), with the role the template offers (an option id)
+ * or typed when it offers none.
+ */
+export interface PeopleEntry {
+  id: string;
+  name: string;
+  role: string;
+  affiliation?: string;
+  libraryLineageId?: string;
+}
+
 /** A file given for an expected file: one of the protocol's attachments. */
 export interface FileRef {
   id: string;
   fileName: string;
 }
 
-export type FieldValue = string | number | boolean | string[] | DateRange | TableRow[] | FileRef[];
+export type FieldValue = string | number | boolean | string[] | DateRange | TableRow[] | FileRef[] | PeopleEntry[];
 
 // ── Reading values ──
 
@@ -121,6 +134,18 @@ export function readFieldValue(field: TemplateField, raw: unknown): FieldValue |
       return typeof raw === "boolean" ? raw : undefined;
     case "list":
       return Array.isArray(raw) ? strings(raw) : undefined;
+    case "people":
+      return Array.isArray(raw)
+        ? raw
+            .filter((p): p is Record<string, unknown> => isObj(p) && typeof p.id === "string")
+            .map((p) => ({
+              id: p.id as string,
+              name: typeof p.name === "string" ? p.name : "",
+              role: typeof p.role === "string" ? p.role : "",
+              ...(typeof p.affiliation === "string" && p.affiliation ? { affiliation: p.affiliation } : {}),
+              ...(typeof p.libraryLineageId === "string" ? { libraryLineageId: p.libraryLineageId } : {}),
+            }))
+        : undefined;
     case "file":
       return Array.isArray(raw)
         ? raw.filter((f): f is FileRef => isObj(f) && typeof f.id === "string" && typeof f.fileName === "string").map((f) => ({ id: f.id, fileName: f.fileName }))
@@ -150,6 +175,8 @@ export function isFieldEmpty(field: TemplateField, value: FieldValue | undefined
     case "multi-choice":
     case "file":
       return (value as unknown[]).length === 0;
+    case "people":
+      return !(value as PeopleEntry[]).some((p) => p.name.trim());
     case "list":
       return !(value as string[]).some((s) => s.trim());
     case "table":
@@ -215,6 +242,18 @@ export function formatFieldNumber(field: Pick<TemplateField, "decimals" | "unit"
   return field.unit ? `${n} ${field.unit}` : n;
 }
 
+/** A role as written out: the template's choice in the language, or as typed. */
+export function roleLabel(field: TemplateField, role: string, locale: string): string {
+  return fieldText(field.options?.find((o) => o.id === role)?.label, locale) || role;
+}
+
+/** The people of a People field, one line each: name, role, affiliation. */
+export function peopleLines(field: TemplateField, people: PeopleEntry[], locale: string): string[] {
+  return people
+    .filter((p) => p.name.trim())
+    .map((p) => [p.name.trim(), roleLabel(field, p.role, locale), p.affiliation?.trim()].filter(Boolean).join(" — "));
+}
+
 /** A table cell as written out: a date in words, yes / no, a number in the language. */
 export function tableCellText(column: TableColumn, cell: string | undefined, t: (key: string) => string, locale: string): string {
   const v = (cell ?? "").trim();
@@ -258,6 +297,8 @@ export function fieldValueText(field: TemplateField, value: FieldValue | undefin
       return (value as string[]).map((s) => s.trim()).filter(Boolean).join("\n");
     case "file":
       return (value as FileRef[]).map((f) => f.fileName).join(", ");
+    case "people":
+      return peopleLines(field, value as PeopleEntry[], locale).join("\n");
     case "table":
       return "";
   }
@@ -332,6 +373,15 @@ export function parseTemplateField(raw: unknown): TemplateField | null {
     const decimals = num(raw.decimals);
     if (decimals !== undefined && decimals >= 0 && decimals <= 10) field.decimals = Math.floor(decimals);
   }
+  if (type === "people") {
+    // The roles offered; none: a role is typed.
+    const roles = uniqueById(raw.options, (o) => ({ id: str(o.id), label: labelOr(o.label, str(o.id)) }));
+    if (roles.length) field.options = roles;
+    const minRows = positive(raw.minRows);
+    const maxRows = positive(raw.maxRows);
+    if (minRows) field.minRows = minRows;
+    if (maxRows && (!minRows || maxRows >= minRows)) field.maxRows = maxRows;
+  }
   if (type === "choice" || type === "multi-choice") {
     field.options = uniqueById(raw.options, (o) => ({ id: str(o.id), label: labelOr(o.label, str(o.id)) }));
     if (raw.display === "chips" || raw.display === "list") field.display = raw.display;
@@ -386,6 +436,11 @@ export function fieldProblems(field: TemplateField, raw: unknown): FieldProblem[
   if (field.required && isFieldEmpty(field, value)) out.push("required");
   if (typeof value === "string" && textCounter(field, value)?.over) out.push("over-limit");
   if (field.type === "number" && numberOutOfRange(field, value as number | undefined)) out.push("out-of-range");
+  if (field.type === "people" && Array.isArray(value)) {
+    const named = (value as PeopleEntry[]).filter((p) => p.name.trim()).length;
+    if (field.minRows !== undefined && named < field.minRows && (field.required || named > 0)) out.push("too-few-rows");
+    if (field.maxRows !== undefined && named > field.maxRows) out.push("too-many-rows");
+  }
   if (field.type === "file" && field.maxFiles !== undefined && Array.isArray(value) && value.length > field.maxFiles) out.push("too-many-files");
   if (field.type === "table" && Array.isArray(value)) {
     const rows = (value as TableRow[]).filter((r) => Object.values(r.cells).some((c) => c.trim())).length;

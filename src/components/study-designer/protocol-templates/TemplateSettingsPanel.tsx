@@ -291,11 +291,11 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
     const text = type === "text" || type === "markdown";
     set({
       type,
-      options: choice ? (field.options?.length ? field.options : fresh.options) : undefined,
+      options: choice ? (field.options?.length ? field.options : fresh.options) : type === "people" ? field.options : undefined,
       display: type === "choice" ? field.display : undefined,
       columns: type === "table" ? (field.columns?.length ? field.columns : fresh.columns) : undefined,
-      minRows: type === "table" ? field.minRows : undefined,
-      maxRows: type === "table" ? field.maxRows : undefined,
+      minRows: type === "table" || type === "people" ? field.minRows : undefined,
+      maxRows: type === "table" || type === "people" ? field.maxRows : undefined,
       maxLength: text ? field.maxLength : undefined,
       maxWords: text ? field.maxWords : undefined,
       unit: type === "number" ? field.unit : undefined,
@@ -312,7 +312,7 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
       <FormSelect label={t("sd.ptpl.fieldTypeLabel")} value={field.type} onChange={(v) => changeType(v as FieldType)} options={FIELD_TYPES.map((x) => ({ value: x, label: t(`sd.ptpl.fieldType.${x}`) }))} />
       <TextSetting label={t("sd.ptpl.fieldLabel")} text={field.label} onChange={(label) => set({ label })} />
       <TextSetting label={t("sd.ptpl.fieldHelp")} text={field.help} onChange={(help) => set({ help })} multiline optional info={t("sd.ptpl.fieldHelpInfo")} />
-      {field.type !== "yes-no" && field.type !== "table" && field.type !== "multi-choice" && field.type !== "file" && <TextSetting label={t("sd.ptpl.fieldPlaceholder")} text={field.placeholder} onChange={(placeholder) => set({ placeholder })} optional />}
+      {field.type !== "yes-no" && field.type !== "table" && field.type !== "multi-choice" && field.type !== "file" && field.type !== "people" && <TextSetting label={t("sd.ptpl.fieldPlaceholder")} text={field.placeholder} onChange={(placeholder) => set({ placeholder })} optional />}
       <Check label={t("sd.ptpl.fieldRequired")} checked={field.required ?? false} onChange={(required) => set({ required: required || undefined })} />
       <Check label={t("sd.ptpl.fieldHalf")} hint={t("sd.ptpl.fieldHalfHint")} checked={field.width === "half"} onChange={(half) => set({ width: half ? "half" : undefined })} />
 
@@ -346,6 +346,23 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
       )}
       {field.type === "choice" && (
         <FormSelect label={t("sd.ptpl.display")} value={field.display ?? ""} onChange={(v) => set({ display: v === "chips" || v === "list" ? v : undefined })} options={[{ value: "", label: t("sd.ptpl.displayAuto") }, { value: "chips", label: t("sd.ptpl.displayChips") }, { value: "list", label: t("sd.ptpl.displayList") }]} />
+      )}
+      {field.type === "people" && (
+        <>
+          <ItemsEditor
+            title={t("sd.ptpl.roles")}
+            items={(field.options ?? []).map((o) => ({ id: o.id, label: o.label }))}
+            onChange={(items) => set({ options: items.length ? items.map(({ id: oid, label }) => ({ id: oid, label })) : undefined })}
+            addLabel={t("sd.ptpl.addRole")}
+            newLabel={t("sd.ptpl.role")}
+            allowEmpty
+          />
+          <p className="text-xs text-muted-foreground">{t("sd.ptpl.rolesHint")}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <NumberSetting label={t("sd.ptpl.minPeople")} value={field.minRows} min={1} onChange={(minRows) => set({ minRows })} />
+            <NumberSetting label={t("sd.ptpl.maxPeople")} value={field.maxRows} min={1} onChange={(maxRows) => set({ maxRows })} />
+          </div>
+        </>
       )}
       {field.type === "file" && (
         <div className="grid grid-cols-2 gap-2">
@@ -425,6 +442,7 @@ function ItemsEditor({
   addLabel,
   newLabel,
   types,
+  allowEmpty,
 }: {
   title: string;
   items: { id: string; label: LocalizedText; type?: string }[];
@@ -432,12 +450,15 @@ function ItemsEditor({
   addLabel: string;
   newLabel: string;
   types?: { value: string; label: string }[];
+  /** The last item can go too (a People field's roles: none, typed freely). */
+  allowEmpty?: boolean;
 }) {
   const ws = useWorkspace();
   const nextId = () => {
     let n = items.length + 1;
-    while (items.some((i) => i.id === `${types ? "column" : "option"}-${n}`)) n++;
-    return `${types ? "column" : "option"}-${n}`;
+    const prefix = types ? "column" : allowEmpty ? "role" : "option";
+    while (items.some((i) => i.id === `${prefix}-${n}`)) n++;
+    return `${prefix}-${n}`;
   };
   return (
     <div className="space-y-2">
@@ -459,7 +480,7 @@ function ItemsEditor({
               ))}
             </select>
           )}
-          <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground hover:text-destructive" aria-label={`${ws.t("sd.ptpl.removeItem")} ${i + 1}`} disabled={items.length <= 1} onClick={() => onChange(items.filter((x) => x.id !== item.id))}>
+          <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground hover:text-destructive" aria-label={`${ws.t("sd.ptpl.removeItem")} ${i + 1}`} disabled={!allowEmpty && items.length <= 1} onClick={() => onChange(items.filter((x) => x.id !== item.id))}>
             <Trash2 size={14} />
           </Button>
         </div>

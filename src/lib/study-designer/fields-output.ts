@@ -1,5 +1,5 @@
 import { localizedText, pageFields, type FieldsTemplateSection } from "./protocol-template";
-import { fieldText, fieldValueText, isFieldEmpty, readFieldValue, tableCellText, type FileRef, type TableRow, type TemplateField } from "./template-fields";
+import { fieldText, fieldValueText, isFieldEmpty, peopleLines, readFieldValue, tableCellText, type FileRef, type PeopleEntry, type TableRow, type TemplateField } from "./template-fields";
 
 /**
  * A page of the template's own as the documents write it (report, Word, Markdown): its
@@ -31,6 +31,8 @@ function fieldOutput(field: TemplateField, raw: unknown, t: (key: string) => str
       return { id: field.id, label, kind: "list", items: (value as string[]).map((s) => s.trim()).filter(Boolean) };
     case "file":
       return { id: field.id, label, kind: "list", items: (value as FileRef[]).map((f) => f.fileName) };
+    case "people":
+      return { id: field.id, label, kind: "list", items: peopleLines(field, value as PeopleEntry[], locale) };
     case "table": {
       const columns = field.columns ?? [];
       const rows = (value as TableRow[]).filter((r) => Object.values(r.cells).some((c) => c.trim()));

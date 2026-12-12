@@ -73,6 +73,9 @@ Exports: each block is written as a list (report, Word, Markdown), its placehold
    Texts in each language are edited in the page's language, as in Linkr. Left: the profile
    page's own fields (its profession has no *other* text, its affiliation is one line). M.
 3. **People blocks** in templates (with step 2 of the template plan): several lists, roles from
-   the template, required roles and counts checked, per-list fields. M.
+   the template, required roles and counts checked, per-list fields. M. *Built 2026-12-12* as the template's
+   *People* field type: several lists, roles offered by the template (else typed), the counts
+   checked. *Left*: roles required (exactly one principal investigator), per-list fields,
+   the protocol's authors list becoming one such block.
 4. **Cost profiles** on entries, with the budget plan. S.
 

@@ -194,3 +194,21 @@ describe("an expected file", () => {
     expect(attachmentUsage(p, "cv.pdf")).toEqual(["dossier"]);
   });
 });
+
+describe("a People field", () => {
+  it("lists people with a role the template offers, or typed, checked against its counts", () => {
+    const team = field("team");
+    expect(team.options?.map((o) => o.id)).toEqual(["pi"]);
+    const people = [
+      { id: "1", name: "Ada Lovelace", role: "pi", affiliation: "Inserm" },
+      { id: "2", name: "Marie Curie", role: "Physicienne" },
+      { id: "3", name: " ", role: "" },
+    ];
+    expect(readFieldValue(team, [...people, { name: "no id" }])).toEqual(people);
+    expect(fieldValueText(team, people, t, "en")).toBe("Ada Lovelace — Principal investigator — Inserm\nMarie Curie — Physicienne");
+    expect(isFieldEmpty(team, [people[2]])).toBe(true);
+    const capped = { ...team, maxRows: 1 };
+    expect(fieldProblems(capped, people)).toEqual(["too-many-rows"]);
+    expect(fieldProblems({ ...team, minRows: 3 }, people)).toEqual(["too-few-rows"]);
+  });
+});

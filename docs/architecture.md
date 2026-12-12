@@ -549,7 +549,8 @@ language, an icon from `TEMPLATE_PAGE_ICONS`, and fields, in tabs or not. A fiel
 (`lib/study-designer/template-fields.ts`, unit tested) has an id unique in the template, a type
 (short text, Markdown, number with unit and bounds, date, date range, single or multiple
 choice, yes / no, list, table of typed columns, expected file: files that join the protocol's
-attachments, the field holding which ones), a label, help and placeholder in each
+attachments, the field holding which ones, people: typed or from the directory, each with a role
+the template offers or typed), a label, help and placeholder in each
 language, *required*, a width (full or half), and the limits a call for projects sets
 (characters or words, shown as a counter). Values live in `protocol.fields[fieldId]`, kept as
 written: a field the template no longer has keeps its value, and every reader goes through

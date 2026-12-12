@@ -244,9 +244,10 @@ Each step leaves the app working, and the default template keeps today's screens
    type of the table above but *People* and *Expected file*; values in `protocol.fields`; editors
    and read views; the report, Word and Markdown output, each page after the built-in section
    before it. Then the *Expected file* type (files join the protocol's attachments), the Excel
-   sheet of the template's fields, `[[fields.<id>]]` and `[[pages.<id>]]` placeholders. *Left*:
-   built-in blocks inside a page, the *People* type (with the people plan's step 3), today's text
-   pages as mapped fields, custom sections moved to fields.
+   sheet of the template's fields, `[[fields.<id>]]` and `[[pages.<id>]]` placeholders, and the
+   *People* type (people typed or from the directory, a role the template offers or typed, a
+   minimum and maximum). *Left*: built-in blocks inside a page, today's text pages as mapped
+   fields, custom sections moved to fields.
 3. **The Templates page**: the list, a template's page with Overview, Exports (Word only at
    first, the current library moved in), More (README, licence, export, versioning); import /
    export as an entity folder; the archive kind. M. *Built 2026-12-12* (architecture.md,

@@ -52,6 +52,13 @@ export const FIELDS_TEMPLATE_JSON = {
             },
             { id: "multicentre", type: "yes-no", label: { fr: "Multicentrique", en: "Multicentre" } },
             { id: "keywords", type: "list", label: { fr: "Mots-clés", en: "Keywords" } },
+            {
+              id: "team",
+              type: "people",
+              label: { fr: "Équipe", en: "Team" },
+              options: [{ id: "pi", label: { fr: "Investigateur principal", en: "Principal investigator" } }],
+              minRows: 1,
+            },
           ],
         },
         {
