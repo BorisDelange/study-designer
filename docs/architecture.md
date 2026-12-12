@@ -614,7 +614,7 @@ under its id. The default template is made of the app's pages written this way. 
 choice, yes / no, list, table of typed columns, expected file: files that join the protocol's
 attachments, the field holding which ones, people: typed or from the directory, each with a role
 the template offers or typed), a label, help and placeholder in each
-language, *required*, a width (full or half), and the limits a call for projects sets
+language, *required*, a width (a quarter, a third, a half or the whole line, on a 12-column grid, `field-width.ts`), and the limits a call for projects sets
 (characters or words, shown as a counter). Values live in `protocol.fields[fieldId]`, kept as
 written: a field the template no longer has keeps its value, and every reader goes through
 `readFieldValue`, which keeps only a value of the field's type. The page is

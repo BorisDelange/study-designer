@@ -65,7 +65,7 @@ The user's "sections and sub-sections" are the groups and pages. The French UI k
    | Expected file | accepted types, how many (an attachment slot: "CV of the principal investigator") |
 
    Every field has a label, an info bubble and a placeholder in French and English, required or
-   not, and a width (full or half) so two short fields share a line. Values are stored
+   not, and a width (a quarter, a third, a half or the whole line) so short fields share a line. Values are stored
    generically: `protocol.fields[fieldId]`.
 
 Today's text pages (Context, Objectives, Data sources text, Missing data, Regulatory, Sample size
