@@ -101,13 +101,22 @@ test("templates: the default one built in, changed then reset; a new one designe
   await page.getByRole("menuitem", { name: "Supprimer" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
   await expect(outline(page).getByText("Annexes")).toHaveCount(0);
+  // A field is set up in its dialog: its kind, a preview to try, its settings, before it is added.
   await page.getByRole("button", { name: "Ajouter un champ" }).click();
-  await page.getByRole("menuitem", { name: "Texte court" }).click();
-  await settings(page).getByLabel("Libellé", { exact: true }).fill("Titre court");
-  await settings(page).getByLabel("Caractères max.").fill("20");
+  let addDialog = page.getByRole("dialog", { name: "Ajouter un champ" });
+  await addDialog.getByRole("option", { name: /^Texte court/ }).click();
+  await addDialog.getByLabel("Libellé", { exact: true }).fill("Titre court");
+  await addDialog.getByLabel("Caractères max.").fill("20");
+  await addDialog.getByRole("region", { name: "Aperçu" }).getByRole("textbox", { name: "Titre court" }).fill("ABC");
+  await expect(addDialog.getByText("3 / 20 caractères")).toBeVisible();
+  await addDialog.getByRole("button", { name: "Ajouter", exact: true }).click();
+  // Added, it is selected: its settings at the right.
+  await expect(settings(page).getByLabel("Libellé", { exact: true })).toHaveValue("Titre court");
   await page.getByRole("button", { name: "Ajouter un champ" }).click();
-  await page.getByRole("menuitem", { name: "Choix unique" }).click();
-  await settings(page).getByLabel("Libellé", { exact: true }).fill("Appel");
+  addDialog = page.getByRole("dialog", { name: "Ajouter un champ" });
+  await addDialog.getByRole("option", { name: /^Choix unique/ }).click();
+  await addDialog.getByLabel("Libellé", { exact: true }).fill("Appel");
+  await addDialog.getByRole("button", { name: "Ajouter", exact: true }).click();
   // The preview is the protocol's: the counter shows under the text.
   await page.getByRole("textbox", { name: "Titre court" }).fill("ESSAI");
   await expect(page.getByText("5 / 20 caractères")).toBeVisible();

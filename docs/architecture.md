@@ -334,9 +334,11 @@ adds a page (an empty one, or one of the default template's not used yet) or a g
 page is dragged within its group; a page's or a group's menu (its button, or a right click)
 edits, moves or deletes it. On the page, drawn as the protocol will show it (the fields filled for the preview only, each
 block a card naming what it holds), what can be configured glows under the pointer: a click on the
-title edits the page, on a field, a block or a tab selects it; a handle moves it, *+ Field* adds a
-field of a type or one of the app's blocks and tied fields the template does not hold yet, *+ Tab*
-a tab. The settings of the element selected are at the right (`TemplateSettingsPanel`, always
+title edits the page, on a field, a block or a tab selects it; a handle moves it; *+ Tab* adds a
+tab, and *+ Field* opens a large dialog (`AddFieldDialog`): every kind of field at the left (the
+types, each with a line on what it is for, then the app's tied fields and blocks the template does
+not hold yet), the one picked drawn as the protocol will show it (to try; nothing is kept), and
+its settings at the right (`FieldForm`, shared with the settings panel), set before it is added. The settings of the element selected are at the right (`TemplateSettingsPanel`, always
 there while a page is designed, its width dragged and remembered): texts in the page's language,
 a tab's name and icon, a field's type (fixed for a tied field), help, placeholder, required,
 hidden label, width, limits, choices or columns, and its id (`[[fields.<id>]]`); a block's width,

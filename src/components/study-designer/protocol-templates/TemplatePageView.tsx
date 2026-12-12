@@ -1,27 +1,28 @@
 import { useState } from "react";
-import { GripVertical, Link2, Pencil, Plus } from "lucide-react";
+import { GripVertical, Pencil, Plus } from "lucide-react";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { cn } from "@/lib/utils";
 import { fieldsPage, localizedText, templateSection } from "@/lib/study-designer/protocol-template";
-import { addAppItem, addField, addTab, moveField, unusedAppItems } from "@/lib/study-designer/template-edit";
+import { addTab, moveField } from "@/lib/study-designer/template-edit";
 import { blockSpec } from "@/lib/study-designer/template-builtins";
-import { FIELD_TYPES, type FieldValue, type FieldType, type TemplateField } from "@/lib/study-designer/template-fields";
+import { type FieldValue, type TemplateField } from "@/lib/study-designer/template-fields";
 import { TemplateFieldInput } from "../fields/TemplateFieldInput";
 import { SectionHeader } from "../ui/SectionHeader";
 import { LUCIDE_ICONS } from "../icons";
 import { useWorkspace } from "./workspace-context";
+import AddFieldDialog from "./AddFieldDialog";
 
 /**
  * The page picked in an open template, drawn as a protocol will show it: its fields, filled
  * with values for the preview only, and the app's blocks, each a card naming what it holds.
  * Designing, a click selects a field, a block or a tab for the settings at the right, a handle
- * moves it, *+ Field* (a field, or one of the app's blocks and fields) and *+ Tab* add one.
+ * moves it, *+ Field* (a dialog: a field of a type, or one of the app's blocks and fields, its
+ * preview and settings) and *+ Tab* add one.
  */
 export default function TemplatePageView() {
   const ws = useWorkspace();
@@ -202,67 +203,18 @@ function SortableField({ field, children }: { field: TemplateField; children: Re
   );
 }
 
-/** *+ Field*: a field of one of the types, or one of the app's blocks or fields the template does not hold yet, added at the end of the list. */
+/** *+ Field*: opens the dialog that shows every kind of field, its preview and its settings. */
 function AddFieldMenu({ tabId }: { tabId: string | null }) {
-  const ws = useWorkspace();
-  const { t, locale } = ws;
-  const add = (type: FieldType) => {
-    const { template: next, id } = addField(ws.template, ws.pageId, tabId, type, { [ws.lang]: t(`sd.ptpl.fieldType.${type}`) }, { option: { [ws.lang]: t("sd.ptpl.option") }, column: { [ws.lang]: t("sd.ptpl.column") } });
-    ws.change(next);
-    ws.select({ kind: "field", id });
-  };
-  const app = unusedAppItems(ws.template);
-  const addApp = (item: TemplateField) => {
-    const added = addAppItem(ws.template, ws.pageId, tabId, item.block ? { block: item.block } : { target: item.target! });
-    if (!added) return;
-    ws.change(added.template);
-    ws.select({ kind: "field", id: added.id });
-  };
-  const blocks = app.filter((f) => f.block);
-  const tied = app.filter((f) => f.target);
+  const { t } = useWorkspace();
+  const [open, setOpen] = useState(false);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="mt-2 gap-1">
-          <Plus size={14} />
-          {t("sd.ptpl.addField")}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-96 overflow-y-auto">
-        {FIELD_TYPES.map((type) => (
-          <DropdownMenuItem key={type} onClick={() => add(type)}>
-            {t(`sd.ptpl.fieldType.${type}`)}
-          </DropdownMenuItem>
-        ))}
-        {tied.length > 0 && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-xs text-muted-foreground">{t("sd.ptpl.appFields")}</DropdownMenuLabel>
-            {tied.map((f) => (
-              <DropdownMenuItem key={f.target} onClick={() => addApp(f)}>
-                <Link2 size={14} />
-                {localizedText(f.label, locale)}
-              </DropdownMenuItem>
-            ))}
-          </>
-        )}
-        {blocks.length > 0 && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-xs text-muted-foreground">{t("sd.ptpl.appBlocks")}</DropdownMenuLabel>
-            {blocks.map((f) => {
-              const Icon = LUCIDE_ICONS[blockSpec(f.block!).icon];
-              return (
-                <DropdownMenuItem key={f.block} onClick={() => addApp(f)}>
-                  {Icon && <Icon size={14} />}
-                  {t(`sd.block.${f.block}`)}
-                </DropdownMenuItem>
-              );
-            })}
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <Button variant="outline" size="sm" className="mt-2 gap-1" onClick={() => setOpen(true)}>
+        <Plus size={14} />
+        {t("sd.ptpl.addField")}
+      </Button>
+      <AddFieldDialog open={open} onOpenChange={setOpen} tabId={tabId} />
+    </>
   );
 }
 
@@ -270,7 +222,7 @@ function AddFieldMenu({ tabId }: { tabId: string | null }) {
  * One of the app's blocks in the editor: its name and what it holds. Its content is the
  * app's, drawn with the protocol's data; the template places it.
  */
-function BlockPreview({ field }: { field: TemplateField }) {
+export function BlockPreview({ field }: { field: TemplateField }) {
   const ws = useWorkspace();
   const spec = blockSpec(field.block!);
   const Icon = LUCIDE_ICONS[spec.icon];

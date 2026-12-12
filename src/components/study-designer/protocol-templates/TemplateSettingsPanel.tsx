@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Link2, MousePointerClick, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,7 +68,7 @@ type ConfirmDelete = (name: string, run: () => void) => void;
 /** A text of the template, written in the page's language; the other's shows as a hint. */
 function TextSetting({ label, text, onChange, multiline, info, optional }: { label: string; text: LocalizedText | undefined; onChange: (v: LocalizedText) => void; multiline?: boolean; info?: string; optional?: boolean }) {
   const ws = useWorkspace();
-  const id = `setting-${label.replace(/\W+/g, "-")}`;
+  const id = useId();
   const value = text?.[ws.lang] ?? "";
   const hint = localizedText(text, ws.lang === "fr" ? "en" : "fr");
   return (
@@ -99,7 +99,7 @@ function Check({ label, checked, onChange, hint }: { label: string; checked: boo
 }
 
 function NumberSetting({ label, value, onChange, min }: { label: string; value: number | undefined; onChange: (v: number | undefined) => void; min?: number }) {
-  const id = `setting-${label.replace(/\W+/g, "-")}`;
+  const id = useId();
   return (
     <div className="space-y-1.5">
       <FieldLabel label={label} htmlFor={id} />
@@ -191,6 +191,7 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
   const { template, t, locale, lang } = ws;
   const at = findField(template, id);
   const [idDraft, setIdDraft] = useState(id);
+  const fieldIdId = useId();
   useEffect(() => setIdDraft(id), [id]);
   if (!at) return null;
   if (at.field.block) return <BlockSettings id={id} confirmDelete={confirmDelete} />;
@@ -224,6 +225,64 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
 
   return (
     <>
+      <FieldForm field={field} set={set} onType={changeType} />
+      <div className="space-y-1.5">
+        <FieldLabel label={t("sd.ptpl.fieldId")} htmlFor={fieldIdId} info={t("sd.ptpl.fieldIdInfo")} />
+        <div className="flex gap-1">
+          <Input id={fieldIdId} className="font-mono" value={idDraft} onChange={(e) => setIdDraft(e.target.value)} aria-invalid={idTaken || undefined} />
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={idDraft === id || idTaken}
+            onClick={() => {
+              ws.change(updateField(template, id, { id: idDraft }));
+              ws.select({ kind: "field", id: idDraft });
+            }}
+          >
+            {t("sd.ptpl.apply")}
+          </Button>
+        </div>
+        {idTaken && <p className="text-xs text-destructive">{t("sd.ptpl.fieldIdTaken")}</p>}
+        <p className="font-mono text-[11px] text-muted-foreground">[[fields.{id}]]</p>
+      </div>
+
+      <div className="flex gap-1">
+        <Button variant="outline" size="sm" className="gap-1" disabled={index === 0} onClick={() => ws.change(moveField(template, id, page.id, tabId, index - 1))}>
+          <ArrowUp size={14} />
+          {t("sd.ptpl.moveUp")}
+        </Button>
+        <Button variant="outline" size="sm" className="gap-1" disabled={index === list.length - 1} onClick={() => ws.change(moveField(template, id, page.id, tabId, index + 1))}>
+          <ArrowDown size={14} />
+          {t("sd.ptpl.moveDown")}
+        </Button>
+      </div>
+      <DeleteButton
+        label={t("sd.ptpl.deleteField")}
+        hint={t("sd.ptpl.deleteFieldHint")}
+        onClick={() =>
+          confirmDelete(localizedText(field.label, locale) || id, () => {
+            ws.change(removeField(template, id));
+            ws.select(null);
+          })
+        }
+      />
+    </>
+  );
+}
+
+/**
+ * A field's texts and options, in the page's language: its type (fixed for a tied field), label,
+ * help, placeholder, required, width and its type's limits, choices or columns. The settings
+ * panel and the *Add a field* dialog share it; `set` applies a change, `onType` changes the type
+ * (absent: the type is shown, not chosen, here).
+ */
+export function FieldForm({ field, set, onType }: { field: TemplateField; set: (changes: Partial<TemplateField>) => void; onType?: (type: FieldType) => void }) {
+  const ws = useWorkspace();
+  const { t } = ws;
+  const unitId = useId();
+  const acceptId = useId();
+  return (
+    <>
       {field.target ? (
         // Tied to the protocol's data: its type is the data's.
         <div className="flex items-center gap-2 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
@@ -232,7 +291,7 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
           <InfoTip label={t("sd.ptpl.tiedFieldLabel")}>{t("sd.ptpl.tiedFieldInfo")}</InfoTip>
         </div>
       ) : (
-        <FormSelect label={t("sd.ptpl.fieldTypeLabel")} value={field.type} onChange={(v) => changeType(v as FieldType)} options={FIELD_TYPES.map((x) => ({ value: x, label: t(`sd.ptpl.fieldType.${x}`) }))} />
+        onType && <FormSelect label={t("sd.ptpl.fieldTypeLabel")} value={field.type} onChange={(v) => onType(v as FieldType)} options={FIELD_TYPES.map((x) => ({ value: x, label: t(`sd.ptpl.fieldType.${x}`) }))} />
       )}
       <TextSetting label={t("sd.ptpl.fieldLabel")} text={field.label} onChange={(label) => set({ label })} />
       <TextSetting label={t("sd.ptpl.fieldHelp")} text={field.help} onChange={(help) => set({ help })} multiline optional info={t("sd.ptpl.fieldHelpInfo")} />
@@ -250,8 +309,8 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
       {field.type === "number" && (
         <>
           <div className="space-y-1.5">
-            <FieldLabel label={t("sd.ptpl.unit")} htmlFor="setting-unit" info={t("sd.ptpl.unitInfo")} />
-            <Input id="setting-unit" value={field.unit ?? ""} onChange={(e) => set({ unit: e.target.value.trim() || undefined })} />
+            <FieldLabel label={t("sd.ptpl.unit")} htmlFor={unitId} info={t("sd.ptpl.unitInfo")} />
+            <Input id={unitId} value={field.unit ?? ""} onChange={(e) => set({ unit: e.target.value.trim() || undefined })} />
           </div>
           <div className="grid grid-cols-3 gap-2">
             <NumberSetting label={t("sd.ptpl.min")} value={field.min} onChange={(min) => set({ min })} />
@@ -293,8 +352,8 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
       {field.type === "file" && (
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1.5">
-            <FieldLabel label={t("sd.ptpl.accept")} htmlFor="setting-accept" info={t("sd.ptpl.acceptInfo")} />
-            <Input id="setting-accept" value={field.accept ?? ""} placeholder=".pdf,.docx" onChange={(e) => set({ accept: e.target.value.trim() || undefined })} />
+            <FieldLabel label={t("sd.ptpl.accept")} htmlFor={acceptId} info={t("sd.ptpl.acceptInfo")} />
+            <Input id={acceptId} value={field.accept ?? ""} placeholder=".pdf,.docx" onChange={(e) => set({ accept: e.target.value.trim() || undefined })} />
           </div>
           <NumberSetting label={t("sd.ptpl.maxFiles")} value={field.maxFiles} min={1} onChange={(maxFiles) => set({ maxFiles })} />
         </div>
@@ -315,47 +374,6 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
           </div>
         </>
       )}
-
-      <div className="space-y-1.5">
-        <FieldLabel label={t("sd.ptpl.fieldId")} htmlFor="setting-field-id" info={t("sd.ptpl.fieldIdInfo")} />
-        <div className="flex gap-1">
-          <Input id="setting-field-id" className="font-mono" value={idDraft} onChange={(e) => setIdDraft(e.target.value)} aria-invalid={idTaken || undefined} />
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={idDraft === id || idTaken}
-            onClick={() => {
-              ws.change(updateField(template, id, { id: idDraft }));
-              ws.select({ kind: "field", id: idDraft });
-            }}
-          >
-            {t("sd.ptpl.apply")}
-          </Button>
-        </div>
-        {idTaken && <p className="text-xs text-destructive">{t("sd.ptpl.fieldIdTaken")}</p>}
-        <p className="font-mono text-[11px] text-muted-foreground">[[fields.{id}]]</p>
-      </div>
-
-      <div className="flex gap-1">
-        <Button variant="outline" size="sm" className="gap-1" disabled={index === 0} onClick={() => ws.change(moveField(template, id, page.id, tabId, index - 1))}>
-          <ArrowUp size={14} />
-          {t("sd.ptpl.moveUp")}
-        </Button>
-        <Button variant="outline" size="sm" className="gap-1" disabled={index === list.length - 1} onClick={() => ws.change(moveField(template, id, page.id, tabId, index + 1))}>
-          <ArrowDown size={14} />
-          {t("sd.ptpl.moveDown")}
-        </Button>
-      </div>
-      <DeleteButton
-        label={t("sd.ptpl.deleteField")}
-        hint={t("sd.ptpl.deleteFieldHint")}
-        onClick={() =>
-          confirmDelete(localizedText(field.label, locale) || id, () => {
-            ws.change(removeField(template, id));
-            ws.select(null);
-          })
-        }
-      />
     </>
   );
 }
