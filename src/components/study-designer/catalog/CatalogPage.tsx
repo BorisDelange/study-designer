@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ErrorDialog } from "@/components/ui/error-dialog";
-import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { PageContainer } from "@/components/ui/page-header";
+import { costTableHref } from "@/lib/study-designer/cost-reference-routes";
+import { dataModelHref } from "@/lib/study-designer/data-model-routes";
 import { useDataModelLibrary } from "@/hooks/use-data-model-library";
 import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
 import { INSTALLABLE_TYPES, type InstallableType } from "@/lib/study-designer/catalog-sources";
@@ -54,17 +56,25 @@ export default function CatalogPage({ t, locale }: { t: (key: string) => string;
     }
   }
 
+  // Where an installed entry opens: its page in the app, found by its lineage.
+  function openHref(entry: CatalogEntry): string | null {
+    if (!entry.lineageId) return null;
+    const prefix = locale === "en" ? "/en" : "";
+    if (entry.type === TEMPLATE_ENTRY_TYPE) {
+      const here = templates.find((e) => e.template.lineageId === entry.lineageId);
+      return here ? `${prefix}/templates?${new URLSearchParams({ t: here.template.id })}` : null;
+    }
+    if (entry.type === "cost-reference") {
+      const here = costTables.find((e) => e.table.lineageId === entry.lineageId);
+      return here ? costTableHref(`${prefix}/cost-references`, here, costTables) : null;
+    }
+    const model = models.find((m) => m.lineageId === entry.lineageId);
+    return model ? dataModelHref(`${prefix}/data-models`, model, models) : null;
+  }
+
   const notice = presetImport.notice;
   return (
     <PageContainer width="wide">
-      <PageHeader title={t("sd.catalog.title")} description={t("sd.catalog.description")} />
-      <p className="mt-2 text-sm text-muted-foreground">
-        {t("sd.catalog.share")}{" "}
-        <a href="https://framagit.org/interhop/linkr/linkr-catalog" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
-          linkr-catalog
-        </a>
-      </p>
-
       {notice && (
         <div role="status" className="mt-4 flex items-start gap-2 rounded-lg border bg-card p-3 text-sm">
           <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -78,9 +88,22 @@ export default function CatalogPage({ t, locale }: { t: (key: string) => string;
         </div>
       )}
 
-      <div className="mt-6">
+      <div>
         {initialType !== undefined && (
           <CatalogBrowser
+            header={{
+              title: t("sd.catalog.title"),
+              description: t("sd.catalog.description"),
+              share: (
+                <>
+                  {t("sd.catalog.share")}{" "}
+                  <a href="https://framagit.org/interhop/linkr/linkr-catalog" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+                    linkr-catalog
+                  </a>
+                </>
+              ),
+            }}
+            openHref={openHref}
             catalog={catalog}
             types={INSTALLABLE_TYPES}
             initialType={initialType}

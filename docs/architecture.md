@@ -1007,14 +1007,19 @@ no figures**: tables come from the documents the user or a funder provides, each
 ### Catalog
 
 **The page** (`/catalog`, `/en/catalog`; `components/study-designer/catalog/`, its own island,
-sidebar entry before *Versioning & export*, Linkr's `Store` icon), as Linkr's Catalog page: the
-catalog shown, picked among this browser's, with a button opening their settings; *Last
-refreshed: <date and time>* and *Refresh*; then its entries of the types Study Designer installs
-(`protocol-template`, `schema-preset`, `cost-reference`; others are dropped), filtered by type (*All*, *Protocol
-templates*, *Data models*, `?type=` picks one) and searched, each a card (type, version,
-licence, status, author, its repository) with *Install*, *Update* (installed at another version,
-by lineage) or *Installed*. Nothing is fetched until *Load the catalog*. An install reads the
-entry's repository and adds it as an import does, asking when it is already here.
+sidebar entry before *Versioning & export*, Linkr's `Store` icon), laid out as Linkr's Catalog page
+(`CatalogBrowser` with `header`): the title and description, the catalog picked among this
+browser's at their right with the gear (*Manage catalogs*); under them *Want to share your work?
+Open a merge request on linkr-catalog*, *Updated <date and time>* and *Refresh*; then the list
+page's toolbar (`ListPageToolbar`: filters by type, tag, author and organisation, a sort by name or
+date, the search; `?type=` ticks one type) and the entries of the types Study Designer installs
+(`protocol-template`, `schema-preset`, `cost-reference`; others are dropped), each a card as
+Linkr's: its type, icon, name, version and menu (open in the app when here, open its repository),
+a line of description, its badges (the app too old, its status, its tags), then its author, its
+licence and *Install*, *Update* (here at an older version, by lineage) or *Installed* (installs
+again, asking Replace or Keep both). A click on a card opens the entry in the app when it is here,
+else its repository. Nothing is fetched until *Load the catalog*. An install reads the entry's
+repository and adds it as an import does, asking when it is already here.
 
 **Catalogs** (`lib/study-designer/catalog-sources.ts`, unit tested; the settings dialog
 `CatalogSourcesDialog.tsx`), Linkr's catalog settings: Linkr's community catalog

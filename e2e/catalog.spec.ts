@@ -68,28 +68,36 @@ test("the catalog page: in the sidebar before Versioning, nothing fetched until 
   await expect(page.getByText("Modèle démo", { exact: true })).toBeVisible();
   await expect(page.getByText("Un projet Linkr")).toHaveCount(0);
 
-  const types = page.getByRole("group", { name: "Type" });
-  await types.getByRole("button", { name: /Modèles de données/ }).click();
+  // Filtered by type in the list toolbar's popover, as Linkr's.
+  await page.getByRole("button", { name: "Filtres" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Modèles de données" }).click();
   await expect(page.getByText("Appel régional", { exact: true })).toHaveCount(0);
-  await types.getByRole("button", { name: /Tout/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Modèles de données" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Appel régional", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Installer" }).first().click();
-  await expect(page.getByText("Installé", { exact: true })).toBeVisible();
+  // A card: its type, version, author and licence; Install, then Installed.
+  const call = page.getByRole("button", { name: "Appel régional", exact: true });
+  await expect(call).toContainText("Template de protocole");
+  await call.getByRole("button", { name: "Installer" }).click();
+  await expect(call.getByRole("button", { name: "Installé" })).toBeVisible();
   await page.goto("/templates");
   await waitForIsland(page, "ProtocolTemplatesApp");
   await expect(page.getByRole("button", { name: "Appel régional", exact: true })).toBeVisible();
 
   // Opened on a type from its address (the protocol's data model section links there).
   await openCatalog(page, "/catalog?type=schema-preset");
-  await expect(page.getByRole("group", { name: "Type" }).getByRole("button", { name: /Modèles de données/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Modèle démo", { exact: true })).toBeVisible();
   await expect(page.getByText("Appel régional", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Filtres" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Modèles de données" })).toHaveAttribute("aria-checked", "true");
 });
 
 test("the catalog page: a catalog is kept in this browser with the date of its last load; Refresh fetches it again", async ({ page }) => {
   const reads = await mockCatalogs(page);
   await openCatalog(page);
   await page.getByRole("button", { name: "Charger le catalogue" }).click();
-  await expect(page.getByTestId("catalog-fetched-at")).toHaveText(/^Dernière actualisation : \d{1,2} \S+ \d{4} à \d{2}:\d{2}$/);
+  await expect(page.getByTestId("catalog-fetched-at")).toHaveText(/^Mis à jour le \d{1,2} \S+ \d{4} à \d{2}:\d{2}$/);
   expect(reads.community).toBe(1);
 
   // After a reload: shown at once, not fetched again.
@@ -127,7 +135,7 @@ test("the catalog page: a catalog is kept in this browser with the date of its l
 test("the catalog page: another catalog added (loaded at once), picked, removed after asking; the community one put back", async ({ page }) => {
   const reads = await mockCatalogs(page);
   await openCatalog(page);
-  await page.getByRole("button", { name: "Catalogues" }).click();
+  await page.getByRole("button", { name: "Gérer les catalogues" }).click();
   const dialog = page.getByRole("dialog", { name: "Catalogues" });
   await expect(dialog).toContainText("https://framagit.org/interhop/linkr/linkr-catalog");
   await dialog.getByRole("button", { name: "Ajouter un catalogue" }).click();
@@ -155,7 +163,7 @@ test("the catalog page: another catalog added (loaded at once), picked, removed 
 
   // Kept across a reload; removed after asking, the community one too, then put back.
   await openCatalog(page);
-  await page.getByRole("button", { name: "Catalogues" }).click();
+  await page.getByRole("button", { name: "Gérer les catalogues" }).click();
   for (const name of ["Catalogue du CHU", "Catalogue communautaire"]) {
     await dialog.getByRole("button", { name: `Retirer ${name}` }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();

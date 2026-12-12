@@ -1,18 +1,20 @@
-import { useState, type ComponentType } from "react";
-import { Check, Coins, Database, Download, ExternalLink, FileText, Library, Loader2, Plus, RefreshCw, RotateCcw, Search, Settings2 } from "lucide-react";
+import { useState, type ComponentType, type ReactNode } from "react";
+import { Check, Coins, Database, Download, ExternalLink, FileText, FolderOpen, Library, Loader2, MoreHorizontal, Plus, RefreshCw, RotateCcw, Scale, Search, Settings2, Upload, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CardGrid } from "@/components/ui/card-grid";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
-import { SearchInput } from "@/components/ui/search-input";
+import { ListPageToolbar } from "@/components/ui/list-page-toolbar";
+import { PageHeader } from "@/components/ui/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { formatCatalogDate, restoreCommunityCatalog, type InstallableType } from "@/lib/study-designer/catalog-sources";
 import { filterCatalog, parseGitUrl, TEMPLATE_ENTRY_TYPE, type CatalogEntry, type LocalizedValue } from "@/lib/study-designer/linkr-catalog";
 import { isAppTooOld, LINKR_TARGET_VERSION } from "@/lib/study-designer/linkr-format";
 import { pickLocalized } from "@/lib/study-designer/linkr-preset-io";
-import { cn } from "@/lib/utils";
+import { cardMenuTriggerClass, cn } from "@/lib/utils";
 import CatalogSourcesDialog, { catalogName } from "./CatalogSourcesDialog";
 import type { CatalogState } from "./use-catalog";
 
@@ -28,27 +30,40 @@ export const TYPE_LOOK: Record<InstallableType, { icon: ComponentType<{ size?: n
 
 interface CatalogBrowserProps {
   catalog: CatalogState;
-  /** The types listed; with more than one, a filter picks among them. */
+  /** The types listed; with more than one, the filters offer them. */
   types: readonly InstallableType[];
   /** The type shown first (the page's `?type=`), among `types`. */
   initialType?: InstallableType | null;
   stateOf: (entry: CatalogEntry) => EntryInstallState;
   /** Reads the entry's repository and adds it; failures are the caller's to show. */
   onInstall: (entry: CatalogEntry) => Promise<void>;
+  /** Where an installed entry opens in the app; none: its repository opens. */
+  openHref?: (entry: CatalogEntry) => string | null;
+  /** The Catalog page: its title, description and where to share, with the catalog picker at the right of the title. */
+  header?: { title: string; description: string; share?: ReactNode };
   t: (key: string) => string;
   locale: string;
 }
 
+type SortValue = { key: string; dir: "asc" | "desc" } | null;
+
 /**
- * A Linkr catalog, as Linkr's catalog page shows it: the catalog picked among this browser's (with
- * their settings), its last load and *Refresh*, then its entries of the types Study Designer
- * installs, filtered and searched, each a card with *Install* (or *Update*, or *Installed*).
- * Nothing is fetched until the user asks. Used by the Catalog page and the import dialogs.
+ * A Linkr catalog, as Linkr's Catalog page shows it: the catalog picked among this browser's (with
+ * their settings, the gear), its last load and *Refresh*; the list page's toolbar (filters by type,
+ * tag, author and organisation, a sort, the search); a card per entry of the types Study Designer
+ * installs: its type, icon, name, version and menu, a line of description, its badges, its author
+ * and licence, and *Install* (*Installed*, *Update*). A click on a card opens the entry: in the app
+ * when it is here, else its repository. Nothing is fetched until the user asks. Used by the Catalog
+ * page (`header`) and the import dialogs.
  */
-export default function CatalogBrowser({ catalog, types, initialType, stateOf, onInstall, t, locale }: CatalogBrowserProps) {
+export default function CatalogBrowser({ catalog, types, initialType, stateOf, onInstall, openHref, header, t, locale }: CatalogBrowserProps) {
   const { settings, active, loading, error } = catalog;
   const [sourcesOpen, setSourcesOpen] = useState(false);
-  const [type, setType] = useState<InstallableType | null>(initialType && types.includes(initialType) ? initialType : null);
+  const [typeFilter, setTypeFilter] = useState<string[]>(initialType && types.includes(initialType) ? [initialType] : []);
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const [authorFilter, setAuthorFilter] = useState<string[]>([]);
+  const [orgFilter, setOrgFilter] = useState<string[]>([]);
+  const [sort, setSort] = useState<SortValue>(null);
   const [search, setSearch] = useState("");
   const [installing, setInstalling] = useState<string | null>(null);
   const text = (v: LocalizedValue | undefined) => pickLocalized(v, locale);
@@ -65,14 +80,30 @@ export default function CatalogBrowser({ catalog, types, initialType, stateOf, o
   }
 
   const entries = (catalog.catalog?.entries ?? []).filter((e) => (types as readonly string[]).includes(e.type));
-  const shown = filterCatalog(type ? entries.filter((e) => e.type === type) : entries, search, text);
+  const authorOf = (e: CatalogEntry) => e.author?.name?.trim() ?? "";
+  const orgOf = (e: CatalogEntry) => text(e.organization?.name).trim();
+  const distinct = (values: string[]) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, locale));
+  const filtered = filterCatalog(entries, search, text).filter(
+    (e) =>
+      (!typeFilter.length || typeFilter.includes(e.type)) &&
+      (!tagFilter.length || (e.badges ?? []).some((b) => tagFilter.includes(b))) &&
+      (!authorFilter.length || authorFilter.includes(authorOf(e))) &&
+      (!orgFilter.length || orgFilter.includes(orgOf(e))),
+  );
+  const shown = !sort
+    ? filtered
+    : [...filtered].sort((a, b) => {
+        const cmp = sort.key === "updatedAt" ? (a.updatedAt ?? "").localeCompare(b.updatedAt ?? "") : (text(a.name) || a.id).localeCompare(text(b.name) || b.id, locale);
+        return sort.dir === "asc" ? cmp : -cmp;
+      });
   const host = active ? (parseGitUrl(active.url, active.branch)?.host ?? "") : "";
+  const typesHere = types.filter((tp) => entries.some((e) => e.type === tp));
 
-  const toolbar = (
-    <div className="flex flex-wrap items-center gap-2">
+  const picker = (
+    <div className="flex items-center gap-1.5">
       {settings.sources.length > 0 && (
         <Select value={settings.activeId} onValueChange={catalog.setActive}>
-          <SelectTrigger className="h-8 w-60 max-w-full" aria-label={t("sd.catalog.pick")}>
+          <SelectTrigger className="h-8 w-56 max-w-full" aria-label={t("sd.catalog.pick")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -84,20 +115,20 @@ export default function CatalogBrowser({ catalog, types, initialType, stateOf, o
           </SelectContent>
         </Select>
       )}
-      <Button variant="ghost" size="icon-sm" aria-label={t("sd.catalog.sourcesTitle")} title={t("sd.catalog.sourcesTitle")} onClick={() => setSourcesOpen(true)}>
+      <Button variant="ghost" size="icon-sm" aria-label={t("sd.catalog.manage")} title={t("sd.catalog.manage")} onClick={() => setSourcesOpen(true)}>
         <Settings2 size={16} />
       </Button>
-      {catalog.catalog && (
-        <div className="ml-auto flex items-center gap-3">
-          <p className="text-xs text-muted-foreground" aria-live="polite" data-testid="catalog-fetched-at">
-            {t("sd.catalog.fetchedAt").replace("{date}", formatCatalogDate(catalog.catalog.fetchedAt, locale))}
-          </p>
-          <Button variant="outline" size="sm" className="gap-1" onClick={catalog.load} disabled={loading} aria-busy={loading}>
-            {loading ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-            {t("sd.catalog.refresh")}
-          </Button>
-        </div>
-      )}
+    </div>
+  );
+  const refresh = catalog.catalog && (
+    <div className="flex items-center gap-3">
+      <p className="text-xs text-muted-foreground" aria-live="polite" data-testid="catalog-fetched-at">
+        {t("sd.catalog.fetchedAt").replace("{date}", formatCatalogDate(catalog.catalog.fetchedAt, locale))}
+      </p>
+      <Button variant="outline" size="sm" className="gap-1" onClick={catalog.load} disabled={loading} aria-busy={loading}>
+        {loading ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+        {t("sd.catalog.refresh")}
+      </Button>
     </div>
   );
 
@@ -108,6 +139,7 @@ export default function CatalogBrowser({ catalog, types, initialType, stateOf, o
         <EmptyState
           icon={Library}
           title={t("sd.catalog.noSource")}
+          description={t("sd.catalog.noSourceDesc")}
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <Button className="gap-1" onClick={() => catalog.update(restoreCommunityCatalog(settings))}>
@@ -146,31 +178,45 @@ export default function CatalogBrowser({ catalog, types, initialType, stateOf, o
       </Card>
     );
   } else {
+    const groups = [
+      ...(types.length > 1 ? [{ key: "type", label: t("sd.catalog.typeFilter"), options: typesHere.map((tp) => ({ value: tp, label: t(TYPE_LOOK[tp].label) })), selected: typeFilter, onChange: setTypeFilter }] : []),
+      { key: "tags", label: t("sd.catalog.tags"), options: distinct(entries.flatMap((e) => e.badges ?? [])).map((v) => ({ value: v, label: v })), selected: tagFilter, onChange: setTagFilter },
+      { key: "author", label: t("sd.catalog.author"), options: distinct(entries.map(authorOf)).map((v) => ({ value: v, label: v })), selected: authorFilter, onChange: setAuthorFilter },
+      { key: "organization", label: t("sd.catalog.organization"), options: distinct(entries.map(orgOf)).map((v) => ({ value: v, label: v })), selected: orgFilter, onChange: setOrgFilter },
+    ].filter((g) => g.options.length > 0);
     body = (
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          {types.length > 1 && (
-            <div role="group" aria-label={t("sd.catalog.typeFilter")} className="flex flex-wrap gap-1">
-              {[null, ...types].map((tp) => {
-                const count = tp ? entries.filter((e) => e.type === tp).length : entries.length;
-                const on = type === tp;
-                return (
-                  <Button key={tp ?? "all"} variant={on ? "secondary" : "ghost"} size="sm" aria-pressed={on} className="gap-1.5" onClick={() => setType(tp)}>
-                    {tp ? t(TYPE_LOOK[tp].label) : t("sd.catalog.allTypes")}
-                    <span className="text-xs text-muted-foreground">{count}</span>
-                  </Button>
-                );
-              })}
-            </div>
-          )}
-          <SearchInput value={search} onChange={setSearch} placeholder={t("sd.catalog.search")} clearLabel={t("sd.common.clear")} className="min-w-48 flex-1" />
-        </div>
+        <ListPageToolbar
+          searchQuery={search}
+          onSearchChange={setSearch}
+          searchPlaceholder={t("sd.catalog.search")}
+          labels={{ filters: t("sd.common.filters"), sortBy: t("sd.common.sortBy"), clear: t("sd.common.clear") }}
+          filterGroups={groups}
+          sort={{
+            options: [
+              { key: "name", label: t("sd.dashboard.sortName") },
+              { key: "updatedAt", label: t("sd.dashboard.sortUpdated") },
+            ],
+            value: sort,
+            onChange: setSort,
+          }}
+        />
         {shown.length === 0 ? (
           <EmptyState icon={Search} title={t("sd.catalog.noMatch")} variant="filtered" />
         ) : (
           <CardGrid>
             {shown.map((entry) => (
-              <EntryCard key={`${entry.type}:${entry.id}`} entry={entry} state={stateOf(entry)} showType={types.length > 1} installing={installing} onInstall={() => install(entry)} text={text} t={t} />
+              <EntryCard
+                key={`${entry.type}:${entry.id}`}
+                entry={entry}
+                state={stateOf(entry)}
+                showType={types.length > 1}
+                installing={installing}
+                onInstall={() => install(entry)}
+                appHref={stateOf(entry) === "new" ? null : (openHref?.(entry) ?? null)}
+                text={text}
+                t={t}
+              />
             ))}
           </CardGrid>
         )}
@@ -180,7 +226,20 @@ export default function CatalogBrowser({ catalog, types, initialType, stateOf, o
 
   return (
     <div className="space-y-4">
-      {toolbar}
+      {header ? (
+        <>
+          <PageHeader title={header.title} description={header.description} actions={picker} />
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            {header.share && <p className="text-xs text-muted-foreground">{header.share}</p>}
+            {refresh && <div className="ml-auto">{refresh}</div>}
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          {picker}
+          {refresh && <div className="ml-auto">{refresh}</div>}
+        </div>
+      )}
       {error && (
         <p role="alert" className="text-xs text-destructive">
           {t(error)}
@@ -192,12 +251,18 @@ export default function CatalogBrowser({ catalog, types, initialType, stateOf, o
   );
 }
 
+/**
+ * An entry, as Linkr's catalog cards: its type (tinted), its icon and name, its version and menu
+ * (open in the app when here, open its repository), a line of description, its badges (the app
+ * too old, its status, its tags), then its author, its licence and *Install*.
+ */
 function EntryCard({
   entry,
   state,
   showType,
   installing,
   onInstall,
+  appHref,
   text,
   t,
 }: {
@@ -206,51 +271,121 @@ function EntryCard({
   showType: boolean;
   installing: string | null;
   onInstall: () => void;
+  appHref: string | null;
   text: (v: LocalizedValue | undefined) => string;
   t: (key: string) => string;
 }) {
   const look = TYPE_LOOK[entry.type as InstallableType];
   const tooNew = isAppTooOld(entry.minAppVersion, LINKR_TARGET_VERSION);
-  const by = entry.author?.name || text(entry.organization?.name);
+  const name = text(entry.name) || entry.id;
+  const author = entry.author?.name?.trim() || text(entry.organization?.name);
+  const authorTip = [entry.author?.name, text(entry.author?.affiliation), text(entry.organization?.name)].filter(Boolean).join(" · ");
+  const busy = installing === entry.id;
   const Icon = look.icon;
+  // Another page of the app: a full load, as a link.
+  const open = () => (appHref ? window.location.assign(appHref) : window.open(entry.git.url, "_blank", "noopener,noreferrer"));
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+
+  const installButton = tooNew ? null : (
+    <Button
+      variant={state === "installed" ? "outline" : "default"}
+      size="sm"
+      className="h-6 shrink-0 gap-1 px-2 text-xs"
+      disabled={installing !== null}
+      title={state === "installed" ? t("sd.catalog.installedTip") : state === "update" ? t("sd.catalog.updateTip") : undefined}
+      onClick={(e) => {
+        e.stopPropagation();
+        onInstall();
+      }}
+      onKeyDown={stop}
+    >
+      {busy ? <Loader2 size={12} className="animate-spin" /> : state === "installed" ? <Check size={12} /> : state === "update" ? <Upload size={12} /> : <Download size={12} />}
+      {busy ? t("sd.catalog.installing") : state === "installed" ? t("sd.catalog.installed") : state === "update" ? t("sd.catalog.update") : t("sd.catalog.install")}
+    </Button>
+  );
+
   return (
-    <Card className="flex flex-col gap-3 p-4">
+    <Card
+      role="button"
+      tabIndex={0}
+      aria-label={name}
+      data-testid="catalog-entry"
+      className="flex min-h-44 cursor-pointer flex-col gap-2 p-4 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      onClick={open}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          open();
+        }
+      }}
+    >
+      {showType && <span className={cn("self-start rounded-md px-1.5 py-0.5 text-[10px] font-medium", look.tint)}>{t(`sd.catalog.typeOne.${entry.type}`)}</span>}
       <div className="flex items-start gap-2.5">
         <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", look.tint)}>
           <Icon size={20} />
         </div>
-        <div className="min-w-0 flex-1">
-          <TruncatedText text={text(entry.name) || entry.id} className="text-sm font-medium text-card-foreground" />
-          <div className="mt-1 flex flex-wrap gap-1">
-            {showType && <Badge variant="secondary">{t(look.label)}</Badge>}
-            {entry.version && <Badge variant="outline">v{entry.version}</Badge>}
-            {entry.license && <Badge variant="outline">{entry.license}</Badge>}
-            {entry.status === "deprecated" && <Badge variant="outline">{t("sd.catalog.deprecated")}</Badge>}
-            {entry.status === "wip" && <Badge variant="outline">{t("sd.catalog.wip")}</Badge>}
-          </div>
+        <TruncatedText text={name} className="min-w-0 flex-1 pt-2.5 text-sm font-medium text-card-foreground" />
+        <div className="flex shrink-0 items-center gap-1 pt-1.5">
+          {entry.version && (
+            <Badge variant="outline" className="font-mono">
+              v{entry.version}
+            </Badge>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" className={cardMenuTriggerClass} aria-label={t("sd.common.actions")} onClick={stop} onKeyDown={stop}>
+                <MoreHorizontal size={14} />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" onClick={stop}>
+              {appHref && (
+                <DropdownMenuItem asChild>
+                  <a href={appHref}>
+                    <FolderOpen size={14} />
+                    {t("sd.catalog.openInApp")}
+                  </a>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem asChild>
+                <a href={entry.git.url} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink size={14} />
+                  {t("sd.catalog.repository")}
+                </a>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-        <Button variant="ghost" size="icon-sm" asChild>
-          <a href={entry.git.url} target="_blank" rel="noopener noreferrer" aria-label={t("sd.catalog.repository")}>
-            <ExternalLink size={14} />
-          </a>
-        </Button>
       </div>
-      {text(entry.description) && <TruncatedText text={text(entry.description)} lines={3} className="text-xs text-muted-foreground" />}
-      <div className="mt-auto flex items-center justify-between gap-2">
-        <TruncatedText text={by} className="text-xs text-muted-foreground" />
-        {tooNew ? (
-          <span className="shrink-0 text-xs text-muted-foreground">{t("sd.catalog.requires").replace("{version}", entry.minAppVersion ?? "")}</span>
-        ) : state === "installed" ? (
-          <span className="inline-flex h-8 shrink-0 items-center gap-1 text-xs text-muted-foreground">
-            <Check size={14} />
-            {t("sd.catalog.installed")}
-          </span>
-        ) : (
-          <Button variant={state === "update" ? "default" : "outline"} size="sm" className="shrink-0 gap-1" disabled={installing !== null} onClick={onInstall}>
-            {installing === entry.id ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-            {state === "update" ? t("sd.catalog.update") : t("sd.catalog.install")}
-          </Button>
+      {text(entry.description) && <TruncatedText text={text(entry.description)} className="text-xs text-muted-foreground" />}
+      <div className="flex flex-wrap gap-1">
+        {tooNew && (
+          <Badge variant="outline" className="border-destructive/40 text-destructive">
+            {t("sd.catalog.requires").replace("{version}", entry.minAppVersion ?? "")}
+          </Badge>
         )}
+        {entry.status === "deprecated" && <Badge variant="outline">{t("sd.catalog.deprecated")}</Badge>}
+        {entry.status === "wip" && <Badge variant="outline">{t("sd.catalog.wip")}</Badge>}
+        {entry.status === "unreachable" && <Badge variant="outline">{t("sd.catalog.unreachable")}</Badge>}
+        {(entry.badges ?? []).map((b) => (
+          <Badge key={b} variant="secondary">
+            {b}
+          </Badge>
+        ))}
+      </div>
+      <div className="mt-auto flex items-center gap-3 border-t pt-2 text-xs text-muted-foreground">
+        {author && (
+          <span className="flex min-w-0 items-center gap-1" title={authorTip}>
+            <User size={12} className="shrink-0" />
+            <TruncatedText text={author} />
+          </span>
+        )}
+        <span className={cn("flex shrink-0 items-center gap-1", !entry.license && "italic")}>
+          <Scale size={12} />
+          {entry.license || t("sd.catalog.noLicense")}
+        </span>
+        <span className="ml-auto" />
+        {installButton}
       </div>
     </Card>
   );
