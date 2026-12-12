@@ -24,6 +24,7 @@ import type { ProtocolScript } from "@/lib/study-designer/types";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { loadMonacoEditor } from "../sql/load-monaco";
+import { useIsDark } from "@/hooks/use-is-dark";
 import { linkrDark, linkrLight } from "../sql/monaco-themes";
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -35,18 +36,6 @@ function downloadBlob(blob: Blob, filename: string) {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-}
-
-function useIsDark() {
-  const [dark, setDark] = useState(false);
-  useEffect(() => {
-    const check = () => setDark(document.documentElement.classList.contains("dark"));
-    check();
-    const observer = new MutationObserver(check);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    return () => observer.disconnect();
-  }, []);
-  return dark;
 }
 
 /** The labels of the generated files, shown on hover in the explorer. */

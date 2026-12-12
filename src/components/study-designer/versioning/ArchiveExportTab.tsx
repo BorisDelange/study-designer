@@ -14,7 +14,7 @@ import {
   type ArchiveSelection,
 } from "@/lib/study-designer/archive";
 import { downloadBlob } from "@/lib/study-designer/persistence";
-import { loadAttachmentBytes } from "@/lib/study-designer/archive-store";
+import { loadAttachmentBytes, loadTemplateFiles } from "@/lib/study-designer/archive-store";
 import ArchiveSelectionList from "./ArchiveSelectionList";
 
 interface ArchiveExportTabProps {
@@ -41,7 +41,7 @@ export default function ArchiveExportTab({ local, t, onError }: ArchiveExportTab
   async function handleDownload() {
     setExporting(true);
     try {
-      const zip = await buildArchive(picked, { attachmentFiles: await loadAttachmentBytes(picked.protocols) });
+      const zip = await buildArchive(picked, { attachmentFiles: await loadAttachmentBytes(picked.protocols), templateFiles: await loadTemplateFiles() });
       downloadBlob(new Blob([zip], { type: "application/zip" }), archiveFileName());
     } catch (err) {
       onError(err);

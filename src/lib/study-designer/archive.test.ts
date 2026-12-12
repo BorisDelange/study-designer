@@ -17,6 +17,7 @@ import {
   readImportFile,
   selectAll,
   selectContents,
+  archivedTemplate,
   type ArchiveContents,
 } from "./archive";
 import { exportAuthorLibrary, newLibraryAuthor, parseAuthorLibraryFile } from "./author-library";
@@ -26,7 +27,9 @@ import { exportProjectsJson, importProjectsJson } from "./persistence";
 import { buildProtocolBackup } from "./protocol-backup";
 import legacyStudyFile from "./testing/legacy-study-file.json";
 import { createSchemaPreset } from "./schema-presets";
-import { newTemplate, packTemplateLibrary, unpackTemplateLibrary } from "./template-library";
+import { newTemplate, packTemplateLibrary } from "./template-library";
+import { newLibraryTemplate, packTemplate, unpackTemplates, wordTemplatesAsTemplate } from "./protocol-template-library";
+import { DEFAULT_TEMPLATE } from "./protocol-template";
 
 const NOW = new Date("2026-12-11T10:00:00.000Z");
 
@@ -41,14 +44,19 @@ function protocol(acronym: string) {
   return p;
 }
 
+/** The Word files of the sample's template, by export id. */
+let sampleFiles = new Map<string, ArrayBuffer>();
+
 async function sample(): Promise<ArchiveContents> {
+  const word = newTemplate(await docx("Protocole [[acronym]]"), "CDC Rennes.docx", { description: "Pour le CDC", now: NOW });
+  sampleFiles = new Map([[word.id, word.data]]);
   return {
     protocols: [protocol("IMPACT"), protocol("Étude B")],
     authors: [
       newLibraryAuthor({ firstName: "Ada", lastName: "Lovelace", affiliations: [{ id: "f1", text: "Inserm" }] }, { now: NOW }),
       newLibraryAuthor({ firstName: "Marie", lastName: "Curie" }, { now: NOW }),
     ],
-    templates: [newTemplate(await docx("Protocole [[acronym]]"), "CDC Rennes.docx", { description: "Pour le CDC", now: NOW })],
+    templates: [archivedTemplate(wordTemplatesAsTemplate([word], { fr: "CDC Rennes", en: "CDC Rennes" }, NOW)!)],
     schemas: [createSchemaPreset("Local OMOP", createDefaultSchema(), [], "Our warehouse")],
     badgeCategories: [newBadgeCategory("cat-specialty", { fr: "Spécialité", en: "Specialty" }, "violet")],
   };
@@ -64,7 +72,8 @@ describe("archive: writing and reading back", () => {
 
   it("writes a manifest and one folder per kind", async () => {
     const contents = await sample();
-    const zip = await JSZip.loadAsync(await buildArchive(contents, { now: NOW, appVersion: "9.9.9" }));
+    const zip = await JSZip.loadAsync(await buildArchive(contents, { now: NOW, appVersion: "9.9.9", templateFiles: sampleFiles }));
+    const [wordId] = sampleFiles.keys();
     const manifest = JSON.parse(await zip.file(ARCHIVE_MANIFEST)!.async("string"));
     expect(manifest).toMatchObject({ format: ARCHIVE_FORMAT, version: ARCHIVE_VERSION, createdAt: NOW.toISOString(), appVersion: "9.9.9" });
     expect(manifest.contents.protocols).toEqual([
@@ -72,7 +81,7 @@ describe("archive: writing and reading back", () => {
       { name: "Étude B", lineageId: contents.protocols[1].lineageId, path: "protocols/etude-b/protocol.json" },
     ]);
     expect(manifest.contents.authors.map((e: { path: string }) => e.path)).toEqual(["authors/ada-lovelace.json", "authors/marie-curie.json"]);
-    expect(manifest.contents.templates).toEqual([{ name: "CDC Rennes", lineageId: contents.templates[0].lineageId, path: "templates/CDC Rennes.docx" }]);
+    expect(manifest.contents.templates).toEqual([{ name: "CDC Rennes", lineageId: contents.templates[0].template.lineageId, path: "templates/cdc-rennes/" }]);
     expect(manifest.contents.schemas).toEqual([{ name: "Local OMOP", lineageId: contents.schemas[0].lineageId, path: "schemas/local-omop/" }]);
     expect(manifest.contents.badgeCategories).toEqual([{ name: "Spécialité · Specialty", lineageId: "cat-specialty", path: "settings/badge-categories.json" }]);
     expect(Object.keys(zip.files).filter((f) => !zip.files[f].dir).sort()).toEqual([
@@ -84,14 +93,15 @@ describe("archive: writing and reading back", () => {
       "schemas/local-omop/entity.json",
       "schemas/local-omop/mapping.json",
       "settings/badge-categories.json",
-      "templates/CDC Rennes.docx",
-      "templates/manifest.json",
-    ]);
+      "templates/cdc-rennes/entity.json",
+      `templates/cdc-rennes/exports/${wordId}.docx`,
+      "templates/cdc-rennes/template.json",
+    ].sort());
   });
 
   it("reads back every element with its identity", async () => {
     const contents = await sample();
-    const imported = await read(await buildArchive(contents, { now: NOW }));
+    const imported = await read(await buildArchive(contents, { now: NOW, templateFiles: sampleFiles }));
     expect(imported.source).toBe("archive");
     expect(imported.problems).toEqual([]);
     expect(imported.createdAt).toBe(NOW.toISOString());
@@ -105,8 +115,10 @@ describe("archive: writing and reading back", () => {
       contents.authors.map((a) => [a.lineageId, a.firstName, a.affiliations]),
     );
     const [tpl] = imported.contents.templates;
-    expect(tpl).toMatchObject({ lineageId: contents.templates[0].lineageId, name: "CDC Rennes", description: "Pour le CDC", fileName: "CDC Rennes.docx" });
-    expect(new Uint8Array(tpl.data)).toEqual(new Uint8Array(contents.templates[0].data));
+    expect(tpl.template).toMatchObject({ lineageId: contents.templates[0].template.lineageId, name: { fr: "CDC Rennes" } });
+    const [wordId, bytes] = [...sampleFiles][0];
+    expect(tpl.template.exports?.find((e) => e.id === wordId)).toMatchObject({ format: "docx", fileName: "CDC Rennes.docx", description: { fr: "Pour le CDC" } });
+    expect(new Uint8Array(imported.templateFiles.get(wordId)!)).toEqual(new Uint8Array(bytes));
     const [schema] = imported.contents.schemas;
     expect(schema).toMatchObject({ lineageId: contents.schemas[0].lineageId, entityId: "local-omop", label: "Local OMOP", description: "Our warehouse" });
     expect(schema.mapping.patientTable).toEqual(contents.schemas[0].mapping.patientTable);
@@ -114,15 +126,15 @@ describe("archive: writing and reading back", () => {
 
   it("keeps each element in the file its own page reads", async () => {
     const contents = await sample();
-    const data = await buildArchive(contents, { now: NOW });
+    const data = await buildArchive(contents, { now: NOW, templateFiles: sampleFiles });
     const zip = await JSZip.loadAsync(data);
     // The dashboard's Import.
     expect(importProjectsJson(await zip.file("protocols/impact/protocol.json")!.async("string"))[0].lineageId).toBe(contents.protocols[0].lineageId);
     // The authors page's Import.
     expect(parseAuthorLibraryFile(await zip.file("authors/ada-lovelace.json")!.async("string"))[0].lineageId).toBe(contents.authors[0].lineageId);
-    // The templates page's Import, given the whole archive: its templates/ folder is a library.
-    const library = await unpackTemplateLibrary(data, NOW);
-    expect(library.templates.map((t) => [t.lineageId, t.description])).toEqual([[contents.templates[0].lineageId, "Pour le CDC"]]);
+    // The Templates page's Import, given the whole archive: one folder per template.
+    const templates = await unpackTemplates(data);
+    expect(templates.map((t) => t.entry.template.lineageId)).toEqual([contents.templates[0].template.lineageId]);
     // The Schemas section (and Linkr): a preset folder.
     const files: Record<string, string> = {};
     for (const f of ["entity.json", "mapping.json"]) files[f] = await zip.file(`schemas/local-omop/${f}`)!.async("string");
@@ -295,19 +307,29 @@ describe("archive: the files other pages write", () => {
     expect(imported.contents.authors.map((a) => a.lineageId)).toEqual([authors[0].lineageId]);
   });
 
-  it("reads the templates library, a plain ZIP of Word documents and a lone Word document", async () => {
+  it("reads the Word library of before, a plain ZIP of Word documents and a lone Word document, into a template holding them", async () => {
+    const wordNames = (f: Awaited<ReturnType<typeof read>>) => f.contents.templates.flatMap((t) => (t.template.exports ?? []).filter((e) => !e.builtin).map((e) => e.name.fr));
     const tpl = newTemplate(await docx("Hello"), "Essai.docx", { description: "desc", now: NOW });
     const library = await read(await packTemplateLibrary([tpl], NOW));
     expect(library.source).toBe("templates");
-    expect(library.contents.templates.map((t) => [t.lineageId, t.description])).toEqual([[tpl.lineageId, "desc"]]);
+    expect(library.contents.templates.map((t) => t.template.name.fr)).toEqual(["Templates Word importés"]);
+    expect(wordNames(library)).toEqual(["Essai"]);
+    expect(library.templateFiles.size).toBe(1);
 
     const plain = new JSZip();
     plain.file("folder/Mon modèle.docx", await docx("x"));
-    const fromPlain = await read(await plain.generateAsync({ type: "arraybuffer" }));
-    expect(fromPlain.contents.templates.map((t) => t.name)).toEqual(["Mon modèle"]);
+    expect(wordNames(await read(await plain.generateAsync({ type: "arraybuffer" })))).toEqual(["Mon modèle"]);
 
     const lone = await readImportFile({ name: "Seul.docx", data: await docx("x") }, { lang: "en", now: NOW, authored: { createdBy: "Me" } });
-    expect(lone.contents.templates.map((t) => [t.name, t.createdBy])).toEqual([["Seul", "Me"]]);
+    expect(wordNames(lone)).toEqual(["Seul"]);
+  });
+
+  it("reads a protocol template exported from the Templates page", async () => {
+    const entry = newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "CHU", en: "CHU" }, { now: NOW });
+    const { data } = await packTemplate(entry, new Map());
+    const imported = await read(data, "study-designer-template-chu.zip");
+    expect(imported.source).toBe("templates");
+    expect(imported.contents.templates.map((t) => t.template.lineageId)).toEqual([entry.template.lineageId]);
   });
 
   it("reports a Word document whose placeholders are malformed", async () => {

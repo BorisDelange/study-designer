@@ -292,29 +292,76 @@ key). The rest (statistical unit, main hypothesis, an endpoint's planned analysi
 the list of variables to check) is listed in a custom section, *Imported from the previous
 version*, created only when needed (visible in Advanced mode and in every export).
 
-### Word templates
+### Protocol templates
 
-The user's Word templates (`.docx` with `[[placeholders]]`) are binary, so they live in IndexedDB,
-database `linkr-sd-templates`, store `templates` (`lib/study-designer/template-store.ts`, thin).
-Each record holds the file bytes and its metadata (`template-library.ts`): `id`, `lineageId`
-(identity across browsers, as for protocols; a duplicate records `parentLineageId`), name,
-description, file name, size, dates, and `createdBy` / `createdByDetails`: the profile of whoever
-created, imported or duplicated it (an imported library keeps its authors), as for protocols.
+A protocol template is a protocol's structure and its documents (`lib/study-designer/protocol-template.ts`;
+the plan: [planning/protocol-templates-plan.md](planning/protocol-templates-plan.md)). The default
+template (`DEFAULT_TEMPLATE`) is the app's, read-only. The user's are in `localStorage`
+`linkr-sd-protocol-templates` (`protocol-template-library.ts`, unit tested), each a `LibraryTemplate`:
+the **draft** (`template`, what the editor changes) and the **published versions** (`versions`,
+newest last). *Publish version x.y.z* (patch, minor, major) freezes the draft as that version;
+new protocols take the last one published, else the draft (`currentVersion`). A template has an
+`id`, a `lineageId` (its identity across browsers, kept by its versions and copies; a copy
+records `parentLineageId`), a name and description in each language, a README and a licence, the
+Simple / Advanced option (`options.modes`: off, a protocol's sidebar has no switch and shows every
+page), its groups and pages, and its **exports** (`ExportTemplate`): the app's own documents
+(`builtin`: the report, the Word and Markdown exports; a template may leave one out), Word files
+with `[[placeholders]]`, and HTML or Markdown texts with the same placeholders.
 
-The templates page (`/templates`, `/en/templates`; `components/study-designer/templates/`, its own
-island outside the app's provider) lists them as cards: *New template* stores the starter
-template (`template-starter.ts`, built with `docx`, every placeholder), *Import* takes several
-`.docx` and library files at once (`template-import.ts`), and the card menu edits (name,
-description, replace the file), downloads, duplicates and deletes. Every document is read as the
-export will read it (`template-inspect.ts`, docxtemplater): an unreadable file or a malformed
-placeholder is refused, and placeholders outside `TEMPLATE_PLACEHOLDERS` show as a warning.
+A Word export's file is in IndexedDB, database `linkr-sd-templates`, store `templates`
+(`template-store.ts`), under the export's id; a new file is a new id, so a published version never
+changes. Deleting a template deletes the files no other template, version or stored protocol
+names. The Word templates of before (that store's records, from the Word library page this
+replaced) were moved once, on the first visit, into *Default template (my exports)*, a copy of
+the default one whose Word exports are those files (`moveWordTemplates`, flag
+`linkr-sd-word-templates-moved`).
 
-*Export all* writes one ZIP, `templates/*.docx` plus `manifest.json`
-(`format: "study-designer-templates"`, `version: 1`, each entry's metadata and path), which
-*Import* reads back on another computer. A template whose lineage is already here is a conflict,
-asked about one at a time in `ImportConflictDialog`: **Replace** (under the local id) or **Keep
-both** (a copy with a new lineage). A plain ZIP of `.docx` files is read too, without metadata, and so is the archive of
-everything, whose `templates/` folder is such a library (`readTemplateLibrary` with a `root`).
+**The Templates page** (`/templates`; `components/study-designer/protocol-templates/`, its own
+island) lists the templates as cards, the default first (*New*, *Import*, a card's menu:
+open, duplicate, export as ZIP, delete). An open template (`/templates?t=<id>&p=<page>`) is laid out
+as an open protocol: its sidebar (rendered into the site's sidebar) is the one its protocols
+will have; the header's chip holds duplicate, export, *Edit as JSON*, delete; the Summary has
+Linkr's entity tabs (Overview, Readme, Licence, Exports, Versions).
+
+**The editor** is the open template in **design mode** (the header's Design / Preview switch).
+Its operations are pure functions over the template (`template-edit.ts`, unit tested): what the
+screen does, an MCP tool could do the same way. In the sidebar, a page is dragged within its
+group, a group's label selects it, *+ Page* adds a page of fields or a built-in page not used yet,
+*+ Group* a group. On the page, drawn as the protocol will show it (the fields filled for the
+preview only), a click selects a field or a tab, a handle moves a field, *+ Field* and *+ Tab* add
+one. The settings of what is selected are at the right (`TemplateSettingsPanel`): texts in the
+page's language, a group's colour, a page's icon, group and mode, a field's type, help,
+placeholder, required, width, limits, choices or columns, and its id (`[[fields.<id>]]`).
+*Backup & export* stays, last. `checkTemplate` lists what to review (the header's check button):
+*Backup & export* and *General information* missing, a page id that cannot be one, a choice field
+with no choice (these block publishing), a name not written in one language, an empty group.
+
+**A protocol and its template.** A new protocol picks its template (the dialog's *Template*, when
+the library has any) and keeps a copy of its current version (`protocol.template`; none for the
+default). Its Summary names the template and its version; when the library has a newer version
+of the same lineage, *vX.Y.Z available* opens *Change template* (also in edit mode), which says
+the pages gained and lost and the values written in fields the new template lacks
+(`templateChange`). Those values stay in `protocol.fields` and show apart on the Summary, *Not in
+the template* (`orphanFieldIds`). Importing a protocol (the dashboard, the versioning page) whose
+template the library lacks adds it, version published (`adoptProtocolTemplates`). The other
+cases of the plan's import table (an older or a different content) are not handled yet.
+
+**Exports.** The protocol's *Backup & export* page shows the app's documents its template keeps,
+the template's own HTML (as HTML or printed as PDF) and Markdown documents, and *Word from a
+template*: the protocol template's Word documents first, then the other templates'
+(`TemplateExportDialog`). The placeholders are the Word ones (`template-placeholders.ts`), plus
+`fields.<id>` and `pages.<id>` for the template's own fields and pages (`export-data.ts`). HTML and
+Markdown are filled by `export-render.ts` (unit tested): `[[tag]]`, `[[#tag]]…[[/tag]]` (a block
+shown when written, or repeated over `authors_list`, `references_list`,
+`secondary_objectives_list`), `[[^tag]]…[[/tag]]` (shown when empty). In HTML the values are
+escaped and the long texts rendered from their Markdown; the template's body and stylesheet are
+sanitized (no script, frame, form or event attribute, no `javascript:` address, nothing fetched
+from another site), as the result opens in the app's origin.
+
+**Files.** A template travels as a ZIP in Linkr's entity tree (`study-designer-template-<slug>.zip`):
+`entity.json` (`type: "protocol-template"`, entity id, names, lineage, version, licence,
+authorship, app version), `template.json` (the draft and the versions), `README.md`, and its Word
+files in `exports/<id>.docx`. Importing one whose lineage is here asks: Replace or Keep both.
 
 ### People directory
 
@@ -394,15 +441,17 @@ there (reload that tab).
 `study-designer-archive-<date>.zip`.
 
 ```
-manifest.json                { format: "study-designer-archive", version: 1, createdAt,
+manifest.json                { format: "study-designer-archive", version: 3, createdAt,
                                appVersion, contents: { protocols | authors | templates | schemas
                                | badgeCategories: [{ name, lineageId, path }] } }
 protocols/<acronym>/         one protocol backup each, unzipped (protocol-backup.ts):
   protocol.json                the protocol, and its attached files in attachments/.
   attachments/<fileName>       Version 1 had protocols/<acronym>.json alone, still read
 authors/<first-last>.json    one author directory file each, a single entry (exportAuthorLibrary)
-templates/manifest.json      a template library (writeTemplateLibrary, root "templates/"),
-templates/<file>.docx          paths relative to the folder
+templates/<slug>/            one protocol template each, as the Templates page exports it
+  entity.json, template.json   (writeTemplateFolder), its Word files in exports/<id>.docx.
+  exports/<id>.docx            Version 2 held the Word library (templates/manifest.json and the
+                               .docx files), still read: into a template holding them
 schemas/<entityId>/          one Linkr schema preset folder each (linkrPresetFiles):
                                entity.json, mapping.json, schema.ddl when there is one
 settings/badge-categories.json the badge categories picked, in their stored format; their
@@ -411,13 +460,14 @@ settings/badge-categories.json the badge categories picked, in their stored form
 
 Each element is in the format its own page reads, so the archive is read back with the same
 parsers (`importProjectsJson` with its migrations, `parseAuthorLibraryFile`,
-`readTemplateLibrary`, `parseLinkrPresetFiles`), and a file taken out of it imports on its page.
+`readTemplateFolder`, `parseLinkrPresetFiles`), and a file taken out of it imports on its page.
 Two elements with the same name get `-2`, `-3`. Reading checks the manifest
 (`parseArchiveManifest`): another `format` is not an archive, a `version` above
 `ARCHIVE_VERSION` is refused as written by a later Study Designer (`too-new`); a version that
 changes what an older one would misread needs a bump. A file the manifest names but the ZIP lacks,
-or one that cannot be parsed, is reported and the rest imported; templates are checked as the
-templates page checks them (`inspectDocx`). Conflicts (`archive-import.ts`) reuse each kind's
+or one that cannot be parsed, is reported and the rest imported; Word files of before are checked
+as the export reads them (`inspectDocx`). A protocol imported with a template the library lacks
+adds that template. Conflicts (`archive-import.ts`) reuse each kind's
 partition and Replace / Keep both: `partitionImport`, `partitionAuthorImport`,
 `partitionTemplateImport`, `partitionPresetImport` (same lineage, else same `entityId`),
 `partitionCategoryImport` (same id, else a name shared in either language; *Keep both* names
@@ -482,7 +532,7 @@ each from `GROUP_HUES`). The sidebar (`templateNav`), the header (`templateSecti
 (`sectionHex`) read it. A template in a backup is checked on load and import
 (`parseProtocolTemplate`, in `migrateProject`): an unknown section or hue, a repeated group or
 section is dropped; one left with no group or section leaves the protocol on the default. What
-comes next (the templates page, the editor, choosing a template):
+comes next (calls for projects, catalogs):
 [planning/protocol-templates-plan.md](planning/protocol-templates-plan.md).
 
 **A template's own pages** (`kind: "fields"`, `FieldsTemplateSection`) sit among the built-in

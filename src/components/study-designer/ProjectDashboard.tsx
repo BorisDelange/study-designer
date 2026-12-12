@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { adoptProtocolTemplates } from "@/lib/study-designer/protocol-template-library";
 import { personAffiliation } from "@/lib/study-designer/person";
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import type { AuthorDetails } from "@/lib/user-profile";
@@ -77,6 +78,8 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
       try {
         const { projects, files } = await readBackupFile(await file.arrayBuffer(), t);
         importedFiles.current = files;
+        // A protocol's template the library lacks joins it, so new protocols can use it.
+        adoptProtocolTemplates(projects);
         const { fresh, conflicts } = partitionImport(state.projects, projects);
         if (fresh.length) {
           await storeAttachmentBytes(fresh, files);

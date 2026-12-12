@@ -67,7 +67,10 @@ export default function StudyDesignerSidebar({
       return next;
     });
 
-  const groups = templateNav(protocolTemplate(activeProject), t, locale, advancedMode);
+  const template = protocolTemplate(activeProject);
+  // A template without the Simple / Advanced option shows every page, and no switch.
+  const modes = template.options?.modes ?? false;
+  const groups = templateNav(template, t, locale, !modes || advancedMode);
 
   const sectionItem = (section: NavSection, color: string) => {
     const isActive = state.activeSectionId === section.id;
@@ -138,12 +141,14 @@ export default function StudyDesignerSidebar({
               </button>
             </div>
             {/* As far below the back link's text as above the label's text. */}
-            <div className="mt-1 flex justify-center px-2">
-              <div className="inline-flex rounded-md bg-muted/60 p-0.5">
-                {modeButton(false, t("sd.sidebar.simpleMode"))}
-                {modeButton(true, t("sd.sidebar.advancedMode"))}
+            {modes && (
+              <div className="mt-1 flex justify-center px-2">
+                <div className="inline-flex rounded-md bg-muted/60 p-0.5">
+                  {modeButton(false, t("sd.sidebar.simpleMode"))}
+                  {modeButton(true, t("sd.sidebar.advancedMode"))}
+                </div>
               </div>
-            </div>
+            )}
           </>
         )}
 

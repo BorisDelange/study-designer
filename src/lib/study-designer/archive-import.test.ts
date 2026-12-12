@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { archivedTemplate } from "./archive";
+import { newLibraryTemplate } from "./protocol-template-library";
+import { DEFAULT_TEMPLATE } from "./protocol-template";
 import { newBadgeCategory } from "./badge-categories";
 import { createDefaultSchema } from "./defaults";
 import { emptyContents, type ArchiveContents } from "./archive";
@@ -16,7 +19,6 @@ import {
 import { newLibraryAuthor } from "./author-library";
 import { createExampleProtocol } from "./example-study";
 import { createSchemaPreset } from "./schema-presets";
-import { newTemplate } from "./template-library";
 
 function protocol(acronym: string) {
   const p = createExampleProtocol();
@@ -29,7 +31,7 @@ function fromFile(local: ArchiveContents): ArchiveContents {
   return {
     protocols: local.protocols.map((p) => ({ ...p, generalInfo: { ...p.generalInfo, acronym: `${p.generalInfo.acronym} v2` } })),
     authors: local.authors.map((a) => ({ ...a, id: `file-${a.id}`, phone: "From the file" })),
-    templates: local.templates.map((t) => ({ ...t, id: `file-${t.id}` })),
+    templates: local.templates.map((t) => ({ ...t, id: `file-${t.id}`, template: { ...t.template, id: `file-${t.id}` } })),
     schemas: local.schemas.map((s) => ({ ...s, id: `file-${s.id}`, label: `${s.label} (file)` })),
     badgeCategories: local.badgeCategories.map((c) => ({ ...c, color: "red" as const })),
   };
@@ -39,7 +41,7 @@ function local(): ArchiveContents {
   return {
     protocols: [protocol("IMPACT")],
     authors: [newLibraryAuthor({ firstName: "Ada", lastName: "Lovelace" })],
-    templates: [newTemplate(new Uint8Array([1, 2, 3]), "CDC.docx")],
+    templates: [archivedTemplate(newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "CDC", en: "CDC" }))],
     schemas: [createSchemaPreset("Local OMOP", createDefaultSchema(), [])],
     badgeCategories: [newBadgeCategory("cat-phase", { fr: "Phase", en: "Phase" }, "blue")],
   };
@@ -71,7 +73,7 @@ describe("resolveArchiveConflict", () => {
     const [p, a, t, s, b] = conflicts.map((c) => resolveArchiveConflict(c, "replace", here, "copy"));
     expect(p.protocols[0]).toMatchObject({ id: here.protocols[0].id, generalInfo: { acronym: "IMPACT v2" } });
     expect(a.authors[0]).toMatchObject({ id: here.authors[0].id, lineageId: here.authors[0].lineageId, phone: "From the file" });
-    expect(t.templates[0]).toMatchObject({ id: here.templates[0].id, lineageId: here.templates[0].lineageId });
+    expect(t.templates[0]).toMatchObject({ id: here.templates[0].id, template: { id: here.templates[0].id, lineageId: here.templates[0].template.lineageId } });
     expect(s.schemas[0]).toMatchObject({ id: here.schemas[0].id, label: "Local OMOP (file)" });
     expect(b.badgeCategories[0]).toMatchObject({ id: "cat-phase", color: "red" });
     // Written back, the local element is replaced, not duplicated.
@@ -88,7 +90,7 @@ describe("resolveArchiveConflict", () => {
     expect(p.protocols[0]).toMatchObject({ parentLineageId: here.protocols[0].lineageId, generalInfo: { acronym: "IMPACT v2 (copy)" } });
     expect(a.authors[0].lineageId).not.toBe(here.authors[0].lineageId);
     expect(a.authors[0].parentLineageId).toBe(here.authors[0].lineageId);
-    expect(t.templates[0]).toMatchObject({ name: "CDC (copy)", parentLineageId: here.templates[0].lineageId });
+    expect(t.templates[0].template).toMatchObject({ name: { fr: "CDC (copy)", en: "CDC (copy)" }, parentLineageId: here.templates[0].template.lineageId });
     expect(s.schemas[0]).toMatchObject({ label: "Local OMOP (file) (copy)", parentLineageId: here.schemas[0].lineageId });
     expect(upsertContents(here, t).templates).toHaveLength(2);
     expect(b.badgeCategories[0].id).not.toBe("cat-phase");
@@ -134,7 +136,7 @@ describe("resolveImport", () => {
       () => "copy",
     );
     expect(changes.protocols).toEqual([expect.objectContaining({ id: here.protocols[0].id })]);
-    expect(changes.templates).toEqual([expect.objectContaining({ name: "CDC (copy)" })]);
+    expect(changes.templates.map((x) => x.template.name.en)).toEqual(["CDC (copy)"]);
     expect(changes.authors.map((a) => a.lastName)).toEqual(["Curie"]);
     expect(changes.schemas).toEqual([]);
     expect(changes.badgeCategories).toEqual([]);

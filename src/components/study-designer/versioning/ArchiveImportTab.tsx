@@ -123,7 +123,7 @@ export default function ArchiveImportTab({ local, t, locale, onImported, onError
       // Against what is stored now: another tab may have changed it since the file was read.
       const current = await loadLocalContents();
       const { changes, tally } = resolveImport(current, selectContents(file.imported.contents, selection), choices, (kind) => t(COPY_LABEL[kind]));
-      await writeLocalChanges(changes, file.imported.attachmentFiles);
+      await writeLocalChanges(changes, file.imported.attachmentFiles, file.imported.templateFiles);
       setFile(null);
       setSelection(null);
       setChoices({});

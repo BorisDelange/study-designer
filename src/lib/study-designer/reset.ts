@@ -4,6 +4,7 @@ import { LINKR_CATALOG_KEY } from "./linkr-catalog-store";
 import { STORAGE_KEY as PROTOCOLS_KEY } from "./persistence";
 import { ATTACHMENTS_DB_NAME } from "./attachment-store";
 import { TEMPLATES_DB_NAME } from "./template-store";
+import { PROTOCOL_TEMPLATES_KEY, WORD_MIGRATION_KEY } from "./protocol-template-library";
 import { VOCAB_DB_NAME } from "./vocabularies/vocab-db";
 import { PROFILE_STORAGE_KEY } from "../user-profile";
 
@@ -18,6 +19,8 @@ export type ResetScope = (typeof RESET_SCOPES)[number];
 const KEYS: Partial<Record<ResetScope, string[]>> = {
   protocols: [PROTOCOLS_KEY],
   authors: [AUTHOR_LIBRARY_KEY],
+  // The protocol templates; their Word files are in the templates database.
+  templates: [PROTOCOL_TEMPLATES_KEY, WORD_MIGRATION_KEY],
   dataModels: [DATA_MODEL_LIBRARY_KEY],
   profile: [PROFILE_STORAGE_KEY],
 };

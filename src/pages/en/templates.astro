@@ -1,15 +1,18 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import TemplateLibraryApp from "@/components/study-designer/templates/TemplateLibraryApp";
+import ProtocolTemplatesApp from "@/components/study-designer/protocol-templates/ProtocolTemplatesApp";
 import { getStudyDesignerLabels } from "@/lib/i18n";
 
 const labels = getStudyDesignerLabels("en");
 ---
 
 <BaseLayout
-  title="My templates · Study Designer"
-  description="Manage your Word templates for exporting protocols."
+  title="Protocol templates · Study Designer"
+  description="Your protocols' structures: pages, fields, help texts and export documents."
   locale="en"
+  fullHeight
 >
-  <TemplateLibraryApp client:load labels={labels} locale="en" />
+  <div class="flex h-full min-h-0 flex-col">
+    <ProtocolTemplatesApp client:load labels={labels} locale="en" />
+  </div>
 </BaseLayout>

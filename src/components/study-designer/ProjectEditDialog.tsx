@@ -10,6 +10,9 @@ import { BadgeEditor } from "./ui/ProtocolBadges";
 import { isAcronymTaken } from "@/lib/study-designer/project-names";
 import { createDefaultProtocol } from "@/lib/study-designer/defaults";
 import { stampAuthored } from "@/lib/user-profile";
+import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
+import { DEFAULT_TEMPLATE_ID, localizedText } from "@/lib/study-designer/protocol-template";
+import { currentVersion } from "@/lib/study-designer/protocol-template-library";
 
 /**
  * Edit what a protocol is called and what it is about: the acronym (its short name,
@@ -29,7 +32,9 @@ export default function ProjectEditDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { state, dispatch, t } = useStudyDesigner();
+  const { state, dispatch, t, locale } = useStudyDesigner();
+  const { templates } = useProtocolTemplates();
+  const [templateId, setTemplateId] = useState(DEFAULT_TEMPLATE_ID);
   const [acronym, setAcronym] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -43,6 +48,7 @@ export default function ProjectEditDialog({
     setTitle(project?.generalInfo?.title ?? "");
     setDescription(project?.generalInfo?.description ?? "");
     setBadges(project?.badges ?? []);
+    setTemplateId(DEFAULT_TEMPLATE_ID);
   }, [open, project]);
 
   const creating = project === null;
@@ -58,6 +64,9 @@ export default function ProjectEditDialog({
     const created = { ...createDefaultProtocol(), ...stampAuthored() };
     created.generalInfo = { ...created.generalInfo, acronym: acronym.trim(), title: title.trim(), description: description.trim() };
     if (badges.length) created.badges = badges;
+    // The template's current version, copied: a later change to the template never moves it.
+    const entry = templates.find((e) => e.template.id === templateId);
+    if (entry) created.template = structuredClone(currentVersion(entry));
     dispatch({ type: "CREATE_PROJECT", project: created });
     onOpenChange(false);
   }
@@ -115,6 +124,20 @@ export default function ProjectEditDialog({
           rows={4}
         />
       </div>
+      {creating && templates.length > 0 && (
+        <div className="space-y-1.5">
+          <Label htmlFor={`${ids}-template`}>{t("sd.project.template")}</Label>
+          <select id={`${ids}-template`} value={templateId} onChange={(e) => setTemplateId(e.target.value)} className="h-8 w-full rounded-md border border-input bg-transparent px-3 text-[13px]">
+            <option value={DEFAULT_TEMPLATE_ID}>{t("sd.templates.defaultName")}</option>
+            {templates.map((e) => (
+              <option key={e.template.id} value={e.template.id}>
+                {localizedText(e.template.name, locale)} · v{currentVersion(e).version}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-muted-foreground">{t("sd.project.templateHint")}</p>
+        </div>
+      )}
       <BadgeEditor value={badges} onChange={setBadges} suggestions={badgeSuggestions(state.projects, badges, project?.id ?? "")} t={t} />
     </DialogShell>
   );

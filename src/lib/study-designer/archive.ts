@@ -19,7 +19,9 @@ import { importProjectsJson } from "./persistence";
 import { PROTOCOL_FILE, readProtocolFolder, writeProtocolFolder, type AttachmentBytes } from "./protocol-backup";
 import { projectDisplayName } from "./project-names";
 import { inspectDocx } from "./template-inspect";
-import { newTemplate, readTemplateLibrary, TEMPLATE_LIBRARY_FORMAT, writeTemplateLibrary, type DocxTemplate } from "./template-library";
+import { newTemplate, readTemplateLibrary, TEMPLATE_LIBRARY_FORMAT, type DocxTemplate } from "./template-library";
+import { localizedText } from "./protocol-template";
+import { readTemplateFolder, TEMPLATE_STRUCTURE_FILE, templateSlug, wordTemplatesAsTemplate, writeTemplateFolder, type LibraryTemplate } from "./protocol-template-library";
 import type { SchemaPresetSaved, StudyProtocol } from "./types";
 
 /**
@@ -33,8 +35,11 @@ import type { SchemaPresetSaved, StudyProtocol } from "./types";
  *                                   `protocols/<acronym>.json` alone, still read
  *   authors/<name>.json           one author directory file each (a single entry), the
  *                                 authors page reads it
- *   templates/manifest.json       a template library (`template-library.ts`), the
- *   templates/<file>.docx         templates page reads the folder zipped
+ *   templates/<slug>/             one protocol template each, as the Templates page exports it
+ *     entity.json, template.json    (`protocol-template-library.ts`): its entity file, its
+ *     exports/<id>.docx             structure and versions, its Word files. Version 2 held the
+ *                                   Word template library (`templates/manifest.json` and the
+ *                                   `.docx` files), still read: into a template holding them
  *   schemas/<entityId>/…          one Linkr schema preset folder each (`entity.json`,
  *                                 `mapping.json`, `schema.ddl`), as the Schemas section
  *                                 and Linkr read it
@@ -49,17 +54,24 @@ import type { SchemaPresetSaved, StudyProtocol } from "./types";
 
 export const ARCHIVE_FORMAT = "study-designer-archive";
 /** Bump when an older Study Designer would misread an archive; it then refuses it. */
-export const ARCHIVE_VERSION = 2;
+export const ARCHIVE_VERSION = 3;
 export const ARCHIVE_MANIFEST = "manifest.json";
 
 export const ARCHIVE_KINDS = ["protocols", "authors", "templates", "schemas", "badgeCategories"] as const;
 export type ArchiveKind = (typeof ARCHIVE_KINDS)[number];
 
+/** A protocol template in the archive: the library's entry, keyed by its local id. */
+export type ArchivedTemplate = LibraryTemplate & { id: string };
+
+export function archivedTemplate(entry: LibraryTemplate): ArchivedTemplate {
+  return { ...entry, id: entry.template.id };
+}
+
 /** Elements of each kind: what is exported, or what a file holds. */
 export interface ArchiveContents {
   protocols: StudyProtocol[];
   authors: LibraryAuthor[];
-  templates: DocxTemplate[];
+  templates: ArchivedTemplate[];
   schemas: SchemaPresetSaved[];
   badgeCategories: BadgeCategory[];
 }
@@ -131,7 +143,7 @@ export function archiveItemName(kind: ArchiveKind, item: Item<ArchiveKind>, unti
     case "authors":
       return libraryAuthorName(item as LibraryAuthor) || (item as LibraryAuthor).email || untitled;
     case "templates":
-      return (item as DocxTemplate).name || untitled;
+      return localizedText((item as ArchivedTemplate).template.name, "fr") || untitled;
     case "schemas":
       return (item as SchemaPresetSaved).label || untitled;
     case "badgeCategories":
@@ -202,9 +214,9 @@ const slugOr = (name: string, fallback: string) => (name.trim() ? fileSlug(name)
 /** The archive of `contents`, as the bytes of a ZIP. */
 export async function buildArchive(
   contents: ArchiveContents,
-  options: { now?: Date; appVersion?: string; attachmentFiles?: AttachmentBytes } = {},
+  options: { now?: Date; appVersion?: string; attachmentFiles?: AttachmentBytes; templateFiles?: Map<string, ArrayBuffer> } = {},
 ): Promise<ArrayBuffer> {
-  const { now = new Date(), appVersion = APP_VERSION, attachmentFiles = new Map() } = options;
+  const { now = new Date(), appVersion = APP_VERSION, attachmentFiles = new Map(), templateFiles = new Map() } = options;
   const zip = new JSZip();
   const used = new Set<string>();
   const manifest: ArchiveManifest = {
@@ -229,9 +241,10 @@ export async function buildArchive(
     manifest.contents.authors.push({ name, lineageId: a.lineageId, path });
   }
 
-  if (contents.templates.length) {
-    const entries = writeTemplateLibrary(zip, contents.templates, { now, root: "templates/", folder: "" });
-    manifest.contents.templates = entries.map((e) => ({ name: e.name, lineageId: e.lineageId, path: `templates/${e.path}` }));
+  for (const entry of contents.templates) {
+    const folder = uniquePath(used, "templates/", templateSlug(entry.template), "/");
+    writeTemplateFolder(zip, folder, entry, templateFiles, appVersion);
+    manifest.contents.templates.push({ name: archiveItemName("templates", entry, ""), lineageId: entry.template.lineageId, path: folder });
   }
 
   for (const s of contents.schemas) {
@@ -312,7 +325,7 @@ async function readZippedProtocols(zip: JSZip, path: string, lang: string, into:
   for (const name of read.missing) into.problems.push({ kind: "protocols", name, problem: "missing" });
 }
 
-/** Templates that the export can fill; the others are reported. */
+/** Word templates that the export can fill; the others are reported. */
 function checkTemplates(templates: DocxTemplate[], problems: ArchiveProblem[]): DocxTemplate[] {
   return templates.filter((t) => {
     const inspection = inspectDocx(t.data);
@@ -322,8 +335,21 @@ function checkTemplates(templates: DocxTemplate[], problems: ArchiveProblem[]): 
   });
 }
 
+/**
+ * Word templates of before (an archive of version 2, the Word library, a `.docx`), as one
+ * protocol template holding them: a copy of the default template, as the Templates page
+ * moves them on its first visit.
+ */
+function wordTemplatesInto(into: ImportedFile, docx: DocxTemplate[], now: Date): void {
+  const labels = { fr: getStudyDesignerLabels("fr")["sd.ptpl.importedWord"], en: getStudyDesignerLabels("en")["sd.ptpl.importedWord"] };
+  const entry = wordTemplatesAsTemplate(docx, labels, now);
+  if (!entry) return;
+  into.contents.templates.push(archivedTemplate(entry));
+  for (const d of docx) into.templateFiles.set(d.id, d.data);
+}
+
 async function readArchive(zip: JSZip, manifest: ArchiveManifest, now: Date, lang: string): Promise<ImportedFile> {
-  const result: ImportedFile = { source: "archive", contents: emptyContents(), problems: [], attachmentFiles: new Map(), createdAt: manifest.createdAt, appVersion: manifest.appVersion };
+  const result: ImportedFile = { source: "archive", contents: emptyContents(), problems: [], attachmentFiles: new Map(), templateFiles: new Map(), createdAt: manifest.createdAt, appVersion: manifest.appVersion };
   const { contents, problems } = result;
 
   for (const entry of manifest.contents.protocols) {
@@ -351,13 +377,26 @@ async function readArchive(zip: JSZip, manifest: ArchiveManifest, now: Date, lan
     }
   }
 
-  // The templates folder's own manifest is the authority on its files.
-  try {
-    const { templates, missing } = await readTemplateLibrary(zip, { now, root: "templates/" });
-    for (const name of missing) problems.push({ kind: "templates", name, problem: "missing" });
-    contents.templates.push(...checkTemplates(templates, problems));
-  } catch {
-    problems.push({ kind: "templates", name: "templates/", problem: "unreadable" });
+  if (manifest.version < 3) {
+    // Version 2: the Word library, whose own manifest is the authority on its files.
+    try {
+      const { templates, missing } = await readTemplateLibrary(zip, { now, root: "templates/" });
+      for (const name of missing) problems.push({ kind: "templates", name, problem: "missing" });
+      wordTemplatesInto(result, checkTemplates(templates, problems), now);
+    } catch {
+      problems.push({ kind: "templates", name: "templates/", problem: "unreadable" });
+    }
+  } else {
+    for (const entry of manifest.contents.templates) {
+      const folder = entry.path.endsWith("/") ? entry.path : `${entry.path}/`;
+      const read = await readTemplateFolder(zip, folder);
+      if (!read) {
+        problems.push({ kind: "templates", name: entry.name || entry.path, problem: zip.file(`${folder}${TEMPLATE_STRUCTURE_FILE}`) ? "unreadable" : "missing" });
+        continue;
+      }
+      contents.templates.push(archivedTemplate(read.entry));
+      for (const [id, data] of read.files) result.templateFiles.set(id, data);
+    }
   }
 
   for (const entry of manifest.contents.schemas) {
@@ -405,6 +444,8 @@ export interface ImportedFile {
   problems: ArchiveProblem[];
   /** The bytes of the protocols' attachments, by attachment id. */
   attachmentFiles: Map<string, Uint8Array>;
+  /** The Word files of the templates' exports, by export id. */
+  templateFiles: Map<string, ArrayBuffer>;
   /** For an archive: when, and by which Study Designer version, it was written. */
   createdAt?: string;
   appVersion?: string;
@@ -424,11 +465,11 @@ async function readJsonFile(text: string, name: string, now: Date, lang: string)
   const contents = emptyContents();
   if (isObj(parsed) && parsed.format === AUTHOR_LIBRARY_FORMAT) {
     contents.authors = parseAuthorLibraryFile(text, now);
-    return { source: "authors", contents, problems: [], attachmentFiles: new Map() };
+    return { source: "authors", contents, problems: [], attachmentFiles: new Map(), templateFiles: new Map() };
   }
   if (Array.isArray(parsed) || (isObj(parsed) && Array.isArray(parsed.projects)) || isLegacyStudyFile(parsed)) {
     contents.protocols = readProtocols(text, lang);
-    return { source: "protocols", contents, problems: [], attachmentFiles: new Map() };
+    return { source: "protocols", contents, problems: [], attachmentFiles: new Map(), templateFiles: new Map() };
   }
   if (isObj(parsed) && parsed.format === ARCHIVE_FORMAT) {
     // The manifest alone, taken out of its archive: its files are not here.
@@ -441,7 +482,7 @@ async function readJsonFile(text: string, name: string, now: Date, lang: string)
     if (err instanceof PresetImportError && err.code === "too-new") throw new ArchiveError("too-new", err.detail);
     throw new ArchiveError("unrecognized");
   }
-  return { source: "schema", contents, problems: [], attachmentFiles: new Map() };
+  return { source: "schema", contents, problems: [], attachmentFiles: new Map(), templateFiles: new Map() };
 }
 
 async function readZipFile(data: ArrayBuffer, name: string, now: Date, lang: string, authored?: Authored): Promise<ImportedFile> {
@@ -454,15 +495,24 @@ async function readZipFile(data: ArrayBuffer, name: string, now: Date, lang: str
   const contents = emptyContents();
   const problems: ArchiveProblem[] = [];
 
-  // A Word document is itself a ZIP: one template.
+  // A Word document is itself a ZIP: one Word template, into a protocol template of its own.
   if (zip.file("word/document.xml")) {
-    contents.templates = checkTemplates([newTemplate(data, name, { now, authored })], problems);
-    return { source: "templates", contents, problems, attachmentFiles: new Map() };
+    const result: ImportedFile = { source: "templates", contents, problems, attachmentFiles: new Map(), templateFiles: new Map() };
+    wordTemplatesInto(result, checkTemplates([newTemplate(data, name, { now, authored })], problems), now);
+    return result;
+  }
+
+  // A protocol template, as the Templates page exports it (its folder at the root).
+  if (zip.file(TEMPLATE_STRUCTURE_FILE)) {
+    const read = await readTemplateFolder(zip, "");
+    if (!read) throw new ArchiveError("unrecognized");
+    contents.templates = [archivedTemplate(read.entry)];
+    return { source: "templates", contents, problems, attachmentFiles: new Map(), templateFiles: read.files };
   }
 
   // A protocol's backup: the protocol and its attachments.
   if (zip.file(PROTOCOL_FILE)) {
-    const result: ImportedFile = { source: "protocols", contents, problems, attachmentFiles: new Map() };
+    const result: ImportedFile = { source: "protocols", contents, problems, attachmentFiles: new Map(), templateFiles: new Map() };
     try {
       await readZippedProtocols(zip, PROTOCOL_FILE, lang, result);
     } catch {
@@ -498,16 +548,17 @@ async function readZipFile(data: ArrayBuffer, name: string, now: Date, lang: str
       if (err instanceof PresetImportError && err.code === "too-new") throw new ArchiveError("too-new", err.detail);
       throw new ArchiveError("unrecognized");
     }
-    return { source: "schema", contents, problems, attachmentFiles: new Map() };
+    return { source: "schema", contents, problems, attachmentFiles: new Map(), templateFiles: new Map() };
   }
 
-  // The templates page's library, or a plain ZIP of Word documents.
+  // The Word library of before, or a plain ZIP of Word documents.
   const isLibrary = isObj(manifest) && manifest.format === TEMPLATE_LIBRARY_FORMAT;
   const { templates, missing } = await readTemplateLibrary(zip, { now, loose: true });
   if (!isLibrary && templates.length === 0) throw new ArchiveError("unrecognized");
   for (const m of missing) problems.push({ kind: "templates", name: m, problem: "missing" });
-  contents.templates = checkTemplates(templates, problems);
-  return { source: "templates", contents, problems, attachmentFiles: new Map() };
+  const result: ImportedFile = { source: "templates", contents, problems, attachmentFiles: new Map(), templateFiles: new Map() };
+  wordTemplatesInto(result, checkTemplates(templates, problems), now);
+  return result;
 }
 
 /**

@@ -248,12 +248,21 @@ Each step leaves the app working, and the default template keeps today's screens
    Word templates' placeholders.
 3. **The Templates page**: the list, a template's page with Overview, Exports (Word only at
    first, the current library moved in), More (README, licence, export, versioning); import /
-   export as an entity folder; the archive kind. M.
-4. **The editor** (Structure tab), its operations in `lib/`, the check, Edit as JSON. L.
+   export as an entity folder; the archive kind. M. *Built 2026-12-12* (architecture.md,
+   *Protocol templates*): drafts and published versions, the Word library moved into *Default
+   template (my exports)*, the archive at version 3.
+4. **The editor** (Structure tab), its operations in `lib/`, the check, Edit as JSON. L. *Built
+   2026-12-12*: design mode on the template's own sidebar and pages (`template-edit.ts`). *Left*:
+   dragging a page to another group (done from its settings), a preview switch of language.
 5. **Choosing and changing**: a new protocol picks its template; a protocol's menu changes it or
-   updates it, with the field matching. M.
+   updates it, with the field matching. M. *Built 2026-12-12*: from the Summary; values of fields
+   gone shown apart; an imported protocol's unknown template adopted. *Left*: the import table's
+   other rows (older version here, same version with another content), which wait for the rules
+   to be confirmed (open question).
 6. **Export templates in HTML, PDF and Markdown**: the placeholder renderer, sanitizing, the
-   default template's built-in exports. L.
+   default template's built-in exports. L. *Built 2026-12-12*: `export-render.ts`; the built-in
+   report stays its own renderer (an HTML template is a standalone page printed as PDF, not placed
+   in the report's frame).
 7. **Calls for projects**: limits and counters, required fields, completion per page; a first
    real template, built from a call's official form supplied by the user (no headings invented). M.
 8. **Catalogs**: entity format aligned with Linkr, reading Linkr's catalogs, installing. Then, with

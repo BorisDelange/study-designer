@@ -4,7 +4,8 @@ import { categoryAsCopy, categoryAsReplacement, partitionCategoryImport, type Ba
 import { generateId } from "./defaults";
 import { asCopy, asReplacement, partitionImport } from "./import-merge";
 import { partitionPresetImport, presetAsCopy, presetAsReplacement } from "./schema-presets";
-import { partitionTemplateImport, templateAsCopy, templateAsReplacement, type DocxTemplate } from "./template-library";
+import { partitionTemplateImport, templateAsCopy, templateAsReplacement } from "./protocol-template-library";
+import { archivedTemplate, type ArchivedTemplate } from "./archive";
 import type { SchemaPresetSaved, StudyProtocol } from "./types";
 
 /**
@@ -17,7 +18,7 @@ import type { SchemaPresetSaved, StudyProtocol } from "./types";
 export type ArchiveConflict =
   | { kind: "protocols"; incoming: StudyProtocol; existing: StudyProtocol }
   | { kind: "authors"; incoming: LibraryAuthor; existing: LibraryAuthor }
-  | { kind: "templates"; incoming: DocxTemplate; existing: DocxTemplate }
+  | { kind: "templates"; incoming: ArchivedTemplate; existing: ArchivedTemplate }
   | { kind: "schemas"; incoming: SchemaPresetSaved; existing: SchemaPresetSaved }
   | { kind: "badgeCategories"; incoming: BadgeCategory; existing: BadgeCategory };
 
@@ -25,7 +26,11 @@ export type ArchiveConflict =
 export function planArchiveImport(local: ArchiveContents, incoming: ArchiveContents): { fresh: ArchiveContents; conflicts: ArchiveConflict[] } {
   const protocols = partitionImport(local.protocols, incoming.protocols);
   const authors = partitionAuthorImport(local.authors, incoming.authors);
-  const templates = partitionTemplateImport(local.templates, incoming.templates);
+  const split = partitionTemplateImport(local.templates, incoming.templates);
+  const templates = {
+    fresh: split.fresh.map(archivedTemplate),
+    conflicts: split.conflicts.map((c) => ({ incoming: archivedTemplate(c.incoming), existing: archivedTemplate(c.existing) })),
+  };
   const schemas = partitionPresetImport(local.schemas, incoming.schemas);
   const badgeCategories = partitionCategoryImport(local.badgeCategories, incoming.badgeCategories);
   return {
@@ -63,7 +68,7 @@ export function resolveArchiveConflict(
       out.authors = [replace ? authorAsReplacement(conflict.incoming, conflict.existing) : authorAsCopy(conflict.incoming)];
       break;
     case "templates":
-      out.templates = [replace ? templateAsReplacement(conflict.incoming, conflict.existing) : templateAsCopy(conflict.incoming, local.templates, copyLabel)];
+      out.templates = [archivedTemplate(replace ? templateAsReplacement(conflict.incoming, conflict.existing) : templateAsCopy(conflict.incoming, local.templates, { fr: copyLabel, en: copyLabel }))];
       break;
     case "schemas":
       out.schemas = [replace ? presetAsReplacement(conflict.incoming, conflict.existing) : presetAsCopy(conflict.incoming, local.schemas, copyLabel)];

@@ -6,6 +6,8 @@ const stored = [
   "linkr-sd-authors",
   "linkr-sd-data-models",
   "linkr-sd-profile",
+  "linkr-sd-protocol-templates",
+  "linkr-sd-word-templates-moved",
   "linkr-sd-linkr-catalog",
   "linkr-sd-sidebar-width",
   "linkr-sd-report-options",
@@ -16,6 +18,7 @@ const stored = [
 describe("keysToReset", () => {
   it("clears each kind's own key", () => {
     expect(keysToReset(["protocols"], stored)).toEqual(["linkr-study-designer"]);
+    expect(keysToReset(["templates"], stored)).toEqual(["linkr-sd-protocol-templates", "linkr-sd-word-templates-moved"]);
     expect(keysToReset(["authors", "dataModels"], stored)).toEqual(["linkr-sd-authors", "linkr-sd-data-models"]);
     expect(keysToReset(["profile"], stored)).toEqual(["linkr-sd-profile"]);
   });

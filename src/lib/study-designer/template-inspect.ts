@@ -60,5 +60,6 @@ export function inspectDocx(data: ArrayBuffer | Uint8Array): DocxInspection {
   }
 
   const placeholders = [...seen].filter(Boolean);
-  return { ok: true, placeholders, unknown: placeholders.filter((p) => !KNOWN.has(p)) };
+  // `fields.<id>` and `pages.<id>` name a template's own fields and pages: known to the template, not here.
+  return { ok: true, placeholders, unknown: placeholders.filter((p) => !KNOWN.has(p) && !/^(fields|pages)\./.test(p)) };
 }

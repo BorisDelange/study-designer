@@ -2,7 +2,9 @@ import { getStudyDesignerLabels } from "@/lib/i18n";
 import { LABEL_LANGUAGES, type LabelLanguage } from "./localized-labels";
 import { BUILTIN_SECTIONS, GROUP_HUES, isBuiltinSectionId, isGroupHue, type GroupHue } from "./sections-config";
 import { FIELD_ID, fieldText, hasLocalizedText, parseTemplateFields, readLocalizedText, type TemplateField, type TemplateTab } from "./template-fields";
-import type { SectionId, StudyProtocol } from "./types";
+import type { ProtocolLicense, SectionId, StudyProtocol } from "./types";
+import type { AuthorDetails } from "@/lib/user-profile";
+import { parseProtocolLicense } from "./protocol-summary";
 
 /**
  * A protocol template: which pages a protocol has, in which groups and order, under which
@@ -90,16 +92,49 @@ export const TEMPLATE_PAGE_ICONS = [
 /** A page id a template may give its own page: a slug that is no built-in page's. */
 export const PAGE_ID = /^[a-z0-9][a-z0-9-]*$/;
 
+/**
+ * A document a template's protocols are written out as (docs/planning/protocol-templates-plan.md,
+ * *Export templates*). A Word export's file is kept in this browser's IndexedDB under its id
+ * (`template-store.ts`; a new file is a new id, so a published version never changes); an
+ * HTML or Markdown export is a text with placeholders, held here (`source`, `style`). A
+ * `builtin` one is the app's own document (the report, the Word and Markdown exports).
+ */
+export interface ExportTemplate {
+  id: string;
+  format: "docx" | "html" | "md";
+  name: LocalizedText;
+  description?: LocalizedText;
+  /** Word: the file's name and size. */
+  fileName?: string;
+  size?: number;
+  /** HTML and Markdown: the text with placeholders; HTML: its stylesheet. */
+  source?: string;
+  style?: string;
+  builtin?: "report" | "word" | "markdown";
+}
+
 export interface ProtocolTemplate {
   /** Local key. */
   id: string;
   /** Identity across browsers, as protocols and data models. */
   lineageId: string;
+  /** The template this one was made from (a copy, *Keep both* on import). */
+  parentLineageId?: string;
   version: string;
   name: LocalizedText;
   description: LocalizedText;
   groups: TemplateGroup[];
   sections: TemplateSection[];
+  /** The template's README (Markdown) and licence, as a protocol's Summary has them. */
+  readme?: string;
+  license?: ProtocolLicense;
+  /** Simple / Advanced: on, the sidebar has the switch and advanced pages hide in Simple mode. */
+  options?: { modes?: boolean };
+  exports?: ExportTemplate[];
+  createdAt?: string;
+  updatedAt?: string;
+  createdBy?: string;
+  createdByDetails?: AuthorDetails;
 }
 
 export const DEFAULT_TEMPLATE_ID = "study-designer-default";
@@ -119,6 +154,13 @@ const DEFAULT_LAYOUT: { id: string; labelKey: string; hue: GroupHue; sections: S
   { id: "outputs", labelKey: "sd.nav.group.outputs", hue: "slate", sections: ["scripts", "export"] },
 ];
 
+/** The app's own documents, every template's unless it leaves them out. */
+export const BUILTIN_EXPORTS: ExportTemplate[] = [
+  { id: "builtin-report", format: "html", builtin: "report", name: { fr: "Rapport HTML / PDF", en: "HTML / PDF report" } },
+  { id: "builtin-word", format: "docx", builtin: "word", name: { fr: "Document Word", en: "Word document" } },
+  { id: "builtin-markdown", format: "md", builtin: "markdown", name: { fr: "Markdown", en: "Markdown" } },
+];
+
 /** A label of the app's table, in both languages. */
 function bothLanguages(key: string): LocalizedText {
   return Object.fromEntries(LABEL_LANGUAGES.map((l) => [l, getStudyDesignerLabels(l)[key] ?? key]));
@@ -133,6 +175,8 @@ export const DEFAULT_TEMPLATE: ProtocolTemplate = {
   description: bothLanguages("sd.templates.defaultDesc"),
   groups: DEFAULT_LAYOUT.map((g) => ({ id: g.id, label: bothLanguages(g.labelKey), hue: g.hue })),
   sections: DEFAULT_LAYOUT.flatMap((g) => g.sections.map((id): TemplateSection => ({ kind: "builtin", id, group: g.id }))),
+  options: { modes: true },
+  exports: BUILTIN_EXPORTS,
 };
 
 /** The protocol's template: its own, else the default. */
@@ -273,6 +317,36 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 const readText = readLocalizedText;
 const hasText = (text: LocalizedText) => hasLocalizedText(text);
 
+const EXPORT_FORMATS = ["docx", "html", "md"] as const;
+const BUILTIN_EXPORT_KINDS = ["report", "word", "markdown"] as const;
+
+/** A template's exports from a file: a known format, an id once; a built-in one as the app has it. */
+function readExports(raw: unknown[]): ExportTemplate[] {
+  const out: ExportTemplate[] = [];
+  for (const e of raw) {
+    if (!isObj(e) || !str(e.id) || out.some((x) => x.id === e.id)) continue;
+    if ((BUILTIN_EXPORT_KINDS as readonly string[]).includes(str(e.builtin))) {
+      const builtin = BUILTIN_EXPORTS.find((b) => b.builtin === e.builtin);
+      if (builtin) out.push({ ...builtin, id: str(e.id) });
+      continue;
+    }
+    if (!(EXPORT_FORMATS as readonly string[]).includes(str(e.format))) continue;
+    const name = readText(e.name);
+    const x: ExportTemplate = { id: str(e.id), format: e.format as ExportTemplate["format"], name: hasText(name) ? name : { fr: str(e.id), en: str(e.id) } };
+    const description = readText(e.description);
+    if (hasText(description)) x.description = description;
+    if (x.format === "docx") {
+      if (str(e.fileName)) x.fileName = str(e.fileName);
+      if (typeof e.size === "number" && e.size >= 0) x.size = e.size;
+    } else {
+      x.source = str(e.source);
+      if (x.format === "html" && str(e.style)) x.style = str(e.style);
+    }
+    out.push(x);
+  }
+  return out;
+}
+
 /** One of the template's own pages from a file; null when it cannot be one. */
 function readFieldsPage(s: Obj, taken: Set<string>): FieldsTemplateSection | null {
   const id = str(s.id);
@@ -335,7 +409,7 @@ export function parseProtocolTemplate(raw: unknown): ProtocolTemplate | null {
   }
   if (!groups.length || !sections.length) return null;
   const id = str(raw.id) || str(raw.lineageId);
-  return {
+  const template: ProtocolTemplate = {
     id,
     lineageId: str(raw.lineageId) || id,
     version: str(raw.version) || "1.0.0",
@@ -344,4 +418,19 @@ export function parseProtocolTemplate(raw: unknown): ProtocolTemplate | null {
     groups,
     sections,
   };
+  if (str(raw.parentLineageId)) template.parentLineageId = str(raw.parentLineageId);
+  if (str(raw.readme)) template.readme = str(raw.readme);
+  const license = parseProtocolLicense(raw.license);
+  if (license) template.license = license;
+  if (isObj(raw.options) && typeof raw.options.modes === "boolean") template.options = { modes: raw.options.modes };
+  if (Array.isArray(raw.exports)) template.exports = readExports(raw.exports);
+  for (const key of ["createdAt", "updatedAt", "createdBy"] as const) if (str(raw[key])) template[key] = str(raw[key]);
+  if (isObj(raw.createdByDetails)) {
+    const details: AuthorDetails = {};
+    for (const k of ["firstName", "lastName", "email", "affiliation", "profession", "orcid"] as const) {
+      if (str(raw.createdByDetails[k])) details[k] = str(raw.createdByDetails[k]);
+    }
+    if (Object.keys(details).length) template.createdByDetails = details;
+  }
+  return template;
 }

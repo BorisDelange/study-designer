@@ -37,9 +37,13 @@ async function importFile(page: Page, file: { name: string; mimeType: string; bu
 test("versioning: export an archive with a section left out, restore it in another browser", async ({ page, browser }) => {
   await newLibraryAuthor(page, "Ada", "Lovelace");
   await page.goto("/templates");
-  await waitForIsland(page, "TemplateLibraryApp");
+  await waitForIsland(page, "ProtocolTemplatesApp");
   await page.getByRole("button", { name: "Nouveau template" }).click();
-  await expect(page.getByRole("button", { name: "Template de départ", exact: true })).toBeVisible();
+  const create = page.getByRole("dialog", { name: "Nouveau template" });
+  await create.getByLabel("Nom").fill("Appel régional");
+  await create.getByRole("button", { name: "Créer" }).click();
+  await expect(page.getByRole("heading", { name: "Appel régional", level: 2 })).toBeVisible();
+  await page.getByRole("button", { name: "Retour aux templates" }).first().click();
 
   // The sidebar leads to the page, after Templates.
   await page.getByRole("link", { name: "Versioning et export" }).click();
@@ -52,7 +56,7 @@ test("versioning: export an archive with a section left out, restore it in anoth
   const protocols = page.getByRole("checkbox", { name: "Protocoles (1)" });
   await expect(protocols).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Personnes (1)" })).toBeChecked();
-  await expect(page.getByRole("checkbox", { name: "Templates Word (1)" })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Templates de protocole (1)" })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: /Modèles de données/ })).toBeDisabled();
   await expect(page.getByRole("checkbox", { name: "Ada Lovelace" })).toBeChecked();
 
@@ -82,13 +86,13 @@ test("versioning: export an archive with a section left out, restore it in anoth
 
   const zip = await JSZip.loadAsync(archive.bytes);
   const manifest = JSON.parse(await zip.file("manifest.json")!.async("string"));
-  expect(manifest).toMatchObject({ format: "study-designer-archive", version: 2 });
+  expect(manifest).toMatchObject({ format: "study-designer-archive", version: 3 });
   expect(manifest.contents.protocols).toEqual([]);
   expect(manifest.contents.authors.map((e: { name: string }) => e.name)).toEqual(["Ada Lovelace"]);
-  expect(manifest.contents.templates.map((e: { name: string }) => e.name)).toEqual(["Template de départ"]);
+  expect(manifest.contents.templates.map((e: { name: string }) => e.name)).toEqual(["Appel régional"]);
   const files = Object.keys(zip.files).filter((f) => !zip.files[f].dir);
   expect(files.some((f) => f.startsWith("protocols/"))).toBe(false);
-  expect(files).toEqual(expect.arrayContaining(["authors/ada-lovelace.json", "templates/manifest.json", "templates/template-de-depart.docx"]));
+  expect(files).toEqual(expect.arrayContaining(["authors/ada-lovelace.json", "templates/appel-regional/entity.json", "templates/appel-regional/template.json"]));
 
   // Another browser: nothing of this is there yet.
   const context = await browser.newContext();
@@ -98,7 +102,7 @@ test("versioning: export an archive with a section left out, restore it in anoth
   await importFile(other, { name: archive.name, mimeType: "application/zip", buffer: archive.bytes });
   await expect(other.getByText("Archive de Study Designer")).toBeVisible();
   await expect(other.getByRole("checkbox", { name: "Personnes (1)" })).toBeChecked();
-  await expect(other.getByRole("checkbox", { name: "Templates Word (1)" })).toBeChecked();
+  await expect(other.getByRole("checkbox", { name: "Templates de protocole (1)" })).toBeChecked();
   await expect(other.getByTestId("archive-section-protocols")).toHaveCount(0);
   await other.getByRole("button", { name: "Importer la sélection (2)" }).click();
   await expect(other.getByTestId("import-summary")).toContainText("Importé : 1 personne, 1 template.");
@@ -110,8 +114,8 @@ test("versioning: export an archive with a section left out, restore it in anoth
   await waitForIsland(other, "AuthorLibraryApp");
   await expect(other.getByRole("button", { name: "Ada Lovelace", exact: true })).toBeVisible();
   await other.goto("/templates");
-  await waitForIsland(other, "TemplateLibraryApp");
-  await expect(other.getByRole("button", { name: "Template de départ", exact: true })).toBeVisible();
+  await waitForIsland(other, "ProtocolTemplatesApp");
+  await expect(other.getByRole("button", { name: "Appel régional", exact: true })).toBeVisible();
   await context.close();
 });
 

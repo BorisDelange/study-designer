@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, Calendar, CheckCircle2, Circle, GripVertical, LayoutTemplate, Plus, Scale, Trash2, User } from "lucide-react";
+import { ArrowUpRight, Calendar, CheckCircle2, Circle, GripVertical, LayoutTemplate, Plus, Trash2, User } from "lucide-react";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
@@ -12,13 +12,17 @@ import { useUrlTab } from "@/hooks/use-url-tab";
 import { cn } from "@/lib/utils";
 import { generateId } from "@/lib/study-designer/defaults";
 import { localizedText, protocolTemplate } from "@/lib/study-designer/protocol-template";
-import { licenseName, licenseUrl, STANDARD_LICENSES, taskProgress } from "@/lib/study-designer/protocol-summary";
-import type { ProtocolLicense, ProtocolTask, StudyProtocol } from "@/lib/study-designer/types";
+import { taskProgress } from "@/lib/study-designer/protocol-summary";
+import type { ProtocolTask, StudyProtocol } from "@/lib/study-designer/types";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { StatusPill } from "../ui/StatusPill";
 import { BadgeStrip } from "../ui/ProtocolBadges";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
+import { LicensePanel } from "../ui/LicensePanel";
+import ChangeTemplateDialog from "../ChangeTemplateDialog";
+import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
+import { newerVersion, orphanFieldIds } from "@/lib/study-designer/protocol-template-library";
 
 const SUMMARY_TABS = ["overview", "readme", "license", "tasks"] as const;
 type SummaryTab = (typeof SUMMARY_TABS)[number];
@@ -36,13 +40,17 @@ function formatDate(iso: string | undefined, locale: string): string {
  * page takes the window's full width and height (`wide`).
  */
 export default function SummarySection() {
-  const { activeProject, dispatch, t, locale } = useStudyDesigner();
+  const { activeProject, dispatch, state, t, locale } = useStudyDesigner();
   const [tab, setTab] = useUrlTab({ key: `summary:${activeProject?.id}`, tabs: SUMMARY_TABS, defaultTab: "overview" });
+  const { templates } = useProtocolTemplates();
+  const [changeOpen, setChangeOpen] = useState(false);
   if (!activeProject) return null;
   const project = activeProject;
   const info = project.generalInfo;
   const status = info.status || "draft";
   const template = protocolTemplate(project);
+  const newer = newerVersion(project.template, templates);
+  const orphans = orphanFieldIds(template, project.fields);
   const name = info.acronym || info.title || t("sd.project.untitled");
 
   const update = (section: "readme" | "license" | "tasks" | "notes", data: unknown) => dispatch({ type: "UPDATE_SECTION", projectId: project.id, section, data });
@@ -73,6 +81,16 @@ export default function SummarySection() {
           <span className="flex items-center gap-1">
             <LayoutTemplate size={11} />
             {localizedText(template.name, locale)} · v{template.version}
+            {newer && (
+              <button type="button" onClick={() => setChangeOpen(true)} className="ml-1 rounded-full bg-amber-500/10 px-1.5 py-px font-medium text-amber-700 hover:bg-amber-500/20 dark:text-amber-400">
+                {t("sd.summary.newerTemplate").replace("{version}", newer.version)}
+              </button>
+            )}
+            {state.editMode && !newer && (
+              <button type="button" onClick={() => setChangeOpen(true)} className="ml-1 underline-offset-2 hover:underline">
+                {t("sd.summary.changeTemplateShort")}
+              </button>
+            )}
           </span>
         </div>
       </div>
@@ -85,11 +103,12 @@ export default function SummarySection() {
           <TabsTrigger value="tasks">{t("sd.summary.tabTasks")}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="overview" className="min-h-0 flex-1">
-          <div className="grid h-full min-h-[24rem] grid-cols-1 gap-4 lg:grid-cols-2">
+        <TabsContent value="overview" className="flex min-h-0 flex-1 flex-col gap-4">
+          <div className="grid min-h-[24rem] flex-1 grid-cols-1 gap-4 lg:grid-cols-2">
             <ReadmePreview project={project} onViewFull={() => setTab("readme")} />
             <TodoPreview tasks={project.tasks ?? []} onChange={(tasks) => update("tasks", tasks)} onViewFull={() => setTab("tasks")} />
           </div>
+          {orphans.length > 0 && <OrphanValues ids={orphans} values={project.fields ?? {}} />}
         </TabsContent>
 
         <TabsContent value="readme" className="flex min-h-0 flex-1 flex-col">
@@ -97,7 +116,7 @@ export default function SummarySection() {
         </TabsContent>
 
         <TabsContent value="license" className="min-h-0 flex-1">
-          <LicensePanel license={project.license} onChange={(l) => update("license", l)} />
+          <LicensePanel license={project.license} onChange={(l) => update("license", l)} editable={state.editMode} t={t} locale={locale} />
         </TabsContent>
 
         <TabsContent value="tasks" className="min-h-0 flex-1">
@@ -107,11 +126,39 @@ export default function SummarySection() {
           </div>
         </TabsContent>
       </Tabs>
+      <ChangeTemplateDialog project={project} open={changeOpen} onOpenChange={setChangeOpen} />
     </div>
   );
 }
 
 const CARD = "flex min-h-0 flex-col rounded-xl border bg-card p-5 shadow-sm";
+
+/** A value written in a field the template no longer has, as text. */
+function orphanText(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value)) return value.map((v) => (v && typeof v === "object" && "cells" in v ? Object.values((v as { cells: Record<string, string> }).cells).join(" | ") : String(v))).join("; ");
+  return JSON.stringify(value);
+}
+
+/** The protocol's values for fields its template does not have: kept, shown here, never dropped. */
+function OrphanValues({ ids, values }: { ids: string[]; values: Record<string, unknown> }) {
+  const { t } = useStudyDesigner();
+  return (
+    <section className={cn(CARD, "shrink-0 border-amber-500/30")} aria-label={t("sd.summary.orphans")}>
+      <CardTitle title={t("sd.summary.orphans")} />
+      <p className="mt-1 text-xs text-muted-foreground">{t("sd.summary.orphansDesc")}</p>
+      <dl className="mt-3 space-y-2 text-sm">
+        {ids.map((id) => (
+          <div key={id}>
+            <dt className="font-mono text-xs text-muted-foreground">{id}</dt>
+            <dd className="whitespace-pre-wrap text-foreground">{orphanText(values[id])}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
 
 function CardTitle({ title, extra, onViewFull }: { title: string; extra?: React.ReactNode; onViewFull?: () => void }) {
   const { t } = useStudyDesigner();
@@ -360,79 +407,5 @@ function NotesPanel({ notes, onChange }: { notes: string; onChange: (v: string) 
         )}
       </div>
     </section>
-  );
-}
-
-/** The licence: read, it names it and links its text; edited, one card per choice. */
-function LicensePanel({ license, onChange }: { license: ProtocolLicense | undefined; onChange: (l: ProtocolLicense | undefined) => void }) {
-  const { state, t, locale } = useStudyDesigner();
-  const url = licenseUrl(license, locale);
-
-  if (!state.editMode) {
-    if (!license) return <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">{t("sd.summary.noLicenseLong")}</p>;
-    return (
-      <div className="max-w-3xl space-y-3 rounded-xl border bg-card p-5 shadow-sm">
-        <div className="flex items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-            <Scale size={20} />
-          </span>
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-foreground">{licenseName(license)}</p>
-            {license.id !== "custom" && <p className="text-xs text-muted-foreground">{t(`sd.summary.license.${license.id}`)}</p>}
-          </div>
-        </div>
-        {url && (
-          <a href={url} target="_blank" rel="noopener noreferrer" className="text-sm underline">
-            {t("sd.summary.licenseText")}
-          </a>
-        )}
-        {license.id === "custom" && license.text?.trim() && <MarkdownEditor label={licenseName(license)} hideLabel value={license.text} onChange={() => {}} readOnly />}
-      </div>
-    );
-  }
-
-  const choices: { id: ProtocolLicense["id"] | "none"; name: string; desc: string }[] = [
-    ...STANDARD_LICENSES.map((l) => ({ id: l.id, name: l.name, desc: t(`sd.summary.license.${l.id}`) })),
-    { id: "custom", name: t("sd.summary.licenseCustom"), desc: t("sd.summary.licenseCustomDesc") },
-    { id: "none", name: t("sd.summary.licenseNone"), desc: t("sd.summary.noLicenseLong") },
-  ];
-  const current = license?.id ?? "none";
-
-  return (
-    <div className="max-w-5xl space-y-4">
-      <div role="radiogroup" aria-label={t("sd.summary.tabLicense")} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {choices.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            role="radio"
-            aria-checked={current === c.id}
-            onClick={() =>
-              onChange(c.id === "none" ? undefined : c.id === "custom" ? { id: "custom", name: license?.id === "custom" ? license.name : "", text: license?.id === "custom" ? license.text : "" } : { id: c.id })
-            }
-            className={cn("rounded-xl border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent", current === c.id && "border-primary ring-1 ring-primary")}
-          >
-            <span className="block text-sm font-medium text-foreground">{c.name}</span>
-            <span className="mt-0.5 block text-xs text-muted-foreground">{c.desc}</span>
-          </button>
-        ))}
-      </div>
-      {license?.id === "custom" && (
-        <div className="space-y-4 rounded-xl border bg-card p-5 shadow-sm">
-          <div className="space-y-2">
-            <label htmlFor="sd-license-name" className="text-sm font-medium text-foreground/80">
-              {t("sd.summary.licenseName")}
-            </label>
-            <Input id="sd-license-name" value={license.name ?? ""} onChange={(e) => onChange({ ...license, name: e.target.value })} />
-          </div>
-          <MarkdownEditor label={t("sd.summary.licenseTextLabel")} value={license.text ?? ""} onChange={(text) => onChange({ ...license, text })} minRows={8} />
-        </div>
-      )}
-      {url && (
-        <a href={url} target="_blank" rel="noopener noreferrer" className="text-sm underline">
-          {t("sd.summary.licenseText")}
-        </a>
-      )}
-    </div>
   );
 }

@@ -8,6 +8,9 @@ import { deleteAttachmentFiles, getAttachmentFiles, putAttachmentFiles } from ".
 import { loadState, storeState } from "./persistence";
 import type { StudyProtocol } from "./types";
 import { listTemplates, saveTemplates } from "./template-store";
+import { archivedTemplate } from "./archive";
+import { adoptProtocolTemplates, allTemplateVersions, docxExportIds, loadTemplateLibrary, saveTemplateLibrary } from "./protocol-template-library";
+import { newTemplate } from "./template-library";
 
 /**
  * Where each kind lives in this browser, for the versioning page (its own island,
@@ -23,10 +26,16 @@ export async function loadLocalContents(): Promise<ArchiveContents> {
   return {
     protocols: state.projects,
     authors: loadAuthorLibrary(),
-    templates: await listTemplates(),
+    templates: loadTemplateLibrary().map(archivedTemplate),
     schemas: loadDataModelLibrary(),
     badgeCategories: loadBadgeCategories(),
   };
+}
+
+/** The Word files of the templates' exports, by export id, for the archive. */
+export async function loadTemplateFiles(): Promise<Map<string, ArrayBuffer>> {
+  const records = await listTemplates();
+  return new Map(records.map((r) => [r.id, r.data]));
 }
 
 /** The bytes of these protocols' attachments, for a backup or the archive. */
@@ -54,13 +63,19 @@ export async function storeAttachmentBytes(protocols: readonly StudyProtocol[], 
  * attachments from `attachmentFiles`. Files a replaced protocol no longer holds are
  * deleted. Throws when the browser refuses to store.
  */
-export async function writeLocalChanges(changes: ArchiveContents, attachmentFiles: Map<string, Uint8Array> = new Map()): Promise<void> {
+export async function writeLocalChanges(
+  changes: ArchiveContents,
+  attachmentFiles: Map<string, Uint8Array> = new Map(),
+  templateFiles: Map<string, ArrayBuffer> = new Map(),
+): Promise<void> {
   if (changes.protocols.length) {
     await storeAttachmentBytes(changes.protocols, attachmentFiles);
     const state = loadState();
     const projects = upsertContents({ ...emptyContents(), protocols: state.projects }, changes).protocols;
     storeState({ ...state, projects });
     await deleteAttachmentFiles(releasedAttachmentIds(state.projects, projects));
+    // A protocol's template the library lacks joins it.
+    adoptProtocolTemplates(changes.protocols);
   }
   if (changes.schemas.length) {
     saveDataModelLibrary(upsertContents({ ...emptyContents(), schemas: loadDataModelLibrary() }, changes).schemas);
@@ -71,5 +86,12 @@ export async function writeLocalChanges(changes: ArchiveContents, attachmentFile
   if (changes.badgeCategories.length) {
     saveBadgeCategories(upsertContents({ ...emptyContents(), badgeCategories: loadBadgeCategories() }, changes).badgeCategories);
   }
-  if (changes.templates.length) await saveTemplates(changes.templates);
+  if (changes.templates.length) {
+    // The Word files the templates name, then the templates (without the archive's key).
+    const wanted = docxExportIds(allTemplateVersions(changes.templates));
+    const files = [...templateFiles].filter(([id]) => wanted.has(id)).map(([id, data]) => ({ ...newTemplate(data, `${id}.docx`), id }));
+    if (files.length) await saveTemplates(files);
+    const merged = upsertContents({ ...emptyContents(), templates: loadTemplateLibrary().map(archivedTemplate) }, changes).templates;
+    saveTemplateLibrary(merged.map(({ id: _id, ...entry }) => entry));
+  }
 }

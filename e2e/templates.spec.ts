@@ -3,11 +3,9 @@ import type { Page } from "@playwright/test";
 import JSZip from "jszip";
 import { expect, openApp, test, waitForIsland } from "./fixtures";
 
-const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
-async function openTemplates(page: Page, path = "/templates"): Promise<void> {
-  await page.goto(path);
-  await waitForIsland(page, "TemplateLibraryApp");
+async function openTemplates(page: Page): Promise<void> {
+  await page.goto("/templates");
+  await waitForIsland(page, "ProtocolTemplatesApp");
 }
 
 /** Clicks what triggers a download and returns the downloaded file's name and bytes. */
@@ -18,12 +16,6 @@ async function download(page: Page, trigger: () => Promise<void>): Promise<{ nam
   return { name: file.suggestedFilename(), bytes: readFileSync((await file.path())!) };
 }
 
-async function chooseFiles(page: Page, trigger: () => Promise<void>, files: { name: string; mimeType: string; buffer: Buffer }[]) {
-  const chooser = page.waitForEvent("filechooser");
-  await trigger();
-  await (await chooser).setFiles(files);
-}
-
 const card = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 async function cardMenu(page: Page, name: string, item: string) {
@@ -31,111 +23,163 @@ async function cardMenu(page: Page, name: string, item: string) {
   await page.getByRole("menuitem", { name: item }).click();
 }
 
-test("templates: create, import several, edit, export all and restore on another computer", async ({ page }) => {
-  await openTemplates(page);
-  await expect(page.getByRole("heading", { name: "Mes templates" })).toBeVisible();
-  await expect(page.getByText("Aucun template", { exact: true })).toBeVisible();
-
+/** A new template from the default one, open on its Summary. */
+async function newTemplate(page: Page, name: string) {
   await page.getByRole("button", { name: "Nouveau template" }).click();
-  await expect(card(page, "Template de départ")).toBeVisible();
-  const starter = await download(page, () => cardMenu(page, "Template de départ", "Télécharger"));
-  expect(starter.name).toBe("template-de-depart.docx");
+  const dialog = page.getByRole("dialog", { name: "Nouveau template" });
+  await dialog.getByLabel("Nom").fill(name);
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible();
+}
 
-  // Several files at once; one that is not a Word document is reported, the others imported.
-  await chooseFiles(page, () => page.getByRole("button", { name: "Importer" }).click(), [
-    { name: "CDC Rennes.docx", mimeType: DOCX, buffer: starter.bytes },
-    { name: "Essai.docx", mimeType: DOCX, buffer: starter.bytes },
-    { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("x") },
-  ]);
-  const report = page.getByRole("dialog", { name: "Certains fichiers n'ont pas été importés" });
-  await expect(report.getByText("notes.txt")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(report).toHaveCount(0);
-  await expect(page.getByTestId("template-card")).toHaveCount(3);
+const outline = (page: Page) => page.getByRole("navigation", { name: "Structure du template" });
+const settings = (page: Page) => page.getByRole("complementary", { name: "Réglages" });
 
-  // Edit: the dialog lists the placeholders the document uses.
-  await card(page, "Essai").click();
-  const edit = page.getByRole("dialog", { name: "Modifier le template" });
-  await expect(edit.getByText("Balises utilisées (24)")).toBeVisible();
-  await edit.getByLabel("Nom").fill("Essai multicentrique");
-  await edit.getByLabel("Description").fill("Pour les essais");
-  await edit.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(card(page, "Essai multicentrique")).toBeVisible();
+/** A page of fields added at the end of the template's first group, renamed. */
+async function addFieldsPage(page: Page, name: string) {
+  await outline(page).getByRole("button", { name: "Ajouter une page" }).first().click();
+  await page.getByRole("menuitem", { name: "Nouvelle page de champs" }).click();
+  await settings(page).getByLabel("Nom de la page").fill(name);
+  await expect(outline(page).getByRole("button", { name, exact: true })).toBeVisible();
+}
 
-  // Kept in this browser.
+async function publish(page: Page, button: string | RegExp) {
+  await outline(page).getByRole("button", { name: "Résumé" }).click();
+  await page.getByRole("tab", { name: "Versions" }).click();
+  await page.getByRole("button", { name: button }).click();
+}
+
+test("templates: the default one built in; a new one designed in place, published, exported and imported back", async ({ page }) => {
   await openTemplates(page);
-  await expect(page.getByTestId("template-card")).toHaveCount(3);
+  await expect(page.getByRole("heading", { name: "Templates de protocole" })).toBeVisible();
+  await expect(card(page, "Template par défaut")).toContainText("Intégré");
 
-  const library = await download(page, () => page.getByRole("button", { name: "Tout exporter" }).click());
-  expect(library.name).toMatch(/^study-designer-templates-\d{4}-\d{2}-\d{2}\.zip$/);
+  // The default template opens read-only.
+  await card(page, "Template par défaut").click();
+  await expect(page.getByText("Lecture seule")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ajouter une page" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Retour aux templates" }).first().click();
 
-  await cardMenu(page, "Essai multicentrique", "Supprimer");
+  await newTemplate(page, "Appel régional");
+  await expect(page).toHaveURL(/\/templates\?t=/);
+
+  // Its sidebar is the protocols': a page of fields is added, renamed and filled.
+  await addFieldsPage(page, "Dossier de financement");
+  await expect(page.getByRole("heading", { name: "Dossier de financement", level: 2 })).toBeVisible();
+  await page.getByRole("button", { name: "Ajouter un champ" }).click();
+  await page.getByRole("menuitem", { name: "Texte court" }).click();
+  await settings(page).getByLabel("Libellé").fill("Titre court");
+  await settings(page).getByLabel("Caractères max.").fill("20");
+  await page.getByRole("button", { name: "Ajouter un champ" }).click();
+  await page.getByRole("menuitem", { name: "Choix unique" }).click();
+  await settings(page).getByLabel("Libellé").fill("Appel");
+  // The preview is the protocol's: the counter shows under the text.
+  await page.getByRole("textbox", { name: "Titre court" }).fill("ESSAI");
+  await expect(page.getByText("5 / 20 caractères")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Appel" }).getByRole("button", { name: "Choix 1" })).toBeVisible();
+
+  // The check: names not written in English yet.
+  await page.getByRole("button", { name: /à revoir/ }).click();
+  await expect(page.getByText(/pas encore écrit en anglais/).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Published: new protocols take version 1.0.0.
+  await publish(page, "Publier la version 1.0.0");
+  await expect(page.getByRole("region", { name: "Versions publiées" })).toContainText("v1.0.0");
+  await page.getByRole("button", { name: "Retour aux templates" }).first().click();
+  await expect(card(page, "Appel régional")).toContainText("v1.0.0");
+
+  // Exported, deleted, imported back.
+  const zip = await download(page, () => cardMenu(page, "Appel régional", "Exporter (ZIP)"));
+  expect(zip.name).toBe("study-designer-template-appel-regional.zip");
+  const entity = JSON.parse(await (await JSZip.loadAsync(zip.bytes)).file("entity.json")!.async("string"));
+  expect(entity).toMatchObject({ type: "protocol-template", version: "1.0.0" });
+  await cardMenu(page, "Appel régional", "Supprimer");
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
-  await expect(page.getByTestId("template-card")).toHaveCount(2);
-
-  // Importing the library brings the deleted template back, description included, and asks
-  // about the two still here, one at a time.
-  await chooseFiles(page, () => page.getByRole("button", { name: "Importer" }).click(), [
-    { name: library.name, mimeType: "application/zip", buffer: library.bytes },
-  ]);
-  const conflict = page.getByRole("alertdialog", { name: "Ce template est déjà présent" });
-  await expect(conflict).toBeVisible();
-  await conflict.getByRole("button", { name: "Garder les deux" }).click();
-  await expect(conflict).toBeVisible();
-  await conflict.getByRole("button", { name: "Remplacer" }).click();
-  await expect(conflict).toHaveCount(0);
-
-  await expect(page.getByTestId("template-card")).toHaveCount(4);
-  await expect(card(page, "Essai multicentrique")).toContainText("Pour les essais");
-  await expect(page.getByRole("button", { name: /\(copie\)$/ })).toHaveCount(1);
+  await expect(card(page, "Appel régional")).toHaveCount(0);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Importer" }).click();
+  await (await chooser).setFiles({ name: zip.name, mimeType: "application/zip", buffer: zip.bytes });
+  await expect(card(page, "Appel régional")).toBeVisible();
 });
 
-test("export page: export from a stored template; templates are added on the templates page", async ({ page }) => {
-  // No template yet: the dialog sends to the templates page.
+test("a protocol takes a template: its pages, its Word and HTML exports, then its newer version", async ({ page }) => {
+  await openTemplates(page);
+  await newTemplate(page, "CHU");
+  await addFieldsPage(page, "Budget");
+
+  // Exports: the starter Word document and an HTML document.
+  await outline(page).getByRole("button", { name: "Résumé" }).click();
+  await page.getByRole("tab", { name: "Exports" }).click();
+  await page.getByRole("button", { name: "Ajouter un export" }).click();
+  await page.getByRole("menuitem", { name: /Le document Word de départ/ }).click();
+  await expect(page.getByText("Balises utilisées (24)")).toBeVisible();
+  await page.getByRole("button", { name: "Ajouter un export" }).click();
+  await page.getByRole("menuitem", { name: "Un document HTML / PDF" }).click();
+  await expect(page.getByText("Corps HTML")).toBeVisible();
+  await publish(page, "Publier la version 1.0.0");
+
+  // A new protocol on that template.
   await openApp(page);
-  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
-  await page.getByRole("button", { name: "Sauvegarde et export" }).first().click();
-  await expect(page.getByRole("heading", { name: "Rapport du protocole" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Autres exports" })).toBeVisible();
-  // Every export card has the same height, and the Linkr format badge sits at the right.
-  const heights = await page.getByTestId("export-card").evaluateAll((cards) => cards.map((c) => c.getBoundingClientRect().height));
-  expect(heights).toHaveLength(7);
-  expect(new Set(heights).size).toBe(1);
-  const linkrCard = page.getByTestId("export-card").filter({ hasText: "Linkr" });
-  const cardBox = (await linkrCard.boundingBox())!;
-  const badgeBox = (await linkrCard.getByText(/Format Linkr/).boundingBox())!;
-  expect(cardBox.x + cardBox.width - (badgeBox.x + badgeBox.width)).toBeLessThanOrEqual(17);
+  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouveau protocole" });
+  await dialog.getByLabel("Sigle").fill("CHUTEST");
+  await dialog.getByLabel("Template").selectOption({ label: "CHU · v1.0.0" });
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  const nav = page.locator("aside").first();
+  await expect(nav.getByRole("button", { name: "Budget" })).toBeVisible();
+  await expect(page.getByText("CHU · v1.0.0")).toBeVisible();
+
+  // Its exports: the template's HTML document, and its Word one.
+  await nav.getByRole("button", { name: "Sauvegarde et export" }).click();
+  const html = await download(page, () => page.getByRole("button", { name: /^Document HTML \(HTML\)/ }).click());
+  expect(html.name).toBe("chutest.html");
+  expect(html.bytes.toString()).toContain("CHUTEST");
   await page.getByRole("button", { name: /^Word depuis un template/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Export depuis un template" });
-  await expect(dialog.getByRole("button", { name: "Exporter" })).toBeDisabled();
-  await dialog.getByRole("link", { name: "Ouvrir Mes templates" }).click();
-  await waitForIsland(page, "TemplateLibraryApp");
-
-  // The templates page lists the placeholders, one click copies one.
-  const guide = page.getByTestId("placeholder-guide");
-  await expect(guide.getByRole("button", { name: /^Copier \[\[/ })).toHaveCount(24);
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await guide.getByRole("button", { name: "Copier [[acronym]]" }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("[[acronym]]");
-
-  await page.getByRole("button", { name: "Nouveau template" }).click();
-  await expect(card(page, "Template de départ")).toBeVisible();
-
-  await openApp(page);
-  await page.getByRole("button", { name: "IMPACT", exact: true }).click();
-  await page.getByRole("button", { name: "Sauvegarde et export" }).first().click();
-  await page.getByRole("button", { name: /^Word depuis un template/ }).click();
-  await expect(dialog.getByRole("radio", { name: "Template de départ" })).toHaveAttribute("aria-checked", "true");
-  // Only the stored templates: no file to pick here.
-  await expect(dialog.getByRole("radio")).toHaveCount(1);
-  const filled = await download(page, () => dialog.getByRole("button", { name: "Exporter" }).click());
-  expect(filled.name).toBe("impact.docx");
+  const word = page.getByRole("dialog", { name: "Export depuis un template" });
+  await expect(word.getByText("Template du protocole : CHU")).toBeVisible();
+  const filled = await download(page, () => word.getByRole("button", { name: "Exporter" }).click());
   const body = await (await JSZip.loadAsync(filled.bytes)).file("word/document.xml")!.async("string");
-  expect(body).toContain("IMPACT");
-  expect(body).not.toContain("[[acronym]]");
-  await expect(dialog).toHaveCount(0);
+  expect(body).toContain("CHUTEST");
 
-  await page.getByRole("button", { name: /^Word depuis un template/ }).click();
-  await expect(dialog.getByText("Dernier utilisé")).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "Gérer mes templates" })).toBeVisible();
+  // Version 1.1.0 of the template, with one page more: the protocol is offered it.
+  await openTemplates(page);
+  await card(page, "CHU").click();
+  await addFieldsPage(page, "Éthique");
+  await publish(page, /Mineure/);
+  await openApp(page);
+  await page.getByRole("button", { name: "CHUTEST", exact: true }).click();
+  await page.getByRole("button", { name: "v1.1.0 disponible" }).click();
+  const change = page.getByRole("dialog", { name: "Changer de template" });
+  await expect(change).toContainText("Pages ajoutées : Éthique");
+  await change.getByRole("button", { name: "Changer" }).click();
+  await expect(page.locator("aside").first().getByRole("button", { name: "Éthique" })).toBeVisible();
+  await expect(page.getByText("CHU · v1.1.0")).toBeVisible();
+});
+
+test("the Word templates of before move into a template of their own", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open("linkr-sd-templates", 1);
+        req.onupgradeneeded = () => req.result.createObjectStore("templates", { keyPath: "id" });
+        req.onsuccess = () => {
+          const tx = req.result.transaction("templates", "readwrite");
+          const now = new Date().toISOString();
+          tx.objectStore("templates").put({ id: "w1", lineageId: "l1", name: "CPP Ouest", description: "", fileName: "cpp.docx", size: 3, createdAt: now, updatedAt: now, data: new Uint8Array([1, 2, 3]).buffer });
+          tx.oncomplete = () => {
+            req.result.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+        req.onerror = () => reject(req.error);
+      }),
+  );
+  await openTemplates(page);
+  await expect(card(page, "Template par défaut (mes exports)")).toBeVisible();
+  await card(page, "Template par défaut (mes exports)").click();
+  await page.getByRole("tab", { name: "Exports" }).click();
+  await expect(page.getByRole("textbox", { name: "Nom de l'export" })).toHaveValue("CPP Ouest");
 });
