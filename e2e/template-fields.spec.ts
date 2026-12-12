@@ -65,6 +65,12 @@ test("a template's own page: its fields edited in tabs, read back, kept on reloa
   await page.getByRole("button", { name: "Retirer la ligne 2" }).click();
   await expect(page.getByRole("textbox", { name: "Poste 2" })).toHaveCount(0);
 
+  // An expected file: it joins the protocol's attachments.
+  const filePicker = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Ajouter des fichiers" }).click();
+  await (await filePicker).setFiles({ name: "devis.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  await expect(page.getByRole("link", { name: "devis.pdf" })).toBeVisible();
+
   await expect(page.getByRole("status").filter({ hasText: "1 / 1 champs obligatoires remplis" })).toBeVisible();
 
   // Read mode, after a reload: the values as written.
@@ -78,4 +84,8 @@ test("a template's own page: its fields edited in tabs, read back, kept on reloa
   await expect(page.locator('[data-field="partners"]')).toContainText("Hôpital, Université");
   await expect(page.locator('[data-field="multicentre"]')).toContainText("Oui");
   await expect(page.locator('[data-field="summary"]')).toContainText("Un résumé court.");
+
+  // The attachments page says where the file is given.
+  await page.locator("aside").first().getByRole("button", { name: "Pièces jointes" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "devis.pdf" })).toContainText("Dossier de financement");
 });

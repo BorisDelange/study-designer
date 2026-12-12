@@ -11,7 +11,7 @@ import type { LocalizedText } from "./protocol-template";
  * keeps only a value of the field's type.
  */
 
-export const FIELD_TYPES = ["text", "markdown", "number", "date", "date-range", "choice", "multi-choice", "yes-no", "list", "table"] as const;
+export const FIELD_TYPES = ["text", "markdown", "number", "date", "date-range", "choice", "multi-choice", "yes-no", "list", "table", "file"] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
 /** The types a table's column can have. */
@@ -56,6 +56,9 @@ export interface TemplateField {
   columns?: TableColumn[];
   minRows?: number;
   maxRows?: number;
+  /** Expected file: the types accepted (`.pdf,.docx`, as a file input takes them) and how many. */
+  accept?: string;
+  maxFiles?: number;
 }
 
 /** A tab of a template's page, holding fields. */
@@ -76,7 +79,13 @@ export interface TableRow {
   cells: Record<string, string>;
 }
 
-export type FieldValue = string | number | boolean | string[] | DateRange | TableRow[];
+/** A file given for an expected file: one of the protocol's attachments. */
+export interface FileRef {
+  id: string;
+  fileName: string;
+}
+
+export type FieldValue = string | number | boolean | string[] | DateRange | TableRow[] | FileRef[];
 
 // ── Reading values ──
 
@@ -112,6 +121,10 @@ export function readFieldValue(field: TemplateField, raw: unknown): FieldValue |
       return typeof raw === "boolean" ? raw : undefined;
     case "list":
       return Array.isArray(raw) ? strings(raw) : undefined;
+    case "file":
+      return Array.isArray(raw)
+        ? raw.filter((f): f is FileRef => isObj(f) && typeof f.id === "string" && typeof f.fileName === "string").map((f) => ({ id: f.id, fileName: f.fileName }))
+        : undefined;
     case "table": {
       if (!Array.isArray(raw)) return undefined;
       const columns = (field.columns ?? []).map((c) => c.id);
@@ -135,7 +148,8 @@ export function isFieldEmpty(field: TemplateField, value: FieldValue | undefined
     case "date-range":
       return !(value as DateRange).start && !(value as DateRange).end;
     case "multi-choice":
-      return (value as string[]).length === 0;
+    case "file":
+      return (value as unknown[]).length === 0;
     case "list":
       return !(value as string[]).some((s) => s.trim());
     case "table":
@@ -242,6 +256,8 @@ export function fieldValueText(field: TemplateField, value: FieldValue | undefin
       return value ? t("sd.fields.yes") : t("sd.fields.no");
     case "list":
       return (value as string[]).map((s) => s.trim()).filter(Boolean).join("\n");
+    case "file":
+      return (value as FileRef[]).map((f) => f.fileName).join(", ");
     case "table":
       return "";
   }
@@ -320,6 +336,15 @@ export function parseTemplateField(raw: unknown): TemplateField | null {
     field.options = uniqueById(raw.options, (o) => ({ id: str(o.id), label: labelOr(o.label, str(o.id)) }));
     if (raw.display === "chips" || raw.display === "list") field.display = raw.display;
   }
+  if (type === "file") {
+    const accept = str(raw.accept)
+      .split(",")
+      .map((x) => x.trim())
+      .filter((x) => /^(\.[A-Za-z0-9]+|[a-z]+\/[a-z0-9.+*-]+)$/.test(x));
+    if (accept.length) field.accept = accept.join(",");
+    const maxFiles = positive(raw.maxFiles);
+    if (maxFiles) field.maxFiles = maxFiles;
+  }
   if (type === "table") {
     field.columns = uniqueById(raw.columns, (c) => ({
       id: str(c.id),
@@ -352,7 +377,7 @@ export function parseTemplateFields(raw: unknown, taken: Set<string>): TemplateF
 
 // ── Completion (calls for projects) ──
 
-export type FieldProblem = "required" | "over-limit" | "out-of-range" | "too-few-rows" | "too-many-rows";
+export type FieldProblem = "required" | "over-limit" | "out-of-range" | "too-few-rows" | "too-many-rows" | "too-many-files";
 
 /** What keeps a field from being complete, as a call for projects reads it; none when it is. */
 export function fieldProblems(field: TemplateField, raw: unknown): FieldProblem[] {
@@ -361,6 +386,7 @@ export function fieldProblems(field: TemplateField, raw: unknown): FieldProblem[
   if (field.required && isFieldEmpty(field, value)) out.push("required");
   if (typeof value === "string" && textCounter(field, value)?.over) out.push("over-limit");
   if (field.type === "number" && numberOutOfRange(field, value as number | undefined)) out.push("out-of-range");
+  if (field.type === "file" && field.maxFiles !== undefined && Array.isArray(value) && value.length > field.maxFiles) out.push("too-many-files");
   if (field.type === "table" && Array.isArray(value)) {
     const rows = (value as TableRow[]).filter((r) => Object.values(r.cells).some((c) => c.trim())).length;
     if (field.minRows !== undefined && rows < field.minRows && (field.required || rows > 0)) out.push("too-few-rows");

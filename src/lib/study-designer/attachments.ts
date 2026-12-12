@@ -167,11 +167,14 @@ export function attachmentUsage(protocol: StudyProtocol, fileName: string): stri
     if (value === undefined || out.includes(section)) continue;
     if (cites(value)) out.push(section);
   }
-  // The template's own pages: their fields' values.
+  // The template's own pages: their fields' values, a Markdown text citing it or an expected
+  // file given as it.
+  const attachment = protocolAttachments(protocol).find((a) => a.fileName === fileName);
+  const holds = (v: unknown) => cites(v) || (!!attachment && JSON.stringify(v).includes(`"id":"${attachment.id}"`));
   for (const page of protocolTemplate(protocol).sections) {
     if (page.kind !== "fields") continue;
     const values = pageFields(page).map((f) => protocol.fields?.[f.id]);
-    if (values.some((v) => v !== undefined && cites(v))) out.push(page.id);
+    if (values.some((v) => v !== undefined && holds(v))) out.push(page.id);
   }
   return out;
 }

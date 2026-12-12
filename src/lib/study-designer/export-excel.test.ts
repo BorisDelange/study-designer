@@ -4,6 +4,8 @@ import { dataCollectionTableColumns } from "./data-collection";
 import { createExampleProtocol } from "./example-study";
 import { exportToExcel } from "./export-excel";
 import type { StudyProtocol } from "./types";
+import { parseProtocolTemplate } from "./protocol-template";
+import { FIELDS_TEMPLATE_JSON, FIELDS_VALUES } from "./testing/fields-template";
 
 const t = (key: string) => (key === "sd.export.dataCollection" ? "Data collection" : key);
 
@@ -44,5 +46,20 @@ describe("exportToExcel: data collection sheet", () => {
     protocol.dataCollection = { columns: [] };
     protocol.variables = [];
     expect((await readWorkbook(protocol)).getWorksheet("Data collection")).toBeUndefined();
+  });
+});
+
+describe("exportToExcel: the template's own fields", () => {
+  it("adds a sheet with a row per written field: page, tab, label, value", async () => {
+    const protocol = { ...createExampleProtocol(), template: parseProtocolTemplate(FIELDS_TEMPLATE_JSON)!, fields: { ...FIELDS_VALUES, attached: [] } };
+    const sheet = (await readWorkbook(protocol)).getWorksheet("sd.export.excelFields")!;
+    expect(headerRow(sheet)).toEqual(["sd.export.excelPage", "sd.export.excelTab", "sd.export.excelField", "sd.export.excelValue"]);
+    const rows = sheet.getSheetValues().slice(2).map((r) => (r as unknown[]).slice(1, 5).map(String));
+    expect(rows[0]).toEqual(["Dossier de financement", "Projet", "Résumé", "Un résumé court."]);
+    expect(rows.find((r) => r[2] === "Dépenses")?.[3]).toContain("Ingénieur");
+  });
+
+  it("adds no such sheet for a protocol on the default template", async () => {
+    expect((await readWorkbook(createExampleProtocol())).getWorksheet("sd.export.excelFields")).toBeUndefined();
   });
 });

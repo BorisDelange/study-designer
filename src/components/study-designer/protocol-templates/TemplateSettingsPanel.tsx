@@ -302,6 +302,8 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
       min: type === "number" ? field.min : undefined,
       max: type === "number" ? field.max : undefined,
       decimals: type === "number" ? field.decimals : undefined,
+      accept: type === "file" ? field.accept : undefined,
+      maxFiles: type === "file" ? field.maxFiles : undefined,
     });
   };
 
@@ -310,7 +312,7 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
       <FormSelect label={t("sd.ptpl.fieldTypeLabel")} value={field.type} onChange={(v) => changeType(v as FieldType)} options={FIELD_TYPES.map((x) => ({ value: x, label: t(`sd.ptpl.fieldType.${x}`) }))} />
       <TextSetting label={t("sd.ptpl.fieldLabel")} text={field.label} onChange={(label) => set({ label })} />
       <TextSetting label={t("sd.ptpl.fieldHelp")} text={field.help} onChange={(help) => set({ help })} multiline optional info={t("sd.ptpl.fieldHelpInfo")} />
-      {field.type !== "yes-no" && field.type !== "table" && field.type !== "multi-choice" && <TextSetting label={t("sd.ptpl.fieldPlaceholder")} text={field.placeholder} onChange={(placeholder) => set({ placeholder })} optional />}
+      {field.type !== "yes-no" && field.type !== "table" && field.type !== "multi-choice" && field.type !== "file" && <TextSetting label={t("sd.ptpl.fieldPlaceholder")} text={field.placeholder} onChange={(placeholder) => set({ placeholder })} optional />}
       <Check label={t("sd.ptpl.fieldRequired")} checked={field.required ?? false} onChange={(required) => set({ required: required || undefined })} />
       <Check label={t("sd.ptpl.fieldHalf")} hint={t("sd.ptpl.fieldHalfHint")} checked={field.width === "half"} onChange={(half) => set({ width: half ? "half" : undefined })} />
 
@@ -344,6 +346,15 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
       )}
       {field.type === "choice" && (
         <FormSelect label={t("sd.ptpl.display")} value={field.display ?? ""} onChange={(v) => set({ display: v === "chips" || v === "list" ? v : undefined })} options={[{ value: "", label: t("sd.ptpl.displayAuto") }, { value: "chips", label: t("sd.ptpl.displayChips") }, { value: "list", label: t("sd.ptpl.displayList") }]} />
+      )}
+      {field.type === "file" && (
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1.5">
+            <FieldLabel label={t("sd.ptpl.accept")} htmlFor="setting-accept" info={t("sd.ptpl.acceptInfo")} />
+            <Input id="setting-accept" value={field.accept ?? ""} placeholder=".pdf,.docx" onChange={(e) => set({ accept: e.target.value.trim() || undefined })} />
+          </div>
+          <NumberSetting label={t("sd.ptpl.maxFiles")} value={field.maxFiles} min={1} onChange={(maxFiles) => set({ maxFiles })} />
+        </div>
       )}
       {field.type === "table" && (
         <>

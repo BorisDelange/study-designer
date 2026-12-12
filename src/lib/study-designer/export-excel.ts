@@ -3,6 +3,9 @@ import { personAffiliation, professionLabel } from "./person";
 import ExcelJS from "exceljs";
 import { dataCollectionTableColumns, toSqlId } from "./data-collection";
 import { localizedLabel } from "./localized-labels";
+import { protocolTemplate } from "./protocol-template";
+import { fieldsPageOutput, type PageOutput } from "./fields-output";
+import { stripMarkdown } from "./export-data";
 
 const HEADER_FILL = {
   type: "pattern" as const,
@@ -153,6 +156,31 @@ export async function exportToExcel(
     });
     styleHeader(dcSheet);
     dcSheet.views = [{ state: "frozen", ySplit: 1 }];
+  }
+
+  // ── The template's own pages: a row per written field ──
+  const pages = protocolTemplate(protocol)
+    .sections.flatMap((s) => (s.kind === "fields" ? [fieldsPageOutput(s, protocol.fields, t, locale)] : []))
+    .filter((o): o is PageOutput => o !== null);
+  if (pages.length) {
+    const sheet = wb.addWorksheet(t("sd.export.excelFields").slice(0, 31));
+    sheet.columns = [
+      { header: t("sd.export.excelPage"), key: "page", width: 25 },
+      { header: t("sd.export.excelTab"), key: "tab", width: 20 },
+      { header: t("sd.export.excelField"), key: "field", width: 30 },
+      { header: t("sd.export.excelValue"), key: "value", width: 60 },
+    ];
+    for (const page of pages) {
+      for (const part of page.parts) {
+        for (const f of part.fields) {
+          const value =
+            f.kind === "list" ? f.items.join("\n") : f.kind === "table" ? [f.headers.join(" | "), ...f.rows.map((r) => r.join(" | "))].join("\n") : f.kind === "markdown" ? stripMarkdown(f.text) : f.text;
+          sheet.addRow({ page: page.title, tab: part.title ?? "", field: f.label, value });
+        }
+      }
+    }
+    sheet.getColumn("value").alignment = { wrapText: true, vertical: "top" };
+    styleHeader(sheet);
   }
 
   const buffer = await wb.xlsx.writeBuffer();

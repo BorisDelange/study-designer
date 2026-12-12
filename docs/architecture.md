@@ -548,7 +548,8 @@ ones: an id (a slug no built-in page has, which names it in the URL), a label an
 language, an icon from `TEMPLATE_PAGE_ICONS`, and fields, in tabs or not. A field
 (`lib/study-designer/template-fields.ts`, unit tested) has an id unique in the template, a type
 (short text, Markdown, number with unit and bounds, date, date range, single or multiple
-choice, yes / no, list, table of typed columns), a label, help and placeholder in each
+choice, yes / no, list, table of typed columns, expected file: files that join the protocol's
+attachments, the field holding which ones), a label, help and placeholder in each
 language, *required*, a width (full or half), and the limits a call for projects sets
 (characters or words, shown as a counter). Values live in `protocol.fields[fieldId]`, kept as
 written: a field the template no longer has keeps its value, and every reader goes through
@@ -556,8 +557,9 @@ written: a field the template no longer has keeps its value, and every reader go
 `sections/FieldsSection.tsx` (its tab in the URL), each field `fields/TemplateFieldInput.tsx`.
 The report, Word and Markdown exports write a page's written fields (`fields-output.ts`) after the
 built-in section before it in the template (`fieldsPagesPlacement`); Word, HTML and Markdown
-templates reach them with `[[fields.<id>]]` and `[[pages.<id>]]`; the Excel export and the Linkr
-project do not carry them yet. Such a template is made in the Templates page's editor (*Protocol
+templates reach them with `[[fields.<id>]]` and `[[pages.<id>]]`; the Excel export has a sheet of
+them, a row per written field; the Linkr project carries them in its README (the Markdown
+export). Such a template is made in the Templates page's editor (*Protocol
 templates* below).
 
 **Completion** (calls for projects): `fieldProblems` and `fieldsCompletion` check a page's

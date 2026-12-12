@@ -172,3 +172,25 @@ describe("a page's completion, as a call for projects reads it", () => {
     expect(templateCompletion(template, {}).map(({ page: p, completion }) => [p.id, completion.problems.length])).toEqual([["funding", 1]]);
   });
 });
+
+describe("an expected file", () => {
+  const file = parseTemplateField({ id: "cv", type: "file", label: "CV", accept: ".pdf, image/*, bad value", maxFiles: 1 })!;
+
+  it("keeps the accepted types it can read and how many files", () => {
+    expect(file).toMatchObject({ type: "file", accept: ".pdf,image/*", maxFiles: 1 });
+  });
+
+  it("holds the attachments given, named in the documents, too many flagged", () => {
+    const refs = [{ id: "a1", fileName: "cv.pdf" }, { id: "a2", fileName: "cv-2.pdf" }];
+    expect(readFieldValue(file, [...refs, { id: 3 }])).toEqual(refs);
+    expect(fieldValueText(file, refs, t, "fr")).toBe("cv.pdf, cv-2.pdf");
+    expect(fieldProblems(file, refs)).toEqual(["too-many-files"]);
+    expect(isFieldEmpty(file, [])).toBe(true);
+  });
+
+  it("names the page an attachment is given on", () => {
+    const tpl = parseProtocolTemplate({ id: "t", groups: [{ id: "g" }], sections: [{ kind: "fields", id: "dossier", group: "g", fields: [{ id: "cv", type: "file" }] }] })!;
+    const p = { ...createDefaultProtocol(), template: tpl, attachments: [{ id: "a1", fileName: "cv.pdf", mimeType: "application/pdf", size: 1, description: "", createdAt: "" }], fields: { cv: [{ id: "a1", fileName: "cv.pdf" }] } };
+    expect(attachmentUsage(p, "cv.pdf")).toEqual(["dossier"]);
+  });
+});

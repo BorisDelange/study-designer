@@ -67,6 +67,7 @@ export const FIELDS_TEMPLATE_JSON = {
                 { id: "amount", label: { fr: "Montant (€)", en: "Amount (€)" }, type: "number" },
               ],
             },
+            { id: "quote", type: "file", label: { fr: "Devis", en: "Quote" }, accept: ".pdf", maxFiles: 2 },
           ],
         },
       ],
