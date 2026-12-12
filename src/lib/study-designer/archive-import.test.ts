@@ -20,6 +20,8 @@ import { newLibraryAuthor } from "./author-library";
 import { createExampleProtocol } from "./example-study";
 import { createSchemaPreset } from "./schema-presets";
 import { newOrganization } from "./organization-library";
+import { newCostTable } from "./cost-references";
+import { archivedCostTable } from "./archive";
 
 function protocol(acronym: string) {
   const p = createExampleProtocol();
@@ -35,6 +37,7 @@ function fromFile(local: ArchiveContents): ArchiveContents {
     organizations: local.organizations.map((o) => ({ ...o, id: `file-${o.id}`, location: "From the file" })),
     templates: local.templates.map((t) => ({ ...t, id: `file-${t.id}`, template: { ...t.template, id: `file-${t.id}` } })),
     schemas: local.schemas.map((s) => ({ ...s, id: `file-${s.id}`, label: `${s.label} (file)` })),
+    costReferences: local.costReferences.map((c) => ({ ...c, id: `file-${c.id}`, table: { ...c.table, id: `file-${c.id}`, currency: "USD" as const } })),
     badgeCategories: local.badgeCategories.map((c) => ({ ...c, color: "red" as const })),
   };
 }
@@ -46,6 +49,7 @@ function local(): ArchiveContents {
     organizations: [newOrganization({ name: { fr: "CHU de Rennes" }, type: "hospital" })],
     templates: [archivedTemplate(newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "CDC", en: "CDC" }))],
     schemas: [createSchemaPreset("Local OMOP", createDefaultSchema(), [])],
+    costReferences: [archivedCostTable(newCostTable("rate", { fr: "Frais" }, "EUR"))],
     badgeCategories: [newBadgeCategory("cat-phase", { fr: "Phase", en: "Phase" }, "blue")],
   };
 }
@@ -58,8 +62,8 @@ describe("planArchiveImport", () => {
     incoming.authors.push(newcomer);
     const { fresh, conflicts } = planArchiveImport(here, incoming);
     expect(fresh).toEqual({ ...emptyContents(), authors: [newcomer] });
-    expect(conflicts.map((c) => c.kind)).toEqual(["protocols", "authors", "organizations", "templates", "schemas", "badgeCategories"]);
-    expect(conflicts.map((c) => c.existing.id)).toEqual([here.protocols[0].id, here.authors[0].id, here.organizations[0].id, here.templates[0].id, here.schemas[0].id, "cat-phase"]);
+    expect(conflicts.map((c) => c.kind)).toEqual(["protocols", "authors", "organizations", "templates", "schemas", "costReferences", "badgeCategories"]);
+    expect(conflicts.map((c) => c.existing.id)).toEqual([here.protocols[0].id, here.authors[0].id, here.organizations[0].id, here.templates[0].id, here.schemas[0].id, here.costReferences[0].id, "cat-phase"]);
   });
 
   it("names both sides of a conflict", () => {
@@ -73,12 +77,13 @@ describe("resolveArchiveConflict", () => {
   it("replaces under the local id", () => {
     const here = local();
     const { conflicts } = planArchiveImport(here, fromFile(here));
-    const [p, a, o, t, s, b] = conflicts.map((c) => resolveArchiveConflict(c, "replace", here, "copy"));
+    const [p, a, o, t, s, c, b] = conflicts.map((x) => resolveArchiveConflict(x, "replace", here, "copy"));
     expect(p.protocols[0]).toMatchObject({ id: here.protocols[0].id, generalInfo: { acronym: "IMPACT v2" } });
     expect(a.authors[0]).toMatchObject({ id: here.authors[0].id, lineageId: here.authors[0].lineageId, phone: "From the file" });
     expect(o.organizations[0]).toMatchObject({ id: here.organizations[0].id, lineageId: here.organizations[0].lineageId, location: "From the file" });
     expect(t.templates[0]).toMatchObject({ id: here.templates[0].id, template: { id: here.templates[0].id, lineageId: here.templates[0].template.lineageId } });
     expect(s.schemas[0]).toMatchObject({ id: here.schemas[0].id, label: "Local OMOP (file)" });
+    expect(c.costReferences[0]).toMatchObject({ id: here.costReferences[0].id, table: { id: here.costReferences[0].id, currency: "USD" } });
     expect(b.badgeCategories[0]).toMatchObject({ id: "cat-phase", color: "red" });
     // Written back, the local element is replaced, not duplicated.
     const after = upsertContents(here, a);
@@ -89,7 +94,7 @@ describe("resolveArchiveConflict", () => {
   it("keeps both: a copy with an identity and a name of its own", () => {
     const here = local();
     const { conflicts } = planArchiveImport(here, fromFile(here));
-    const [p, a, o, t, s, b] = conflicts.map((c) => resolveArchiveConflict(c, "keep-both", here, "copy"));
+    const [p, a, o, t, s, c, b] = conflicts.map((x) => resolveArchiveConflict(x, "keep-both", here, "copy"));
     expect(p.protocols[0].id).not.toBe(here.protocols[0].id);
     expect(p.protocols[0]).toMatchObject({ parentLineageId: here.protocols[0].lineageId, generalInfo: { acronym: "IMPACT v2 (copy)" } });
     expect(a.authors[0].lineageId).not.toBe(here.authors[0].lineageId);
@@ -97,6 +102,7 @@ describe("resolveArchiveConflict", () => {
     expect(o.organizations[0].parentLineageId).toBe(here.organizations[0].lineageId);
     expect(t.templates[0].template).toMatchObject({ name: { fr: "CDC (copy)", en: "CDC (copy)" }, parentLineageId: here.templates[0].template.lineageId });
     expect(s.schemas[0]).toMatchObject({ label: "Local OMOP (file) (copy)", parentLineageId: here.schemas[0].lineageId });
+    expect(c.costReferences[0].table).toMatchObject({ name: { fr: "Frais (copy)" }, parentLineageId: here.costReferences[0].table.lineageId });
     expect(upsertContents(here, t).templates).toHaveLength(2);
     expect(b.badgeCategories[0].id).not.toBe("cat-phase");
     expect(b.badgeCategories[0].name).toEqual({ fr: "Phase (copy)", en: "Phase (copy)" });
@@ -145,8 +151,8 @@ describe("resolveImport", () => {
     expect(changes.authors.map((a) => a.lastName)).toEqual(["Curie"]);
     expect(changes.schemas).toEqual([]);
     expect(changes.badgeCategories).toEqual([]);
-    expect(importedCounts(tally)).toEqual({ protocols: 1, authors: 1, organizations: 0, templates: 1, schemas: 0, badgeCategories: 0 });
-    expect(tally.skipped).toEqual({ protocols: 0, authors: 1, organizations: 1, templates: 0, schemas: 1, badgeCategories: 1 });
+    expect(importedCounts(tally)).toEqual({ protocols: 1, authors: 1, organizations: 0, templates: 1, schemas: 0, costReferences: 0, badgeCategories: 0 });
+    expect(tally.skipped).toEqual({ protocols: 0, authors: 1, organizations: 1, templates: 0, schemas: 1, costReferences: 1, badgeCategories: 1 });
   });
 });
 
@@ -157,10 +163,10 @@ describe("tally", () => {
     incoming.authors.push(newLibraryAuthor({ firstName: "Marie", lastName: "Curie" }));
     const { fresh, conflicts } = planArchiveImport(here, incoming);
     let tally = newTally(fresh, conflicts);
-    expect(tally.skipped).toEqual({ protocols: 1, authors: 1, organizations: 1, templates: 1, schemas: 1, badgeCategories: 1 });
+    expect(tally.skipped).toEqual({ protocols: 1, authors: 1, organizations: 1, templates: 1, schemas: 1, costReferences: 1, badgeCategories: 1 });
     tally = tallyConflict(tally, "protocols", "replace");
     tally = tallyConflict(tally, "templates", "keep-both");
-    expect(importedCounts(tally)).toEqual({ protocols: 1, authors: 1, organizations: 0, templates: 1, schemas: 0, badgeCategories: 0 });
-    expect(tally.skipped).toEqual({ protocols: 0, authors: 1, organizations: 1, templates: 0, schemas: 1, badgeCategories: 1 });
+    expect(importedCounts(tally)).toEqual({ protocols: 1, authors: 1, organizations: 0, templates: 1, schemas: 0, costReferences: 0, badgeCategories: 0 });
+    expect(tally.skipped).toEqual({ protocols: 0, authors: 1, organizations: 1, templates: 0, schemas: 1, costReferences: 1, badgeCategories: 1 });
   });
 });

@@ -1,5 +1,5 @@
 import { useState, type ComponentType } from "react";
-import { Check, Database, Download, ExternalLink, FileText, Library, Loader2, Plus, RefreshCw, RotateCcw, Search, Settings2 } from "lucide-react";
+import { Check, Coins, Database, Download, ExternalLink, FileText, Library, Loader2, Plus, RefreshCw, RotateCcw, Search, Settings2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -23,6 +23,7 @@ export type EntryInstallState = "new" | "installed" | "update";
 export const TYPE_LOOK: Record<InstallableType, { icon: ComponentType<{ size?: number; className?: string }>; tint: string; label: string }> = {
   [TEMPLATE_ENTRY_TYPE]: { icon: FileText, tint: "bg-blue-500/10 text-blue-600 dark:text-blue-400", label: "sd.catalog.typeTemplate" },
   "schema-preset": { icon: Database, tint: "bg-sky-500/10 text-sky-600 dark:text-sky-400", label: "sd.catalog.typeSchema" },
+  "cost-reference": { icon: Coins, tint: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400", label: "sd.catalog.typeCost" },
 };
 
 interface CatalogBrowserProps {

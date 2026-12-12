@@ -1,6 +1,7 @@
 import { AUTHOR_LIBRARY_CHANGED_EVENT, AUTHOR_LIBRARY_KEY } from "./author-library";
 import { ORGANIZATION_LIBRARY_KEY } from "./organization-library";
 import { DATA_MODEL_LIBRARY_CHANGED_EVENT, DATA_MODEL_LIBRARY_KEY } from "./data-model-library";
+import { COST_REFERENCES_CHANGED_EVENT, COST_REFERENCES_KEY } from "./cost-references";
 import { CATALOG_CACHE_PREFIX } from "./catalog-sources";
 import { STORAGE_KEY as PROTOCOLS_KEY } from "./persistence";
 import { ATTACHMENTS_DB_NAME } from "./attachment-store";
@@ -13,7 +14,7 @@ import { PROFILE_STORAGE_KEY } from "../user-profile";
  * Resetting what this browser holds, from the Settings page, one kind at a time. Each kind
  * is cleared where it lives: `localStorage` keys, or a whole IndexedDB database.
  */
-export const RESET_SCOPES = ["protocols", "authors", "templates", "dataModels", "vocabularies", "profile", "preferences"] as const;
+export const RESET_SCOPES = ["protocols", "authors", "templates", "dataModels", "costReferences", "vocabularies", "profile", "preferences"] as const;
 export type ResetScope = (typeof RESET_SCOPES)[number];
 
 /** The `localStorage` keys a kind owns. Preferences are every other key of the app (and the theme). */
@@ -24,6 +25,7 @@ const KEYS: Partial<Record<ResetScope, string[]>> = {
   // The protocol templates; their Word files are in the templates database.
   templates: [PROTOCOL_TEMPLATES_KEY, WORD_MIGRATION_KEY],
   dataModels: [DATA_MODEL_LIBRARY_KEY],
+  costReferences: [COST_REFERENCES_KEY],
   profile: [PROFILE_STORAGE_KEY],
 };
 
@@ -80,5 +82,6 @@ export async function resetData(scopes: readonly ResetScope[]): Promise<void> {
   for (const key of keysToReset(scopes, stored)) localStorage.removeItem(key);
   if (scopes.includes("authors")) window.dispatchEvent(new Event(AUTHOR_LIBRARY_CHANGED_EVENT));
   if (scopes.includes("dataModels")) window.dispatchEvent(new Event(DATA_MODEL_LIBRARY_CHANGED_EVENT));
+  if (scopes.includes("costReferences")) window.dispatchEvent(new Event(COST_REFERENCES_CHANGED_EVENT));
   for (const name of databasesToReset(scopes)) await deleteDatabase(name);
 }

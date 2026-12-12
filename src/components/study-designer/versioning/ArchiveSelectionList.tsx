@@ -1,5 +1,5 @@
 import { useState, type ComponentType } from "react";
-import { ChevronDown, ClipboardList, FileSpreadsheet, FileText, Tags, Landmark, UsersRound } from "lucide-react";
+import { ChevronDown, ClipboardList, FileSpreadsheet, FileText, Tags, Coins, Landmark, UsersRound } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { TruncatedText } from "@/components/ui/truncated-text";
@@ -20,6 +20,7 @@ export const KIND_META: Record<ArchiveKind, { icon: ComponentType<{ size?: numbe
   organizations: { icon: Landmark, color: "text-amber-500" },
   templates: { icon: FileText, color: "text-blue-500" },
   schemas: { icon: FileSpreadsheet, color: "text-teal-500" },
+  costReferences: { icon: Coins, color: "text-emerald-500" },
   badgeCategories: { icon: Tags, color: "text-slate-500" },
 };
 

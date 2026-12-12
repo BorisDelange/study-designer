@@ -6,7 +6,8 @@ import { generateId } from "./defaults";
 import { asCopy, asReplacement, partitionImport } from "./import-merge";
 import { partitionPresetImport, presetAsCopy, presetAsReplacement } from "./schema-presets";
 import { partitionTemplateImport, templateAsCopy, templateAsReplacement } from "./protocol-template-library";
-import { archivedTemplate, type ArchivedTemplate } from "./archive";
+import { archivedTemplate, archivedCostTable, type ArchivedCostTable, type ArchivedTemplate } from "./archive";
+import { costTableAsCopy, costTableAsReplacement, partitionCostImport } from "./cost-references";
 import type { SchemaPresetSaved, StudyProtocol } from "./types";
 
 /**
@@ -22,6 +23,7 @@ export type ArchiveConflict =
   | { kind: "organizations"; incoming: Organization; existing: Organization }
   | { kind: "templates"; incoming: ArchivedTemplate; existing: ArchivedTemplate }
   | { kind: "schemas"; incoming: SchemaPresetSaved; existing: SchemaPresetSaved }
+  | { kind: "costReferences"; incoming: ArchivedCostTable; existing: ArchivedCostTable }
   | { kind: "badgeCategories"; incoming: BadgeCategory; existing: BadgeCategory };
 
 /** What is added as it is, and the conflicts to ask about, in the order of the kinds. */
@@ -35,15 +37,21 @@ export function planArchiveImport(local: ArchiveContents, incoming: ArchiveConte
     conflicts: split.conflicts.map((c) => ({ incoming: archivedTemplate(c.incoming), existing: archivedTemplate(c.existing) })),
   };
   const schemas = partitionPresetImport(local.schemas, incoming.schemas);
+  const costSplit = partitionCostImport(local.costReferences, incoming.costReferences);
+  const costReferences = {
+    fresh: costSplit.fresh.map(archivedCostTable),
+    conflicts: costSplit.conflicts.map((c) => ({ incoming: archivedCostTable(c.incoming), existing: archivedCostTable(c.existing) })),
+  };
   const badgeCategories = partitionCategoryImport(local.badgeCategories, incoming.badgeCategories);
   return {
-    fresh: { protocols: protocols.fresh, authors: authors.fresh, organizations: organizations.fresh, templates: templates.fresh, schemas: schemas.fresh, badgeCategories: badgeCategories.fresh },
+    fresh: { protocols: protocols.fresh, authors: authors.fresh, organizations: organizations.fresh, templates: templates.fresh, schemas: schemas.fresh, costReferences: costReferences.fresh, badgeCategories: badgeCategories.fresh },
     conflicts: [
       ...protocols.conflicts.map((c) => ({ kind: "protocols" as const, ...c })),
       ...authors.conflicts.map((c) => ({ kind: "authors" as const, ...c })),
       ...organizations.conflicts.map((c) => ({ kind: "organizations" as const, ...c })),
       ...templates.conflicts.map((c) => ({ kind: "templates" as const, ...c })),
       ...schemas.conflicts.map((c) => ({ kind: "schemas" as const, ...c })),
+      ...costReferences.conflicts.map((c) => ({ kind: "costReferences" as const, ...c })),
       ...badgeCategories.conflicts.map((c) => ({ kind: "badgeCategories" as const, ...c })),
     ],
   };
@@ -80,6 +88,9 @@ export function resolveArchiveConflict(
     case "schemas":
       out.schemas = [replace ? presetAsReplacement(conflict.incoming, conflict.existing) : presetAsCopy(conflict.incoming, local.schemas, copyLabel)];
       break;
+    case "costReferences":
+      out.costReferences = [archivedCostTable(replace ? costTableAsReplacement(conflict.incoming, conflict.existing) : costTableAsCopy(conflict.incoming, { fr: copyLabel, en: copyLabel }))];
+      break;
     case "badgeCategories":
       out.badgeCategories = [
         replace ? categoryAsReplacement(conflict.incoming, conflict.existing) : categoryAsCopy(conflict.incoming, local.badgeCategories, copyLabel, generateId()),
@@ -103,6 +114,7 @@ export function upsertContents(local: ArchiveContents, changes: ArchiveContents)
     organizations: merge(local.organizations, changes.organizations),
     templates: merge(local.templates, changes.templates),
     schemas: merge(local.schemas, changes.schemas),
+    costReferences: merge(local.costReferences, changes.costReferences),
     badgeCategories: merge(local.badgeCategories, changes.badgeCategories),
   };
 }
@@ -159,7 +171,7 @@ export interface ImportTally {
   skipped: Record<ArchiveKind, number>;
 }
 
-const zeros = (): Record<ArchiveKind, number> => ({ protocols: 0, authors: 0, organizations: 0, templates: 0, schemas: 0, badgeCategories: 0 });
+const zeros = (): Record<ArchiveKind, number> => ({ protocols: 0, authors: 0, organizations: 0, templates: 0, schemas: 0, costReferences: 0, badgeCategories: 0 });
 
 /** The tally of an import just planned: the fresh elements added, every conflict still unsettled. */
 export function newTally(fresh: ArchiveContents, conflicts: ArchiveConflict[]): ImportTally {

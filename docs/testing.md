@@ -51,7 +51,11 @@ removed after asking with the community one, which is put back; a protocol impor
 mocked git repository. `e2e/authors.spec.ts`, among the People page's journeys: the
 organisations' tab, one created in its dialog, a person linked to it (the affiliation line kept
 as typed), both in *Export all*, the organisation deleted after saying it unlinks the person.
-`e2e/data-models.spec.ts`: the Data models page (empty at first, pointing
+`e2e/cost-references.spec.ts`: a salary grid made in place (the point value and a status giving
+each row's gross and loaded cost, a new row continuing the last, a gross typed, a source cited),
+published, kept after a reload, exported as an entity tree and imported back as a copy, deleted;
+unit costs and rates with their own columns, a written row deleted after asking (every figure
+made up). `e2e/data-models.spec.ts`: the Data models page (empty at first, pointing
 to the catalog and to Linkr for editing, no way to create one; a Linkr preset ZIP built in the
 test imported, opened on its own page (`?model=`, no dialog, the mapping only, nothing
 editable; focus on its title; the browser's Back, Forward, the back link, Enter on the card, a
@@ -94,7 +98,10 @@ duplicate or a bad address refused, their round trip; each one's last load, forg
 points elsewhere, what is ignored, a browser that refuses, the date in each language. The organisations
 (`organization-library.test.ts`): Linkr's fields cleaned, names per language, search, edits, storage,
 import conflicts by lineage, people linked (kept through an edit, in storage and in the directory
-file, unlinked on delete). A
+file, unlinked on delete). The cost references
+(`cost-references.test.ts`, `cost-reference-routes.test.ts`): amounts and rates read and written in
+each language, the gross from an index, the loaded cost in whole cents, versions published, search,
+duplicates, storage, the entity tree's round trip, import conflicts by lineage; their addresses. A
 repository read from GitLab (`git-import.test.ts`): the archive's route, its top folder and the
 folder named stripped, a missing or private repository, too large, offline, not a ZIP.
 

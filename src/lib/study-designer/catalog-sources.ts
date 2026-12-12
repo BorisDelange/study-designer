@@ -33,8 +33,8 @@ export const COMMUNITY_CATALOG_ID = "community";
 export const COMMUNITY_CATALOG: CatalogSource = { id: COMMUNITY_CATALOG_ID, name: "", url: DEFAULT_CATALOG_URL, branch: DEFAULT_CATALOG_BRANCH };
 export const DEFAULT_CATALOG_SETTINGS: CatalogSettings = { sources: [COMMUNITY_CATALOG], activeId: COMMUNITY_CATALOG_ID };
 
-/** The entry types Study Designer installs: protocol templates and data models (Linkr's schema presets). */
-export const INSTALLABLE_TYPES = [TEMPLATE_ENTRY_TYPE, "schema-preset"] as const;
+/** The entry types Study Designer installs: protocol templates, data models (Linkr's schema presets), cost references. */
+export const INSTALLABLE_TYPES = [TEMPLATE_ENTRY_TYPE, "schema-preset", "cost-reference"] as const;
 export type InstallableType = (typeof INSTALLABLE_TYPES)[number];
 
 export function isInstallableEntry(e: unknown): e is CatalogEntry {

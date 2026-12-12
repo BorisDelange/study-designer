@@ -41,6 +41,7 @@ const COPY_LABEL: Record<ArchiveKind, string> = {
   organizations: "sd.project.copyLabel",
   templates: "sd.templates.copyLabel",
   schemas: "sd.project.copyLabel",
+  costReferences: "sd.project.copyLabel",
   badgeCategories: "sd.project.copyLabel",
 };
 

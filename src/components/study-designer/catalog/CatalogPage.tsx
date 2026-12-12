@@ -12,6 +12,8 @@ import { parsePresetFile } from "@/lib/study-designer/linkr-preset-io";
 import { schemaEntryState } from "../data-models/DataModelsPage";
 import { usePresetImport } from "../data-models/use-preset-import";
 import { templateEntryState, useTemplateImport } from "../protocol-templates/use-template-import";
+import { costEntryState, useCostImport } from "../cost-references/use-cost-import";
+import { useCostReferences } from "@/hooks/use-cost-references";
 import CatalogBrowser from "./CatalogBrowser";
 import { useCatalog } from "./use-catalog";
 
@@ -25,11 +27,13 @@ export default function CatalogPage({ t, locale }: { t: (key: string) => string;
   const catalog = useCatalog();
   const { templates, save: saveTemplates } = useProtocolTemplates();
   const { models, save: saveModels } = useDataModelLibrary();
+  const { tables: costTables, save: saveCosts } = useCostReferences(locale);
   const [storageError, setStorageError] = useState(false);
   const [installError, setInstallError] = useState(false);
   const [initialType, setInitialType] = useState<InstallableType | null | undefined>(undefined);
   const templateImport = useTemplateImport({ templates, save: saveTemplates, t, locale });
   const presetImport = usePresetImport({ models, save: saveModels, onStorageError: () => setStorageError(true), t });
+  const costImport = useCostImport({ tables: costTables, save: saveCosts, t, locale });
 
   // The address is only known in the browser: the browser waits for it to pick its first type.
   useEffect(() => {
@@ -41,9 +45,11 @@ export default function CatalogPage({ t, locale }: { t: (key: string) => string;
     try {
       const file = await fetchEntryZip(entry);
       if (entry.type === TEMPLATE_ENTRY_TYPE) await templateImport.receive(await file.arrayBuffer());
+      else if (entry.type === "cost-reference") await costImport.receive(await file.arrayBuffer());
       else presetImport.receive(await parsePresetFile(file, locale));
     } catch (err) {
       if (entry.type === TEMPLATE_ENTRY_TYPE) setInstallError(true);
+      else if (entry.type === "cost-reference") costImport.fail(t("sd.cost.installError"));
       else presetImport.fail(err);
     }
   }
@@ -78,7 +84,7 @@ export default function CatalogPage({ t, locale }: { t: (key: string) => string;
             catalog={catalog}
             types={INSTALLABLE_TYPES}
             initialType={initialType}
-            stateOf={(entry) => (entry.type === TEMPLATE_ENTRY_TYPE ? templateEntryState(templates, entry) : schemaEntryState(models, entry))}
+            stateOf={(entry) => (entry.type === TEMPLATE_ENTRY_TYPE ? templateEntryState(templates, entry) : entry.type === "cost-reference" ? costEntryState(costTables, entry) : schemaEntryState(models, entry))}
             onInstall={install}
             t={t}
             locale={locale}
@@ -88,6 +94,7 @@ export default function CatalogPage({ t, locale }: { t: (key: string) => string;
 
       {templateImport.dialogs}
       {presetImport.dialogs}
+      {costImport.dialogs}
       <ErrorDialog open={installError} onClose={() => setInstallError(false)} title={t("sd.ptpl.errorTitle")} message={t("sd.ptpl.catalogInstallError")} />
       <ErrorDialog open={storageError} onClose={() => setStorageError(false)} title={t("sd.dataModels.errorTitle")} message={t("sd.dataModels.storageError")} />
     </PageContainer>

@@ -61,7 +61,10 @@ template plan's export formats gain **Excel (`.xlsx`)**, a workbook with placeho
 
 ## Order of work
 
-1. **Cost references**: the model, the page (list, a table's page with its rows edited in a
+1. **Cost references** (*built 2026-12-12*: the page, the three kinds, sources, versions, files,
+   import from a ZIP, Git or a catalog, the archive; employer statuses on salary grids. *Left*:
+   DRCI-style profiles, "a grade plus a bonus %", a figure-checked default table, decided later;
+   official sources found for French grids are listed in the session notes, not shipped): the model, the page (list, a table's page with its rows edited in a
    table, Overview, More: README, licence, export, versioning), import / export, the archive
    kind. M.
 2. **The Budget block**: lines, computation (pure, tested), totals, copied values. L.

@@ -37,6 +37,7 @@ src/
 │       ├── variables/            # Variables, concept set picker, dictionaries
 │       ├── templates/            # Templates page (its own island), edit dialog, export dialog
 │       ├── data-models/          # Data models page (its own island): cards, a model's page, import
+│       ├── cost-references/      # Cost references page (its own island): salary grids, unit costs, rates
 │       ├── catalog/              # Catalog page (its own island), the catalogs' settings, the import dialog (ZIP, Git, catalog)
 │       ├── vocabularies/         # The Vocabularies page (its own island)
 │       ├── authors/              # People directory page (its own island), picker, edit dialog
@@ -229,7 +230,8 @@ Other keys: `theme`, `linkr-sd-advanced-mode` (sidebar Simple / Advanced),
 `linkr-sd-sidebar-width`, `linkr-sd-profile` (the user's profile), `linkr-sd-last-template` (the template last used for an
 export), `linkr-sd-concept-columns` (the columns shown in a concept set's table, `useColumnVisibility`),
 `linkr-sd-concept-set-columns` (the columns shown in the protocol's table of concept sets),
-`linkr-sd-sidebar-closed-groups` (the protocol sidebar's folded section groups), `linkr-sd-organizations`
+`linkr-sd-sidebar-closed-groups` (the protocol sidebar's folded section groups), `linkr-sd-cost-references`
+(the cost reference tables, see *Cost references*), `linkr-sd-organizations`
 (the directory's organisations), `linkr-sd-authors`
 (the author directory), `linkr-sd-data-models` (the data models), `linkr-sd-badge-categories`
 (the badge categories, see *Badges*), `linkr-sd-catalogs` (the catalogs this browser reads, see
@@ -489,6 +491,8 @@ protocols/<acronym>/         one protocol backup each, unzipped (protocol-backup
 authors/<first-last>.json    one author directory file each, a single entry (exportAuthorLibrary)
 organizations/<name>.json    one organisation each, in its stored format; absent from older
                                archives, left aside by an older Study Designer
+cost-references/<slug>/      one cost table each, as its page exports it (entity.json,
+                               cost-table.json, README.md); absent from older archives
 templates/<slug>/            one protocol template each, as the Templates page exports it
   entity.json, template.json   (writeTemplateFolder), its Word files in exports/<id>.docx.
   exports/<id>.docx            Version 2 held the Word library (templates/manifest.json and the
@@ -931,13 +935,49 @@ Exchange with Linkr (`lib/study-designer/linkr-*.ts`):
   (the one that allows cross-origin reads); an install reads the model's repository as a ZIP
   (`git-import.ts`, see *Catalog*).
 
+### Cost references
+
+**The page** (`/cost-references`, `/en/cost-references`; `components/study-designer/cost-references/`,
+its own island, sidebar entry after Data models, `Coins` in emerald), the budget plan's first step
+(`docs/planning/budget-plan.md`): the tables a budget takes its costs from. A list (Import, New, a
+card each: kind, currency, version, *Changed* when the draft holds unpublished changes, the
+organisation, the validity, how many rows; its menu duplicates, exports, deletes after asking) and,
+at `?table=` (`cost-reference-routes.ts`, a short id), a table's page with four tabs: **Rows**, edited
+in place; **Information** (name and description in each language, edited in the page's; currency;
+the employer or funder, an organisation of the directory whose name the table keeps; validity;
+whether unit costs include VAT; licence; **sources**, each a document with its address and date,
+which a row can cite); **README**; **Versions** (publish the draft as the next patch, minor or
+major version; the versions published). Every change is kept at once in the draft.
+
+**The model** (`lib/study-designer/cost-references.ts`, unit tested). Three kinds:
+
+- **Salary grid**: rows of profile (each language), grade, step, an index or a gross pay typed
+  (per month or per year, the grid's `period`); the yearly value of index 100 (when pay follows an
+  index, a row's monthly gross is `index × value / 100 / 12`); the employer's statuses, each with
+  its contribution rate, each giving a column of **loaded monthly cost** (`gross × (1 + rate)`). A
+  new row continues the last one (same profile and grade, the next step).
+- **Unit costs**: item, category, unit, cost per unit.
+- **Rates**: a rule, its percentage, what it applies to.
+
+Amounts are integers in **cents**, rates in **basis points**, rounded once per computation, so a
+budget's totals never drift; amounts are read as typed in either language ("1 234,56",
+"1,234.56"). Each row may cite a source and hold a note. A table carries its lineage and versions
+as a template does (`{ table, versions }`, `publishCostVersion`, a fingerprint that ignores dates,
+authorship and key order). Kept in `localStorage` `linkr-sd-cost-references`
+(`{ version: 1, tables }`). A table travels as Linkr's entity tree
+(`study-designer-cost-reference-<slug>.zip`: `entity.json`, type `cost-reference`; `cost-table.json`,
+the draft and the versions; `README.md`); *Import* (the import dialog: a ZIP, a git repository, or a
+catalog's `cost-reference` entries) asks Replace or Keep both when its lineage is here. The
+archive holds them (`cost-references/<slug>/`), *Reset* has a line for them. **Study Designer ships
+no figures**: tables come from the documents the user or a funder provides, each citing them.
+
 ### Catalog
 
 **The page** (`/catalog`, `/en/catalog`; `components/study-designer/catalog/`, its own island,
 sidebar entry before *Versioning & export*, Linkr's `Store` icon), as Linkr's Catalog page: the
 catalog shown, picked among this browser's, with a button opening their settings; *Last
 refreshed: <date and time>* and *Refresh*; then its entries of the types Study Designer installs
-(`protocol-template`, `schema-preset`; others are dropped), filtered by type (*All*, *Protocol
+(`protocol-template`, `schema-preset`, `cost-reference`; others are dropped), filtered by type (*All*, *Protocol
 templates*, *Data models*, `?type=` picks one) and searched, each a card (type, version,
 licence, status, author, its repository) with *Install*, *Update* (installed at another version,
 by lineage) or *Installed*. Nothing is fetched until *Load the catalog*. An install reads the

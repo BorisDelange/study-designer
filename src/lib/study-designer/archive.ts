@@ -11,6 +11,7 @@ import {
   type LibraryAuthor,
 } from "./author-library";
 import { fileSlug } from "./backup";
+import { costTableName, costTableSlug, readCostTableFolder, writeCostTableFolder, COST_TABLE_FILE, type LibraryCostTable } from "./cost-references";
 import { organizationName, readOrganizations, serializeOrganizationLibrary, type Organization } from "./organization-library";
 import { categoryBothNames, parseBadgeCategories, serializeBadgeCategories, type BadgeCategory } from "./badge-categories";
 import { generateId } from "./defaults";
@@ -45,6 +46,8 @@ import type { SchemaPresetSaved, StudyProtocol } from "./types";
  *     exports/<id>.docx             structure and versions, its Word files. Version 2 held the
  *                                   Word template library (`templates/manifest.json` and the
  *                                   `.docx` files), still read: into a template holding them
+ *   cost-references/<slug>/       one cost reference table each, as its page exports it
+ *     entity.json, cost-table.json  (`cost-references.ts`); absent from older archives
  *   schemas/<entityId>/…          one Linkr schema preset folder each (`entity.json`,
  *                                 `mapping.json`, `schema.ddl`), as the Schemas section
  *                                 and Linkr read it
@@ -62,7 +65,7 @@ export const ARCHIVE_FORMAT = "study-designer-archive";
 export const ARCHIVE_VERSION = 3;
 export const ARCHIVE_MANIFEST = "manifest.json";
 
-export const ARCHIVE_KINDS = ["protocols", "authors", "organizations", "templates", "schemas", "badgeCategories"] as const;
+export const ARCHIVE_KINDS = ["protocols", "authors", "organizations", "templates", "schemas", "costReferences", "badgeCategories"] as const;
 export type ArchiveKind = (typeof ARCHIVE_KINDS)[number];
 
 /** A protocol template in the archive: the library's entry, keyed by its local id. */
@@ -72,6 +75,13 @@ export function archivedTemplate(entry: LibraryTemplate): ArchivedTemplate {
   return { ...entry, id: entry.template.id };
 }
 
+/** A cost table in the archive: the library's entry, keyed by its local id. */
+export type ArchivedCostTable = LibraryCostTable & { id: string };
+
+export function archivedCostTable(entry: LibraryCostTable): ArchivedCostTable {
+  return { ...entry, id: entry.table.id };
+}
+
 /** Elements of each kind: what is exported, or what a file holds. */
 export interface ArchiveContents {
   protocols: StudyProtocol[];
@@ -79,6 +89,7 @@ export interface ArchiveContents {
   organizations: Organization[];
   templates: ArchivedTemplate[];
   schemas: SchemaPresetSaved[];
+  costReferences: ArchivedCostTable[];
   badgeCategories: BadgeCategory[];
 }
 
@@ -129,7 +140,7 @@ export interface ArchiveProblem {
 }
 
 export function emptyContents(): ArchiveContents {
-  return { protocols: [], authors: [], organizations: [], templates: [], schemas: [], badgeCategories: [] };
+  return { protocols: [], authors: [], organizations: [], templates: [], schemas: [], costReferences: [], badgeCategories: [] };
 }
 
 /** The archive's file name, dated so successive archives don't overwrite each other. */
@@ -154,6 +165,8 @@ export function archiveItemName(kind: ArchiveKind, item: Item<ArchiveKind>, unti
       return localizedText((item as ArchivedTemplate).template.name, "fr") || untitled;
     case "schemas":
       return (item as SchemaPresetSaved).label || untitled;
+    case "costReferences":
+      return costTableName((item as ArchivedCostTable).table, "fr") || untitled;
     case "badgeCategories":
       return categoryBothNames(item as BadgeCategory) || untitled;
   }
@@ -175,6 +188,7 @@ export function selectAll(contents: ArchiveContents): ArchiveSelection {
     organizations: contents.organizations.map(archiveItemKey),
     templates: contents.templates.map(archiveItemKey),
     schemas: contents.schemas.map(archiveItemKey),
+    costReferences: contents.costReferences.map(archiveItemKey),
     badgeCategories: contents.badgeCategories.map(archiveItemKey),
   };
 }
@@ -191,6 +205,7 @@ export function selectContents(contents: ArchiveContents, selection: ArchiveSele
     organizations: keep(contents.organizations, selection.organizations),
     templates: keep(contents.templates, selection.templates),
     schemas: keep(contents.schemas, selection.schemas),
+    costReferences: keep(contents.costReferences, selection.costReferences),
     badgeCategories: keep(contents.badgeCategories, selection.badgeCategories),
   };
 }
@@ -202,6 +217,7 @@ export function countContents(contents: ArchiveContents): Record<ArchiveKind, nu
     organizations: contents.organizations.length,
     templates: contents.templates.length,
     schemas: contents.schemas.length,
+    costReferences: contents.costReferences.length,
     badgeCategories: contents.badgeCategories.length,
   };
 }
@@ -235,7 +251,7 @@ export async function buildArchive(
     version: ARCHIVE_VERSION,
     createdAt: now.toISOString(),
     appVersion,
-    contents: { protocols: [], authors: [], organizations: [], templates: [], schemas: [], badgeCategories: [] },
+    contents: { protocols: [], authors: [], organizations: [], templates: [], schemas: [], costReferences: [], badgeCategories: [] },
   };
 
   for (const p of contents.protocols) {
@@ -269,6 +285,12 @@ export async function buildArchive(
     const folder = uniquePath(used, "schemas/", s.entityId || slugOr(s.label, "schema"), "/");
     for (const [file, text] of Object.entries(linkrPresetFiles(s))) zip.file(`${folder}${file}`, text);
     manifest.contents.schemas.push({ name: s.label, lineageId: s.lineageId, path: folder });
+  }
+
+  for (const entry of contents.costReferences) {
+    const folder = uniquePath(used, "cost-references/", costTableSlug(entry.table), "/");
+    writeCostTableFolder(zip, folder, entry, appVersion);
+    manifest.contents.costReferences.push({ name: archiveItemName("costReferences", entry, ""), lineageId: entry.table.lineageId, path: folder });
   }
 
   // Categories have no lineage: their id is their identity, kept by every copy of the file.
@@ -315,6 +337,7 @@ export function parseArchiveManifest(raw: unknown): ArchiveManifest {
       organizations: entries(contents.organizations),
       templates: entries(contents.templates),
       schemas: entries(contents.schemas),
+      costReferences: entries(contents.costReferences),
       // Absent from an archive written before categories were in it.
       badgeCategories: entries(contents.badgeCategories),
     },
@@ -454,6 +477,13 @@ async function readArchive(zip: JSZip, manifest: ArchiveManifest, now: Date, lan
   }
 
   // The categories the manifest lists, from their one file.
+  for (const entry of manifest.contents.costReferences) {
+    const folder = entry.path.endsWith("/") ? entry.path : `${entry.path}/`;
+    const read = zip.file(`${folder}${COST_TABLE_FILE}`) ? await readCostTableFolder(zip, folder) : null;
+    if (read) contents.costReferences.push(archivedCostTable(read));
+    else problems.push({ kind: "costReferences", name: entry.name || entry.path, problem: zip.file(`${folder}${COST_TABLE_FILE}`) ? "unreadable" : "missing" });
+  }
+
   const categoryEntries = manifest.contents.badgeCategories;
   for (const path of new Set(categoryEntries.map((e) => e.path))) {
     const listed = categoryEntries.filter((e) => e.path === path);

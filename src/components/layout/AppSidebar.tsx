@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { ClipboardList, Database, FileText, GitBranch, Info, Library, Settings, Store, UsersRound } from "lucide-react";
+import { ClipboardList, Coins, Database, FileText, GitBranch, Info, Library, Settings, Store, UsersRound } from "lucide-react";
 import { LinkrLogo } from "@/components/ui/linkr-logo";
 import { SidebarGroupLabel, SidebarMenuList, SidebarToggleButton, sidebarItemClass } from "./sidebar-parts";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -18,7 +18,7 @@ import {
 } from "@/lib/app-sidebar-store";
 import { cn } from "@/lib/utils";
 
-export type AppNavKey = "protocols" | "catalog" | "vocabularies" | "templates" | "data-models" | "people" | "versioning" | "about" | "settings";
+export type AppNavKey = "protocols" | "catalog" | "cost-references" | "vocabularies" | "templates" | "data-models" | "people" | "versioning" | "about" | "settings";
 
 export interface AppNavItem {
   key: AppNavKey;
@@ -34,6 +34,7 @@ const NAV_ICONS: Record<AppNavKey, { icon: ComponentType<{ className?: string }>
   templates: { icon: FileText, color: "text-blue-500" },
   // Sky, as Linkr colours its schema presets.
   "data-models": { icon: Database, color: "text-sky-500" },
+  "cost-references": { icon: Coins, color: "text-emerald-500" },
   people: { icon: UsersRound, color: "text-amber-500" },
   versioning: { icon: GitBranch, color: "text-orange-400" },
   about: { icon: Info, color: "text-slate-400" },

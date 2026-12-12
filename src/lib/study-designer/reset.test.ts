@@ -6,6 +6,7 @@ const stored = [
   "linkr-sd-authors",
   "linkr-sd-organizations",
   "linkr-sd-data-models",
+  "linkr-sd-cost-references",
   "linkr-sd-profile",
   "linkr-sd-protocol-templates",
   "linkr-sd-word-templates-moved",
@@ -23,6 +24,7 @@ describe("keysToReset", () => {
     expect(keysToReset(["templates"], stored)).toEqual(["linkr-sd-protocol-templates", "linkr-sd-word-templates-moved"]);
     expect(keysToReset(["authors", "dataModels"], stored)).toEqual(["linkr-sd-authors", "linkr-sd-organizations", "linkr-sd-data-models"]);
     expect(keysToReset(["profile"], stored)).toEqual(["linkr-sd-profile"]);
+    expect(keysToReset(["costReferences"], stored)).toEqual(["linkr-sd-cost-references"]);
   });
 
   it("takes as preferences the app's other keys (the catalogs added among them) and the theme, not the kinds' nor the catalogs' loads", () => {

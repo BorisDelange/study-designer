@@ -2,6 +2,8 @@ import { emptyContents, type ArchiveContents } from "./archive";
 import { upsertContents } from "./archive-import";
 import { loadAuthorLibrary, saveAuthorLibrary } from "./author-library";
 import { loadOrganizationLibrary, saveOrganizationLibrary } from "./organization-library";
+import { loadCostLibrary, saveCostLibrary } from "./cost-references";
+import { archivedCostTable } from "./archive";
 import { loadBadgeCategories, saveBadgeCategories } from "./badge-categories";
 import { loadDataModelLibrary, saveDataModelLibrary } from "./data-model-library";
 import { attachmentIds, protocolAttachments, releasedAttachmentIds } from "./attachments";
@@ -30,6 +32,7 @@ export async function loadLocalContents(): Promise<ArchiveContents> {
     organizations: loadOrganizationLibrary(),
     templates: loadTemplateLibrary().map(archivedTemplate),
     schemas: loadDataModelLibrary(),
+    costReferences: loadCostLibrary().map(archivedCostTable),
     badgeCategories: loadBadgeCategories(),
   };
 }
@@ -87,6 +90,10 @@ export async function writeLocalChanges(
   }
   if (changes.organizations.length) {
     saveOrganizationLibrary(upsertContents({ ...emptyContents(), organizations: loadOrganizationLibrary() }, changes).organizations);
+  }
+  if (changes.costReferences.length) {
+    const merged = upsertContents({ ...emptyContents(), costReferences: loadCostLibrary().map(archivedCostTable) }, changes).costReferences;
+    saveCostLibrary(merged.map(({ id: _id, ...entry }) => entry));
   }
   if (changes.badgeCategories.length) {
     saveBadgeCategories(upsertContents({ ...emptyContents(), badgeCategories: loadBadgeCategories() }, changes).badgeCategories);
