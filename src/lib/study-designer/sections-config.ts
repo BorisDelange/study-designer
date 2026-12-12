@@ -15,11 +15,13 @@ export interface BuiltinSection {
    * of growing with its content.
    */
   fill?: boolean;
+  /** Takes the page's full width and height, in read mode too (the Summary). */
+  wide?: boolean;
 }
 
 export const BUILTIN_SECTIONS: Record<SectionId, BuiltinSection> = {
   // Every protocol has it, above its template's groups (`protocol-template.ts`).
-  summary: { labelKey: "sd.nav.summary", icon: "LayoutDashboard" },
+  summary: { labelKey: "sd.nav.summary", icon: "LayoutDashboard", wide: true },
   "general-info": { labelKey: "sd.nav.generalInfo", icon: "FileText" },
   context: { labelKey: "sd.nav.context", icon: "BookOpen", fill: true },
   objectives: { labelKey: "sd.nav.objectives", icon: "Target", fill: true },

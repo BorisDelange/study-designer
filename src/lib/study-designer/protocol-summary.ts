@@ -1,9 +1,8 @@
-import { protocolAttachments } from "./attachments";
-import type { CriteriaGroupNode, CriterionNode, ProtocolLicense, SectionId, StudyProtocol } from "./types";
+import type { ProtocolLicense, ProtocolTask } from "./types";
 
 /**
- * What a protocol's Summary shows (`SummarySection`): its counts and its licence, as a Linkr
- * project's Summary does. Pure.
+ * What a protocol's Summary holds besides its README (`SummarySection`): its licence and its
+ * to-do list, as a Linkr project's Summary. Pure.
  */
 
 /** The standard licences offered for a protocol: Creative Commons, for documents. */
@@ -38,27 +37,23 @@ export function parseProtocolLicense(raw: unknown): ProtocolLicense | undefined 
   return undefined;
 }
 
-function countCriteria(nodes: (CriterionNode | CriteriaGroupNode)[]): number {
-  return nodes.reduce((n, node) => n + (node.kind === "group" ? countCriteria(node.children) : 1), 0);
+/** Tasks read from a file: each with an id and a text, `done` a boolean. */
+export function parseProtocolTasks(raw: unknown): ProtocolTask[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: ProtocolTask[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const r = item as Record<string, unknown>;
+    if (typeof r.text !== "string" || typeof r.id !== "string" || !r.id || seen.has(r.id)) continue;
+    seen.add(r.id);
+    out.push({ id: r.id, text: r.text, done: r.done === true });
+  }
+  return out;
 }
 
-/** One count of the Summary, and the page it leads to. */
-export interface ProtocolCount {
-  key: "authors" | "conceptSets" | "criteria" | "variables" | "analyses" | "phases" | "references" | "attachments";
-  count: number;
-  section: SectionId;
-}
-
-/** What the protocol holds, page by page, in sidebar order. */
-export function protocolCounts(p: StudyProtocol): ProtocolCount[] {
-  return [
-    { key: "authors", count: p.generalInfo?.authors?.length ?? 0, section: "general-info" },
-    { key: "conceptSets", count: p.conceptSets?.length ?? 0, section: "concept-sets" },
-    { key: "criteria", count: countCriteria(p.criteria?.children ?? []), section: "criteria" },
-    { key: "variables", count: p.variables?.length ?? 0, section: "variables" },
-    { key: "analyses", count: p.analysis?.analyses?.length ?? 0, section: "analysis" },
-    { key: "phases", count: p.timeline?.phases?.length ?? 0, section: "timeline" },
-    { key: "references", count: p.references?.length ?? 0, section: "references" },
-    { key: "attachments", count: protocolAttachments(p).length, section: "attachments" },
-  ];
+/** How far the to-do list is: tasks done, of how many, as a whole percentage. */
+export function taskProgress(tasks: readonly ProtocolTask[]): { done: number; total: number; percent: number } {
+  const done = tasks.filter((t) => t.done).length;
+  return { done, total: tasks.length, percent: tasks.length ? Math.round((done / tasks.length) * 100) : 0 };
 }

@@ -1023,31 +1023,41 @@ test("version: major, minor and patch buttons show the version they give", async
   await expect(version).toHaveValue("2.0.0");
 });
 
-test("a protocol opens on its Summary: what it holds, its README and its licence", async ({ page }) => {
+test("a protocol opens on its Summary: README and to-do list side by side, licence, tasks and notes", async ({ page }) => {
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
   await expect(page).toHaveURL(/\/protocols\/[0-9a-f]+\/summary$/);
   const nav = page.locator("aside").first();
   await expect(nav.getByRole("button", { name: "Résumé" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "Résumé", level: 2 })).toBeVisible();
+  // Its name and description on top, as a Linkr project's.
+  await expect(page.getByRole("heading", { name: "IMPACT", level: 2 })).toBeVisible();
   await expect(page.getByText("Template par défaut · v1.0.0")).toBeVisible();
 
-  // A count opens its page.
-  const contents = page.getByRole("list", { name: "Contenu du protocole" });
-  await contents.getByRole("listitem").filter({ hasText: "Variables" }).click();
-  await expect(nav.getByRole("button", { name: "Variables" })).toHaveAttribute("aria-current", "page");
-  await nav.getByRole("button", { name: "Résumé" }).click();
-
-  // The README, written in edit mode, then read on the overview.
+  // Tasks: added in edit mode, then ticked from the overview.
+  await page.getByRole("tab", { name: "Tâches" }).click();
+  await page.getByRole("textbox", { name: "Nouvelle tâche…" }).fill("Soumettre au CSE");
+  await page.keyboard.press("Enter");
+  await page.getByRole("textbox", { name: "Nouvelle tâche…" }).fill("Écrire le README");
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await page.getByRole("textbox", { name: "Notes" }).fill("Réunion du 12 décembre");
   await page.getByRole("tab", { name: "README" }).click();
   await page.getByRole("textbox", { name: "README" }).fill("## Pourquoi\n\nPrédire la mortalité.");
+
   await page.getByRole("tab", { name: "Vue d'ensemble" }).click();
   await expect(page.getByRole("heading", { name: "Pourquoi" })).toBeVisible();
+  const todo = page.getByRole("region", { name: "À faire" });
+  await todo.getByRole("checkbox", { name: "Soumettre au CSE" }).click();
+  await expect(todo.getByRole("checkbox", { name: "Soumettre au CSE" })).toHaveAttribute("aria-checked", "true");
+  await expect(todo).toContainText("1/2 (50 %)");
 
-  // The licence: a card per choice, then named on the overview with its text's address.
+  // The licence: a card per choice.
   await page.getByRole("tab", { name: "Licence" }).click();
   await page.getByRole("radio", { name: /Creative Commons Attribution 4\.0/ }).click();
   await expect(page.getByRole("radio", { name: /Creative Commons Attribution 4\.0/ })).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("tab", { name: "Vue d'ensemble" }).click();
-  await expect(page.getByRole("link", { name: "Creative Commons Attribution 4.0" })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/deed.fr");
+  await expect(page.getByRole("link", { name: "Lire le texte de la licence" })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/deed.fr");
+
+  // Kept on reload.
+  await page.reload();
+  await page.getByRole("tab", { name: "Tâches" }).click();
+  await expect(page.getByRole("textbox", { name: "Notes" })).toHaveValue("Réunion du 12 décembre");
 });

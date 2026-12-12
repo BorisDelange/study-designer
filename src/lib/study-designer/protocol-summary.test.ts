@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createExampleProtocol } from "./example-study";
 import { exportProjectsJson, importProjectsJson } from "./persistence";
-import { licenseName, licenseUrl, parseProtocolLicense, protocolCounts } from "./protocol-summary";
+import { licenseName, licenseUrl, parseProtocolLicense, parseProtocolTasks, taskProgress } from "./protocol-summary";
 
 describe("a protocol's licence", () => {
   it("names a standard licence and links its text, in French when the page is", () => {
@@ -35,16 +35,24 @@ describe("a protocol's licence", () => {
   });
 });
 
-describe("a protocol's counts", () => {
-  it("counts what each page holds, criteria inside their groups", () => {
-    const p = createExampleProtocol();
-    const counts = Object.fromEntries(protocolCounts(p).map((c) => [c.key, c.count]));
-    expect(counts.variables).toBe(p.variables.length);
-    expect(counts.conceptSets).toBe(p.conceptSets.length);
-    expect(counts.attachments).toBe(0);
-    const leaves = (nodes: typeof p.criteria.children): number => nodes.reduce((n, x) => n + (x.kind === "group" ? leaves(x.children) : 1), 0);
-    expect(counts.criteria).toBe(leaves(p.criteria.children));
-    expect(counts.criteria).toBeGreaterThan(p.criteria.children.length - 1);
-    expect(protocolCounts(p).map((c) => c.section)).toEqual(["general-info", "concept-sets", "criteria", "variables", "analysis", "timeline", "references", "attachments"]);
+describe("a protocol's to-do list", () => {
+  it("reads tasks from a file, dropping what is not one", () => {
+    expect(parseProtocolTasks([{ id: "a", text: "Write", done: true }, { id: "a", text: "twice" }, { text: "no id" }, { id: "b", text: "Ask", done: "yes" }, 3])).toEqual([
+      { id: "a", text: "Write", done: true },
+      { id: "b", text: "Ask", done: false },
+    ]);
+    expect(parseProtocolTasks("tasks")).toEqual([]);
+  });
+
+  it("says how far it is", () => {
+    expect(taskProgress([])).toEqual({ done: 0, total: 0, percent: 0 });
+    expect(taskProgress([{ id: "a", text: "", done: true }, { id: "b", text: "", done: false }, { id: "c", text: "", done: false }])).toEqual({ done: 1, total: 3, percent: 33 });
+  });
+
+  it("travels with the backup, with the notes", () => {
+    const p = { ...createExampleProtocol(), tasks: [{ id: "t", text: "Soumettre au CSE", done: false }], notes: "Réunion du 12/12" };
+    const [back] = importProjectsJson(exportProjectsJson([p]));
+    expect(back.tasks).toEqual(p.tasks);
+    expect(back.notes).toBe(p.notes);
   });
 });

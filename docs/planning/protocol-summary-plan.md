@@ -54,6 +54,9 @@ General information keeps the fields; the Summary shows them and links to them.
    and the Markdown export. The licences' texts are linked, not bundled (Linkr bundles them,
    236 KB). M.
 2. Versioning tab, with the protocols' published versions. (Planner, *Versions*.)
-3. Tasks and notes (`protocol.tasks`, `protocol.notes`, added fields), left out of the Linkr
-   export and the documents. M.
+3. (Built) Tasks and notes (`protocol.tasks`, `protocol.notes`, added fields), left out of the
+   Linkr export and the documents. As Linkr's: a task is a text and a done flag; the notes are one
+   Markdown text. An owner, a due date and a link to a page are left for later. The overview's
+   counts and About block were dropped (2026-12-12): the README and the to-do list side by side,
+   as Linkr's.
 4. Completion, with step 7 of the template plan. S.

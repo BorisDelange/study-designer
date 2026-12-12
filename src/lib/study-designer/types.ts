@@ -697,6 +697,19 @@ export interface StudyProtocol {
   readme?: string;
   /** Under which terms the protocol may be reused; absent: none given (all rights reserved). */
   license?: ProtocolLicense;
+  /**
+   * The Summary's to-do list and notes: the protocol's working material, kept in its backup
+   * but never in its documents or its Linkr project.
+   */
+  tasks?: ProtocolTask[];
+  notes?: string;
+}
+
+/** A task of the protocol's to-do list. */
+export interface ProtocolTask {
+  id: string;
+  text: string;
+  done: boolean;
 }
 
 /**

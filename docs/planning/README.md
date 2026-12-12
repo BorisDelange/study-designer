@@ -29,7 +29,7 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 |---|---|
 | Protocol templates, steps 2 to 8 of [protocol-templates-plan.md](protocol-templates-plan.md): fields and blocks, the Templates page (protocol templates, with their exports and versioning), the graphical editor, choosing and changing a protocol's template, HTML / PDF / Markdown export templates, calls for projects, Linkr's catalogs | L |
 | People, [people-directory-plan.md](people-directory-plan.md): the page renamed *Personnes* / *People*, affiliations, People blocks with roles set by the template | M |
-| A protocol's Summary page: Tasks and Notes, then Versioning (Overview, README and Licence are built), [protocol-summary-plan.md](protocol-summary-plan.md) | M |
+| A protocol's Summary page: Versioning; a task's owner, due date and page (the rest is built), [protocol-summary-plan.md](protocol-summary-plan.md) | S |
 | Budgets, [budget-plan.md](budget-plan.md): cost references (salary grids, unit costs, rates) as shared entities, the Budget block, its exports (Excel workbook template) | L |
 | The General information treatment (tiles with an icon and a hue per field, chips for categories, the period as a timeline, author cards) for the other sections | L |
 | Dates through Linkr's `DatePickerField` (its own calendar) instead of the browser's `<input type="date">` | S |
