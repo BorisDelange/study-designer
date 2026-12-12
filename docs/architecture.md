@@ -358,6 +358,14 @@ escaped and the long texts rendered from their Markdown; the template's body and
 sanitized (no script, frame, form or event attribute, no `javascript:` address, nothing fetched
 from another site), as the result opens in the app's origin.
 
+**Catalogs.** The list page's *Catalog* tab reads a Linkr catalog (its `catalog.json`; the
+community one, or a GitLab repository the user names) and lists its entries of type
+`protocol-template`; *Install* reads the template's files from its repository and adds it as an
+import does (Replace or Keep both when its lineage is here). Linkr's catalog lists no protocol
+template yet: the type is to be added to Linkr's `linkr-format` and catalog entry types, and
+publishing (a push) needs a git token, so it waits for server mode; client-only, *Export* gives the
+folder to commit by hand.
+
 **Files.** A template travels as a ZIP in Linkr's entity tree (`study-designer-template-<slug>.zip`):
 `entity.json` (`type: "protocol-template"`, entity id, names, lineage, version, licence,
 authorship, app version), `template.json` (the draft and the versions), `README.md`, and its Word
@@ -1020,6 +1028,11 @@ None at load. Only on a user's action:
   on *Load catalog*, *Refresh* and *Install* on the Data models page. The catalog loaded is
   kept in the browser (`linkr-sd-linkr-catalog`), so a later visit shows it without a call
   until *Refresh*.
+- a catalog's protocol templates: the same API, on the catalog's repository the user names (the
+  community one by default) and the template's own repository (`template.json`, `entity.json`,
+  `README.md`, its Word files), on *Load catalog*, *Refresh* and *Install* in the Templates page's
+  Catalog tab (`fetchCatalogEntries`, `fetchTemplateFiles`). Nothing is kept: the next visit asks
+  again.
 
 The SQL editor is not one of them: Monaco is part of the site's bundle (`sql/load-monaco.ts`),
 where `@monaco-editor/react` would otherwise fetch it from `cdn.jsdelivr.net`.

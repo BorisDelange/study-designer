@@ -36,10 +36,16 @@ import {
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { pickFiles } from "../templates/pick-files";
 import NewTemplateDialog from "./NewTemplateDialog";
+import TemplateCatalog from "./TemplateCatalog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useUrlTab } from "@/hooks/use-url-tab";
 import { goToTemplate } from "./template-url";
 import { loadExportFiles, releaseExportFiles, storeExportFiles } from "./template-files";
 
 type T = (key: string) => string;
+
+const LIST_TABS = ["mine", "catalog"] as const;
+type ListTab = (typeof LIST_TABS)[number];
 
 /** The "copy" word in both languages, for the names of copies. */
 export function copyLabels(): { fr: string; en: string } {
@@ -66,6 +72,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
   const [error, setError] = useState<string | null>(null);
   const protocols = useMemo(() => (loaded ? readStoredProtocols() : []), [loaded]);
   const conflict = conflicts[0];
+  const [tab, setTab] = useUrlTab({ key: "templates-list", tabs: LIST_TABS, defaultTab: "mine" });
 
   const all: { entry: LibraryTemplate | null; template: ProtocolTemplate }[] = [
     { entry: null, template: DEFAULT_TEMPLATE },
@@ -121,6 +128,16 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
     });
   }
 
+  /** A template from a catalog: added with its Word files, or asked about when already here. */
+  function install(entry: LibraryTemplate, files: Map<string, ArrayBuffer>) {
+    const { fresh, conflicts: found } = partitionTemplateImport(templates, [entry]);
+    guard(async () => {
+      await storeExportFiles(files);
+      if (fresh.length) save([...templates, ...fresh]);
+      setConflicts(found.map((c) => ({ conflict: c, files })));
+    });
+  }
+
   const deleteTarget = templates.find((e) => e.template.id === deleteId);
 
   return (
@@ -143,7 +160,16 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
           }
         />
 
-        <SearchInput value={search} onChange={setSearch} placeholder={t("sd.ptpl.search")} clearLabel={t("sd.common.clear")} className="mt-6" />
+        <Tabs value={tab} onValueChange={(v) => setTab(v as ListTab)} className="mt-6">
+          <TabsList variant="line" className="self-start!">
+            <TabsTrigger value="mine">{t("sd.ptpl.tabMine")}</TabsTrigger>
+            <TabsTrigger value="catalog">{t("sd.ptpl.tabCatalog")}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="catalog">
+            <TemplateCatalog templates={templates} onInstall={install} t={t} locale={locale} />
+          </TabsContent>
+          <TabsContent value="mine">
+        <SearchInput value={search} onChange={setSearch} placeholder={t("sd.ptpl.search")} clearLabel={t("sd.common.clear")} />
 
         {!loaded ? null : shown.length === 0 ? (
           <EmptyState icon={Search} title={t("sd.ptpl.noMatch")} variant="filtered" />
@@ -243,6 +269,8 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
             <EmptyState icon={LayoutTemplate} title={t("sd.ptpl.empty")} description={t("sd.ptpl.emptyDesc")} />
           </Card>
         )}
+          </TabsContent>
+        </Tabs>
       </PageContainer>
 
       <NewTemplateDialog

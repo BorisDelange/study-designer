@@ -463,3 +463,10 @@ export function adoptProtocolTemplates(protocols: readonly StudyProtocol[]): num
   if (adopted.length) saveTemplateLibrary([...library, ...adopted]);
   return adopted.length;
 }
+
+/** A template read from its files (a catalog's repository): as `readTemplateFolder` reads a ZIP. */
+export async function readTemplateFiles(files: Record<string, string | ArrayBuffer>): Promise<{ entry: LibraryTemplate; files: Map<string, ArrayBuffer> } | null> {
+  const zip = new JSZip();
+  for (const [path, data] of Object.entries(files)) zip.file(path, data);
+  return readTemplateFolder(zip, "");
+}

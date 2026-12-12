@@ -270,7 +270,10 @@ Each step leaves the app working, and the default template keeps today's screens
    *To complete* card on the Summary. *Left*: the first real template, which needs a call's
    official form.
 8. **Catalogs**: entity format aligned with Linkr, reading Linkr's catalogs, installing. Then, with
-   server mode, publishing and Git. L.
+   server mode, publishing and Git. L. *Built 2026-12-12*: the entity folder (`entity.json`,
+   `template.json`, `README.md`, `exports/`), the Catalog tab reading any Linkr catalog's
+   `protocol-template` entries and installing them. *Left*: the type on Linkr's side
+   (`linkr-format`, catalog entry types; protocols as `study-protocol`), publishing with server mode.
 
 ## Decided
 

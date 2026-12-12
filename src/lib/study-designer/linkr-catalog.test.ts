@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   CatalogError,
+  fetchCatalogEntries,
+  fetchTemplateFiles,
+  isEntryOfType,
+  TEMPLATE_ENTRY_TYPE,
   fetchSchemaCatalog,
   fetchSchemaFiles,
   filterCatalog,
@@ -9,6 +13,8 @@ import {
   type CatalogEntry,
 } from "./linkr-catalog";
 import { pickLocalized } from "./linkr-preset-io";
+import { newLibraryTemplate, readTemplateFiles } from "./protocol-template-library";
+import { DEFAULT_TEMPLATE } from "./protocol-template";
 
 const SCHEMA: CatalogEntry = {
   id: "omop-cdm-5-4",
@@ -104,5 +110,35 @@ describe("filterCatalog", () => {
     expect(filterCatalog([SCHEMA], "author", text)).toHaveLength(1);
     expect(filterCatalog([SCHEMA], "mimic", text)).toHaveLength(0);
     expect(filterCatalog([SCHEMA], "  ", text)).toHaveLength(1);
+  });
+});
+
+describe("protocol templates in a catalog", () => {
+  it("lists a catalog's protocol templates and installs one with its Word files", async () => {
+    const entry: CatalogEntry = {
+      id: "chu-rennes",
+      type: TEMPLATE_ENTRY_TYPE,
+      git: { url: "https://framagit.org/org/templates", branch: "main", subdir: "chu" },
+      name: { fr: "CHU" },
+      description: {},
+      lineageId: "lin-chu",
+    };
+    const library = newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "CHU" });
+    library.template.exports = [...(library.template.exports ?? []), { id: "w1", format: "docx", name: { fr: "CPP" } }];
+    const raw = (file: string) => `https://framagit.org/api/v4/projects/org%2Ftemplates/repository/files/${encodeURIComponent(`chu/${file}`)}/raw?ref=main`;
+    const fetchFn = async (url: string) => {
+      if (url === catalogUrl) return new Response(JSON.stringify({ schemaVersion: 1, entries: [entry, SCHEMA, { id: "x", type: TEMPLATE_ENTRY_TYPE, git: { url: "http://insecure" } }] }));
+      if (url === raw("template.json")) return new Response(JSON.stringify({ template: library.template, versions: [] }));
+      if (url === raw("exports/w1.docx")) return new Response(new Uint8Array([7, 8]));
+      return new Response("", { status: 404 });
+    };
+    const all = await fetchCatalogEntries(parseGitUrl("https://framagit.org/interhop/linkr/linkr-catalog")!, fetchFn);
+    expect(all.filter((e) => isEntryOfType(e, TEMPLATE_ENTRY_TYPE)).map((e) => (e as CatalogEntry).id)).toEqual(["chu-rennes"]);
+
+    const files = await fetchTemplateFiles(entry, fetchFn);
+    expect(Object.keys(files).sort()).toEqual(["exports/w1.docx", "template.json"]);
+    const read = await readTemplateFiles(files);
+    expect(read?.entry.template.lineageId).toBe(library.template.lineageId);
+    expect(new Uint8Array(read!.files.get("w1")!)).toEqual(new Uint8Array([7, 8]));
   });
 });

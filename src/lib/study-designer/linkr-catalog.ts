@@ -104,7 +104,22 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
  * id, of another type, or whose repository is not https is dropped.
  */
 export async function fetchSchemaCatalog(fetchFn: Fetch = (u) => fetch(u)): Promise<CatalogEntry[]> {
-  const source = parseGitUrl(DEFAULT_CATALOG_URL, DEFAULT_CATALOG_BRANCH)!;
+  return (await fetchCatalogEntries(parseGitUrl(DEFAULT_CATALOG_URL, DEFAULT_CATALOG_BRANCH)!, fetchFn)).filter(isSchemaEntry);
+}
+
+/** An entry of `type` this code can list and install: an id, that type, an https repository. */
+export function isEntryOfType(e: unknown, type: string): e is CatalogEntry {
+  return isObj(e) && typeof e.id === "string" && e.type === type && isObj(e.git) && typeof e.git.url === "string" && /^https:\/\//i.test(e.git.url) && (e.badges === undefined || Array.isArray(e.badges));
+}
+
+/** The entry type of a protocol template in a catalog (`entity.json`'s `type`). */
+export const TEMPLATE_ENTRY_TYPE = "protocol-template";
+
+/**
+ * Every entry of a catalog (`catalog.json` at the root of its repository): Linkr's community
+ * catalog, or one the user names (an organisation's). Checked as `fetchSchemaCatalog` checks it.
+ */
+export async function fetchCatalogEntries(source: GitSource, fetchFn: Fetch = (u) => fetch(u)): Promise<unknown[]> {
   let catalog: unknown;
   try {
     catalog = JSON.parse(await fetchText(source, "catalog.json", fetchFn));
@@ -115,18 +130,60 @@ export async function fetchSchemaCatalog(fetchFn: Fetch = (u) => fetch(u)): Prom
     throw new CatalogError("malformed");
   }
   if (catalog.schemaVersion > CATALOG_SCHEMA_VERSION) throw new CatalogError("unsupported-version");
-  return catalog.entries.filter(isSchemaEntry);
+  return catalog.entries;
+}
+
+/** The bytes of a binary file of a repository (a Word export). */
+async function fetchBytes(source: GitSource, file: string, fetchFn: Fetch): Promise<ArrayBuffer> {
+  let res: Response;
+  try {
+    res = await fetchFn(rawFileUrl(source, file));
+  } catch {
+    throw new CatalogError("network");
+  }
+  if (res.status === 404) throw new CatalogError("not-found");
+  if (!res.ok) throw new CatalogError("network");
+  return res.arrayBuffer();
+}
+
+/**
+ * A protocol template's files from its repository, as the Templates page exports them:
+ * `template.json` (required), `entity.json`, `README.md`, and the Word files its exports name
+ * (`exports/<id>.docx`; one the repository lacks is left out, and reported by the reader).
+ */
+export async function fetchTemplateFiles(entry: CatalogEntry, fetchFn: Fetch = (u) => fetch(u)): Promise<Record<string, string | ArrayBuffer>> {
+  const source = parseGitUrl(entry.git.url, entry.git.branch);
+  if (!source) throw new CatalogError("unsupported-host");
+  const prefix = entry.git.subdir ? `${entry.git.subdir.replace(/^\/+|\/+$/g, "")}/` : "";
+  const optional = <T,>(p: Promise<T>) =>
+    p.catch((e) => {
+      if (e instanceof CatalogError && e.kind === "not-found") return undefined;
+      throw e;
+    });
+  const structure = await fetchText(source, `${prefix}template.json`, fetchFn);
+  const out: Record<string, string | ArrayBuffer> = { "template.json": structure };
+  const [entity, readme] = await Promise.all([optional(fetchText(source, `${prefix}entity.json`, fetchFn)), optional(fetchText(source, `${prefix}README.md`, fetchFn))]);
+  if (entity !== undefined) out["entity.json"] = entity;
+  if (readme !== undefined) out["README.md"] = readme;
+  let ids: string[] = [];
+  try {
+    const parsed = JSON.parse(structure) as { template?: { exports?: unknown }; versions?: { template?: { exports?: unknown } }[] };
+    const all = [parsed.template, ...(parsed.versions ?? []).map((v) => v.template)];
+    ids = [...new Set(all.flatMap((tpl) => (Array.isArray(tpl?.exports) ? tpl.exports : [])).filter((e): e is { id: string; format: string; builtin?: string } => isObj(e) && typeof e.id === "string" && e.format === "docx" && !e.builtin).map((e) => e.id))];
+  } catch {
+    throw new CatalogError("malformed");
+  }
+  for (const id of ids) {
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) continue;
+    const bytes = await optional(fetchBytes(source, `${prefix}exports/${id}.docx`, fetchFn));
+    if (bytes) out[`exports/${id}.docx`] = bytes;
+  }
+  return out;
 }
 
 /** A schema entry this code can list and install: an id, the schema type, an https repository. */
 export function isSchemaEntry(e: unknown): e is CatalogEntry {
-  return isObj(e)
-    && typeof e.id === "string"
-    && e.type === "schema-preset"
-    && isObj(e.git)
-    && typeof e.git.url === "string"
-    && /^https:\/\//i.test(e.git.url)
-    && (e.badges === undefined || Array.isArray(e.badges));
+  return isEntryOfType(e, "schema-preset");
 }
 
 /**

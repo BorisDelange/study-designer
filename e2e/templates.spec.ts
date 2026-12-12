@@ -183,3 +183,40 @@ test("the Word templates of before move into a template of their own", async ({ 
   await page.getByRole("tab", { name: "Exports" }).click();
   await expect(page.getByRole("textbox", { name: "Nom de l'export" })).toHaveValue("CPP Ouest");
 });
+
+test("the catalog tab: nothing fetched until asked, then a shared template installed", async ({ page }) => {
+  const requests: string[] = [];
+  const template = {
+    id: "chu",
+    lineageId: "lin-shared",
+    version: "1.0.0",
+    name: { fr: "Template partagé", en: "Shared template" },
+    description: {},
+    groups: [{ id: "study", label: { fr: "Étude", en: "Study" }, hue: "blue" }],
+    sections: [
+      { kind: "builtin", id: "general-info", group: "study" },
+      { kind: "builtin", id: "export", group: "study" },
+    ],
+  };
+  await page.route("https://framagit.org/**", async (route) => {
+    const url = decodeURIComponent(route.request().url());
+    requests.push(url);
+    if (url.includes("linkr-catalog/repository/files/catalog.json")) {
+      return route.fulfill({
+        json: { schemaVersion: 1, entries: [{ id: "shared", type: "protocol-template", git: { url: "https://framagit.org/org/shared", branch: "main" }, name: { fr: "Template partagé" }, description: { fr: "Pour tous" }, lineageId: "lin-shared", version: "1.0.0" }] },
+      });
+    }
+    if (url.includes("org/shared/repository/files/template.json")) return route.fulfill({ json: { template, versions: [{ version: "1.0.0", publishedAt: "", template }] } });
+    return route.fulfill({ status: 404, body: "" });
+  });
+
+  await openTemplates(page);
+  await page.getByRole("tab", { name: "Catalogue" }).click();
+  await expect(page.getByText("Templates partagés")).toBeVisible();
+  expect(requests).toEqual([]);
+  await page.getByRole("button", { name: "Charger le catalogue" }).click();
+  await page.getByRole("button", { name: "Installer" }).click();
+  await expect(page.getByText("Installé")).toBeVisible();
+  await page.getByRole("tab", { name: "Mes templates" }).click();
+  await expect(card(page, "Template partagé")).toContainText("v1.0.0");
+});
