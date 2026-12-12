@@ -137,12 +137,12 @@ describe("the default template's repository", () => {
     const { asDefaultTemplate, defaultTemplateEntry, defaultTemplateRepository, DEFAULT_TEMPLATE_SOURCE } = await import("./protocol-template-library");
     expect(defaultTemplateRepository().git).toEqual({ url: DEFAULT_TEMPLATE_SOURCE.url, branch: "main" });
     const newer = { ...DEFAULT_TEMPLATE, id: "read-with-a-new-id", version: "1.1.0" };
-    const kept = asDefaultTemplate({ template: newer, versions: [{ version: "1.1.0", publishedAt: "", template: newer }] })!;
+    const kept = asDefaultTemplate({ template: newer })!;
     expect(kept.template.id).toBe(DEFAULT_TEMPLATE.id);
-    expect(kept.versions[0].template.id).toBe(DEFAULT_TEMPLATE.id);
-    // Installed as read: kept here, not edited.
-    expect(defaultTemplateEntry([kept])).toMatchObject({ changed: true, edited: false });
+    // Installed: kept here, and it differs from the one the app ships.
+    expect(defaultTemplateEntry([kept])).toMatchObject({ changed: true, edited: true });
+    expect(defaultTemplateEntry([{ template: DEFAULT_TEMPLATE }])).toMatchObject({ changed: true, edited: false });
     // Another template's repository is not the default's.
-    expect(asDefaultTemplate({ template: { ...newer, lineageId: "other" }, versions: [] })).toBeNull();
+    expect(asDefaultTemplate({ template: { ...newer, lineageId: "other" } })).toBeNull();
   });
 });

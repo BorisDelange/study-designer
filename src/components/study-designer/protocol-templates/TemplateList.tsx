@@ -128,7 +128,6 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
               const builtIn = template.id === DEFAULT_TEMPLATE_ID;
               const name = localizedText(template.name, locale);
               const used = protocolsUsing(template.lineageId, protocols).length;
-              const published = entry ? entry.versions.at(-1)?.version : template.version;
               return (
                 <Card
                   key={template.id}
@@ -197,7 +196,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
                       <div className="mt-1.5 flex min-h-5 min-w-0 flex-wrap items-center gap-1.5">
                         {builtIn && <Badge variant="secondary">{t("sd.ptpl.builtIn")}</Badge>}
                         {builtIn && defaults.edited && <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-400">{t("sd.ptpl.changed")}</Badge>}
-                        {published ? <Badge variant="outline">v{published}</Badge> : <Badge variant="outline">{t("sd.ptpl.draft")}</Badge>}
+                        <Badge variant="outline">v{template.version}</Badge>
                         <span className="text-[10px] text-muted-foreground">{t(used === 1 ? "sd.ptpl.usedOne" : "sd.ptpl.usedMany").replace("{n}", String(used))}</span>
                       </div>
                     </div>
@@ -242,7 +241,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
           guard(async () => {
             const rest = templates.filter((e) => e.template.id !== deleteTarget.template.id);
             save(rest);
-            await releaseExportFiles([deleteTarget.template, ...deleteTarget.versions.map((v) => v.template)], rest);
+            await releaseExportFiles([deleteTarget.template], rest);
           });
         }}
         title={deleteId === DEFAULT_TEMPLATE_ID ? t("sd.ptpl.resetTitle") : t("sd.ptpl.deleteTitle")}

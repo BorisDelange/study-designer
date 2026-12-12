@@ -12,7 +12,7 @@ import { loadState, storeState } from "./persistence";
 import type { StudyProtocol } from "./types";
 import { listTemplates, saveTemplates } from "./template-store";
 import { archivedTemplate } from "./archive";
-import { adoptProtocolTemplates, allTemplateVersions, docxExportIds, loadTemplateLibrary, saveTemplateLibrary } from "./protocol-template-library";
+import { adoptProtocolTemplates, libraryTemplateList, docxExportIds, loadTemplateLibrary, saveTemplateLibrary } from "./protocol-template-library";
 import { newTemplate } from "./template-library";
 
 /**
@@ -100,7 +100,7 @@ export async function writeLocalChanges(
   }
   if (changes.templates.length) {
     // The Word files the templates name, then the templates (without the archive's key).
-    const wanted = docxExportIds(allTemplateVersions(changes.templates));
+    const wanted = docxExportIds(libraryTemplateList(changes.templates));
     const files = [...templateFiles].filter(([id]) => wanted.has(id)).map(([id, data]) => ({ ...newTemplate(data, `${id}.docx`), id }));
     if (files.length) await saveTemplates(files);
     const merged = upsertContents({ ...emptyContents(), templates: loadTemplateLibrary().map(archivedTemplate) }, changes).templates;

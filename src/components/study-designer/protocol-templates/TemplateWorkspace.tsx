@@ -228,7 +228,7 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
           guard(() => {
             const rest = templates.filter((e) => e.template.id !== template.id);
             save(rest);
-            void releaseExportFiles([template, ...entry.versions.map((v) => v.template)], rest);
+            void releaseExportFiles([template], rest);
             goToTemplate(null, "summary", { replace: true });
           })
         }
@@ -245,7 +245,7 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
           guard(() => {
             const rest = templates.filter((e) => e.template.id !== DEFAULT_TEMPLATE_ID);
             save(rest);
-            void releaseExportFiles([template, ...entry.versions.map((v) => v.template)], rest);
+            void releaseExportFiles([template], rest);
           })
         }
         title={t("sd.ptpl.resetTitle")}

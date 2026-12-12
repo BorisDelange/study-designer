@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Calendar, CheckCircle2, ClipboardList, GitBranch, History, LayoutTemplate, Loader2, RefreshCw, Rocket, User } from "lucide-react";
+import { Calendar, ClipboardList, GitBranch, LayoutTemplate, Loader2, RefreshCw, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -8,29 +8,27 @@ import { readStoredProtocols } from "@/lib/study-designer/persistence";
 import { localizedText, pageFields, templateNav, DEFAULT_TEMPLATE_ID } from "@/lib/study-designer/protocol-template";
 import {
   asDefaultTemplate,
-  bumpVersion,
   compareVersions,
   currentVersion,
   DEFAULT_TEMPLATE_SOURCE,
+  defaultTemplateEntry,
   defaultTemplateRepository,
-  hasUnpublishedChanges,
   protocolsUsing,
-  publishVersion,
   readTemplateFiles,
   type LibraryTemplate,
 } from "@/lib/study-designer/protocol-template-library";
 import { fetchTemplateFiles } from "@/lib/study-designer/linkr-catalog";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { storeExportFiles } from "./template-files";
-import { blockingProblems } from "@/lib/study-designer/template-edit";
 import { projectDisplayName } from "@/lib/study-designer/project-names";
-import { FormField, FormTextarea } from "../ui/FormField";
+import { FieldLabel, FormField, FormTextarea } from "../ui/FormField";
+import { VersionField } from "@/components/ui/version-field";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
 import { LicensePanel } from "../ui/LicensePanel";
 import TemplateExportsPanel from "./TemplateExportsPanel";
 import { useWorkspace } from "./workspace-context";
 
-const TABS = ["overview", "readme", "license", "exports", "versions"] as const;
+const TABS = ["overview", "readme", "license", "exports"] as const;
 type Tab = (typeof TABS)[number];
 
 function formatDate(iso: string | undefined, locale: string): string {
@@ -41,22 +39,22 @@ function formatDate(iso: string | undefined, locale: string): string {
 
 /**
  * A template's Summary, Linkr's entity tabs: Overview (its name and description, what it holds,
- * the protocols that follow it), Readme, Licence, Exports (the documents its protocols are
- * written out as) and Versions (publish the draft, the versions published).
+ * its version, the protocols that follow it; for the default template, its repository), Readme,
+ * Licence and Exports (the documents its protocols are written out as). No versions tab: as in
+ * Linkr, the version is a number set by hand, and git keeps the history.
  */
 export default function TemplateSummary() {
   const ws = useWorkspace();
   const { template, t, locale } = ws;
   const [tab, setTab] = useUrlTab({ key: `template-summary:${template.id}`, tabs: TABS, defaultTab: "overview" });
   const editable = true;
-  const published = ws.entry.versions.at(-1)?.version;
 
   return (
     <div className="space-y-4">
       <div>
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-2xl font-bold text-foreground">{localizedText(template.name, locale)}</h2>
-          {published ? <Badge variant="outline">v{published}</Badge> : <Badge variant="outline">{t("sd.ptpl.draft")}</Badge>}
+          <Badge variant="outline">v{template.version}</Badge>
           {ws.template.id === DEFAULT_TEMPLATE_ID && <Badge variant="secondary">{t("sd.ptpl.builtIn")}</Badge>}
         </div>
         {localizedText(template.description, locale) && <p className="mt-1 text-sm text-muted-foreground">{localizedText(template.description, locale)}</p>}
@@ -98,9 +96,6 @@ export default function TemplateSummary() {
         <TabsContent value="exports">
           <TemplateExportsPanel />
         </TabsContent>
-        <TabsContent value="versions">
-          <Versions />
-        </TabsContent>
       </Tabs>
     </div>
   );
@@ -115,6 +110,7 @@ function Overview() {
   const fields = template.sections.reduce((n, s) => n + (s.kind === "fields" ? pageFields(s).length : 0), 0);
 
   return (
+    <div className="space-y-4">
     <div className="grid gap-4 lg:grid-cols-2">
       <section className="space-y-4 rounded-xl border bg-card p-5 shadow-sm" aria-label={t("sd.ptpl.identity")}>
         <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -150,6 +146,10 @@ function Overview() {
             <span className="block text-xs text-muted-foreground">{t("sd.ptpl.modesDesc")}</span>
           </span>
         </label>
+        <div className="space-y-1.5">
+          <FieldLabel label={t("sd.ptpl.version")} htmlFor="sd-template-version" info={t("sd.ptpl.versionInfo")} />
+          <VersionField id="sd-template-version" value={template.version} onChange={(version) => ws.change({ ...template, version })} labels={{ major: t("sd.version.major"), minor: t("sd.version.minor"), patch: t("sd.version.patch") }} />
+        </div>
         <p className="text-xs text-muted-foreground">{t("sd.ptpl.counts").replace("{groups}", String(groups.length)).replace("{pages}", String(pages)).replace("{fields}", String(fields))}</p>
       </section>
       <section className="space-y-3 rounded-xl border bg-card p-5 shadow-sm" aria-label={t("sd.ptpl.usedBy")}>
@@ -173,78 +173,7 @@ function Overview() {
         )}
       </section>
     </div>
-  );
-}
-
-/** The draft and the versions published: *Publish version x.y.z*, then the history. */
-function Versions() {
-  const ws = useWorkspace();
-  const { entry, t, locale } = ws;
-  const last = entry.versions.at(-1)?.version;
-  const changed = hasUnpublishedChanges(entry);
-  const blocking = blockingProblems(ws.problems);
-  const [error, setError] = useState<string | null>(null);
-
-  const publish = (version: string) => {
-    try {
-      ws.changeEntry(publishVersion(entry, version));
-      setError(null);
-    } catch {
-      setError(t("sd.ptpl.versionTaken"));
-    }
-  };
-
-  return (
-    <div className="max-w-3xl space-y-4">
-      {entry.template.id === DEFAULT_TEMPLATE_ID && <DefaultTemplateUpdate />}
-      {(
-        <section className="space-y-3 rounded-xl border bg-card p-5 shadow-sm" aria-label={t("sd.ptpl.publish")}>
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <Rocket size={14} />
-            {t("sd.ptpl.publish")}
-          </h3>
-          <p className="text-sm text-muted-foreground">{changed ? t("sd.ptpl.draftChanged") : t("sd.ptpl.draftSame").replace("{version}", last ?? "")}</p>
-          {blocking.length > 0 ? (
-            <p className="text-sm text-destructive">{t("sd.ptpl.publishBlocked")}</p>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              {last ? (
-                (["patch", "minor", "major"] as const).map((part) => (
-                  <Button key={part} variant="outline" size="sm" disabled={!changed} onClick={() => publish(bumpVersion(last, part))}>
-                    {t(`sd.ptpl.publish.${part}`)} <span className="font-mono">{bumpVersion(last, part)}</span>
-                  </Button>
-                ))
-              ) : (
-                <Button size="sm" onClick={() => publish(entry.template.version || "1.0.0")}>
-                  {t("sd.ptpl.publishFirst").replace("{version}", entry.template.version || "1.0.0")}
-                </Button>
-              )}
-            </div>
-          )}
-          {error && <p className="text-xs text-destructive">{error}</p>}
-          <p className="text-xs text-muted-foreground">{t("sd.ptpl.publishInfo")}</p>
-        </section>
-      )}
-      <section className="space-y-3 rounded-xl border bg-card p-5 shadow-sm" aria-label={t("sd.ptpl.history")}>
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <History size={14} />
-          {t("sd.ptpl.history")}
-        </h3>
-        {entry.versions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("sd.ptpl.noVersion")}</p>
-        ) : (
-          <ul className="space-y-1.5 text-sm">
-            {[...entry.versions].reverse().map((v, i) => (
-              <li key={v.version} className="flex items-center gap-2">
-                <CheckCircle2 size={14} className={i === 0 ? "text-emerald-600" : "text-muted-foreground"} />
-                <span className="font-mono">v{v.version}</span>
-                {v.publishedAt && <span className="text-xs text-muted-foreground">{formatDate(v.publishedAt, locale)}</span>}
-                {i === 0 && <Badge variant="secondary">{t("sd.ptpl.latest")}</Badge>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {template.id === DEFAULT_TEMPLATE_ID && <DefaultTemplateUpdate />}
     </div>
   );
 }
@@ -306,7 +235,7 @@ function DefaultTemplateUpdate() {
           {t("sd.ptpl.checkUpdates")}
         </Button>
         {state.kind === "newer" && (
-          <Button size="sm" onClick={() => (ws.entry.template.id === DEFAULT_TEMPLATE_ID && hasUnpublishedChanges(entry) ? setConfirm(true) : void install())}>
+          <Button size="sm" onClick={() => (ws.entry.template.id === DEFAULT_TEMPLATE_ID && defaultTemplateEntry([entry]).edited ? setConfirm(true) : void install())}>
             {t("sd.ptpl.installVersion").replace("{version}", currentVersion(state.read).version)}
           </Button>
         )}

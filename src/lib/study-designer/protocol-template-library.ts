@@ -15,23 +15,15 @@ import type { StudyProtocol } from "./types";
  * until the user changes it: then the library holds it under its id, until *Reset*
  * (`defaultTemplateEntry`).
  *
- * A template is edited as a **draft** (`template`); *Publish* records a version
- * (`versions`, newest last), the one new protocols take. A protocol keeps its own copy, so a
- * change here never moves a protocol under its author
+ * A template is edited in place; its version is a number set by hand (major, minor, patch), as
+ * Linkr's entities have it: there is no history of versions here, git keeps that. A protocol
+ * keeps its own copy, so a change here never moves a protocol under its author
  * (docs/planning/protocol-templates-plan.md).
  */
 
-export interface PublishedVersion {
-  version: string;
-  publishedAt: string;
-  /** The template as published, a copy (its `version` is this one). */
-  template: ProtocolTemplate;
-}
-
 export interface LibraryTemplate {
-  /** The draft: what the editor changes. */
+  /** The template, as the editor changes it; its `version` is set by hand. */
   template: ProtocolTemplate;
-  versions: PublishedVersion[];
 }
 
 export const PROTOCOL_TEMPLATES_KEY = "linkr-sd-protocol-templates";
@@ -45,17 +37,11 @@ export const WORD_MIGRATION_KEY = "linkr-sd-word-templates-moved";
 function readEntry(raw: unknown): LibraryTemplate | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
+  // A file of before may list published versions (`versions`): the template is what was being
+  // edited, at its number; the list is not kept.
   const template = parseProtocolTemplate(r.template);
   if (!template || !template.id) return null;
-  const versions: PublishedVersion[] = [];
-  for (const v of Array.isArray(r.versions) ? r.versions : []) {
-    if (!v || typeof v !== "object") continue;
-    const pv = v as Record<string, unknown>;
-    const snapshot = parseProtocolTemplate(pv.template);
-    if (!snapshot || typeof pv.version !== "string") continue;
-    versions.push({ version: pv.version, publishedAt: typeof pv.publishedAt === "string" ? pv.publishedAt : "", template: snapshot });
-  }
-  return { template, versions };
+  return { template };
 }
 
 export function parseTemplateLibrary(raw: string | null): LibraryTemplate[] {
@@ -116,7 +102,6 @@ export function newLibraryTemplate(
       updatedAt: now,
       ...options.authored,
     },
-    versions: [],
   };
 }
 
@@ -134,7 +119,7 @@ export function templateCopyName(list: LibraryTemplate[], source: LocalizedText,
   return out;
 }
 
-/** The entry with its draft changed (dated); its published versions stay. */
+/** The entry with its template changed (dated), its identity kept. */
 export function updateDraft(entry: LibraryTemplate, template: ProtocolTemplate, now = new Date()): LibraryTemplate {
   return { ...entry, template: { ...template, id: entry.template.id, lineageId: entry.template.lineageId, updatedAt: stamp(now) } };
 }
@@ -157,11 +142,11 @@ export function defaultTemplateRepository(): CatalogEntry {
 export function asDefaultTemplate(read: LibraryTemplate): LibraryTemplate | null {
   if (read.template.lineageId !== DEFAULT_TEMPLATE.lineageId) return null;
   const own = (t: ProtocolTemplate): ProtocolTemplate => ({ ...t, id: DEFAULT_TEMPLATE_ID });
-  return { template: own(read.template), versions: read.versions.map((v) => ({ ...v, template: own(v.template) })) };
+  return { template: own(read.template) };
 }
 
-/** The default template as the app ships it, as an entry of the library: version 1.0.0, published. */
-export const BUILT_IN_ENTRY: LibraryTemplate = { template: DEFAULT_TEMPLATE, versions: [{ version: DEFAULT_TEMPLATE.version, publishedAt: "", template: DEFAULT_TEMPLATE }] };
+/** The default template as the app ships it, as an entry of the library. */
+export const BUILT_IN_ENTRY: LibraryTemplate = { template: DEFAULT_TEMPLATE };
 
 /**
  * The default template, as this browser has it: the user's changes to it (the library's entry
@@ -170,8 +155,8 @@ export const BUILT_IN_ENTRY: LibraryTemplate = { template: DEFAULT_TEMPLATE, ver
 export function defaultTemplateEntry(library: readonly LibraryTemplate[]): { entry: LibraryTemplate; changed: boolean; edited: boolean } {
   const stored = library.find((e) => e.template.id === DEFAULT_TEMPLATE.id);
   // `changed`: kept here (edited, or another version installed), so it can be reset;
-  // `edited`: its draft differs from its last version.
-  return stored ? { entry: stored, changed: true, edited: hasUnpublishedChanges(stored) } : { entry: BUILT_IN_ENTRY, changed: false, edited: false };
+  // `edited`: it differs from the one the app ships.
+  return stored ? { entry: stored, changed: true, edited: templateFingerprint(stored.template) !== templateFingerprint(DEFAULT_TEMPLATE) } : { entry: BUILT_IN_ENTRY, changed: false, edited: false };
 }
 
 /** The library's templates other than the default one. */
@@ -184,35 +169,15 @@ export function upsertLibraryTemplate(list: LibraryTemplate[], entry: LibraryTem
   return list.some((e) => e.template.id === entry.template.id) ? list.map((e) => (e.template.id === entry.template.id ? entry : e)) : [...list, entry];
 }
 
-/** The version new protocols take: the last published, else the draft. */
+/** The template new protocols take: the library's, as it is, at its version. */
 export function currentVersion(entry: LibraryTemplate): ProtocolTemplate {
-  if (!entry.versions.length) return entry.template;
-  const { id, lineageId, parentLineageId } = entry.template;
-  // A version keeps the template's identity, whatever a copy or an import did to it.
-  const { parentLineageId: _p, ...published } = entry.versions[entry.versions.length - 1].template;
-  return { ...published, id, lineageId, ...(parentLineageId ? { parentLineageId } : {}) };
+  return entry.template;
 }
 
 /** A version number one more than another: `major`, `minor` or `patch`. */
 export function bumpVersion(version: string, part: "major" | "minor" | "patch"): string {
   const [a, b, c] = version.split(".").map((n) => Number.parseInt(n, 10) || 0);
   return part === "major" ? `${a + 1}.0.0` : part === "minor" ? `${a}.${b + 1}.0` : `${a}.${b}.${c + 1}`;
-}
-
-/**
- * *Publish version x.y.z*: the draft, as it is, becomes that version, the one new protocols
- * take. The draft goes on at that number. A version already published is refused.
- */
-export function publishVersion(entry: LibraryTemplate, version: string, now = new Date()): LibraryTemplate {
-  if (entry.versions.some((v) => v.version === version)) throw new Error("version-taken");
-  const template = { ...structuredClone(entry.template), version, updatedAt: stamp(now) };
-  return { template, versions: [...entry.versions, { version, publishedAt: stamp(now), template }] };
-}
-
-/** Whether the draft holds changes not published yet. */
-export function hasUnpublishedChanges(entry: LibraryTemplate): boolean {
-  if (!entry.versions.length) return true;
-  return templateFingerprint(entry.template) !== templateFingerprint(currentVersion(entry));
 }
 
 /**
@@ -252,16 +217,16 @@ export function protocolsUsing(lineageId: string, protocols: readonly StudyProto
   return protocols.filter((p) => (p.template?.lineageId ?? DEFAULT_TEMPLATE.lineageId) === lineageId);
 }
 
-/** The Word exports' ids a template (and its versions) holds: their files are in IndexedDB. */
+/** The Word exports' ids templates hold: their files are in IndexedDB. */
 export function docxExportIds(templates: readonly ProtocolTemplate[]): Set<string> {
   const ids = new Set<string>();
   for (const t of templates) for (const e of t.exports ?? []) if (e.format === "docx" && !e.builtin) ids.add(e.id);
   return ids;
 }
 
-/** Every template the library holds, drafts and published versions. */
-export function allTemplateVersions(list: readonly LibraryTemplate[]): ProtocolTemplate[] {
-  return list.flatMap((e) => [e.template, ...e.versions.map((v) => v.template)]);
+/** Every template the library holds. */
+export function libraryTemplateList(list: readonly LibraryTemplate[]): ProtocolTemplate[] {
+  return list.map((e) => e.template);
 }
 
 // ── The Word templates of before ──
@@ -306,7 +271,7 @@ export function templateZipName(template: ProtocolTemplate): string {
 
 /**
  * Writes a template under `root` as Linkr's entity tree: `entity.json` (type, identity,
- * version, authorship), `template.json` (the draft and the published versions),
+ * version, authorship), `template.json` (the template),
  * `README.md`, and each Word export's file in `exports/` (from `files`, by export id). Returns
  * the ids of the Word files it lacked.
  */
@@ -323,7 +288,7 @@ export function writeTemplateFolder(zip: JSZip, root: string, entry: LibraryTemp
         description: t.description,
         lineageId: t.lineageId,
         parentLineageId: t.parentLineageId ?? null,
-        version: currentVersion(entry).version,
+        version: t.version,
         ...(t.license ? { license: t.license } : {}),
         ...(t.createdBy ? { createdBy: t.createdBy } : {}),
         ...(t.createdByDetails ? { createdByDetails: t.createdByDetails } : {}),
@@ -335,9 +300,9 @@ export function writeTemplateFolder(zip: JSZip, root: string, entry: LibraryTemp
       2,
     ),
   );
-  zip.file(`${root}${TEMPLATE_STRUCTURE_FILE}`, JSON.stringify({ template: t, versions: entry.versions }, null, 2));
+  zip.file(`${root}${TEMPLATE_STRUCTURE_FILE}`, JSON.stringify({ template: t }, null, 2));
   if (t.readme?.trim()) zip.file(`${root}README.md`, t.readme);
-  for (const id of docxExportIds(allTemplateVersions([entry]))) {
+  for (const id of docxExportIds(libraryTemplateList([entry]))) {
     const bytes = files.get(id);
     if (bytes) zip.file(`${root}exports/${id}.docx`, bytes);
     else missing.push(id);
@@ -362,7 +327,7 @@ export async function readTemplateFolder(zip: JSZip, root: string): Promise<{ en
   const entry = readEntry(raw && typeof raw === "object" && raw.template ? { ...raw, template: { ...raw.template, id: generateId() } } : null);
   if (!entry) return null;
   const files = new Map<string, ArrayBuffer>();
-  for (const id of docxExportIds(allTemplateVersions([entry]))) {
+  for (const id of docxExportIds(libraryTemplateList([entry]))) {
     const f = zip.file(`${root}exports/${id}.docx`);
     if (f) files.set(id, (await f.async("uint8array")).slice().buffer);
   }
@@ -428,7 +393,6 @@ export function templateAsCopy(incoming: LibraryTemplate, list: LibraryTemplate[
       parentLineageId: incoming.template.lineageId,
       name: templateCopyName(list, incoming.template.name, copyLabel),
     },
-    versions: incoming.versions,
   };
 }
 
@@ -442,11 +406,11 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
-/** A newer published version of the protocol's template in the library, if there is one. */
+/** A newer version of the protocol's template in the library (a higher number), if there is one. */
 export function newerVersion(protocolTemplate: ProtocolTemplate | undefined, library: readonly LibraryTemplate[]): ProtocolTemplate | null {
   if (!protocolTemplate) return null;
   const entry = library.find((e) => e.template.lineageId === protocolTemplate.lineageId);
-  if (!entry?.versions.length) return null;
+  if (!entry) return null;
   const latest = currentVersion(entry);
   return compareVersions(latest.version, protocolTemplate.version) > 0 ? latest : null;
 }
@@ -494,7 +458,7 @@ export function templatesToAdopt(protocols: readonly StudyProtocol[], library: r
     const known = out.find((e) => e.template.lineageId === t.lineageId);
     if (known && compareVersions(t.version, known.template.version) <= 0) continue;
     const copy = { ...structuredClone(t), id: generateId() };
-    const entry: LibraryTemplate = { template: copy, versions: [{ version: t.version, publishedAt: stamp(now), template: copy }] };
+    const entry: LibraryTemplate = { template: copy };
     if (known) out.splice(out.indexOf(known), 1, entry);
     else out.push(entry);
   }

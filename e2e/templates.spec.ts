@@ -45,9 +45,10 @@ async function addFieldsPage(page: Page, name: string) {
   await expect(outline(page).getByRole("button", { name, exact: true })).toBeVisible();
 }
 
-async function publish(page: Page, button: string | RegExp) {
+/** The template's version, set by hand on its Overview: one of the bump buttons. */
+async function bump(page: Page, button: RegExp) {
   await outline(page).getByRole("button", { name: "Résumé" }).click();
-  await page.getByRole("tab", { name: "Versions" }).click();
+  await page.getByRole("tab", { name: "Vue d'ensemble" }).click();
   await page.getByRole("button", { name: button }).click();
 }
 
@@ -130,9 +131,10 @@ test("templates: the default one built in, changed then reset; a new one designe
   await expect(page.getByText(/pas encore écrit en anglais/).first()).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // Published: new protocols take version 1.0.0.
-  await publish(page, "Publier la version 1.0.0");
-  await expect(page.getByRole("region", { name: "Versions publiées" })).toContainText("v1.0.0");
+  // No versions tab: the version is a number set by hand, 1.0.0 to start with.
+  await outline(page).getByRole("button", { name: "Résumé" }).click();
+  await expect(page.getByRole("tab", { name: "Versions" })).toHaveCount(0);
+  await expect(page.getByLabel("Version", { exact: true })).toHaveValue("1.0.0");
   await page.getByRole("button", { name: "Retour aux templates" }).first().click();
   await expect(card(page, "Appel régional")).toContainText("v1.0.0");
 
@@ -165,7 +167,6 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   await page.getByRole("button", { name: "Ajouter un export" }).click();
   await page.getByRole("menuitem", { name: "Un document HTML / PDF" }).click();
   await expect(page.getByText("Corps HTML")).toBeVisible();
-  await publish(page, "Publier la version 1.0.0");
 
   // A new protocol on that template.
   await openApp(page);
@@ -194,7 +195,7 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   await openTemplates(page);
   await card(page, "CHU").click();
   await addFieldsPage(page, "Éthique");
-  await publish(page, /Mineure/);
+  await bump(page, /^Mineur/);
   await openApp(page);
   await page.getByRole("button", { name: "CHUTEST", exact: true }).click();
   await page.getByRole("button", { name: "v1.1.0 disponible" }).click();
@@ -302,13 +303,12 @@ test("the default template: nothing fetched until asked, then a newer version fr
   await page.route("https://framagit.org/**", async (route) => {
     const url = decodeURIComponent(route.request().url());
     requests.push(url);
-    if (url.includes("research-study/repository/files/template.json")) return route.fulfill({ json: { template: newer, versions: [...shipped.versions, { version: "1.1.0", publishedAt: "", template: newer }] } });
+    if (url.includes("research-study/repository/files/template.json")) return route.fulfill({ json: { template: newer } });
     return route.fulfill({ status: 404, body: "" });
   });
 
   await openTemplates(page);
   await card(page, "Template par défaut").click();
-  await page.getByRole("tab", { name: "Versions" }).click();
   const repo = page.getByRole("region", { name: "Dépôt du template par défaut" });
   await expect(repo).toContainText("version 1.0.0 (tag v1.0.0)");
   expect(requests).toEqual([]);

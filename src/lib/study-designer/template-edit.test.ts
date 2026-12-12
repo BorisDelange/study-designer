@@ -29,13 +29,11 @@ import {
   orphanFieldIds,
   templateChange,
   templatesToAdopt,
-  hasUnpublishedChanges,
   newLibraryTemplate,
   packTemplate,
   parseTemplateLibrary,
   partitionTemplateImport,
   protocolsUsing,
-  publishVersion,
   templateAsCopy,
   templateCopyName,
   templateFingerprint,
@@ -152,28 +150,25 @@ describe("the template check", () => {
 describe("the template library", () => {
   const made = () => newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "CHU", en: "University hospital" }, { now: NOW, authored: { createdBy: "Me" } });
 
-  it("makes a template from another: a new identity recording its parent, the draft unpublished", () => {
+  it("makes a template from another: a new identity recording its parent, at version 1.0.0", () => {
     const e = made();
     expect(e.template).toMatchObject({ version: "1.0.0", parentLineageId: DEFAULT_TEMPLATE.lineageId, createdBy: "Me", createdAt: NOW.toISOString() });
     expect(e.template.lineageId).not.toBe(DEFAULT_TEMPLATE.lineageId);
-    expect(e.versions).toEqual([]);
+    expect(e).toEqual({ template: e.template });
     expect(currentVersion(e)).toBe(e.template);
-    expect(hasUnpublishedChanges(e)).toBe(true);
   });
 
-  it("publishes versions: new protocols take the last; the draft goes on", () => {
-    let e = publishVersion(made(), "1.0.0", NOW);
-    expect(hasUnpublishedChanges(e)).toBe(false);
-    expect(() => publishVersion(e, "1.0.0")).toThrow("version-taken");
+  it("is changed in place, its version a number set by hand: new protocols take it as it is", () => {
+    let e = made();
     const edited = addPage(e.template, "study", { kind: "fields", label: { fr: "Budget", en: "Budget" } }).template;
-    e = updateDraft(e, edited, NOW);
-    expect(hasUnpublishedChanges(e)).toBe(true);
-    expect(fieldsPage(currentVersion(e), "budget")).toBeUndefined();
-    e = publishVersion(e, bumpVersion("1.0.0", "minor"), NOW);
+    e = updateDraft(e, { ...edited, version: bumpVersion("1.0.0", "minor") }, NOW);
     expect(currentVersion(e).version).toBe("1.1.0");
     expect(fieldsPage(currentVersion(e), "budget")).toBeTruthy();
     expect(bumpVersion("1.4.2", "major")).toBe("2.0.0");
     expect(bumpVersion("1.4.2", "patch")).toBe("1.4.3");
+    // A library of before, with published versions: the template edited is kept, the list dropped.
+    const older = parseTemplateLibrary(JSON.stringify({ templates: [{ template: e.template, versions: [{ version: "1.0.0", publishedAt: "", template: made().template }] }] }));
+    expect(older).toEqual([{ template: e.template }]);
   });
 
   it("tells two contents apart, whatever the dates or key order", () => {
@@ -187,7 +182,7 @@ describe("the template library", () => {
   });
 
   it("is stored and read back, a broken entry dropped", () => {
-    const e = publishVersion(made(), "1.0.0", NOW);
+    const e = made();
     const back = parseTemplateLibrary(JSON.stringify({ version: 1, templates: [e, { template: { groups: [] } }, "x"] }));
     expect(back).toEqual([e]);
     expect(parseTemplateLibrary("{oops")).toEqual([]);
@@ -215,7 +210,6 @@ describe("the template library", () => {
   it("travels as a ZIP in Linkr's entity tree, its Word files with it, and is recognized by its lineage", async () => {
     let e = made();
     e = { ...e, template: { ...e.template, readme: "# CHU", exports: [...(e.template.exports ?? []), { id: "w1", format: "docx", name: { fr: "CPP" }, fileName: "cpp.docx", size: 3 }] } };
-    e = publishVersion(e, "1.0.0", NOW);
     const bytes = new Uint8Array([1, 2, 3]).buffer;
     const { data, missing } = await packTemplate(e, new Map([["w1", bytes]]), "1.1.0");
     expect(missing).toEqual([]);
@@ -227,7 +221,7 @@ describe("the template library", () => {
     const [read] = await unpackTemplates(data);
     expect(read.entry.template.lineageId).toBe(e.template.lineageId);
     expect(read.entry.template.id).not.toBe(e.template.id);
-    expect(read.entry.versions.map((v) => v.version)).toEqual(["1.0.0"]);
+    expect(read.entry.template.version).toBe("1.0.0");
     expect(new Uint8Array(read.files.get("w1")!)).toEqual(new Uint8Array([1, 2, 3]));
     await expect(unpackTemplates(await new JSZip().file("x.txt", "x").generateAsync({ type: "arraybuffer" }))).rejects.toThrow("not-a-template");
 
@@ -235,7 +229,6 @@ describe("the template library", () => {
     expect(fresh).toEqual([]);
     const copy = templateAsCopy(conflicts[0].incoming, [e], { fr: "copie", en: "copy" });
     expect(copy.template.parentLineageId).toBe(e.template.lineageId);
-    // The copy's published version carries the copy's identity.
     expect(currentVersion(copy).lineageId).toBe(copy.template.lineageId);
   });
 });
@@ -251,10 +244,10 @@ describe("a protocol and its template", () => {
   it("compares versions and finds a newer one in the library", () => {
     expect(compareVersions("1.10.0", "1.9.3")).toBe(1);
     expect(compareVersions("2.0", "2.0.0")).toBe(0);
-    let e = publishVersion(newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "CHU" }, { now: NOW }), "1.0.0", NOW);
+    let e = newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "CHU" }, { now: NOW });
     const taken = currentVersion(e);
     expect(newerVersion(taken, [e])).toBeNull();
-    e = publishVersion(e, "1.1.0", NOW);
+    e = updateDraft(e, { ...e.template, version: "1.1.0" }, NOW);
     expect(newerVersion(taken, [e])?.version).toBe("1.1.0");
     expect(newerVersion(undefined, [e])).toBeNull();
   });
@@ -269,14 +262,14 @@ describe("a protocol and its template", () => {
   });
 
   it("adopts the templates of imported protocols that the library lacks, the newest version of each", () => {
-    const e = publishVersion(newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "CHU" }, { now: NOW }), "1.0.0", NOW);
+    const e = newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "CHU" }, { now: NOW });
     const v1 = currentVersion(e);
     const v2 = { ...v1, version: "2.0.0" };
     const p = (template?: typeof v1) => ({ ...createDefaultProtocol(), ...(template ? { template } : {}) });
     const adopted = templatesToAdopt([p(v1), p(v2), p(), p(DEFAULT_TEMPLATE)], [], NOW);
     expect(adopted).toHaveLength(1);
     expect(adopted[0].template.lineageId).toBe(e.template.lineageId);
-    expect(adopted[0].versions.map((v) => v.version)).toEqual(["2.0.0"]);
+    expect(adopted[0].template.version).toBe("2.0.0");
     expect(templatesToAdopt([p(v1)], [e], NOW)).toEqual([]);
   });
 });

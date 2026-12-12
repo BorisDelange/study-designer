@@ -304,11 +304,12 @@ template (`DEFAULT_TEMPLATE`, read from `default-template/template.json`, the co
 repository `linkr-public-content/protocol-templates/research-study`) is the app's until the user
 changes it: the library then holds it under its id, marked *Changed*, until *Reset*
 (`defaultTemplateEntry`; `ownTemplates` are the others). The user's are in `localStorage`
-`linkr-sd-protocol-templates` (`protocol-template-library.ts`, unit tested), each a `LibraryTemplate`:
-the **draft** (`template`, what the editor changes) and the **published versions** (`versions`,
-newest last). *Publish version x.y.z* (patch, minor, major) freezes the draft as that version;
-new protocols take the last one published, else the draft (`currentVersion`). A template has an
-`id`, a `lineageId` (its identity across browsers, kept by its versions and copies; a copy
+`linkr-sd-protocol-templates` (`protocol-template-library.ts`, unit tested), each a `LibraryTemplate`
+(`{ template }`), changed in place. **No version history** (decided 2026-12-12, as Linkr): the
+version is a number set by hand on the Overview (`VersionField`: major, minor, patch), git keeps
+the history; new protocols take the template as it is (`currentVersion`). A library or a file of
+before listing published versions (`versions`) is read as its template, the list dropped. A
+template has an `id`, a `lineageId` (its identity across browsers, kept by its copies; a copy
 records `parentLineageId`), a name and description in each language, a README and a licence, the
 Simple / Advanced option (`options.modes`: off, a protocol's sidebar has no switch and shows every
 page), its groups and pages, and its **exports** (`ExportTemplate`): the app's own documents
@@ -316,9 +317,8 @@ page), its groups and pages, and its **exports** (`ExportTemplate`): the app's o
 with `[[placeholders]]`, and HTML or Markdown texts with the same placeholders.
 
 A Word export's file is in IndexedDB, database `linkr-sd-templates`, store `templates`
-(`template-store.ts`), under the export's id; a new file is a new id, so a published version never
-changes. Deleting a template deletes the files no other template, version or stored protocol
-names. The Word templates of before (that store's records, from the Word library page this
+(`template-store.ts`), under the export's id; a new file is a new id, so a protocol's copy never
+changes. Deleting a template deletes the files no other template or stored protocol names. The Word templates of before (that store's records, from the Word library page this
 replaced) were moved once, on the first visit, into *Default template (my exports)*, a copy of
 the default one whose Word exports are those files (`moveWordTemplates`, flag
 `linkr-sd-word-templates-moved`).
@@ -328,7 +328,8 @@ island) lists the templates as cards, the default first (*New*, *Import*, a card
 open, duplicate, export as ZIP, delete). An open template (`/templates?t=<id>&p=<page>`) is laid out
 as an open protocol: its sidebar (rendered into the site's sidebar) is the one its protocols
 will have; the header's chip holds duplicate, export, *Edit as JSON*, delete; the Summary has
-Linkr's entity tabs (Overview, Readme, Licence, Exports, Versions).
+Linkr's entity tabs (Overview, Readme, Licence, Exports). The Overview holds the name, description,
+modes, version, the protocols that follow it and, for the default template, its repository.
 
 **The editor** is the open template in **design mode** (the header's Design / Preview switch).
 Its operations are pure functions over the template (`template-edit.ts`, unit tested): what the
@@ -349,7 +350,7 @@ hidden label, width, limits, choices or columns, and its id (`[[fields.<id>]]`);
 and for a fact of the study its own name and help.
 *Backup & export* stays, last. `checkTemplate` lists what to review (the header's check button):
 *Backup & export* and *General information* missing, a page id that cannot be one, a choice field
-with no choice (these block publishing), a name not written in one language, an empty group.
+with no choice (blocking), a name not written in one language, an empty group.
 
 **A protocol and its template.** A new protocol picks its template (the dialog's *Template*, when
 the library has any) and keeps a copy of its current version (`protocol.template`; none for the
@@ -358,7 +359,7 @@ of the same lineage, *vX.Y.Z available* opens *Change template* (also in edit mo
 the pages gained and lost and the values written in fields the new template lacks
 (`templateChange`). Those values stay in `protocol.fields` and show apart on the Summary, *Not in
 the template* (`orphanFieldIds`). Importing a protocol (the dashboard, the versioning page) whose
-template the library lacks adds it, version published (`adoptProtocolTemplates`). The other
+template the library lacks adds it, at its version (`adoptProtocolTemplates`). The other
 cases of the plan's import table (an older or a different content) are not handled yet.
 
 **Exports.** The protocol's *Backup & export* page shows the app's documents its template keeps,
@@ -383,7 +384,7 @@ folder to commit by hand.
 
 **Files.** A template travels as a ZIP in Linkr's entity tree (`study-designer-template-<slug>.zip`):
 `entity.json` (`type: "protocol-template"`, entity id, names, lineage, version, licence,
-authorship, app version), `template.json` (the draft and the versions), `README.md`, and its Word
+authorship, app version), `template.json` (the template), `README.md`, and its Word
 files in `exports/<id>.docx`. Importing one whose lineage is here asks: Replace or Keep both.
 
 ### People directory
@@ -1179,7 +1180,7 @@ None at load. Only on a user's action:
 - a repository's files: `<host>/api/v4/projects/…/repository/archive.zip` (`git-import.ts`), on
   *Install* (a catalog entry's repository) and *Import from Git* (the address the user typed).
 - the default template's repository: the same API, on its main branch, on *Check for updates* in
-  the default template's Versions tab (`defaultTemplateRepository`); a newer version is installed
+  the default template's Overview (`defaultTemplateRepository`); a newer version is installed
   in its place on *Install*, kept until *Reset* (`asDefaultTemplate`).
 
 **At build time**, not in the browser: `npm run build` first runs

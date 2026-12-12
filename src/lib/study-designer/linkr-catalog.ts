@@ -159,8 +159,8 @@ export async function fetchTemplateFiles(entry: CatalogEntry, fetchFn: Fetch = (
   if (readme !== undefined) out["README.md"] = readme;
   let ids: string[] = [];
   try {
-    const parsed = JSON.parse(structure) as { template?: { exports?: unknown }; versions?: { template?: { exports?: unknown } }[] };
-    const all = [parsed.template, ...(parsed.versions ?? []).map((v) => v.template)];
+    const parsed = JSON.parse(structure) as { template?: { exports?: unknown } };
+    const all = [parsed.template];
     ids = [...new Set(all.flatMap((tpl) => (Array.isArray(tpl?.exports) ? tpl.exports : [])).filter((e): e is { id: string; format: string; builtin?: string } => isObj(e) && typeof e.id === "string" && e.format === "docx" && !e.builtin).map((e) => e.id))];
   } catch {
     throw new CatalogError("malformed");
