@@ -106,10 +106,10 @@ describe("the default template, as this browser has it", () => {
   it("is the app's until changed, then the changed one, kept apart from the user's own", async () => {
     const { BUILT_IN_ENTRY, defaultTemplateEntry, newLibraryTemplate, ownTemplates, updateDraft } = await import("./protocol-template-library");
     const mine = newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "Mien" });
-    expect(defaultTemplateEntry([mine])).toEqual({ entry: BUILT_IN_ENTRY, changed: false });
+    expect(defaultTemplateEntry([mine])).toEqual({ entry: BUILT_IN_ENTRY, changed: false, edited: false });
     const changed = updateDraft(BUILT_IN_ENTRY, { ...DEFAULT_TEMPLATE, readme: "Nos règles" });
     const library = [mine, changed];
-    expect(defaultTemplateEntry(library)).toEqual({ entry: changed, changed: true });
+    expect(defaultTemplateEntry(library)).toEqual({ entry: changed, changed: true, edited: true });
     expect(ownTemplates(library)).toEqual([mine]);
   });
 });
@@ -119,5 +119,20 @@ describe("a template made from the default one", () => {
     const { newLibraryTemplate } = await import("./protocol-template-library");
     expect(DEFAULT_TEMPLATE.readme).toContain("Study Designer");
     expect(newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "Mien" }).template).not.toHaveProperty("readme");
+  });
+});
+
+describe("the default template's repository", () => {
+  it("is read on its main branch, and a version read there is kept as the default", async () => {
+    const { asDefaultTemplate, defaultTemplateEntry, defaultTemplateRepository, DEFAULT_TEMPLATE_SOURCE } = await import("./protocol-template-library");
+    expect(defaultTemplateRepository().git).toEqual({ url: DEFAULT_TEMPLATE_SOURCE.url, branch: "main" });
+    const newer = { ...DEFAULT_TEMPLATE, id: "read-with-a-new-id", version: "1.1.0" };
+    const kept = asDefaultTemplate({ template: newer, versions: [{ version: "1.1.0", publishedAt: "", template: newer }] })!;
+    expect(kept.template.id).toBe(DEFAULT_TEMPLATE.id);
+    expect(kept.versions[0].template.id).toBe(DEFAULT_TEMPLATE.id);
+    // Installed as read: kept here, not edited.
+    expect(defaultTemplateEntry([kept])).toMatchObject({ changed: true, edited: false });
+    // Another template's repository is not the default's.
+    expect(asDefaultTemplate({ template: { ...newer, lineageId: "other" }, versions: [] })).toBeNull();
   });
 });

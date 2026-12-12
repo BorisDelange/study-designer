@@ -1,12 +1,27 @@
 import { useMemo, useState } from "react";
-import { Calendar, CheckCircle2, ClipboardList, History, LayoutTemplate, Rocket, User } from "lucide-react";
+import { Calendar, CheckCircle2, ClipboardList, GitBranch, History, LayoutTemplate, Loader2, RefreshCw, Rocket, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { readStoredProtocols } from "@/lib/study-designer/persistence";
 import { localizedText, pageFields, templateNav, DEFAULT_TEMPLATE_ID } from "@/lib/study-designer/protocol-template";
-import { bumpVersion, hasUnpublishedChanges, protocolsUsing, publishVersion } from "@/lib/study-designer/protocol-template-library";
+import {
+  asDefaultTemplate,
+  bumpVersion,
+  compareVersions,
+  currentVersion,
+  DEFAULT_TEMPLATE_SOURCE,
+  defaultTemplateRepository,
+  hasUnpublishedChanges,
+  protocolsUsing,
+  publishVersion,
+  readTemplateFiles,
+  type LibraryTemplate,
+} from "@/lib/study-designer/protocol-template-library";
+import { fetchTemplateFiles } from "@/lib/study-designer/linkr-catalog";
+import ConfirmDialog from "../ui/ConfirmDialog";
+import { storeExportFiles } from "./template-files";
 import { blockingProblems } from "@/lib/study-designer/template-edit";
 import { projectDisplayName } from "@/lib/study-designer/project-names";
 import { FormField, FormTextarea } from "../ui/FormField";
@@ -181,6 +196,7 @@ function Versions() {
 
   return (
     <div className="max-w-3xl space-y-4">
+      {entry.template.id === DEFAULT_TEMPLATE_ID && <DefaultTemplateUpdate />}
       {(
         <section className="space-y-3 rounded-xl border bg-card p-5 shadow-sm" aria-label={t("sd.ptpl.publish")}>
           <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -230,5 +246,87 @@ function Versions() {
         )}
       </section>
     </div>
+  );
+}
+
+/**
+ * The default template's repository: where the version shipped with the app comes from, and,
+ * on request only (the one network call here), its newest version, installed in its place.
+ * Installing over changes asks first; *Reset* goes back to the version shipped.
+ */
+function DefaultTemplateUpdate() {
+  const ws = useWorkspace();
+  const { entry, t } = ws;
+  const [state, setState] = useState<{ kind: "idle" | "checking" | "installing" } | { kind: "error"; message: string } | { kind: "latest"; version: string } | { kind: "newer"; read: LibraryTemplate; files: Map<string, ArrayBuffer> }>({ kind: "idle" });
+  const [confirm, setConfirm] = useState(false);
+  const current = currentVersion(entry).version;
+  const repo = DEFAULT_TEMPLATE_SOURCE.url.replace(/\.git$/, "");
+
+  async function check() {
+    setState({ kind: "checking" });
+    try {
+      const read = await readTemplateFiles(await fetchTemplateFiles(defaultTemplateRepository()));
+      const own = read && asDefaultTemplate(read.entry);
+      if (!read || !own) return setState({ kind: "error", message: t("sd.ptpl.updateNotTemplate") });
+      const version = currentVersion(own).version;
+      setState(compareVersions(version, current) > 0 ? { kind: "newer", read: own, files: read.files } : { kind: "latest", version: current });
+    } catch {
+      setState({ kind: "error", message: t("sd.ptpl.updateError") });
+    }
+  }
+
+  async function install() {
+    if (state.kind !== "newer") return;
+    const { read, files } = state;
+    setState({ kind: "installing" });
+    try {
+      await storeExportFiles(files);
+      ws.changeEntry(read);
+      setState({ kind: "latest", version: currentVersion(read).version });
+    } catch {
+      setState({ kind: "error", message: t("sd.ptpl.storageError") });
+    }
+  }
+
+  return (
+    <section className="space-y-3 rounded-xl border bg-card p-5 shadow-sm" aria-label={t("sd.ptpl.repository")}>
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <GitBranch size={14} />
+        {t("sd.ptpl.repository")}
+      </h3>
+      <p className="text-sm text-muted-foreground">
+        {t("sd.ptpl.repositoryShipped").replace("{version}", DEFAULT_TEMPLATE_SOURCE.version).replace("{ref}", DEFAULT_TEMPLATE_SOURCE.ref)}{" "}
+        <a href={repo} target="_blank" rel="noreferrer" className="text-foreground underline underline-offset-2">
+          {repo.replace(/^https:\/\//, "")}
+        </a>
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" className="gap-1.5" disabled={state.kind === "checking" || state.kind === "installing"} onClick={() => void check()}>
+          {state.kind === "checking" ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+          {t("sd.ptpl.checkUpdates")}
+        </Button>
+        {state.kind === "newer" && (
+          <Button size="sm" onClick={() => (ws.entry.template.id === DEFAULT_TEMPLATE_ID && hasUnpublishedChanges(entry) ? setConfirm(true) : void install())}>
+            {t("sd.ptpl.installVersion").replace("{version}", currentVersion(state.read).version)}
+          </Button>
+        )}
+        {state.kind === "latest" && <span className="text-sm text-emerald-700 dark:text-emerald-400">{t("sd.ptpl.upToDate").replace("{version}", state.version)}</span>}
+        {state.kind === "error" && <span className="text-sm text-destructive">{state.message}</span>}
+      </div>
+      <p className="text-xs text-muted-foreground">{t("sd.ptpl.repositoryInfo")}</p>
+      <ConfirmDialog
+        open={confirm}
+        onClose={() => setConfirm(false)}
+        onConfirm={() => {
+          setConfirm(false);
+          void install();
+        }}
+        title={t("sd.ptpl.installOverTitle")}
+        message={t("sd.ptpl.installOverConfirm")}
+        confirmLabel={t("sd.ptpl.installOver")}
+        cancelLabel={t("sd.dialog.cancel")}
+        variant="destructive"
+      />
+    </section>
   );
 }

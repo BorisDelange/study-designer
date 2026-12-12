@@ -248,7 +248,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
                       <TruncatedText text={localizedText(template.description, locale)} lines={2} className="mt-2 h-8 text-xs leading-4 text-muted-foreground" />
                       <div className="mt-1.5 flex min-h-5 min-w-0 flex-wrap items-center gap-1.5">
                         {builtIn && <Badge variant="secondary">{t("sd.ptpl.builtIn")}</Badge>}
-                        {builtIn && entry && <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-400">{t("sd.ptpl.changed")}</Badge>}
+                        {builtIn && defaults.edited && <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-400">{t("sd.ptpl.changed")}</Badge>}
                         {published ? <Badge variant="outline">v{published}</Badge> : <Badge variant="outline">{t("sd.ptpl.draft")}</Badge>}
                         {formats(template).map((f) => (
                           <Badge key={f} variant="outline" className="text-muted-foreground">

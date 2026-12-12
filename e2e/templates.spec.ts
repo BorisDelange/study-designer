@@ -264,3 +264,33 @@ test("the catalog tab: nothing fetched until asked, then a shared template insta
   await page.getByRole("tab", { name: "Mes templates" }).click();
   await expect(card(page, "Template partagé")).toContainText("v1.0.0");
 });
+
+test("the default template: nothing fetched until asked, then a newer version from its repository, reset after", async ({ page }) => {
+  const requests: string[] = [];
+  const shipped = JSON.parse(readFileSync("src/lib/study-designer/default-template/template.json", "utf8"));
+  const newer = { ...shipped.template, version: "1.1.0", readme: "Version 1.1.0" };
+  await page.route("https://framagit.org/**", async (route) => {
+    const url = decodeURIComponent(route.request().url());
+    requests.push(url);
+    if (url.includes("research-study/repository/files/template.json")) return route.fulfill({ json: { template: newer, versions: [...shipped.versions, { version: "1.1.0", publishedAt: "", template: newer }] } });
+    return route.fulfill({ status: 404, body: "" });
+  });
+
+  await openTemplates(page);
+  await card(page, "Template par défaut").click();
+  await page.getByRole("tab", { name: "Versions" }).click();
+  const repo = page.getByRole("region", { name: "Dépôt du template par défaut" });
+  await expect(repo).toContainText("version 1.0.0 (tag v1.0.0)");
+  expect(requests).toEqual([]);
+  await repo.getByRole("button", { name: "Vérifier les mises à jour" }).click();
+  await repo.getByRole("button", { name: "Installer la version 1.1.0" }).click();
+  await expect(repo).toContainText("À jour (version 1.1.0)");
+  // Read from the repository's main branch, on request only.
+  expect(requests.every((u) => u.includes("protocol-templates/research-study") && u.includes("ref=main"))).toBe(true);
+
+  await page.getByRole("button", { name: "Retour aux templates" }).first().click();
+  await expect(card(page, "Template par défaut")).toContainText("v1.1.0");
+  await cardMenu(page, "Template par défaut", "Réinitialiser");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
+  await expect(card(page, "Template par défaut")).toContainText("v1.0.0");
+});

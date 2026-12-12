@@ -1067,6 +1067,9 @@ None at load. Only on a user's action:
   `README.md`, its Word files), on *Load catalog*, *Refresh* and *Install* in the Templates page's
   Catalog tab (`fetchCatalogEntries`, `fetchTemplateFiles`). Nothing is kept: the next visit asks
   again.
+- the default template's repository: the same API, on its main branch, on *Check for updates* in
+  the default template's Versions tab (`defaultTemplateRepository`); a newer version is installed
+  in its place on *Install*, kept until *Reset* (`asDefaultTemplate`).
 
 **At build time**, not in the browser: `npm run build` first runs
 `scripts/fetch-default-template.mjs` (`npm run template:fetch`), which clones the default
