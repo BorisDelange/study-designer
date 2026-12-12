@@ -59,8 +59,11 @@ test("templates: the default one built in, changed then reset; a new one designe
   // The default template is edited as any other: its pages are fields and the app's blocks.
   await card(page, "Template par défaut").click();
   await outline(page).getByRole("button", { name: "Informations générales", exact: true }).click();
-  await expect(page.getByText("Le sigle, le titre et la description du protocole.")).toBeVisible();
-  await page.getByText("Le sigle, le titre et la description du protocole.").click();
+  // An app's block is previewed as a protocol shows it, with the example study, read only.
+  const identity = page.getByTestId("block-preview").first();
+  await expect(identity).toContainText("IMPACT");
+  await expect(identity).toContainText("Bloc de l'app · aperçu");
+  await identity.click();
   await expect(settings(page).getByRole("heading", { name: "Bloc" })).toBeVisible();
   // A page of the app's texts: its fields are tied to the protocol's data, their type fixed.
   await outline(page).getByRole("button", { name: "Objectifs", exact: true }).click();

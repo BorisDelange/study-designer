@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { GripVertical, Pencil, Plus } from "lucide-react";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -9,11 +9,13 @@ import { useUrlTab } from "@/hooks/use-url-tab";
 import { cn } from "@/lib/utils";
 import { fieldsPage, localizedText, templateSection } from "@/lib/study-designer/protocol-template";
 import { addTab, moveField } from "@/lib/study-designer/template-edit";
-import { blockSpec } from "@/lib/study-designer/template-builtins";
 import { type FieldValue, type TemplateField } from "@/lib/study-designer/template-fields";
 import { TemplateFieldInput } from "../fields/TemplateFieldInput";
 import { FIELD_GRID, fieldSpan } from "../fields/field-width";
-import { SectionHeader } from "../ui/SectionHeader";
+import { PageHeaderContext, SectionHeader } from "../ui/SectionHeader";
+import { BlockView } from "../blocks/BlockView";
+import { StudyDesignerPreviewProvider } from "../context/StudyDesignerContext";
+import { createExampleProtocol } from "@/lib/study-designer/example-study";
 import { LUCIDE_ICONS } from "../icons";
 import { useWorkspace } from "./workspace-context";
 import AddFieldDialog from "./AddFieldDialog";
@@ -220,24 +222,23 @@ function AddFieldMenu({ tabId }: { tabId: string | null }) {
 }
 
 /**
- * One of the app's blocks in the editor: its name and what it holds. Its content is the
- * app's, drawn with the protocol's data; the template places it.
+ * One of the app's blocks in the editor: the block itself as a protocol shows it, read only,
+ * drawn with the example study (`StudyDesignerPreviewProvider`, in memory), marked as the app's.
+ * The preview is inert: its content is the protocol's, the template only places it.
  */
 export function BlockPreview({ field }: { field: TemplateField }) {
   const ws = useWorkspace();
-  const spec = blockSpec(field.block!);
-  const Icon = LUCIDE_ICONS[spec.icon];
-  const nav = templateSection(ws.template, ws.pageId, ws.t, ws.locale);
+  const example = useMemo(() => createExampleProtocol(), []);
+  const name = localizedText(field.label, ws.locale) || ws.t(`sd.block.${field.block}`);
   return (
-    <div className="flex items-start gap-3 rounded-lg border border-dashed border-border bg-muted/30 p-4">
-      {Icon && (
-        <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-md bg-background", nav?.hue.text)}>
-          <Icon size={18} />
-        </span>
-      )}
-      <div className="min-w-0 space-y-0.5 text-sm">
-        <p className="font-medium text-foreground">{localizedText(field.label, ws.locale) || ws.t(`sd.block.${field.block}`)}</p>
-        <p className="text-xs text-muted-foreground">{ws.t(`sd.block.${field.block}.desc`)}</p>
+    <div className="relative rounded-lg" data-testid="block-preview" title={`${name} · ${ws.t("sd.ptpl.blockPreviewNote")}`}>
+      <span className="absolute -top-2 right-3 z-10 rounded-full border border-border bg-background px-2 text-[10px] leading-4 text-muted-foreground">{ws.t("sd.ptpl.appBlockChip")}</span>
+      <div inert className="pointer-events-none select-none">
+        <StudyDesignerPreviewProvider protocol={example} t={ws.t} locale={ws.locale}>
+          <PageHeaderContext.Provider value="hidden">
+            <BlockView block={field.block!} label={localizedText(field.label, ws.locale)} help={localizedText(field.help, ws.locale)} locale={ws.locale} />
+          </PageHeaderContext.Provider>
+        </StudyDesignerPreviewProvider>
       </div>
     </div>
   );

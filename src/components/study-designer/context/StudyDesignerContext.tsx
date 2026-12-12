@@ -264,6 +264,24 @@ export function StudyDesignerProvider({
 }
 
 /**
+ * A protocol shown outside the app, held in memory only: the template editor previews the
+ * app's blocks with it (the example study), read only. Nothing is saved, the address is left
+ * alone, a change stays in this preview.
+ */
+export function StudyDesignerPreviewProvider({ protocol, t, locale, children }: { protocol: StudyProtocol; t: (key: string) => string; locale: string; children: ReactNode }) {
+  const [state, dispatch] = useReducer(studyDesignerReducer, {
+    projects: [protocol],
+    activeProjectId: protocol.id,
+    activeSectionId: firstSection(),
+    sidebarCollapsed: false,
+    view: "editor",
+    editMode: false,
+  });
+  const activeProject = state.projects.find((p) => p.id === state.activeProjectId) ?? null;
+  return <StudyDesignerContext.Provider value={{ state, dispatch, activeProject, t, locale, hydrated: true }}>{children}</StudyDesignerContext.Provider>;
+}
+
+/**
  * The label function, inside the protocol app or out of it: shared components
  * (fields, info icons) also serve the templates and author pages, which have no
  * StudyDesignerProvider. Outside the app they read the page's language.

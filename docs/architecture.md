@@ -599,7 +599,9 @@ kinds of items (`template-builtins.ts`, unit tested):
   calculator, and the whole tools (data model, concept sets, criteria, variables, data collection,
   timeline, references, attachments, scripts, backup & export). A page holding
   one whole tool alone lets it lay the page out (`pageWholeBlock`), under the page's name
-  (`PageHeaderContext`). `blocks/BlockView.tsx` draws each.
+  (`PageHeaderContext`). `blocks/BlockView.tsx` draws each. A template cannot configure them;
+  the template editor and *Add a field* preview each as a protocol shows it, drawn with the
+  example study in memory (`StudyDesignerPreviewProvider`), inert, marked *App block · preview*.
 - **fields tied to the protocol's data** (`target`, `FIELD_TARGETS`): the context, the objectives
   and endpoints, the data sources' design and description, the sample size, missing data,
   software and regulatory texts. Their value is kept where the app keeps it (`targetValue`,
