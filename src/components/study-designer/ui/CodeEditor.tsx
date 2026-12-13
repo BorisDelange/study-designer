@@ -12,6 +12,13 @@ interface CodeEditorProps {
   label: string;
   readOnly?: boolean;
   className?: string;
+  /** Monaco's language, for its highlighting (`html`, `css`, `markdown`…); plain text when unset. */
+  language?: string;
+  /** The Monaco editor once mounted: to insert at the cursor. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  onMount?: (editor: any) => void;
+  /** No border nor rounding: the editor fills a pane of its own. */
+  bare?: boolean;
 }
 
 /**
@@ -19,7 +26,7 @@ interface CodeEditorProps {
  * page's Monaco editor, fetched from the site's own bundle on first use. Until it is there,
  * a plain text area holds the text.
  */
-export function CodeEditor({ value, onChange, label, readOnly, className }: CodeEditorProps) {
+export function CodeEditor({ value, onChange, label, readOnly, className, language = "plaintext", onMount, bare }: CodeEditorProps) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [Editor, setEditor] = useState<ComponentType<any> | null>(null);
   const isDark = useIsDark();
@@ -42,10 +49,11 @@ export function CodeEditor({ value, onChange, label, readOnly, className }: Code
     return <textarea aria-label={label} value={value} readOnly={readOnly} onChange={(e) => onChange(e.target.value)} className={cn(TEXTAREA_CLASS, "font-mono text-xs", className)} />;
   }
   return (
-    <div className={cn("overflow-hidden rounded-md border border-input", className)} aria-label={label} role="group">
+    <div className={cn("overflow-hidden", !bare && "rounded-md border border-input", className)} aria-label={label} role="group">
       <Editor
         height="100%"
-        language="plaintext"
+        language={language}
+        onMount={onMount}
         value={value}
         onChange={(v: string | undefined) => v !== undefined && onChange(v)}
         theme={isDark ? "linkr-dark" : "linkr-light"}

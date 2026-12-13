@@ -93,7 +93,7 @@ export default function TemplateSummary() {
         <TabsContent value="license" className="flex min-h-0 flex-1 flex-col">
           <EntityLicensePanel license={template.license} onChange={(license) => ws.change({ ...template, license })} editable={editable} />
         </TabsContent>
-        <TabsContent value="exports">
+        <TabsContent value="exports" className="flex min-h-0 flex-1 flex-col">
           <TemplateExportsPanel />
         </TabsContent>
       </Tabs>

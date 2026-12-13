@@ -9,7 +9,8 @@ import monacoCssUrl from "monaco-editor/min/vs/editor/editor.main.css?url";
  * was a network call the user did not ask for, and where the CDN is blocked (an
  * extension, a hospital proxy, offline) the SQL showed without highlighting. Monaco
  * is taken from the site's own bundle instead: the editor core with its contributions
- * (find, folding, bracket matching…), SQL as the only language, and the editor worker.
+ * (find, folding, bracket matching…), SQL, and HTML, CSS and Markdown for the templates'
+ * exports (their highlighting only: no language worker), and the editor worker.
  * It is fetched on first use only, once for every viewer.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -24,6 +25,9 @@ export function loadMonacoEditor(): Promise<MonacoEditorComponent> {
       import("monaco-editor/esm/vs/editor/edcore.main.js"),
       import("monaco-editor/esm/vs/editor/editor.worker.js?worker"),
       import("monaco-editor/esm/vs/basic-languages/sql/sql.contribution.js"),
+      import("monaco-editor/esm/vs/basic-languages/html/html.contribution.js"),
+      import("monaco-editor/esm/vs/basic-languages/css/css.contribution.js"),
+      import("monaco-editor/esm/vs/basic-languages/markdown/markdown.contribution.js"),
       // The ESM modules' own CSS imports do not reach the built site: the prebuilt
       // stylesheet (codicon font inlined) instead, linked here so that only the pages
       // that open an editor load it.

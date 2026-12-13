@@ -23,6 +23,7 @@ import TemplateSummary from "./TemplateSummary";
 import TemplatePageView from "./TemplatePageView";
 import TemplateSettingsPanel from "./TemplateSettingsPanel";
 import TemplateEditDialog from "./TemplateEditDialog";
+import ExportEditor from "./ExportEditor";
 import { goToTemplate } from "./template-url";
 import { releaseExportFiles } from "./template-files";
 import StructureDialogs from "./StructureDialogs";
@@ -48,6 +49,7 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
   const [structureDialog, setStructureDialog] = useState<StructureDialog | null>(null);
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
   const [editOpen, setEditOpen] = useState(false);
+  const [editingExport, setEditingExport] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const template = entry?.template;
@@ -94,6 +96,7 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
     change: (next: ProtocolTemplate) => guard(() => save(upsertLibraryTemplate(templates, updateDraft(entry, next)))),
     changeEntry: (next: LibraryTemplate) => guard(() => save(upsertLibraryTemplate(templates, next))),
     goToPage: (id: string) => goToTemplate(templateId, id),
+    editExport: setEditingExport,
     problems,
     lang: asLabelLanguage(locale),
     t,
@@ -178,11 +181,13 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
     <TemplateWorkspaceContext.Provider value={ws}>
       {sidebarSlot && createPortal(<TemplateSidebar />, sidebarSlot)}
       {headerSlot && createPortal(header, headerSlot)}
-      <div className="flex min-h-0 flex-1">
+      {/* Positioned: an export's editor covers it all, the site's sidebar and header left. */}
+      <div className="relative flex min-h-0 flex-1">
         <div className={cn("min-h-0 flex-1 overflow-y-auto px-4 py-6 lg:px-8", pageId === "summary" && "flex flex-col")}>
           {pageId === "summary" ? <TemplateSummary /> : <TemplatePageView />}
         </div>
         {ws.design && pageId !== "summary" && <TemplateSettingsPanel />}
+        {editingExport && <ExportEditor key={editingExport} exportId={editingExport} onClose={() => setEditingExport(null)} />}
       </div>
 
       <StructureDialogs dialog={ws.design ? structureDialog : null} onClose={() => setStructureDialog(null)} />

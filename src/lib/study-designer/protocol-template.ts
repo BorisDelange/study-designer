@@ -109,7 +109,8 @@ export const PAGE_ID = /^[a-z0-9][a-z0-9-]*$/;
  * *Export templates*). A Word export's file is kept in this browser's IndexedDB under its id
  * (`template-store.ts`; a new file is a new id, so a published version never changes); an
  * HTML or Markdown export is a text with placeholders, held here (`source`, `style`). A
- * `builtin` one is the app's own document (the report, the Word and Markdown exports).
+ * `builtin` one is the app's own document (the HTML report, the PDF report, the Word and
+ * Markdown exports), each kept or left out on its own.
  */
 export interface ExportTemplate {
   id: string;
@@ -122,7 +123,18 @@ export interface ExportTemplate {
   /** HTML and Markdown: the text with placeholders; HTML: its stylesheet. */
   source?: string;
   style?: string;
-  builtin?: "report" | "word" | "markdown";
+  /** HTML: what a protocol offers it as, a page to download and a PDF to print; both when unset. */
+  outputs?: HtmlOutput[];
+  builtin?: BuiltinExport;
+}
+
+export type BuiltinExport = "report-html" | "report-pdf" | "word" | "markdown";
+export type HtmlOutput = "html" | "pdf";
+export const HTML_OUTPUTS: readonly HtmlOutput[] = ["html", "pdf"];
+
+/** What an HTML export is offered as: its outputs, both when it names none. */
+export function htmlOutputs(e: Pick<ExportTemplate, "outputs">): HtmlOutput[] {
+  return e.outputs?.length ? HTML_OUTPUTS.filter((o) => e.outputs!.includes(o)) : [...HTML_OUTPUTS];
 }
 
 export interface ProtocolTemplate {
@@ -161,7 +173,8 @@ export const SUMMARY_SECTION: SectionId = "summary";
 
 /** The app's own documents, every template's unless it leaves them out. */
 export const BUILTIN_EXPORTS: ExportTemplate[] = [
-  { id: "builtin-report", format: "html", builtin: "report", name: { fr: "Rapport HTML / PDF", en: "HTML / PDF report" } },
+  { id: "builtin-report-pdf", format: "html", builtin: "report-pdf", name: { fr: "Rapport PDF", en: "PDF report" } },
+  { id: "builtin-report-html", format: "html", builtin: "report-html", name: { fr: "Rapport HTML", en: "HTML report" } },
   { id: "builtin-word", format: "docx", builtin: "word", name: { fr: "Document Word", en: "Word document" } },
   { id: "builtin-markdown", format: "md", builtin: "markdown", name: { fr: "Markdown", en: "Markdown" } },
 ];
@@ -400,16 +413,22 @@ const readText = readLocalizedText;
 const hasText = (text: LocalizedText) => hasLocalizedText(text);
 
 const EXPORT_FORMATS = ["docx", "html", "md"] as const;
-const BUILTIN_EXPORT_KINDS = ["report", "word", "markdown"] as const;
-
-/** A template's exports from a file: a known format, an id once; a built-in one as the app has it. */
+/**
+ * A template's exports from a file: a known format, an id once; a built-in one as the app has it.
+ * The HTML / PDF report of before (`builtin: "report"`) is read as the two it became.
+ */
 function readExports(raw: unknown[]): ExportTemplate[] {
   const out: ExportTemplate[] = [];
+  const push = (x: ExportTemplate) => !out.some((o) => o.id === x.id || (x.builtin && o.builtin === x.builtin)) && out.push(x);
   for (const e of raw) {
     if (!isObj(e) || !str(e.id) || out.some((x) => x.id === e.id)) continue;
-    if ((BUILTIN_EXPORT_KINDS as readonly string[]).includes(str(e.builtin))) {
-      const builtin = BUILTIN_EXPORTS.find((b) => b.builtin === e.builtin);
-      if (builtin) out.push({ ...builtin, id: str(e.id) });
+    if (e.builtin === "report") {
+      for (const b of BUILTIN_EXPORTS.filter((b) => b.builtin === "report-pdf" || b.builtin === "report-html")) push({ ...b, id: b.builtin === "report-html" ? str(e.id) : `${str(e.id)}-pdf` });
+      continue;
+    }
+    const builtin = BUILTIN_EXPORTS.find((b) => b.builtin === e.builtin);
+    if (builtin) {
+      push({ ...builtin, id: str(e.id) });
       continue;
     }
     if (!(EXPORT_FORMATS as readonly string[]).includes(str(e.format))) continue;
@@ -423,8 +442,10 @@ function readExports(raw: unknown[]): ExportTemplate[] {
     } else {
       x.source = str(e.source);
       if (x.format === "html" && str(e.style)) x.style = str(e.style);
+      const outputs = Array.isArray(e.outputs) ? HTML_OUTPUTS.filter((o) => (e.outputs as unknown[]).includes(o)) : [];
+      if (x.format === "html" && outputs.length && outputs.length < HTML_OUTPUTS.length) x.outputs = outputs;
     }
-    out.push(x);
+    push(x);
   }
   return out;
 }

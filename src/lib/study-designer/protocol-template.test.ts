@@ -5,6 +5,7 @@ import { importProjectsJson, exportProjectsJson } from "./persistence";
 import {
   DEFAULT_TEMPLATE,
   firstSection,
+  htmlOutputs,
   parseProtocolTemplate,
   protocolTemplate,
   sectionHex,
@@ -245,5 +246,28 @@ describe("a template's own pages, made of fields", () => {
 
   it("wear icons the app has", () => {
     for (const name of TEMPLATE_PAGE_ICONS) expect(LUCIDE_ICONS[name], name).toBeTruthy();
+  });
+});
+
+describe("a template's exports", () => {
+  const read = (exports: unknown[]) => parseProtocolTemplate({ id: "t", name: { fr: "T" }, version: "1.0.0", groups: [{ id: "g", label: { fr: "G" } }], sections: [{ kind: "fields", id: "p", group: "g", label: { fr: "P" }, fields: [] }], exports })!.exports!;
+
+  it("reads the HTML / PDF report of before as the two reports it became, each kept on its own", () => {
+    expect(read([{ id: "builtin-report", builtin: "report" }, { id: "w", builtin: "word" }]).map((e) => [e.id, e.builtin])).toEqual([
+      ["builtin-report-pdf", "report-pdf"],
+      ["builtin-report", "report-html"],
+      ["w", "word"],
+    ]);
+    expect(read([{ id: "p", builtin: "report-pdf" }]).map((e) => e.builtin)).toEqual(["report-pdf"]);
+  });
+
+  it("offers an HTML export as a page and a PDF unless it names one of them", () => {
+    const [both, pdf] = read([
+      { id: "a", format: "html", name: { fr: "A" }, source: "", outputs: ["html", "pdf"] },
+      { id: "b", format: "html", name: { fr: "B" }, source: "", outputs: ["pdf", "zip"] },
+    ]);
+    expect(both.outputs).toBeUndefined();
+    expect(htmlOutputs(both)).toEqual(["html", "pdf"]);
+    expect(htmlOutputs(pdf)).toEqual(["pdf"]);
   });
 });

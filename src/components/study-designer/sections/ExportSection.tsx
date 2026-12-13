@@ -18,7 +18,7 @@ import { datedFileStem, type ReportExportOptions } from "@/lib/study-designer/re
 import { exportToLinkrZip } from "@/lib/study-designer/export-linkr";
 import { LINKR_TARGET_VERSION } from "@/lib/study-designer/linkr-format";
 import { Badge } from "@/components/ui/badge";
-import { BUILTIN_EXPORTS, localizedText, protocolTemplate, type ExportTemplate } from "@/lib/study-designer/protocol-template";
+import { BUILTIN_EXPORTS, htmlOutputs, localizedText, protocolTemplate, type BuiltinExport, type ExportTemplate } from "@/lib/study-designer/protocol-template";
 import {
   FileText,
   FileSpreadsheet,
@@ -88,7 +88,7 @@ export default function ExportSection() {
   // The documents the protocol's template offers: the app's own it keeps, and its own texts.
   const template = protocolTemplate(project);
   const exportsOf = template.exports ?? BUILTIN_EXPORTS;
-  const offers = (builtin: "report" | "word" | "markdown") => exportsOf.some((e) => e.builtin === builtin);
+  const offers = (builtin: BuiltinExport) => exportsOf.some((e) => e.builtin === builtin);
   const textExports = exportsOf.filter((e) => !e.builtin && (e.format === "html" || e.format === "md"));
 
   /** Runs an export; a failure is shown in a dialog rather than lost in the console. */
@@ -240,8 +240,8 @@ export default function ExportSection() {
       <section className="space-y-3" aria-labelledby="sd-reports-title">
         <SubsectionHeader id="sd-reports-title" title={t("sd.export.reportsTitle")} description={t("sd.export.reportsDesc")} />
         <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">
-          {offers("report") && <ExportCard icon={Printer} hue="red" label={t("sd.export.pdf")} description={t("sd.export.pdfDesc")} onClick={() => setReportFormat("pdf")} />}
-          {offers("report") && <ExportCard icon={Globe} hue="sky" label={t("sd.export.html")} description={t("sd.export.htmlDesc")} onClick={() => setReportFormat("html")} />}
+          {offers("report-pdf") && <ExportCard icon={Printer} hue="red" label={t("sd.export.pdf")} description={t("sd.export.pdfDesc")} onClick={() => setReportFormat("pdf")} />}
+          {offers("report-html") && <ExportCard icon={Globe} hue="sky" label={t("sd.export.html")} description={t("sd.export.htmlDesc")} onClick={() => setReportFormat("html")} />}
           {offers("word") && <ExportCard icon={FileDown} hue="blue" label="Word (.docx)" description={t("sd.export.wordDesc")} onClick={exportWord} />}
           <ExportCard icon={FileUp} hue="violet" label={t("sd.export.template")} description={t("sd.export.templateDesc")} onClick={() => setTemplateOpen(true)} />
           {offers("markdown") && <ExportCard icon={FileText} hue="slate" label="Markdown" description={t("sd.export.markdownDesc")} onClick={exportMarkdown} />}
@@ -250,10 +250,13 @@ export default function ExportSection() {
             const description = localizedText(e.description, locale) || t("sd.export.templateTextDesc").replace("{template}", localizedText(template.name, locale));
             return e.format === "md"
               ? [<ExportCard key={e.id} icon={FileText} hue="slate" label={`${name} (Markdown)`} description={description} onClick={() => exportTemplateText(e, "md")} />]
-              : [
-                  <ExportCard key={`${e.id}-pdf`} icon={Printer} hue="red" label={`${name} (PDF)`} description={description} onClick={() => exportTemplateText(e, "pdf")} />,
-                  <ExportCard key={`${e.id}-html`} icon={Globe} hue="sky" label={`${name} (HTML)`} description={description} onClick={() => exportTemplateText(e, "html")} />,
-                ];
+              : htmlOutputs(e).map((as) =>
+                  as === "pdf" ? (
+                    <ExportCard key={`${e.id}-pdf`} icon={Printer} hue="red" label={`${name} (PDF)`} description={description} onClick={() => exportTemplateText(e, "pdf")} />
+                  ) : (
+                    <ExportCard key={`${e.id}-html`} icon={Globe} hue="sky" label={`${name} (HTML)`} description={description} onClick={() => exportTemplateText(e, "html")} />
+                  ),
+                );
           })}
         </div>
       </section>

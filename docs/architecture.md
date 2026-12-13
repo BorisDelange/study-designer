@@ -313,8 +313,19 @@ template has an `id`, a `lineageId` (its identity across browsers, kept by its c
 records `parentLineageId`), a name and description in each language, a README and a licence, the
 Simple / Advanced option (`options.modes`: off, a protocol's sidebar has no switch and shows every
 page), its groups and pages, and its **exports** (`ExportTemplate`): the app's own documents
-(`builtin`: the report, the Word and Markdown exports; a template may leave one out), Word files
-with `[[placeholders]]`, and HTML or Markdown texts with the same placeholders.
+(`builtin`: the PDF report, the HTML report, the Word and Markdown exports, each kept or left out
+on its own; the HTML / PDF report of before is read as the two), Word files with `[[placeholders]]`,
+and HTML or Markdown texts with the same placeholders (an HTML one offered as a page, a PDF or both,
+`outputs`).
+
+The template's **Exports** tab takes the whole width: the exports at the left, the placeholders at
+the right in one column that scrolls on its own (`PlaceholderPanel`: the protocol's values, the
+loops, the template's own fields; a click copies one). An HTML or Markdown export opens in
+`ExportEditor`, over the page but the site's sidebar, as Linkr edits a plugin: its files (an HTML
+export's `index.html` and `style.css`, a Markdown export's `document.md`), the one open in Monaco
+(HTML, CSS and Markdown highlighted, `load-monaco.ts`), and at the right, resizable, the preview
+filled with the example study (sandboxed), the placeholders (a click inserts one at the cursor) and
+its settings (description, outputs); kept on *Save* or Cmd/Ctrl+S, leaving with changes asks.
 
 A Word export's file is in IndexedDB, database `linkr-sd-templates`, store `templates`
 (`template-store.ts`), under the export's id; a new file is a new id, so a protocol's copy never

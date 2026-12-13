@@ -33,6 +33,8 @@ export interface TemplateWorkspace {
   /** Saves the entry (a version published). */
   changeEntry: (next: LibraryTemplate) => void;
   goToPage: (pageId: string) => void;
+  /** Opens an HTML or Markdown export in its editor over the page; null closes it. */
+  editExport: (id: string | null) => void;
   problems: TemplateProblem[];
   /** The language the labels are written in: the page's. */
   lang: LabelLanguage;

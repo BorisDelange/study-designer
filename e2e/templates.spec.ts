@@ -180,12 +180,25 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   // Exports: the starter Word document and an HTML document.
   await outline(page).getByRole("button", { name: "Résumé" }).click();
   await page.getByRole("tab", { name: "Exports" }).click();
+  // The placeholders at the right, one column.
+  await expect(page.getByTestId("placeholder-guide")).toContainText("[[acronym]]");
   await page.getByRole("button", { name: "Ajouter un export" }).click();
-  await page.getByRole("menuitem", { name: /Le document Word de départ/ }).click();
+  await page.getByRole("menuitem", { name: /Un modèle Word à adapter/ }).click();
   await expect(page.getByText("Balises utilisées (24)")).toBeVisible();
   await page.getByRole("button", { name: "Ajouter un export" }).click();
-  await page.getByRole("menuitem", { name: "Un document HTML / PDF" }).click();
-  await expect(page.getByText("Corps HTML")).toBeVisible();
+  await page.getByRole("menuitem", { name: "Un document HTML (page et PDF)" }).click();
+  // Its editor, over the page as Linkr's plugin editor: its files, the code, the preview with the example study.
+  const editor = page.getByRole("region", { name: /^Édition de l'export/ });
+  await expect(editor.getByRole("button", { name: "style.css" })).toBeVisible();
+  await expect(editor.frameLocator("iframe").getByText("IMPACT").first()).toBeVisible();
+  // A placeholder inserted, then saved.
+  await editor.getByRole("tab", { name: "Balises" }).click();
+  await editor.getByRole("button", { name: /^\[\[start_date\]\]/ }).click();
+  await expect(editor.getByText("Modifications non enregistrées")).toBeVisible();
+  await editor.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(editor.getByText("Modifications non enregistrées")).toHaveCount(0);
+  await editor.getByRole("button", { name: "Retour aux exports" }).click();
+  await expect(editor).toBeHidden();
 
   // A new protocol on that template.
   await openApp(page);
