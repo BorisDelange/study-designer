@@ -1,7 +1,6 @@
-import { loadEntityAttachmentBytes } from "@/lib/study-designer/archive-store";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, ArrowLeft, Braces, CheckCircle2, Copy, Download, Eye, LayoutTemplate, MoreHorizontal, PencilRuler, Trash2, RotateCcw } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Eye, LayoutTemplate, MoreHorizontal, Pencil, PencilRuler, Trash2, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -11,32 +10,21 @@ import { Separator } from "@/components/ui/separator";
 import { useAppSidebar } from "@/hooks/use-app-sidebar";
 import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
 import { HEADER_SLOT_ID, SIDEBAR_SLOT_ID, setSidebarState } from "@/lib/app-sidebar-store";
-import { stampAuthored } from "@/lib/user-profile";
-import { APP_VERSION } from "@/lib/version";
 import { cn } from "@/lib/utils";
 import { asLabelLanguage } from "@/lib/study-designer/localized-labels";
-import { downloadBlob } from "@/lib/study-designer/persistence";
 import { DEFAULT_TEMPLATE_ID, localizedText, summaryNav, templateSection, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
-import {
-  currentVersion,
-  newLibraryTemplate,
-  packTemplate,
-  templateCopyName,
-  templateZipName,
-  updateDraft,
-  upsertLibraryTemplate,
-  type LibraryTemplate, defaultTemplateEntry } from "@/lib/study-designer/protocol-template-library";
+import { updateDraft, upsertLibraryTemplate, type LibraryTemplate, defaultTemplateEntry } from "@/lib/study-designer/protocol-template-library";
 import { blockingProblems, checkTemplate, type TemplateProblem } from "@/lib/study-designer/template-edit";
+import { problemText } from "./problem-text";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { LUCIDE_ICONS } from "../icons";
 import TemplateSidebar from "./TemplateSidebar";
 import TemplateSummary from "./TemplateSummary";
 import TemplatePageView from "./TemplatePageView";
 import TemplateSettingsPanel from "./TemplateSettingsPanel";
-import EditJsonDialog from "./EditJsonDialog";
-import { copyLabels } from "./use-template-import";
+import TemplateEditDialog from "./TemplateEditDialog";
 import { goToTemplate } from "./template-url";
-import { loadExportFiles, releaseExportFiles } from "./template-files";
+import { releaseExportFiles } from "./template-files";
 import StructureDialogs from "./StructureDialogs";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { TemplateWorkspaceContext, type Selection, type StructureDialog, type TemplateWorkspace as Workspace } from "./workspace-context";
@@ -59,7 +47,7 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
   const [selection, setSelection] = useState<Selection | null>(null);
   const [structureDialog, setStructureDialog] = useState<StructureDialog | null>(null);
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
-  const [jsonOpen, setJsonOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const template = entry?.template;
@@ -118,20 +106,6 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
   const sidebarSlot = sidebar.ready ? document.getElementById(SIDEBAR_SLOT_ID) : null;
   const headerSlot = typeof document !== "undefined" ? document.getElementById(HEADER_SLOT_ID) : null;
 
-  function duplicate() {
-    guard(() => {
-      const copy = newLibraryTemplate(currentVersion(entry!), templateCopyName(templates, template!.name, copyLabels()), { authored: stampAuthored(), description: template!.description });
-      save([...templates, copy]);
-      goToTemplate(copy.template.id);
-    });
-  }
-
-  async function exportZip() {
-    const { data, missing } = await packTemplate(entry!, await loadExportFiles(), APP_VERSION, await loadEntityAttachmentBytes([entry!.template.attachments]));
-    downloadBlob(new Blob([data], { type: "application/zip" }), templateZipName(template!));
-    if (missing.length) setError(t("sd.ptpl.exportMissingFiles"));
-  }
-
   const blocking = blockingProblems(problems);
   const header = (
     <>
@@ -155,17 +129,9 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
           </Badge>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="min-w-52" onCloseAutoFocus={(e) => e.preventDefault()}>
-          <DropdownMenuItem onClick={duplicate}>
-            <Copy size={14} />
-            {t("sd.ptpl.duplicate")}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => void exportZip()}>
-            <Download size={14} />
-            {t("sd.ptpl.export")}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setJsonOpen(true)}>
-            <Braces size={14} />
-            {t("sd.ptpl.editJson")}
+          <DropdownMenuItem onClick={() => setEditOpen(true)}>
+            <Pencil size={14} />
+            {t("sd.ptpl.edit")}
           </DropdownMenuItem>
           {builtIn ? (
             defaults.changed && (
@@ -221,7 +187,7 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
 
       <StructureDialogs dialog={ws.design ? structureDialog : null} onClose={() => setStructureDialog(null)} />
       {confirmDialog}
-      <EditJsonDialog open={jsonOpen} onOpenChange={setJsonOpen} />
+      <TemplateEditDialog open={editOpen} onOpenChange={setEditOpen} />
       <ConfirmDialog
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
@@ -292,26 +258,4 @@ function CheckButton({ problems, blocking, t, locale, template }: { problems: Te
       </PopoverContent>
     </Popover>
   );
-}
-
-/** One problem of the check, in words. */
-export function problemText(p: TemplateProblem, t: (key: string) => string, locale: string, template: ProtocolTemplate): string {
-  const pageName = (id: string) => templateSection(template, id, t, locale)?.label ?? id;
-  switch (p.kind) {
-    case "no-export-page":
-      return t("sd.ptpl.problem.noExportPage");
-    case "no-identity-page":
-      return t("sd.ptpl.problem.noIdentityPage");
-    case "page-id":
-      return t("sd.ptpl.problem.pageId").replace("{id}", p.page);
-    case "no-options":
-      return t("sd.ptpl.problem.noOptions").replace("{id}", p.id).replace("{page}", pageName(p.page));
-    case "empty-group":
-      return t("sd.ptpl.problem.emptyGroup").replace("{id}", localizedText(template.groups.find((g) => g.id === p.id)?.label, locale) || p.id);
-    case "missing-text":
-      return t("sd.ptpl.problem.missingText")
-        .replace("{what}", t(`sd.ptpl.target.${p.target}`))
-        .replace("{id}", p.target === "page" ? pageName(p.id) : p.id)
-        .replace("{lang}", t(`sd.ptpl.lang.${p.lang}`));
-  }
 }

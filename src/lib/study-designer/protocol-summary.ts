@@ -26,12 +26,31 @@ export function licenseUrl(license: ProtocolLicense | undefined, locale: string)
   return locale === "fr" ? `${known.url}deed.fr` : known.url;
 }
 
+// The official texts, each loaded the first time it is chosen (together ~40 KB). Named one by
+// one, not globbed: the end-to-end tests read this module outside Vite.
+const LICENSE_TEXTS: Record<Exclude<ProtocolLicense["id"], "custom">, () => Promise<{ default: string }>> = {
+  "CC-BY-4.0": () => import("./license-texts/CC-BY-4.0.md?raw"),
+  "CC-BY-SA-4.0": () => import("./license-texts/CC-BY-SA-4.0.md?raw"),
+  "CC0-1.0": () => import("./license-texts/CC0-1.0.md?raw"),
+};
+
+/** A standard licence's official text, as Linkr's licence picker fills its editor with it. */
+export async function loadLicenseText(id: Exclude<ProtocolLicense["id"], "custom">): Promise<string> {
+  const load = LICENSE_TEXTS[id];
+  if (!load) throw new Error(`Unknown licence: ${id}`);
+  return (await load()).default;
+}
+
 /** A licence read from a file, or undefined when it is not one. */
 export function parseProtocolLicense(raw: unknown): ProtocolLicense | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const r = raw as Record<string, unknown>;
   const str = (v: unknown) => (typeof v === "string" ? v : undefined);
-  if (STANDARD_LICENSES.some((l) => l.id === r.id)) return { id: r.id as ProtocolLicense["id"] };
+  // A standard licence keeps its text when it has one: chosen here, it holds the official text, maybe edited.
+  if (STANDARD_LICENSES.some((l) => l.id === r.id)) {
+    const text = str(r.text);
+    return text ? { id: r.id as ProtocolLicense["id"], text } : { id: r.id as ProtocolLicense["id"] };
+  }
   // A custom licence being written may have no name yet: it is kept.
   if (r.id === "custom") return { id: "custom", name: str(r.name) ?? "", text: str(r.text) ?? "" };
   return undefined;

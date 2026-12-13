@@ -1,5 +1,5 @@
 import { useState, type ComponentType, type ReactNode } from "react";
-import { Check, Coins, Database, Download, ExternalLink, FileText, FolderOpen, Library, Loader2, MoreHorizontal, Plus, RefreshCw, RotateCcw, Scale, Search, Settings2, Upload, User } from "lucide-react";
+import { Check, Coins, Database, Download, ExternalLink, FileText, FolderOpen, Library, Loader2, MoreHorizontal, Plus, RefreshCw, RotateCcw, Search, Settings2, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -10,6 +10,7 @@ import { ListPageToolbar } from "@/components/ui/list-page-toolbar";
 import { PageHeader } from "@/components/ui/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TruncatedText } from "@/components/ui/truncated-text";
+import { CardMetaFooter, formatCardDate } from "@/components/ui/card-meta-footer";
 import { formatCatalogDate, restoreCommunityCatalog, type InstallableType } from "@/lib/study-designer/catalog-sources";
 import { filterCatalog, parseGitUrl, TEMPLATE_ENTRY_TYPE, type CatalogEntry, type LocalizedValue } from "@/lib/study-designer/linkr-catalog";
 import { isAppTooOld, LINKR_TARGET_VERSION } from "@/lib/study-designer/linkr-format";
@@ -216,6 +217,7 @@ export default function CatalogBrowser({ catalog, types, initialType, stateOf, o
                 appHref={stateOf(entry) === "new" ? null : (openHref?.(entry) ?? null)}
                 text={text}
                 t={t}
+                locale={locale}
               />
             ))}
           </CardGrid>
@@ -265,6 +267,7 @@ function EntryCard({
   appHref,
   text,
   t,
+  locale,
 }: {
   entry: CatalogEntry;
   state: EntryInstallState;
@@ -274,12 +277,12 @@ function EntryCard({
   appHref: string | null;
   text: (v: LocalizedValue | undefined) => string;
   t: (key: string) => string;
+  locale: string;
 }) {
   const look = TYPE_LOOK[entry.type as InstallableType];
   const tooNew = isAppTooOld(entry.minAppVersion, LINKR_TARGET_VERSION);
   const name = text(entry.name) || entry.id;
   const author = entry.author?.name?.trim() || text(entry.organization?.name);
-  const authorTip = [entry.author?.name, text(entry.author?.affiliation), text(entry.organization?.name)].filter(Boolean).join(" · ");
   const busy = installing === entry.id;
   const Icon = look.icon;
   // Another page of the app: a full load, as a link.
@@ -304,13 +307,14 @@ function EntryCard({
     </Button>
   );
 
+  const description = text(entry.description);
   return (
     <Card
       role="button"
       tabIndex={0}
       aria-label={name}
       data-testid="catalog-entry"
-      className="flex min-h-44 cursor-pointer flex-col gap-2 p-4 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-h-44 min-w-0 cursor-pointer flex-col gap-0 py-0 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       onClick={open}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
@@ -320,72 +324,85 @@ function EntryCard({
         }
       }}
     >
-      {showType && <span className={cn("self-start rounded-md px-1.5 py-0.5 text-[10px] font-medium", look.tint)}>{t(`sd.catalog.typeOne.${entry.type}`)}</span>}
-      <div className="flex items-start gap-2.5">
-        <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", look.tint)}>
-          <Icon size={20} />
-        </div>
-        <TruncatedText text={name} className="min-w-0 flex-1 pt-2.5 text-sm font-medium text-card-foreground" />
-        <div className="flex shrink-0 items-center gap-1 pt-1.5">
-          {entry.version && (
-            <Badge variant="outline" className="font-mono">
-              v{entry.version}
-            </Badge>
-          )}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" className={cardMenuTriggerClass} aria-label={t("sd.common.actions")} onClick={stop} onKeyDown={stop}>
-                <MoreHorizontal size={14} />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" onClick={stop}>
-              {appHref && (
-                <DropdownMenuItem asChild>
-                  <a href={appHref}>
-                    <FolderOpen size={14} />
-                    {t("sd.catalog.openInApp")}
-                  </a>
-                </DropdownMenuItem>
+      <div className="flex flex-1 flex-col px-4 pt-3">
+        {showType && (
+          <Badge variant="outline" className={cn("mb-2 w-fit border-transparent", look.tint)}>
+            {t(`sd.catalog.typeOne.${entry.type}`)}
+          </Badge>
+        )}
+        <div className={cn("flex flex-1 flex-col justify-center", !showType && "pt-2")}>
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", look.tint)}>
+                <Icon size={20} />
+              </div>
+              <TruncatedText text={name} className="min-w-0 flex-1 text-sm font-medium text-card-foreground" />
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {entry.version && (
+                <Badge variant="outline" className="font-mono">
+                  v{entry.version}
+                </Badge>
               )}
-              <DropdownMenuItem asChild>
-                <a href={entry.git.url} target="_blank" rel="noopener noreferrer">
-                  <ExternalLink size={14} />
-                  {t("sd.catalog.repository")}
-                </a>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon-sm" className={cardMenuTriggerClass} aria-label={t("sd.common.actions")} onClick={stop} onKeyDown={stop}>
+                    <MoreHorizontal size={14} />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" onClick={stop}>
+                  {appHref && (
+                    <DropdownMenuItem asChild>
+                      <a href={appHref}>
+                        <FolderOpen size={14} />
+                        {t("sd.catalog.openInApp")}
+                      </a>
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem asChild>
+                    <a href={entry.git.url} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink size={14} />
+                      {t("sd.catalog.repository")}
+                    </a>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+          {/* As a protocol card: a one-line description, then the badges; an empty row stays blank. */}
+          <TruncatedText text={description} lines={2} className="mt-2 h-8 text-xs leading-4 text-muted-foreground" />
+          <div className="mt-1.5 flex h-5 min-w-0 items-center gap-1 overflow-hidden">
+            {tooNew && (
+              <Badge variant="outline" className="shrink-0 border-destructive/40 bg-destructive/10 text-destructive">
+                {t("sd.catalog.requires").replace("{version}", entry.minAppVersion ?? "")}
+              </Badge>
+            )}
+            {entry.status && (
+              <Badge variant="outline" className="shrink-0 border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                {t(`sd.catalog.${entry.status}`)}
+              </Badge>
+            )}
+            {(entry.badges ?? []).map((b) => (
+              <Badge key={b} variant="outline" className="max-w-32 shrink-0 truncate">
+                {b}
+              </Badge>
+            ))}
+          </div>
         </div>
-      </div>
-      {text(entry.description) && <TruncatedText text={text(entry.description)} className="text-xs text-muted-foreground" />}
-      <div className="flex flex-wrap gap-1">
-        {tooNew && (
-          <Badge variant="outline" className="border-destructive/40 text-destructive">
-            {t("sd.catalog.requires").replace("{version}", entry.minAppVersion ?? "")}
-          </Badge>
-        )}
-        {entry.status === "deprecated" && <Badge variant="outline">{t("sd.catalog.deprecated")}</Badge>}
-        {entry.status === "wip" && <Badge variant="outline">{t("sd.catalog.wip")}</Badge>}
-        {entry.status === "unreachable" && <Badge variant="outline">{t("sd.catalog.unreachable")}</Badge>}
-        {(entry.badges ?? []).map((b) => (
-          <Badge key={b} variant="secondary">
-            {b}
-          </Badge>
-        ))}
-      </div>
-      <div className="mt-auto flex items-center gap-3 border-t pt-2 text-xs text-muted-foreground">
-        {author && (
-          <span className="flex min-w-0 items-center gap-1" title={authorTip}>
-            <User size={12} className="shrink-0" />
-            <TruncatedText text={author} />
-          </span>
-        )}
-        <span className={cn("flex shrink-0 items-center gap-1", !entry.license && "italic")}>
-          <Scale size={12} />
-          {entry.license || t("sd.catalog.noLicense")}
-        </span>
-        <span className="ml-auto" />
-        {installButton}
+        <CardMetaFooter
+          className="mt-auto"
+          author={author}
+          // The date in the author's tooltip, as Linkr's catalog cards: the row keeps room for the licence and Install.
+          authorRows={[
+            [t("sd.profile.affiliation"), text(entry.author?.affiliation)],
+            [t("sd.catalog.organization"), text(entry.organization?.name)],
+            [t("sd.common.modified"), formatCardDate(entry.updatedAt, locale)],
+          ]}
+          locale={locale}
+          labels={{ created: t("sd.common.created"), modified: t("sd.common.modified") }}
+          license={{ name: entry.license, noLicense: t("sd.catalog.noLicense") }}
+          trailing={installButton}
+        />
       </div>
     </Card>
   );

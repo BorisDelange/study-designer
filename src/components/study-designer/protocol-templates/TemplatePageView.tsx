@@ -16,6 +16,7 @@ import { PageHeaderContext, SectionHeader } from "../ui/SectionHeader";
 import { BlockView } from "../blocks/BlockView";
 import { StudyDesignerPreviewProvider } from "../context/StudyDesignerContext";
 import { createExampleProtocol } from "@/lib/study-designer/example-study";
+import { BLOCKS, type BlockId } from "@/lib/study-designer/template-builtins";
 import { LUCIDE_ICONS } from "../icons";
 import { useWorkspace } from "./workspace-context";
 import AddFieldDialog from "./AddFieldDialog";
@@ -222,6 +223,9 @@ function AddFieldMenu({ tabId }: { tabId: string | null }) {
   );
 }
 
+/** Blocks that take their page's height, given one in the editor. */
+const PREVIEW_HEIGHT: Partial<Record<BlockId, string>> = { scripts: "flex h-[36rem] flex-col" };
+
 /**
  * One of the app's blocks in the editor: the block itself as a protocol shows it, read only,
  * drawn with the example study (`StudyDesignerPreviewProvider`, in memory), marked as the app's.
@@ -229,13 +233,16 @@ function AddFieldMenu({ tabId }: { tabId: string | null }) {
  */
 export function BlockPreview({ field }: { field: TemplateField }) {
   const ws = useWorkspace();
+  const spec = BLOCKS[field.block!];
   const example = useMemo(() => createExampleProtocol(), []);
   const name = localizedText(field.label, ws.locale) || ws.t(`sd.block.${field.block}`);
   return (
     <div className="relative rounded-lg" data-testid="block-preview" title={`${name} · ${ws.t("sd.ptpl.blockPreviewNote")}`}>
       <span className="absolute -top-2 right-3 z-10 rounded-full border border-border bg-background px-2 text-[10px] leading-4 text-muted-foreground">{ws.t("sd.ptpl.appBlockChip")}</span>
-      <div inert className="pointer-events-none select-none">
-        <StudyDesignerPreviewProvider protocol={example} t={ws.t} locale={ws.locale}>
+      {/* A block that fills its page (the scripts' editor) is given a page's height; one shown
+          while editing only (the calculator) is drawn as when editing. */}
+      <div inert className={cn("pointer-events-none select-none", PREVIEW_HEIGHT[field.block!])}>
+        <StudyDesignerPreviewProvider protocol={example} t={ws.t} locale={ws.locale} editMode={"editOnly" in spec && spec.editOnly}>
           <PageHeaderContext.Provider value="hidden">
             <BlockView block={field.block!} label={localizedText(field.label, ws.locale)} help={localizedText(field.help, ws.locale)} locale={ws.locale} />
           </PageHeaderContext.Provider>

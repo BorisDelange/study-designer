@@ -45,11 +45,15 @@ async function addFieldsPage(page: Page, name: string) {
   await expect(outline(page).getByRole("button", { name, exact: true })).toBeVisible();
 }
 
-/** The template's version, set by hand on its Overview: one of the bump buttons. */
+/** The template's version, set by hand as Linkr's: the header's chip, *Modifier*, Metadata, a bump, *Enregistrer*. */
 async function bump(page: Page, button: RegExp) {
-  await outline(page).getByRole("button", { name: "Résumé" }).click();
-  await page.getByRole("tab", { name: "Vue d'ensemble" }).click();
-  await page.getByRole("button", { name: button }).click();
+  await page.getByRole("banner").getByRole("button", { name: /^Actions du template/ }).click();
+  await page.getByRole("menuitem", { name: "Modifier" }).click();
+  const dialog = page.getByRole("dialog", { name: "Modifier le template" });
+  await dialog.getByRole("tab", { name: "Métadonnées" }).click();
+  await dialog.getByRole("button", { name: button }).click();
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(dialog).toBeHidden();
 }
 
 test("templates: the default one built in, changed then reset; a new one designed in place, published, exported and imported back", async ({ page }) => {
@@ -69,7 +73,8 @@ test("templates: the default one built in, changed then reset; a new one designe
   // A page of the app's texts: its fields are tied to the protocol's data, their type fixed.
   await outline(page).getByRole("button", { name: "Objectifs", exact: true }).click();
   await page.getByRole("textbox", { name: "Objectif principal" }).click();
-  await expect(settings(page)).toContainText("Lié aux données du protocole");
+  await expect(settings(page)).toContainText("Champ de l'app");
+  await expect(settings(page).getByLabel("Type", { exact: true })).toBeDisabled();
   await settings(page).getByLabel("Libellé", { exact: true }).fill("Question principale");
   await expect(page.getByRole("textbox", { name: "Question principale" })).toBeVisible();
   await page.getByRole("button", { name: "Retour aux templates" }).first().click();
@@ -134,7 +139,7 @@ test("templates: the default one built in, changed then reset; a new one designe
   // No versions tab: the version is a number set by hand, 1.0.0 to start with.
   await outline(page).getByRole("button", { name: "Résumé" }).click();
   await expect(page.getByRole("tab", { name: "Versions" })).toHaveCount(0);
-  await expect(page.getByLabel("Version", { exact: true })).toHaveValue("1.0.0");
+  await expect(page.locator("main").getByText("v1.0.0", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Retour aux templates" }).first().click();
   await expect(card(page, "Appel régional")).toContainText("v1.0.0");
 
@@ -157,6 +162,20 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   await openTemplates(page);
   await newTemplate(page, "CHU");
   await addFieldsPage(page, "Budget");
+  // A text field with a default value: a new protocol starts with it.
+  await page.getByRole("button", { name: "Ajouter un champ" }).click();
+  const add = page.getByRole("dialog", { name: "Ajouter un champ" });
+  await add.getByRole("option", { name: /^Texte court/ }).click();
+  await add.getByLabel("Libellé", { exact: true }).fill("Organisme");
+  await add.getByLabel("Valeur par défaut").fill("CHU de Rennes");
+  await add.getByRole("button", { name: "Ajouter", exact: true }).click();
+  // In the settings, its two tabs; the default value opens large.
+  await expect(settings(page).getByRole("tab", { name: "Avancé" })).toBeVisible();
+  await settings(page).getByRole("button", { name: "Agrandir" }).click();
+  const large = page.getByRole("dialog", { name: /^Valeur par défaut/ });
+  await large.getByRole("textbox", { name: "Valeur par défaut" }).fill("CHU de Rennes, direction de la recherche");
+  await large.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(settings(page).getByLabel("Valeur par défaut")).toHaveValue("CHU de Rennes, direction de la recherche");
 
   // Exports: the starter Word document and an HTML document.
   await outline(page).getByRole("button", { name: "Résumé" }).click();
@@ -173,11 +192,14 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   await page.getByRole("button", { name: "Nouveau protocole" }).click();
   const dialog = page.getByRole("dialog", { name: "Nouveau protocole" });
   await dialog.getByLabel("Sigle").fill("CHUTEST");
-  await dialog.getByLabel("Template").selectOption({ label: "CHU · v1.0.0" });
+  await dialog.getByRole("combobox", { name: "Template" }).click();
+  await page.getByRole("option", { name: "CHU · v1.0.0" }).click();
   await dialog.getByRole("button", { name: "Créer" }).click();
   const nav = page.locator("aside").first();
   await expect(nav.getByRole("button", { name: "Budget" })).toBeVisible();
   await expect(page.getByText("CHU · v1.0.0")).toBeVisible();
+  await nav.getByRole("button", { name: "Budget" }).click();
+  await expect(page.getByRole("textbox", { name: "Organisme" })).toHaveValue("CHU de Rennes, direction de la recherche");
 
   // Its exports: the template's HTML document, and its Word one.
   await nav.getByRole("button", { name: "Sauvegarde et export" }).click();
@@ -296,31 +318,30 @@ test("importing a template: from its git repository, or from the catalog, nothin
   await expect(dialog.getByText("Installé")).toBeVisible();
 });
 
-test("the default template: nothing fetched until asked, then a newer version from its repository, reset after", async ({ page }) => {
+test("the default template: edited from its chip, its menu Edit and Reset only, reset after", async ({ page }) => {
   const requests: string[] = [];
-  const shipped = JSON.parse(readFileSync("src/lib/study-designer/default-template/template.json", "utf8"));
-  const newer = { ...shipped.template, version: "1.1.0", readme: "Version 1.1.0" };
-  await page.route("https://framagit.org/**", async (route) => {
-    const url = decodeURIComponent(route.request().url());
-    requests.push(url);
-    if (url.includes("research-study/repository/files/template.json")) return route.fulfill({ json: { template: newer } });
+  await page.route("https://framagit.org/**", (route) => {
+    requests.push(route.request().url());
     return route.fulfill({ status: 404, body: "" });
   });
 
   await openTemplates(page);
   await card(page, "Template par défaut").click();
-  const repo = page.getByRole("region", { name: "Dépôt du template par défaut" });
-  await expect(repo).toContainText("version 1.0.0 (tag v1.0.0)");
-  expect(requests).toEqual([]);
-  await repo.getByRole("button", { name: "Vérifier les mises à jour" }).click();
-  await repo.getByRole("button", { name: "Installer la version 1.1.0" }).click();
-  await expect(repo).toContainText("À jour (version 1.1.0)");
-  // Read from the repository's main branch, on request only.
-  expect(requests.every((u) => u.includes("protocol-templates/research-study") && u.includes("ref=main"))).toBe(true);
+  // Its Overview: the README read at the left, the protocols that follow it at the right.
+  await expect(page.getByRole("region", { name: "Readme" })).toContainText("Study Designer");
+  await expect(page.getByRole("region", { name: "Protocoles qui le suivent" })).toBeVisible();
+  // As Linkr's entities: the chip's menu edits; no duplicate, export or JSON there.
+  await page.getByRole("banner").getByRole("button", { name: /^Actions du template/ }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Modifier"]);
+  await page.keyboard.press("Escape");
+  await bump(page, /^Mineur/);
+  await expect(page.locator("main").getByText("v1.1.0", { exact: true }).first()).toBeVisible();
 
   await page.getByRole("button", { name: "Retour aux templates" }).first().click();
   await expect(card(page, "Template par défaut")).toContainText("v1.1.0");
   await cardMenu(page, "Template par défaut", "Réinitialiser");
   await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
   await expect(card(page, "Template par défaut")).toContainText("v1.0.0");
+  // Nothing was fetched.
+  expect(requests).toEqual([]);
 });

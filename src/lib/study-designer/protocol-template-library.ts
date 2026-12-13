@@ -2,7 +2,6 @@ import JSZip from "jszip";
 import { generateId } from "./defaults";
 import { fileSlug } from "./backup";
 import DEFAULT_TEMPLATE_SOURCE_FILE from "./default-template/source.json" with { type: "json" };
-import type { CatalogEntry } from "./linkr-catalog";
 import { BUILTIN_EXPORTS, DEFAULT_TEMPLATE, DEFAULT_TEMPLATE_ID, localizedText, parseProtocolTemplate, type ExportTemplate, type LocalizedText, type ProtocolTemplate } from "./protocol-template";
 import type { Authored } from "@/lib/user-profile";
 import type { DocxTemplate } from "./template-library";
@@ -127,24 +126,6 @@ export function updateDraft(entry: LibraryTemplate, template: ProtocolTemplate, 
 
 /** Where the default template shipped with the app comes from: its repository, the tag, the commit, its version. */
 export const DEFAULT_TEMPLATE_SOURCE = DEFAULT_TEMPLATE_SOURCE_FILE as { url: string; ref: string; commit?: string; version: string };
-
-/**
- * The default template's repository as a catalog entry, on its main branch: what *Check for
- * updates* reads (`fetchTemplateFiles`), on the user's request only.
- */
-export function defaultTemplateRepository(): CatalogEntry {
-  return { id: "research-study", type: "protocol-template", git: { url: DEFAULT_TEMPLATE_SOURCE.url, branch: "main" }, name: DEFAULT_TEMPLATE.name as Record<string, string>, description: DEFAULT_TEMPLATE.description as Record<string, string> };
-}
-
-/**
- * A version of the default template read from its repository, kept as the library keeps the
- * default (under its id); null when the repository holds another template.
- */
-export function asDefaultTemplate(read: LibraryTemplate): LibraryTemplate | null {
-  if (read.template.lineageId !== DEFAULT_TEMPLATE.lineageId) return null;
-  const own = (t: ProtocolTemplate): ProtocolTemplate => ({ ...t, id: DEFAULT_TEMPLATE_ID });
-  return { template: own(read.template) };
-}
 
 /** The default template as the app ships it, as an entry of the library. */
 export const BUILT_IN_ENTRY: LibraryTemplate = { template: DEFAULT_TEMPLATE };

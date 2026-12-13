@@ -132,17 +132,11 @@ describe("a template made from the default one", () => {
   });
 });
 
-describe("the default template's repository", () => {
-  it("is read on its main branch, and a version read there is kept as the default", async () => {
-    const { asDefaultTemplate, defaultTemplateEntry, defaultTemplateRepository, DEFAULT_TEMPLATE_SOURCE } = await import("./protocol-template-library");
-    expect(defaultTemplateRepository().git).toEqual({ url: DEFAULT_TEMPLATE_SOURCE.url, branch: "main" });
-    const newer = { ...DEFAULT_TEMPLATE, id: "read-with-a-new-id", version: "1.1.0" };
-    const kept = asDefaultTemplate({ template: newer })!;
-    expect(kept.template.id).toBe(DEFAULT_TEMPLATE.id);
-    // Installed: kept here, and it differs from the one the app ships.
-    expect(defaultTemplateEntry([kept])).toMatchObject({ changed: true, edited: true });
+describe("the default template kept in the library", () => {
+  it("is changed once kept here, and edited when it differs from the one shipped", async () => {
+    const { defaultTemplateEntry } = await import("./protocol-template-library");
+    expect(defaultTemplateEntry([])).toMatchObject({ changed: false, edited: false });
+    expect(defaultTemplateEntry([{ template: { ...DEFAULT_TEMPLATE, version: "1.1.0" } }])).toMatchObject({ changed: true, edited: true });
     expect(defaultTemplateEntry([{ template: DEFAULT_TEMPLATE }])).toMatchObject({ changed: true, edited: false });
-    // Another template's repository is not the default's.
-    expect(asDefaultTemplate({ template: { ...newer, lineageId: "other" } })).toBeNull();
   });
 });

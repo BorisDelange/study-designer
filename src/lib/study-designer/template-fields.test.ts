@@ -14,7 +14,7 @@ import {
   type TemplateField,
 } from "./template-fields";
 import { fieldsPageOutput } from "./fields-output";
-import { fieldsPage, parseProtocolTemplate, pageFields, templateCompletion } from "./protocol-template";
+import { fieldsPage, parseProtocolTemplate, pageFields, templateCompletion, withFieldDefaults } from "./protocol-template";
 import { FIELDS_TEMPLATE_JSON, FIELDS_VALUES } from "./testing/fields-template";
 import { exportToMarkdown } from "./export-markdown";
 import { renderProtocolHtml } from "./report/render-html";
@@ -211,5 +211,41 @@ describe("a People field", () => {
     const capped = { ...team, maxRows: 1 };
     expect(fieldProblems(capped, people)).toEqual(["too-many-rows"]);
     expect(fieldProblems({ ...team, minRows: 3 }, people)).toEqual(["too-few-rows"]);
+  });
+});
+
+describe("a field's default value", () => {
+  const template = parseProtocolTemplate({
+    id: "t",
+    name: { fr: "T" },
+    version: "1.0.0",
+    groups: [{ id: "g", label: { fr: "G" } }],
+    sections: [
+      {
+        kind: "fields",
+        id: "regulation",
+        group: "g",
+        label: { fr: "Réglementation" },
+        fields: [
+          { id: "cnil", type: "text", label: { fr: "CNIL" }, defaultValue: { fr: "MR-004", en: "MR-004 (en)" } },
+          { id: "proc", type: "markdown", target: "regulatory.regulatoryProcedures", label: { fr: "Procédures" }, defaultValue: { fr: "Avis du CESREES." } },
+          { id: "n", type: "number", label: { fr: "N" }, defaultValue: { fr: "3" } },
+        ],
+      },
+    ],
+  })!;
+
+  it("is read for text fields only", () => {
+    const fields = pageFields(fieldsPage(template, "regulation")!);
+    expect(fields.find((f) => f.id === "cnil")?.defaultValue).toEqual({ fr: "MR-004", en: "MR-004 (en)" });
+    expect(fields.find((f) => f.id === "n")).not.toHaveProperty("defaultValue");
+  });
+
+  it("fills a new protocol's empty fields, own or tied, in its language, and never overwrites", () => {
+    const filled = withFieldDefaults(createDefaultProtocol(), template, "en");
+    expect(filled.fields?.cnil).toBe("MR-004 (en)");
+    expect(filled.regulatory.regulatoryProcedures).toBe("Avis du CESREES.");
+    const typed = { ...createDefaultProtocol(), fields: { cnil: "MR-001" } };
+    expect(withFieldDefaults(typed, template, "fr").fields?.cnil).toBe("MR-001");
   });
 });

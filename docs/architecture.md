@@ -306,7 +306,7 @@ changes it: the library then holds it under its id, marked *Changed*, until *Res
 (`defaultTemplateEntry`; `ownTemplates` are the others). The user's are in `localStorage`
 `linkr-sd-protocol-templates` (`protocol-template-library.ts`, unit tested), each a `LibraryTemplate`
 (`{ template }`), changed in place. **No version history** (decided 2026-12-12, as Linkr): the
-version is a number set by hand on the Overview (`VersionField`: major, minor, patch), git keeps
+version is a number set by hand in the template's edit dialog (`VersionField`: major, minor, patch), git keeps
 the history; new protocols take the template as it is (`currentVersion`). A library or a file of
 before listing published versions (`versions`) is read as its template, the list dropped. A
 template has an `id`, a `lineageId` (its identity across browsers, kept by its copies; a copy
@@ -327,9 +327,21 @@ the default one whose Word exports are those files (`moveWordTemplates`, flag
 island) lists the templates as cards, the default first (*New*, *Import*, a card's menu:
 open, duplicate, export as ZIP, delete). An open template (`/templates?t=<id>&p=<page>`) is laid out
 as an open protocol: its sidebar (rendered into the site's sidebar) is the one its protocols
-will have; the header's chip holds duplicate, export, *Edit as JSON*, delete; the Summary has
-Linkr's entity tabs (Overview, Readme, Licence, Exports). The Overview holds the name, description,
-modes, version, the protocols that follow it and, for the default template, its repository.
+will have; the header's chip holds *Edit* and *Delete* (*Reset* for the default template), as
+Linkr's entities: *Edit* opens `TemplateEditDialog`, General (name and description in the page's
+language, the Simple / Advanced option) and Metadata (the version), the tabs every entity dialog
+wears (`ui/entity-dialog-tabs.tsx`, after Linkr's; the protocol's dialog wears them too: General with
+the acronym, title, a one-line description and, on create, the template; Metadata with the status,
+badges and version). Duplicate and export are on the list's cards. The Summary has Linkr's entity
+tabs (Overview, Readme, Licence, Exports); the Overview is a Linkr project's: the README, read, the
+whole height at the left, the protocols that follow the template at the right, each a link.
+
+A text or Markdown field may have a **default value** (`defaultValue`, in each language): a new
+protocol, or one that changes template, starts with it in the fields still empty, its own or tied
+(`withFieldDefaults`, unit tested). In the editor's settings, a field's are on two tabs, General
+(type, texts, default value, choices) and Advanced (width, required, limits, id, place); the default
+value opens large (*Enlarge*: a Markdown one beside its rendering). A page with something left to
+complete has an amber dot in the sidebar; its tooltip lists what.
 
 **The editor** is the open template in **design mode** (the header's Design / Preview switch).
 Its operations are pure functions over the template (`template-edit.ts`, unit tested): what the
@@ -644,7 +656,7 @@ sidebar marks the page with a dot, and the Summary lists the pages, each a link 
 
 | Id | Content |
 |---|---|
-| `summary` | *Résumé* / *Summary*, every protocol's, above its template's groups, where a protocol opens, laid out as a Linkr project's Summary (full width and height, `wide`): the protocol's name, status, version, badges, title and description on top, with its creation date, creator and template; then tabs, left-aligned on a line as Linkr's. Overview (the README and the to-do list side by side; a task is ticked in read mode too), README (Markdown with attachments, `protocol.readme`), Licence (CC BY 4.0, CC BY-SA 4.0, CC0 1.0, another licence named with its text, or none; `protocol.license`, Linkr's `EntityLicense` shape; a standard one links its official text, which is not bundled); both the shared panels below, Tasks (the to-do list, sortable, added and edited in edit mode, `protocol.tasks`; notes in Markdown, `protocol.notes`: working material, in the backup but never in the documents nor the Linkr project). `SummarySection.tsx`, `lib/study-designer/protocol-summary.ts`. The licence goes in the report's identity and the Markdown export |
+| `summary` | *Résumé* / *Summary*, every protocol's, above its template's groups, where a protocol opens, laid out as a Linkr project's Summary (full width and height, `wide`): the protocol's name, status, version, badges, title and description on top, with its creation date, creator and template; then tabs, left-aligned on a line as Linkr's. Overview (the README and the to-do list side by side; a task is ticked in read mode too), README (Markdown with attachments, `protocol.readme`), Licence (CC BY 4.0, CC BY-SA 4.0, CC0 1.0, another licence named with its text, or none; `protocol.license`, Linkr's `EntityLicense` shape; a standard one holds its official text once chosen, and links it); both the shared panels below, Tasks (the to-do list, sortable, added and edited in edit mode, `protocol.tasks`; notes in Markdown, `protocol.notes`: working material, in the backup but never in the documents nor the Linkr project). `SummarySection.tsx`, `lib/study-designer/protocol-summary.ts`. The licence goes in the report's identity and the Markdown export |
 | `general-info` | Acronym, title, study type and objective, dates, version, status, authors (sortable) |
 | `context` | Background and rationale (Markdown) |
 | `objectives` | Primary and secondary objectives (Markdown) |
@@ -957,9 +969,13 @@ Protocols, templates and cost tables, the entities that are shared, each have a 
 the whole page, read by default, its buttons at the top right. The README: *Attachments* (when the
 entity holds files: `AttachmentsManagerDialog`, drop or choose, copy a file's Markdown, delete after
 asking) and *Edit*; editing, the text beside its rendering (`MarkdownEditor` `split`), *Cancel* and
-*Save* (or Cmd/Ctrl+S), nothing kept until saved. The licence: none yet, *Choose a licence*; set,
-its name, what it allows and a link to its official text, with *Change* (the licences as cards, and
-one of one's own), *Edit* (one's own: its name and text) and *Remove* (after asking).
+*Save* (or Cmd/Ctrl+S), nothing kept until saved. Links read as Linkr's: in the primary colour,
+underlined, greyed on hover, the same visited or not, a web link with a small arrow. The licence:
+none yet, *Choose a licence*; chosen (the licences as cards, and one of one's own), its official text
+opens in the editor beside its rendering (the three Creative Commons texts are bundled,
+`license-texts/`, loaded on demand by `loadLicenseText`), kept on *Save*; set, its name, what it
+allows, a link to its official text and its text, with *Change*, *Edit* (any licence, its text) and
+*Remove* (after asking).
 
 ### Cost references
 
@@ -1200,9 +1216,6 @@ None at load. Only on a user's action:
   without a call until *Refresh*.
 - a repository's files: `<host>/api/v4/projects/…/repository/archive.zip` (`git-import.ts`), on
   *Install* (a catalog entry's repository) and *Import from Git* (the address the user typed).
-- the default template's repository: the same API, on its main branch, on *Check for updates* in
-  the default template's Overview (`defaultTemplateRepository`); a newer version is installed
-  in its place on *Install*, kept until *Reset* (`asDefaultTemplate`).
 
 **At build time**, not in the browser: `npm run build` first runs
 `scripts/fetch-default-template.mjs` (`npm run template:fetch`), which clones the default

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createExampleProtocol } from "./example-study";
 import { exportProjectsJson, importProjectsJson } from "./persistence";
-import { licenseName, licenseUrl, parseProtocolLicense, parseProtocolTasks, taskProgress } from "./protocol-summary";
+import { licenseName, licenseUrl, loadLicenseText, parseProtocolLicense, parseProtocolTasks, taskProgress } from "./protocol-summary";
 
 describe("a protocol's licence", () => {
   it("names a standard licence and links its text, in French when the page is", () => {
@@ -11,13 +11,20 @@ describe("a protocol's licence", () => {
     expect(licenseName(undefined)).toBe("");
   });
 
+  it("loads each standard licence's official text", async () => {
+    expect(await loadLicenseText("CC-BY-4.0")).toContain("Attribution 4.0 International");
+    expect(await loadLicenseText("CC-BY-SA-4.0")).toContain("ShareAlike");
+    expect(await loadLicenseText("CC0-1.0")).toContain("CC0 1.0 Universal");
+  });
+
   it("names a custom licence by its own name, with no address", () => {
     expect(licenseName({ id: "custom", name: "Licence CHU", text: "…" })).toBe("Licence CHU");
     expect(licenseUrl({ id: "custom", name: "Licence CHU" }, "fr")).toBeNull();
   });
 
   it("reads a licence from a file, dropping what is not one", () => {
-    expect(parseProtocolLicense({ id: "CC-BY-SA-4.0", text: "ignored" })).toEqual({ id: "CC-BY-SA-4.0" });
+    expect(parseProtocolLicense({ id: "CC-BY-SA-4.0", text: "Its text, edited" })).toEqual({ id: "CC-BY-SA-4.0", text: "Its text, edited" });
+    expect(parseProtocolLicense({ id: "CC-BY-SA-4.0", text: 3 })).toEqual({ id: "CC-BY-SA-4.0" });
     expect(parseProtocolLicense({ id: "custom" })).toEqual({ id: "custom", name: "", text: "" });
     expect(parseProtocolLicense({ id: "MIT" })).toBeUndefined();
     expect(parseProtocolLicense("CC-BY-4.0")).toBeUndefined();

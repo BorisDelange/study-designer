@@ -82,6 +82,7 @@ test("cost references: a salary grid made in place, its loaded costs computed, s
   await page.getByRole("tab", { name: "Licence" }).click();
   await page.getByRole("button", { name: "Choisir une licence" }).click();
   await page.getByRole("radio", { name: /CC0/ }).click();
+  await page.getByRole("region", { name: "Licence" }).getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.getByRole("region", { name: "Licence" }).getByRole("button", { name: "Changer", exact: true })).toBeVisible();
 
   // Kept across a reload; on the list, a card.

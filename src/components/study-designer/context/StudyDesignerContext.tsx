@@ -268,14 +268,14 @@ export function StudyDesignerProvider({
  * app's blocks with it (the example study), read only. Nothing is saved, the address is left
  * alone, a change stays in this preview.
  */
-export function StudyDesignerPreviewProvider({ protocol, t, locale, children }: { protocol: StudyProtocol; t: (key: string) => string; locale: string; children: ReactNode }) {
+export function StudyDesignerPreviewProvider({ protocol, t, locale, editMode = false, children }: { protocol: StudyProtocol; t: (key: string) => string; locale: string; editMode?: boolean; children: ReactNode }) {
   const [state, dispatch] = useReducer(studyDesignerReducer, {
     projects: [protocol],
     activeProjectId: protocol.id,
     activeSectionId: firstSection(),
     sidebarCollapsed: false,
     view: "editor",
-    editMode: false,
+    editMode,
   });
   const activeProject = state.projects.find((p) => p.id === state.activeProjectId) ?? null;
   return <StudyDesignerContext.Provider value={{ state, dispatch, activeProject, t, locale, hydrated: true }}>{children}</StudyDesignerContext.Provider>;

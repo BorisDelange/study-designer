@@ -1,0 +1,87 @@
+import { useEffect, useState } from "react";
+import { DialogShell } from "@/components/ui/dialog-shell";
+import { EntityDialogTabs } from "@/components/ui/entity-dialog-tabs";
+import { VersionField } from "@/components/ui/version-field";
+import { localizedText } from "@/lib/study-designer/protocol-template";
+import { FieldLabel, FormField } from "../ui/FormField";
+import { useWorkspace } from "./workspace-context";
+
+/**
+ * A template's name, description and version, edited as Linkr edits an entity: from the
+ * header's chip, *Edit*, in a dialog with General (name and description, in the page's
+ * language, and whether protocols offer simple and advanced modes) and Metadata (the version,
+ * set by hand). Saved on *Save*; a cancelled edit leaves nothing behind.
+ */
+export default function TemplateEditDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const ws = useWorkspace();
+  const { template, t, locale, lang } = ws;
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [modes, setModes] = useState(false);
+  const [version, setVersion] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    setName(template.name[lang] ?? "");
+    setDescription(template.description[lang] ?? "");
+    setModes(template.options?.modes ?? false);
+    setVersion(template.version);
+    // Only when it opens: the template changing under an open dialog must not reset what is typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const unchanged =
+    name === (template.name[lang] ?? "") &&
+    description === (template.description[lang] ?? "") &&
+    modes === (template.options?.modes ?? false) &&
+    version === template.version;
+  // A name left empty in this language falls back to another one: only an empty name everywhere is refused.
+  const named = !!name.trim() || Object.entries(template.name).some(([l, v]) => l !== lang && v?.trim());
+
+  function save() {
+    ws.change({
+      ...template,
+      name: { ...template.name, [lang]: name.trim() },
+      description: { ...template.description, [lang]: description.trim() },
+      options: { ...template.options, modes },
+      version: version.trim() || template.version,
+    });
+    onOpenChange(false);
+  }
+
+  return (
+    <DialogShell
+      open={open}
+      onOpenChange={onOpenChange}
+      kind="form"
+      className="sm:max-w-lg"
+      title={t("sd.ptpl.editTitle")}
+      onConfirm={save}
+      confirmDisabled={unchanged || !named}
+      dirtyTracked
+    >
+      <EntityDialogTabs
+        generalIncomplete={!named}
+        general={
+          <>
+            <FormField label={t("sd.ptpl.name")} value={name} onChange={setName} placeholder={localizedText(template.name, locale)} required info={t("sd.labels.inPageLanguage")} />
+            <FormField label={t("sd.ptpl.descriptionLabel")} value={description} onChange={setDescription} placeholder={localizedText(template.description, locale)} />
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5" checked={modes} onChange={(e) => setModes(e.target.checked)} />
+              <span>
+                <span className="font-medium text-foreground">{t("sd.ptpl.modes")}</span>
+                <span className="block text-xs text-muted-foreground">{t("sd.ptpl.modesDesc")}</span>
+              </span>
+            </label>
+          </>
+        }
+        metadata={
+          <div className="space-y-1.5">
+            <FieldLabel label={t("sd.ptpl.version")} htmlFor="sd-template-version" info={t("sd.ptpl.versionInfo")} />
+            <VersionField id="sd-template-version" value={version} onChange={setVersion} labels={{ major: t("sd.version.major"), minor: t("sd.version.minor"), patch: t("sd.version.patch") }} />
+          </div>
+        }
+      />
+    </DialogShell>
+  );
+}

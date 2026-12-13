@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { DialogShell } from "@/components/ui/dialog-shell";
 import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
-import { DEFAULT_TEMPLATE_ID, localizedText, protocolTemplate, templateSection, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
+import { DEFAULT_TEMPLATE_ID, localizedText, protocolTemplate, templateSection, withFieldDefaults, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
 import { currentVersion, templateChange, defaultTemplateEntry, ownTemplates } from "@/lib/study-designer/protocol-template-library";
 import type { StudyProtocol } from "@/lib/study-designer/types";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
@@ -44,7 +44,9 @@ export default function ChangeTemplateDialog({ project, open, onOpenChange }: { 
       confirmDisabled={!target || same}
       onConfirm={() => {
         if (!target) return;
-        dispatch({ type: "UPDATE_SECTION", projectId: project.id, section: "template", data: target.id === DEFAULT_TEMPLATE_ID && !defaults.changed ? undefined : structuredClone(target) });
+        const template = target.id === DEFAULT_TEMPLATE_ID && !defaults.changed ? undefined : structuredClone(target);
+        // The new template's default values fill what is still empty.
+        dispatch({ type: "REPLACE_PROJECT", project: withFieldDefaults({ ...project, template }, target, locale) });
         onOpenChange(false);
       }}
     >

@@ -172,6 +172,13 @@ test("a new protocol is named in a dialog before it is created", async ({ page }
   await dialog.getByLabel("Sigle").fill("SEDA-ICU");
   await dialog.getByLabel("Titre complet de l'étude").fill("Sédation en réanimation");
   await dialog.getByLabel("Description").fill("Étude observationnelle de la sédation.");
+  // Metadata, as Linkr's project dialog: the status, the badges and the version.
+  await dialog.getByRole("tab", { name: "Métadonnées" }).click();
+  await dialog.getByRole("combobox", { name: "Statut" }).click();
+  await page.getByRole("option", { name: "Soumis" }).click();
+  await dialog.getByRole("button", { name: /^Mineur/ }).click();
+  await expect(dialog.getByLabel("Version")).toHaveValue("1.1.0");
+  await dialog.getByRole("tab", { name: "Général" }).click();
   await dialog.getByLabel("Sigle").press("Enter");
   await expect(page.locator("aside").first()).toBeVisible();
   await expect(page.getByRole("banner").getByRole("button", { name: "Menu du protocole SEDA-ICU" })).toBeVisible();
@@ -184,6 +191,8 @@ test("a new protocol is named in a dialog before it is created", async ({ page }
   const card = page.getByRole("button", { name: "SEDA-ICU", exact: true });
   await expect(card).toContainText("Sédation en réanimation");
   await expect(card).toContainText("Étude observationnelle de la sédation.");
+  await expect(card).toContainText("Soumis");
+  await expect(card).toContainText("v1.1.0");
   await expect(page.getByTestId("protocol-card")).toHaveCount(cards + 1);
 });
 
@@ -922,6 +931,8 @@ test("badges: added in the edit dialog, suggested on another protocol, filtered 
   await fresh.getByRole("button", { name: "Actions" }).click();
   await page.getByRole("menuitem", { name: "Modifier" }).click();
   const dialog = page.getByRole("dialog", { name: "Modifier le protocole" });
+  // The badges are with the status and the version, in Metadata.
+  await dialog.getByRole("tab", { name: "Métadonnées" }).click();
   await dialog.getByRole("button", { name: "Ajouter « ICU »" }).click();
   await dialog.getByLabel("Badges").fill("Sepsis");
   await dialog.getByLabel("Badges").press("Enter");
@@ -957,6 +968,7 @@ test("badge categories: a category then a value, one value of an exclusive one, 
   await impact.getByRole("button", { name: "Actions" }).click();
   await page.getByRole("menuitem", { name: "Modifier" }).click();
   const dialog = page.getByRole("dialog", { name: "Modifier le protocole" });
+  await dialog.getByRole("tab", { name: "Métadonnées" }).click();
 
   // Pick the category, type the value: the badge takes the category's prefix.
   await dialog.getByRole("combobox", { name: "Catégorie du badge" }).click();
@@ -1053,9 +1065,21 @@ test("a protocol opens on its Summary: README and to-do list side by side, licen
   await page.getByRole("tab", { name: "Licence" }).click();
   await page.getByRole("button", { name: "Choisir une licence" }).click();
   await page.getByRole("radio", { name: /Creative Commons Attribution 4\.0/ }).click();
+  // As Linkr: the chosen licence opens with its official text in the editor, kept on Save.
+  const licenseText = page.getByRole("textbox", { name: "Texte de la licence" });
+  await expect(licenseText).toHaveValue(/Attribution 4\.0 International/);
+  await expect(page.getByLabel("Nom de la licence")).toBeDisabled();
+  await licenseText.press("ControlOrMeta+End");
+  await licenseText.pressSequentially("\n\nNote du CHU.");
+  await page.getByRole("region", { name: "Licence" }).getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.getByText("Creative Commons Attribution 4.0", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText("Note du CHU.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Lire le texte de la licence" })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/deed.fr");
   await expect(page.getByRole("region", { name: "Licence" }).getByRole("button", { name: "Changer", exact: true })).toBeVisible();
+  // Edit reopens it.
+  await page.getByRole("region", { name: "Licence" }).getByRole("button", { name: "Modifier", exact: true }).click();
+  await expect(licenseText).toHaveValue(/Note du CHU\./);
+  await page.getByRole("region", { name: "Licence" }).getByRole("button", { name: "Annuler" }).click();
 
   // Kept on reload.
   await page.reload();

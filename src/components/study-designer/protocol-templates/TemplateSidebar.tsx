@@ -8,7 +8,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { SidebarMenuList, sidebarItemClass } from "@/components/layout/sidebar-parts";
 import { cn } from "@/lib/utils";
 import { DEFAULT_TEMPLATE, localizedText, summaryNav, templateNav, templateSection, type NavSection } from "@/lib/study-designer/protocol-template";
-import { LOCKED_PAGE, moveGroup, movePage, removeGroup, removePage, unusedBuiltinPages } from "@/lib/study-designer/template-edit";
+import { LOCKED_PAGE, moveGroup, movePage, removeGroup, removePage, unusedBuiltinPages, type TemplateProblem } from "@/lib/study-designer/template-edit";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { problemText } from "./problem-text";
 import { LUCIDE_ICONS } from "../icons";
 import { goToTemplate } from "./template-url";
 import { pageProblems, useWorkspace } from "./workspace-context";
@@ -123,7 +125,7 @@ function PageItem({ section, color }: { section: NavSection; color: string }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: section.id, disabled: !ws.design || locked });
   const Icon = LUCIDE_ICONS[section.icon];
   const active = ws.pageId === section.id;
-  const flagged = ws.design && pageProblems(ws.problems, section.id).length > 0;
+  const problems = ws.design ? pageProblems(ws.problems, section.id) : [];
   return (
     <li
       ref={setNodeRef}
@@ -142,7 +144,7 @@ function PageItem({ section, color }: { section: NavSection; color: string }) {
       >
         {Icon && <Icon className={color} />}
         <span className="truncate">{section.label}</span>
-        {flagged && <span aria-hidden title={ws.t("sd.ptpl.pageHasProblems")} className="ml-auto size-1.5 shrink-0 rounded-full bg-amber-500" />}
+        {problems.length > 0 && <ProblemDot problems={problems} />}
       </button>
       {ws.design && (
         <span className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center">
@@ -321,5 +323,33 @@ function AddMenu() {
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** The page's dot, as the header's check: on hover, what is left to complete on the page. */
+function ProblemDot({ problems }: { problems: TemplateProblem[] }) {
+  const ws = useWorkspace();
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {/* Out of the page button's name: the header's check lists the same problems to a screen reader. */}
+          <span aria-hidden data-testid="page-problems" className="ml-auto flex size-4 shrink-0 items-center justify-center">
+            <span className="size-1.5 rounded-full bg-amber-500" />
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="right" className="max-w-xs text-left">
+          <p className="mb-1 font-medium">{ws.t("sd.ptpl.pageHasProblems")}</p>
+          <ul className="space-y-0.5">
+            {problems.map((p, i) => (
+              <li key={i} className="flex gap-1.5">
+                <span aria-hidden>·</span>
+                <span>{problemText(p, ws.t, ws.locale, ws.template)}</span>
+              </li>
+            ))}
+          </ul>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }

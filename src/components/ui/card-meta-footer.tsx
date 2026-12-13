@@ -1,5 +1,6 @@
 import { Fragment, type MouseEvent, type ReactNode } from "react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Scale } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -41,15 +42,17 @@ interface CardMetaFooterProps {
   updatedAt?: string;
   locale: string;
   labels: { created: string; modified: string };
+  /** The licence chip, as Linkr's: its name, or `noLicense` in italics. Omitted, no chip. */
+  license?: { name?: string; noLicense: string };
   trailing?: ReactNode;
   className?: string;
 }
 
-export function CardMetaFooter({ author, authorRows = [], createdAt, updatedAt, locale, labels, trailing, className }: CardMetaFooterProps) {
+export function CardMetaFooter({ author, authorRows = [], createdAt, updatedAt, locale, labels, license, trailing, className }: CardMetaFooterProps) {
   const created = formatCardDate(createdAt, locale);
   const updated = formatCardDate(updatedAt, locale);
   const shown = updated || created;
-  if (!author && !shown && !trailing) return null;
+  if (!author && !shown && !license && !trailing) return null;
 
   return (
     <div className={cn("pt-3 pb-2", className)}>
@@ -92,6 +95,13 @@ export function CardMetaFooter({ author, authorRows = [], createdAt, updatedAt, 
                 </div>
               </TooltipContent>
             </Tooltip>
+          )}
+          {(author || shown) && license && <Sep />}
+          {license && (
+            <span className={cn("flex max-w-32 shrink-0 items-center gap-1", !license.name && "italic")}>
+              <Scale aria-hidden size={11} className="shrink-0" />
+              <span className="truncate">{license.name || license.noLicense}</span>
+            </span>
           )}
           {trailing && <span onClick={stopChipClick} className="ml-auto shrink-0">{trailing}</span>}
         </div>

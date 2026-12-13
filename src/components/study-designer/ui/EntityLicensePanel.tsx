@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ConfirmDialog from "./ConfirmDialog";
 import { cn } from "@/lib/utils";
-import { licenseName, licenseUrl, STANDARD_LICENSES } from "@/lib/study-designer/protocol-summary";
+import { licenseName, licenseUrl, loadLicenseText, STANDARD_LICENSES } from "@/lib/study-designer/protocol-summary";
 import type { ProtocolLicense } from "@/lib/study-designer/types";
 import { useLabels, useLocale } from "../context/StudyDesignerContext";
 import { MarkdownEditor, MarkdownPreview } from "./MarkdownEditor";
@@ -12,30 +12,33 @@ import { PanelButton } from "./EntityReadmePanel";
 
 /**
  * An entity's licence, as Linkr's Licence tab: the whole page, read by default (the licence's
- * name, what it allows, a link to its official text; a licence of one's own shows its text), with
- * *Change*, *Edit* (a licence of one's own) and *Remove* at the top right. *Change* lists the
- * licences to pick from; *Edit* writes a licence's name and text, side by side with its rendering.
- * Used by protocols, templates and cost tables.
+ * name, what it allows, a link to its official text, then its text), with *Change*, *Edit* and
+ * *Remove* at the top right. Choosing a licence opens its official text in the editor, side by
+ * side with its rendering, kept on *Save*; *Edit* reopens it later. A licence of one's own is
+ * named and written there. Used by protocols, templates and cost tables.
  */
 export function EntityLicensePanel({ license, onChange, editable = true, className }: { license: ProtocolLicense | undefined; onChange: (license: ProtocolLicense | undefined) => void; editable?: boolean; className?: string }) {
   const t = useLabels();
   const locale = useLocale();
   const [mode, setMode] = useState<"view" | "pick" | "edit">("view");
-  const [draft, setDraft] = useState<{ name: string; text: string }>({ name: "", text: "" });
+  const [draft, setDraft] = useState<ProtocolLicense>({ id: "custom", name: "", text: "" });
   const [confirmRemove, setConfirmRemove] = useState(false);
   const url = licenseUrl(license, locale);
 
-  const edit = (from: ProtocolLicense | undefined) => {
-    setDraft({ name: from?.id === "custom" ? (from.name ?? "") : "", text: from?.id === "custom" ? (from.text ?? "") : "" });
+  /** Opens the editor on a licence; a standard one with no text yet takes its official text. */
+  const edit = async (from: ProtocolLicense) => {
+    const text = from.text ?? (from.id === "custom" ? "" : await loadLicenseText(from.id));
+    setDraft({ ...from, name: from.id === "custom" ? (from.name ?? "") : undefined, text });
     setMode("edit");
   };
+  const custom = draft.id === "custom";
 
   const bar = (
     <div className="flex min-h-7 items-center justify-end gap-1">
       {mode === "view" && editable && license && (
         <>
           <PanelButton icon={<Repeat size={12} />} label={t("sd.license.change")} onClick={() => setMode("pick")} />
-          {license.id === "custom" && <PanelButton icon={<Pencil size={12} />} label={t("sd.readme.edit")} onClick={() => edit(license)} />}
+          <PanelButton icon={<Pencil size={12} />} label={t("sd.readme.edit")} onClick={() => void edit(license)} />
           <PanelButton icon={<Trash2 size={12} />} label={t("sd.license.remove")} onClick={() => setConfirmRemove(true)} />
         </>
       )}
@@ -47,9 +50,9 @@ export function EntityLicensePanel({ license, onChange, editable = true, classNa
             icon={<Check size={12} />}
             label={t("sd.readme.save")}
             primary
-            disabled={!draft.name.trim() || !draft.text.trim()}
+            disabled={!draft.text?.trim() || (custom && !draft.name?.trim())}
             onClick={() => {
-              onChange({ id: "custom", name: draft.name.trim(), text: draft.text });
+              onChange(custom ? { id: "custom", name: draft.name?.trim() ?? "", text: draft.text } : { id: draft.id, text: draft.text });
               setMode("view");
             }}
           />
@@ -68,17 +71,14 @@ export function EntityLicensePanel({ license, onChange, editable = true, classNa
             type="button"
             role="radio"
             aria-checked={license?.id === l.id}
-            onClick={() => {
-              onChange({ id: l.id });
-              setMode("view");
-            }}
+            onClick={() => void edit({ id: l.id })}
             className={cn("rounded-xl border bg-card p-4 text-left transition-colors hover:bg-accent", license?.id === l.id && "border-primary ring-1 ring-primary")}
           >
             <span className="block text-sm font-medium text-foreground">{l.name}</span>
             <span className="mt-0.5 block text-xs text-muted-foreground">{t(`sd.summary.license.${l.id}`)}</span>
           </button>
         ))}
-        <button type="button" role="radio" aria-checked={license?.id === "custom"} onClick={() => edit(license)} className="rounded-xl border border-dashed p-4 text-left transition-colors hover:bg-accent">
+        <button type="button" role="radio" aria-checked={license?.id === "custom"} onClick={() => void edit({ id: "custom", name: "", text: "" })} className="rounded-xl border border-dashed p-4 text-left transition-colors hover:bg-accent">
           <span className="block text-sm font-medium text-foreground">{t("sd.summary.licenseCustom")}</span>
           <span className="mt-0.5 block text-xs text-muted-foreground">{t("sd.summary.licenseCustomDesc")}</span>
         </button>
@@ -91,9 +91,15 @@ export function EntityLicensePanel({ license, onChange, editable = true, classNa
           <label htmlFor="sd-license-name" className="text-sm font-medium text-foreground/80">
             {t("sd.summary.licenseName")}
           </label>
-          <Input id="sd-license-name" value={draft.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} placeholder={t("sd.license.namePlaceholder")} />
+          <Input
+            id="sd-license-name"
+            value={custom ? (draft.name ?? "") : licenseName(draft)}
+            onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+            disabled={!custom}
+            placeholder={t("sd.license.namePlaceholder")}
+          />
         </div>
-        <MarkdownEditor label={t("sd.summary.licenseTextLabel")} value={draft.text} onChange={(text) => setDraft((d) => ({ ...d, text }))} placeholder={t("sd.license.textPlaceholder")} fill split />
+        <MarkdownEditor label={t("sd.summary.licenseTextLabel")} value={draft.text ?? ""} onChange={(text) => setDraft((d) => ({ ...d, text }))} placeholder={t("sd.license.textPlaceholder")} fill split />
       </div>
     );
   } else if (!license) {
@@ -126,7 +132,7 @@ export function EntityLicensePanel({ license, onChange, editable = true, classNa
             <ExternalLink size={12} />
           </a>
         )}
-        {license.id === "custom" && license.text?.trim() && <MarkdownPreview content={license.text} className="px-0" />}
+        {license.text?.trim() && <MarkdownPreview content={license.text} className="border-t px-0 pt-4" />}
       </div>
     );
   }

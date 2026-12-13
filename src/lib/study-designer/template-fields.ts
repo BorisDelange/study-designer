@@ -51,6 +51,8 @@ export interface TemplateField {
   /** What the field expects, in an info bubble beside its label. */
   help?: LocalizedText;
   placeholder?: LocalizedText;
+  /** Text and Markdown: what a new protocol's field starts with (a regulation's usual wording), in each language. */
+  defaultValue?: LocalizedText;
   required?: boolean;
   /** The share of a line it takes (`FIELD_WIDTHS`): a quarter, a third, a half, the whole. Full by default. */
   width?: FieldWidth;
@@ -398,6 +400,8 @@ export function parseTemplateField(raw: unknown): TemplateField | null {
   if (raw.required === true) field.required = true;
   if (isFieldWidth(raw.width) && raw.width !== "full") field.width = raw.width;
   if (type === "text" || type === "markdown") {
+    const defaultValue = readLocalizedText(raw.defaultValue);
+    if (hasLocalizedText(defaultValue)) field.defaultValue = defaultValue;
     const maxLength = positive(raw.maxLength);
     const maxWords = positive(raw.maxWords);
     if (maxLength) field.maxLength = maxLength;

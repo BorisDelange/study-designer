@@ -1,30 +1,17 @@
-import { useMemo, useState } from "react";
-import { Calendar, ClipboardList, GitBranch, LayoutTemplate, Loader2, RefreshCw, User } from "lucide-react";
+import { useMemo } from "react";
+import { ArrowUpRight, Calendar, ClipboardList, Layers, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { readStoredProtocols } from "@/lib/study-designer/persistence";
 import { localizedText, pageFields, templateNav, DEFAULT_TEMPLATE_ID } from "@/lib/study-designer/protocol-template";
-import {
-  asDefaultTemplate,
-  compareVersions,
-  currentVersion,
-  DEFAULT_TEMPLATE_SOURCE,
-  defaultTemplateEntry,
-  defaultTemplateRepository,
-  protocolsUsing,
-  readTemplateFiles,
-  type LibraryTemplate,
-} from "@/lib/study-designer/protocol-template-library";
-import { fetchTemplateFiles } from "@/lib/study-designer/linkr-catalog";
-import ConfirmDialog from "../ui/ConfirmDialog";
-import { storeExportFiles } from "./template-files";
-import { releaseEntityAttachments, storeEntityAttachmentBytes } from "@/lib/study-designer/archive-store";
+import { protocolsUsing } from "@/lib/study-designer/protocol-template-library";
+import { localeBase, protocolPath } from "@/lib/study-designer/routes";
+import { releaseEntityAttachments } from "@/lib/study-designer/archive-store";
 import { AttachmentsStoreProvider } from "../context/AttachmentsContext";
 import { projectDisplayName } from "@/lib/study-designer/project-names";
-import { FieldLabel, FormField, FormTextarea } from "../ui/FormField";
-import { VersionField } from "@/components/ui/version-field";
+import { MarkdownPreview } from "../ui/MarkdownEditor";
 import { EntityReadmePanel } from "../ui/EntityReadmePanel";
 import { EntityLicensePanel } from "../ui/EntityLicensePanel";
 import TemplateExportsPanel from "./TemplateExportsPanel";
@@ -40,9 +27,8 @@ function formatDate(iso: string | undefined, locale: string): string {
 }
 
 /**
- * A template's Summary, Linkr's entity tabs: Overview (its name and description, what it holds,
- * its version, the protocols that follow it; for the default template, its repository), Readme,
- * Licence and Exports (the documents its protocols are written out as). No versions tab: as in
+ * A template's Summary, Linkr's entity tabs: Overview (its README and the protocols that follow
+ * it), Readme, Licence and Exports (the documents its protocols are written out as). No versions tab: as in
  * Linkr, the version is a number set by hand, and git keeps the history.
  */
 export default function TemplateSummary() {
@@ -50,6 +36,9 @@ export default function TemplateSummary() {
   const { template, t, locale } = ws;
   const [tab, setTab] = useUrlTab({ key: `template-summary:${template.id}`, tabs: TABS, defaultTab: "overview" });
   const editable = true;
+  const groups = templateNav(template, t, locale);
+  const pages = groups.reduce((n, g) => n + g.sections.length, 0);
+  const fields = template.sections.reduce((n, s) => n + (s.kind === "fields" ? pageFields(s).length : 0), 0);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -73,6 +62,10 @@ export default function TemplateSummary() {
               {t("sd.summary.createdBy")} {template.createdBy}
             </span>
           )}
+          <span className="flex items-center gap-1">
+            <Layers size={11} />
+            {t("sd.ptpl.counts").replace("{groups}", String(groups.length)).replace("{pages}", String(pages)).replace("{fields}", String(fields))}
+          </span>
         </div>
       </div>
 
@@ -84,8 +77,8 @@ export default function TemplateSummary() {
             </TabsTrigger>
           ))}
         </TabsList>
-        <TabsContent value="overview">
-          <Overview />
+        <TabsContent value="overview" className="flex min-h-0 flex-1 flex-col">
+          <Overview onViewReadme={() => setTab("readme")} />
         </TabsContent>
         <TabsContent value="readme" className="flex min-h-0 flex-1 flex-col">
           <AttachmentsStoreProvider
@@ -108,162 +101,69 @@ export default function TemplateSummary() {
   );
 }
 
-function Overview() {
-  const ws = useWorkspace();
-  const { template, t, locale, lang } = ws;
-  const protocols = useMemo(() => protocolsUsing(template.lineageId, readStoredProtocols()), [template.lineageId]);
-  const groups = templateNav(template, t, locale);
-  const pages = groups.reduce((n, g) => n + g.sections.length, 0);
-  const fields = template.sections.reduce((n, s) => n + (s.kind === "fields" ? pageFields(s).length : 0), 0);
-
-  return (
-    <div className="space-y-4">
-    <div className="grid gap-4 lg:grid-cols-2">
-      <section className="space-y-4 rounded-xl border bg-card p-5 shadow-sm" aria-label={t("sd.ptpl.identity")}>
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <LayoutTemplate size={14} />
-          {t("sd.ptpl.identity")}
-        </h3>
-        <FormField
-          label={t("sd.ptpl.name")}
-          value={template.name[lang] ?? ""}
-          onChange={(v) => ws.change({ ...template, name: { ...template.name, [lang]: v } })}
-          placeholder={localizedText(template.name, locale)}
-          readOnly={false}
-          info={t("sd.labels.inPageLanguage")}
-        />
-        <FormTextarea
-          label={t("sd.ptpl.descriptionLabel")}
-          value={template.description[lang] ?? ""}
-          onChange={(v) => ws.change({ ...template, description: { ...template.description, [lang]: v } })}
-          placeholder={localizedText(template.description, locale)}
-          readOnly={false}
-          rows={3}
-        />
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-0.5"
-            checked={template.options?.modes ?? false}
-            disabled={false}
-            onChange={(e) => ws.change({ ...template, options: { ...template.options, modes: e.target.checked } })}
-          />
-          <span>
-            <span className="font-medium text-foreground">{t("sd.ptpl.modes")}</span>
-            <span className="block text-xs text-muted-foreground">{t("sd.ptpl.modesDesc")}</span>
-          </span>
-        </label>
-        <div className="space-y-1.5">
-          <FieldLabel label={t("sd.ptpl.version")} htmlFor="sd-template-version" info={t("sd.ptpl.versionInfo")} />
-          <VersionField id="sd-template-version" value={template.version} onChange={(version) => ws.change({ ...template, version })} labels={{ major: t("sd.version.major"), minor: t("sd.version.minor"), patch: t("sd.version.patch") }} />
-        </div>
-        <p className="text-xs text-muted-foreground">{t("sd.ptpl.counts").replace("{groups}", String(groups.length)).replace("{pages}", String(pages)).replace("{fields}", String(fields))}</p>
-      </section>
-      <section className="space-y-3 rounded-xl border bg-card p-5 shadow-sm" aria-label={t("sd.ptpl.usedBy")}>
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <ClipboardList size={14} />
-          {t("sd.ptpl.usedBy")}
-        </h3>
-        {protocols.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("sd.ptpl.usedByNone")}</p>
-        ) : (
-          <ul className="space-y-1 text-sm">
-            {protocols.map((p) => (
-              <li key={p.id} className="flex items-center justify-between gap-2">
-                <span className="truncate">{projectDisplayName(p, t("sd.project.untitled"))}</span>
-                <Badge variant="outline" className="shrink-0">
-                  v{p.template?.version ?? "1.0.0"}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-    </div>
-      {template.id === DEFAULT_TEMPLATE_ID && <DefaultTemplateUpdate />}
-    </div>
-  );
-}
-
 /**
- * The default template's repository: where the version shipped with the app comes from, and,
- * on request only (the one network call here), its newest version, installed in its place.
- * Installing over changes asks first; *Reset* goes back to the version shipped.
+ * As a Linkr project's overview: the README, read, the whole height at the left (*View all*
+ * opens its tab), and at the right the protocols that follow the template. Its name, description
+ * and version are edited from the header's chip, *Edit*.
  */
-function DefaultTemplateUpdate() {
+function Overview({ onViewReadme }: { onViewReadme: () => void }) {
   const ws = useWorkspace();
-  const { entry, t } = ws;
-  const [state, setState] = useState<{ kind: "idle" | "checking" | "installing" } | { kind: "error"; message: string } | { kind: "latest"; version: string } | { kind: "newer"; read: LibraryTemplate; files: Map<string, ArrayBuffer>; attachmentFiles: Map<string, Uint8Array> }>({ kind: "idle" });
-  const [confirm, setConfirm] = useState(false);
-  const current = currentVersion(entry).version;
-  const repo = DEFAULT_TEMPLATE_SOURCE.url.replace(/\.git$/, "");
-
-  async function check() {
-    setState({ kind: "checking" });
-    try {
-      const read = await readTemplateFiles(await fetchTemplateFiles(defaultTemplateRepository()));
-      const own = read && asDefaultTemplate(read.entry);
-      if (!read || !own) return setState({ kind: "error", message: t("sd.ptpl.updateNotTemplate") });
-      const version = currentVersion(own).version;
-      setState(compareVersions(version, current) > 0 ? { kind: "newer", read: own, files: read.files, attachmentFiles: read.attachmentFiles } : { kind: "latest", version: current });
-    } catch {
-      setState({ kind: "error", message: t("sd.ptpl.updateError") });
-    }
-  }
-
-  async function install() {
-    if (state.kind !== "newer") return;
-    const { read, files, attachmentFiles } = state;
-    setState({ kind: "installing" });
-    try {
-      await storeExportFiles(files);
-      await storeEntityAttachmentBytes([read.template.attachments], attachmentFiles);
-      ws.changeEntry(read);
-      setState({ kind: "latest", version: currentVersion(read).version });
-    } catch {
-      setState({ kind: "error", message: t("sd.ptpl.storageError") });
-    }
-  }
+  const { template, t } = ws;
+  const { protocols, all } = useMemo(() => {
+    const stored = readStoredProtocols();
+    return { protocols: protocolsUsing(template.lineageId, stored), all: stored };
+  }, [template.lineageId]);
+  const readme = template.readme?.trim() ?? "";
+  // Another page of the site: a plain link, loaded in full.
+  const protocolHref = (p: (typeof all)[number]) => protocolPath(localeBase(ws.locale), p, all, "summary");
 
   return (
-    <section className="space-y-3 rounded-xl border bg-card p-5 shadow-sm" aria-label={t("sd.ptpl.repository")}>
-      <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-        <GitBranch size={14} />
-        {t("sd.ptpl.repository")}
-      </h3>
-      <p className="text-sm text-muted-foreground">
-        {t("sd.ptpl.repositoryShipped").replace("{version}", DEFAULT_TEMPLATE_SOURCE.version).replace("{ref}", DEFAULT_TEMPLATE_SOURCE.ref)}{" "}
-        <a href={repo} target="_blank" rel="noreferrer" className="text-foreground underline underline-offset-2">
-          {repo.replace(/^https:\/\//, "")}
-        </a>
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="sm" className="gap-1.5" disabled={state.kind === "checking" || state.kind === "installing"} onClick={() => void check()}>
-          {state.kind === "checking" ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-          {t("sd.ptpl.checkUpdates")}
-        </Button>
-        {state.kind === "newer" && (
-          <Button size="sm" onClick={() => (ws.entry.template.id === DEFAULT_TEMPLATE_ID && defaultTemplateEntry([entry]).edited ? setConfirm(true) : void install())}>
-            {t("sd.ptpl.installVersion").replace("{version}", currentVersion(state.read).version)}
+    <div className="grid min-h-[24rem] flex-1 grid-cols-1 gap-4 pb-1.5 lg:grid-cols-2">
+      <section className={CARD} aria-label={t("sd.summary.tabReadme")}>
+        <div className="flex shrink-0 items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-foreground">{t("sd.summary.tabReadme")}</h3>
+          <Button variant="ghost" className="h-6 gap-1 px-2 text-xs" onClick={onViewReadme}>
+            {t("sd.summary.viewFull")}
+            <ArrowUpRight size={12} />
           </Button>
-        )}
-        {state.kind === "latest" && <span className="text-sm text-emerald-700 dark:text-emerald-400">{t("sd.ptpl.upToDate").replace("{version}", state.version)}</span>}
-        {state.kind === "error" && <span className="text-sm text-destructive">{state.message}</span>}
-      </div>
-      <p className="text-xs text-muted-foreground">{t("sd.ptpl.repositoryInfo")}</p>
-      <ConfirmDialog
-        open={confirm}
-        onClose={() => setConfirm(false)}
-        onConfirm={() => {
-          setConfirm(false);
-          void install();
-        }}
-        title={t("sd.ptpl.installOverTitle")}
-        message={t("sd.ptpl.installOverConfirm")}
-        confirmLabel={t("sd.ptpl.installOver")}
-        cancelLabel={t("sd.dialog.cancel")}
-        variant="destructive"
-      />
-    </section>
+        </div>
+        <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+          {readme ? (
+            <AttachmentsStoreProvider attachments={template.attachments ?? []} onChange={() => {}}>
+              <MarkdownPreview content={readme} className="px-0" />
+            </AttachmentsStoreProvider>
+          ) : (
+            <p className="text-xs text-muted-foreground">{t("sd.readme.empty")}</p>
+          )}
+        </div>
+      </section>
+      <section className={CARD} aria-label={t("sd.ptpl.usedBy")}>
+        <div className="flex shrink-0 items-center gap-2">
+          <h3 className="text-sm font-semibold text-foreground">{t("sd.ptpl.usedBy")}</h3>
+          <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+            {protocols.length}
+          </Badge>
+        </div>
+        <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+          {protocols.length === 0 ? (
+            <p className="text-xs text-muted-foreground">{t("sd.ptpl.usedByNone")}</p>
+          ) : (
+            <ul className="space-y-0.5">
+              {protocols.map((p) => (
+                <li key={p.id}>
+                  <a href={protocolHref(p)} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors hover:bg-accent">
+                    <ClipboardList size={12} className="shrink-0 text-violet-600 dark:text-violet-400" />
+                    <span className="min-w-0 flex-1 truncate">{projectDisplayName(p, t("sd.project.untitled"))}</span>
+                    <span className="shrink-0 font-mono text-[10px] text-muted-foreground">v{p.template?.version ?? "1.0.0"}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+    </div>
   );
 }
+
+const CARD = "flex min-h-0 flex-col rounded-xl border bg-card p-5 shadow-sm";

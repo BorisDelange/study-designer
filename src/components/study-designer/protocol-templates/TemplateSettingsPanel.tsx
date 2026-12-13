@@ -1,6 +1,10 @@
 import { useEffect, useId, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Link2, MousePointerClick, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Link2, Maximize2, MousePointerClick, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DialogShell } from "@/components/ui/dialog-shell";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { MarkdownEditor } from "../ui/MarkdownEditor";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -85,6 +89,78 @@ function TextSetting({ label, text, onChange, multiline, info, optional }: { lab
   );
 }
 
+/**
+ * A text field's default value: what a new protocol's field starts with, in the page's language.
+ * Short in the panel; *Enlarge* opens it in a large editor (a Markdown field: the text beside
+ * its rendering), kept on *Save*.
+ */
+function DefaultValueSetting({ field, set }: { field: TemplateField; set: (changes: Partial<TemplateField>) => void }) {
+  const ws = useWorkspace();
+  const { t, lang } = ws;
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const value = field.defaultValue?.[lang] ?? "";
+  const hint = localizedText(field.defaultValue, lang === "fr" ? "en" : "fr");
+  const write = (text: string) => {
+    const next = withText(field.defaultValue, lang, text);
+    set({ defaultValue: Object.values(next).some((v) => v?.trim()) ? next : undefined });
+  };
+  const markdown = field.type === "markdown";
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <FieldLabel label={t("sd.ptpl.defaultValue")} htmlFor={id} info={`${t("sd.ptpl.defaultValueInfo")} ${t("sd.labels.inPageLanguage")}`} />
+        <Button
+          variant="ghost"
+          size="xs"
+          className="h-6 gap-1 px-1.5 text-xs text-muted-foreground"
+          onClick={() => {
+            setDraft(value);
+            setOpen(true);
+          }}
+        >
+          <Maximize2 size={12} />
+          {t("sd.ptpl.enlarge")}
+        </Button>
+      </div>
+      {markdown ? (
+        <textarea id={id} value={value} placeholder={hint} rows={3} onChange={(e) => write(e.target.value)} className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-[13px]" />
+      ) : (
+        <Input id={id} value={value} placeholder={hint} onChange={(e) => write(e.target.value)} />
+      )}
+      <DialogShell
+        open={open}
+        onOpenChange={setOpen}
+        kind="workbench"
+        className="sm:max-w-6xl"
+        title={`${t("sd.ptpl.defaultValue")} · ${localizedText(field.label, ws.locale) || field.id}`}
+        description={t("sd.ptpl.defaultValueInfo")}
+        onConfirm={() => {
+          write(draft);
+          setOpen(false);
+        }}
+        confirmLabel={t("sd.readme.save")}
+        confirmDisabled={draft === value}
+      >
+        <div className="flex h-full min-h-0 flex-col pb-1">
+          {markdown ? (
+            <MarkdownEditor label={t("sd.ptpl.defaultValue")} hideLabel value={draft} onChange={setDraft} placeholder={hint} fill split />
+          ) : (
+            <textarea
+              aria-label={t("sd.ptpl.defaultValue")}
+              value={draft}
+              placeholder={hint}
+              onChange={(e) => setDraft(e.target.value.replace(/\n/g, " "))}
+              className="h-full w-full resize-none rounded-md border border-input bg-transparent p-3 text-sm"
+            />
+          )}
+        </div>
+      </DialogShell>
+    </div>
+  );
+}
+
 /** The share of a line a field or block takes: a quarter, a third, a half, the whole. */
 function WidthSetting({ field, set, t }: { field: TemplateField; set: (changes: Partial<TemplateField>) => void; t: (key: string) => string }) {
   const current = field.width ?? "full";
@@ -123,15 +199,31 @@ function NumberSetting({ label, value, onChange, min }: { label: string; value: 
   );
 }
 
+/** The element's *Delete*, the panel's width; what it removes, on hover (a disabled one says why). */
 function DeleteButton({ label, onClick, disabled, hint }: { label: string; onClick: () => void; disabled?: boolean; hint?: string }) {
-  const { t } = useWorkspace();
+  const button = (
+    <Button variant="outline" size="sm" className="w-full gap-1 text-destructive hover:text-destructive" onClick={onClick} disabled={disabled}>
+      <Trash2 size={14} />
+      {label}
+    </Button>
+  );
   return (
-    <div className="flex items-center gap-1 border-t pt-4">
-      <Button variant="outline" size="sm" className="gap-1 text-destructive hover:text-destructive" onClick={onClick} disabled={disabled}>
-        <Trash2 size={14} />
-        {label}
-      </Button>
-      {hint && <InfoTip label={t("sd.ptpl.optionInfo")}>{hint}</InfoTip>}
+    <div className="border-t pt-4">
+      {hint ? (
+        <TooltipProvider delayDuration={300}>
+          <Tooltip>
+            {/* A disabled button gets no pointer events: its wrapper takes the hover. */}
+            <TooltipTrigger asChild>
+              <span className="block" tabIndex={disabled ? 0 : undefined}>
+                {button}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent className="max-w-64 text-pretty">{hint}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      ) : (
+        button
+      )}
     </div>
   );
 }
@@ -240,7 +332,20 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
 
   return (
     <>
-      <FieldForm field={field} set={set} onType={changeType} />
+      <Tabs defaultValue="general" className="gap-4">
+        <TabsList className="w-full">
+          <TabsTrigger value="general" className="flex-1">
+            {t("sd.ptpl.settingsTab.general")}
+          </TabsTrigger>
+          <TabsTrigger value="advanced" className="flex-1">
+            {t("sd.ptpl.settingsTab.advanced")}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="general" className="space-y-4">
+          <FieldForm field={field} set={set} onType={changeType} part="general" />
+        </TabsContent>
+        <TabsContent value="advanced" className="space-y-4">
+          <FieldForm field={field} set={set} part="advanced" />
       <div className="space-y-1.5">
         <FieldLabel label={t("sd.ptpl.fieldId")} htmlFor={fieldIdId} info={t("sd.ptpl.fieldIdInfo")} />
         <div className="flex gap-1">
@@ -271,6 +376,8 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
           {t("sd.ptpl.moveDown")}
         </Button>
       </div>
+        </TabsContent>
+      </Tabs>
       <DeleteButton
         label={t("sd.ptpl.deleteField")}
         hint={t("sd.ptpl.deleteFieldHint")}
@@ -291,17 +398,21 @@ function FieldSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
  * panel and the *Add a field* dialog share it; `set` applies a change, `onType` changes the type
  * (absent: the type is shown, not chosen, here).
  */
-export function FieldForm({ field, set, onType, wide }: { field: TemplateField; set: (changes: Partial<TemplateField>) => void; onType?: (type: FieldType) => void; wide?: boolean }) {
+export function FieldForm({ field, set, onType, wide, part }: { field: TemplateField; set: (changes: Partial<TemplateField>) => void; onType?: (type: FieldType) => void; wide?: boolean; part?: "general" | "advanced" }) {
   const ws = useWorkspace();
   const { t } = ws;
   const unitId = useId();
   const acceptId = useId();
+  const typeId = useId();
   const tied = field.target ? (
-    // Tied to the protocol's data: its type is the data's.
-    <div className="flex items-center gap-2 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-      <Link2 size={14} className="shrink-0" />
-      <span>{t("sd.ptpl.tiedField").replace("{type}", t(`sd.ptpl.fieldType.${field.type}`))}</span>
-      <InfoTip label={t("sd.ptpl.tiedFieldLabel")}>{t("sd.ptpl.tiedFieldInfo")}</InfoTip>
+    // An app field: its value is the protocol's data, so its type is the data's, shown, not chosen.
+    <div className="space-y-1.5">
+      <FieldLabel label={t("sd.ptpl.fieldTypeLabel")} htmlFor={typeId} info={t("sd.ptpl.tiedFieldInfo")} />
+      <Input id={typeId} value={t(`sd.ptpl.fieldType.${field.type}`)} readOnly disabled />
+      <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+        <Link2 size={12} className="mt-0.5 shrink-0" />
+        {t("sd.ptpl.tiedField")}
+      </p>
     </div>
   ) : (
     onType && <FormSelect label={t("sd.ptpl.fieldTypeLabel")} value={field.type} onChange={(v) => onType(v as FieldType)} options={FIELD_TYPES.map((x) => ({ value: x, label: t(`sd.ptpl.fieldType.${x}`) }))} />
@@ -317,7 +428,8 @@ export function FieldForm({ field, set, onType, wide }: { field: TemplateField; 
       {field.type === "markdown" && <Check label={t("sd.ptpl.hideLabel")} hint={t("sd.ptpl.hideLabelHint")} checked={field.hideLabel ?? false} onChange={(hideLabel) => set({ hideLabel: hideLabel || undefined })} />}
     </>
   );
-  const options = (
+  const defaultValue = (field.type === "text" || field.type === "markdown") && <DefaultValueSetting field={field} set={set} />;
+  const limits = (
     <>
       {(field.type === "text" || field.type === "markdown") && (
         <div className="grid grid-cols-2 gap-2">
@@ -338,6 +450,31 @@ export function FieldForm({ field, set, onType, wide }: { field: TemplateField; 
           </div>
         </>
       )}
+      {field.type === "file" && (
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1.5">
+            <FieldLabel label={t("sd.ptpl.accept")} htmlFor={acceptId} info={t("sd.ptpl.acceptInfo")} />
+            <Input id={acceptId} value={field.accept ?? ""} placeholder=".pdf,.docx" onChange={(e) => set({ accept: e.target.value.trim() || undefined })} />
+          </div>
+          <NumberSetting label={t("sd.ptpl.maxFiles")} value={field.maxFiles} min={1} onChange={(maxFiles) => set({ maxFiles })} />
+        </div>
+      )}
+      {field.type === "people" && (
+          <div className="grid grid-cols-2 gap-2">
+            <NumberSetting label={t("sd.ptpl.minPeople")} value={field.minRows} min={1} onChange={(minRows) => set({ minRows })} />
+            <NumberSetting label={t("sd.ptpl.maxPeople")} value={field.maxRows} min={1} onChange={(maxRows) => set({ maxRows })} />
+          </div>
+      )}
+      {field.type === "table" && (
+          <div className="grid grid-cols-2 gap-2">
+            <NumberSetting label={t("sd.ptpl.minRows")} value={field.minRows} min={1} onChange={(minRows) => set({ minRows })} />
+            <NumberSetting label={t("sd.ptpl.maxRows")} value={field.maxRows} min={1} onChange={(maxRows) => set({ maxRows })} />
+          </div>
+      )}
+    </>
+  );
+  const items = (
+    <>
       {(field.type === "choice" || field.type === "multi-choice") && (
         <ItemsEditor
           title={t("sd.ptpl.options")}
@@ -361,7 +498,6 @@ export function FieldForm({ field, set, onType, wide }: { field: TemplateField; 
         />
       )}
       {field.type === "people" && (
-        <>
           <ItemsEditor
             title={t("sd.ptpl.roles")}
             info={t("sd.ptpl.rolesHint")}
@@ -371,23 +507,8 @@ export function FieldForm({ field, set, onType, wide }: { field: TemplateField; 
             newLabel={t("sd.ptpl.role")}
             allowEmpty
           />
-          <div className="grid grid-cols-2 gap-2">
-            <NumberSetting label={t("sd.ptpl.minPeople")} value={field.minRows} min={1} onChange={(minRows) => set({ minRows })} />
-            <NumberSetting label={t("sd.ptpl.maxPeople")} value={field.maxRows} min={1} onChange={(maxRows) => set({ maxRows })} />
-          </div>
-        </>
-      )}
-      {field.type === "file" && (
-        <div className="grid grid-cols-2 gap-2">
-          <div className="space-y-1.5">
-            <FieldLabel label={t("sd.ptpl.accept")} htmlFor={acceptId} info={t("sd.ptpl.acceptInfo")} />
-            <Input id={acceptId} value={field.accept ?? ""} placeholder=".pdf,.docx" onChange={(e) => set({ accept: e.target.value.trim() || undefined })} />
-          </div>
-          <NumberSetting label={t("sd.ptpl.maxFiles")} value={field.maxFiles} min={1} onChange={(maxFiles) => set({ maxFiles })} />
-        </div>
       )}
       {field.type === "table" && (
-        <>
           <ItemsEditor
             title={t("sd.ptpl.columns")}
             items={(field.columns ?? []).map((c) => ({ id: c.id, label: c.label, type: c.type }))}
@@ -396,11 +517,6 @@ export function FieldForm({ field, set, onType, wide }: { field: TemplateField; 
             newLabel={t("sd.ptpl.column")}
             types={TABLE_COLUMN_TYPES.map((x) => ({ value: x, label: t(`sd.ptpl.columnType.${x}`) }))}
           />
-          <div className="grid grid-cols-2 gap-2">
-            <NumberSetting label={t("sd.ptpl.minRows")} value={field.minRows} min={1} onChange={(minRows) => set({ minRows })} />
-            <NumberSetting label={t("sd.ptpl.maxRows")} value={field.maxRows} min={1} onChange={(maxRows) => set({ maxRows })} />
-          </div>
-        </>
       )}
     </>
   );
@@ -415,14 +531,28 @@ export function FieldForm({ field, set, onType, wide }: { field: TemplateField; 
           {placeholder}
         </div>
         {help}
+        {defaultValue}
         <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
           <div className="w-44">
             <WidthSetting field={field} set={set} t={t} />
           </div>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pb-2">{checks}</div>
         </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 [&>*]:min-w-0">{options}</div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 [&>*]:min-w-0">
+          {items}
+          {limits}
+        </div>
       </div>
+    );
+  }
+  // In the settings panel, two tabs: what the field is (General), then how it is checked and laid out (Advanced).
+  if (part === "advanced") {
+    return (
+      <>
+        <WidthSetting field={field} set={set} t={t} />
+        {checks}
+        {limits}
+      </>
     );
   }
   return (
@@ -431,9 +561,8 @@ export function FieldForm({ field, set, onType, wide }: { field: TemplateField; 
       {label}
       {help}
       {placeholder}
-      <WidthSetting field={field} set={set} t={t} />
-      {checks}
-      {options}
+      {defaultValue}
+      {items}
     </>
   );
 }

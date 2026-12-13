@@ -27,6 +27,7 @@ import {
   Eye,
   Pencil,
   Paperclip,
+  ExternalLink,
 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useLabels } from "../context/StudyDesignerContext";
@@ -171,12 +172,24 @@ function ReferenceDropdown({
 
 // ── Preview ──
 
-const LINK_CLASS = "text-[13px] text-violet-600 dark:text-violet-400 underline";
+// Linkr's README links: in the primary colour, underlined, greyed on hover, the same visited or not.
+const LINK_CLASS = "text-[13px] font-medium text-primary underline underline-offset-2 transition-colors hover:text-muted-foreground";
 
-/** A link: to an attached file, the file itself (opened, or downloaded under its name). */
+/**
+ * A link: to an attached file, the file itself (opened, or downloaded under its name); to the
+ * web, a new tab with Linkr's small arrow after the text.
+ */
 function MarkdownLink({ children, href }: { children?: React.ReactNode; href?: string }) {
   const store = useAttachments();
   const name = attachmentNameFromUrl(href);
+  if (name === null && href && /^(https?|mailto):/i.test(href)) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className={cn(LINK_CLASS, "inline-flex items-baseline gap-1")}>
+        {children}
+        <ExternalLink aria-hidden size={11} className="ml-px shrink-0 translate-y-px opacity-70" />
+      </a>
+    );
+  }
   if (name === null || !store) return <a href={href} className={LINK_CLASS}>{children}</a>;
   const attachment = store.attachments.find((a) => a.fileName === name);
   const url = store.urlFor(name);

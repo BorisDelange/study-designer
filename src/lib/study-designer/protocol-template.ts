@@ -2,7 +2,7 @@ import { getStudyDesignerLabels } from "@/lib/i18n";
 import { LABEL_LANGUAGES, type LabelLanguage } from "./localized-labels";
 import { BUILTIN_SECTIONS, GROUP_HUES, isBuiltinSectionId, isGroupHue, type GroupHue } from "./sections-config";
 import { FIELD_ID, fieldsCompletion, fieldText, hasLocalizedText, isOwnField, parseTemplateFields, readLocalizedText, type Completion, type TemplateField, type TemplateTab } from "./template-fields";
-import { blockSpec, RETIRED_BLOCKS, targetSpec, targetValue, type BlockId, type FieldTarget } from "./template-builtins";
+import { blockSpec, RETIRED_BLOCKS, targetSpec, targetUpdate, targetValue, type BlockId, type FieldTarget } from "./template-builtins";
 
 const targetSection = (target: FieldTarget): SectionId => targetSpec(target).section;
 import DEFAULT_TEMPLATE_FILE from "./default-template/template.json" with { type: "json" };
@@ -240,6 +240,32 @@ export function protocolFieldValues(template: ProtocolTemplate, protocol: StudyP
   const values: Record<string, unknown> = { ...(protocol.fields ?? {}) };
   for (const field of templateFields(template)) if (field.target) values[field.id] = targetValue(protocol, field.target);
   return values;
+}
+
+/**
+ * The protocol with its template's default values written in: each text or Markdown field
+ * with one, still empty, takes it in `locale` (else in the other language). A field's own value
+ * goes into `protocol.fields`; a tied field's, where the app keeps it. Run when a protocol is
+ * created and when it changes template: what is typed is never overwritten.
+ */
+export function withFieldDefaults(protocol: StudyProtocol, template: ProtocolTemplate, locale: string): StudyProtocol {
+  let next = protocol;
+  for (const field of templateFields(template)) {
+    if ((field.type !== "text" && field.type !== "markdown") || !field.defaultValue) continue;
+    const text = fieldText(field.defaultValue, locale);
+    if (!text.trim()) continue;
+    if (field.target) {
+      const current = targetValue(next, field.target);
+      if (typeof current === "string" && current.trim()) continue;
+      const { section, data } = targetUpdate(next, field.target, text);
+      next = { ...next, [section]: data };
+    } else {
+      const current = next.fields?.[field.id];
+      if (typeof current === "string" && current.trim()) continue;
+      next = { ...next, fields: { ...(next.fields ?? {}), [field.id]: text } };
+    }
+  }
+  return next;
 }
 
 /** The field tied to that piece of the protocol's data, if the template has one. */
