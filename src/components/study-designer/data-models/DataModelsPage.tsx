@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Database, Library, Search, Upload, X } from "lucide-react";
+import { CheckCircle2, Database, Search, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CardGrid } from "@/components/ui/card-grid";
@@ -186,7 +186,7 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
         title={t("sd.dataModels.title")}
         description={t("sd.dataModels.description")}
         actions={
-          <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setImportFrom("zip")}>
+          <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setImportFrom("catalog")}>
             <Upload size={14} />
             {t("sd.dataModels.import")}
           </Button>
@@ -218,11 +218,8 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
                 description={t("sd.dataModels.emptyDesc")}
                 action={
                   <div className="flex flex-wrap justify-center gap-2">
+                    {/* Import opens on the catalog, where most models come from. */}
                     <Button className="gap-1" onClick={() => setImportFrom("catalog")}>
-                      <Library size={14} />
-                      {t("sd.dataModels.openCatalog")}
-                    </Button>
-                    <Button variant="outline" className="gap-1" onClick={() => setImportFrom("zip")}>
                       <Upload size={14} />
                       {t("sd.dataModels.import")}
                     </Button>

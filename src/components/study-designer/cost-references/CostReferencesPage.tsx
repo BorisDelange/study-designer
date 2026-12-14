@@ -17,7 +17,6 @@ import {
   costTableZipName,
   duplicateCostTable,
   matchesCostSearch,
-  newCostTable,
   packCostTable,
   updateCostTable,
   upsertCostTable,
@@ -31,7 +30,7 @@ import ImportDialog from "../catalog/ImportDialog";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import CostTableCard from "./CostTableCard";
 import CostTablePage from "./CostTablePage";
-import NewCostTableDialog from "./NewCostTableDialog";
+import CostTableDialog from "./CostTableDialog";
 import { costEntryState, useCostImport } from "./use-cost-import";
 
 /**
@@ -47,6 +46,8 @@ export default function CostReferencesPage({ t, locale }: { t: (key: string) => 
   const opened = param ? resolveCostTable(tables, param) : undefined;
   const [search, setSearch] = useState("");
   const [newOpen, setNewOpen] = useState(false);
+  // The table whose dialog is open (Edit, from its card's menu or its page's chip).
+  const [editing, setEditing] = useState<LibraryCostTable | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
@@ -81,6 +82,24 @@ export default function CostReferencesPage({ t, locale }: { t: (key: string) => 
 
   const dialogs = (
     <>
+      <CostTableDialog
+        table={editing?.table ?? null}
+        open={newOpen || editing !== null}
+        onOpenChange={(o) => {
+          if (o) return;
+          setNewOpen(false);
+          setEditing(null);
+        }}
+        onSave={(table) => {
+          if (editing) return void store(upsertCostTable(tables, updateCostTable(editing, table)));
+          const entry: LibraryCostTable = { table: { ...table, ...stampAuthored() } };
+          const list = [...tables, entry];
+          if (store(list)) open(entry, list);
+        }}
+        organizations={organizations}
+        t={t}
+        locale={locale}
+      />
       {confirmDialog}
       {costImport.dialogs}
       <ErrorDialog open={storageError} onClose={() => setStorageError(false)} title={t("sd.cost.errorTitle")} message={t("sd.cost.storageError")} />
@@ -101,7 +120,7 @@ export default function CostReferencesPage({ t, locale }: { t: (key: string) => 
           onChange={(table) => opened && store(upsertCostTable(tables, updateCostTable(opened, table)))}
           onExport={() => opened && exportZip(opened)}
           onDelete={() => opened && remove(opened)}
-          organizations={organizations}
+          onEdit={() => opened && setEditing(opened)}
           t={t}
           locale={locale}
         />
@@ -152,23 +171,13 @@ export default function CostReferencesPage({ t, locale }: { t: (key: string) => 
                 const copy = duplicateCostTable(entry, Object.fromEntries(Object.entries(entry.table.name).map(([k, v]) => [k, `${v} (${t("sd.project.copyLabel")})`])), { authored: stampAuthored() });
                 store([...tables, copy]);
               }}
+              onEdit={() => setEditing(entry)}
               onExport={() => exportZip(entry)}
               onDelete={() => remove(entry)}
             />
           ))}
         </CardGrid>
       )}
-
-      <NewCostTableDialog
-        open={newOpen}
-        onOpenChange={setNewOpen}
-        onCreate={(name, currency) => {
-          const entry = newCostTable({ [locale === "en" ? "en" : "fr"]: name }, currency, { authored: stampAuthored() });
-          const list = [...tables, entry];
-          if (store(list)) open(entry, list);
-        }}
-        t={t}
-      />
 
       <ImportDialog
         open={importOpen}

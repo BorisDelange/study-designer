@@ -1,6 +1,7 @@
 import { AUTHOR_LIBRARY_CHANGED_EVENT, AUTHOR_LIBRARY_KEY } from "./author-library";
 import { ORGANIZATION_LIBRARY_KEY } from "./organization-library";
 import { INSTANCE_ORGANIZATION_KEY } from "./instance-organization";
+import { INSTANCE_INFO_KEY } from "./instance-info";
 import { DATA_MODEL_LIBRARY_CHANGED_EVENT, DATA_MODEL_LIBRARY_KEY } from "./data-model-library";
 import { COST_REFERENCES_CHANGED_EVENT, COST_REFERENCES_KEY } from "./cost-references";
 import { CATALOG_CACHE_PREFIX } from "./catalog-sources";
@@ -24,11 +25,12 @@ const KEYS: Partial<Record<ResetScope, string[]>> = {
   // The people and their organisations.
   // The people and organisations, and the Study Designer's own organisation (Settings).
   authors: [AUTHOR_LIBRARY_KEY, ORGANIZATION_LIBRARY_KEY, INSTANCE_ORGANIZATION_KEY],
+  // What this Study Designer is (its Summary page): its name, README and licence.
+  profile: [PROFILE_STORAGE_KEY, INSTANCE_INFO_KEY],
   // The protocol templates; their Word files are in the templates database.
   templates: [PROTOCOL_TEMPLATES_KEY, WORD_MIGRATION_KEY],
   dataModels: [DATA_MODEL_LIBRARY_KEY],
   costReferences: [COST_REFERENCES_KEY],
-  profile: [PROFILE_STORAGE_KEY],
 };
 
 const DATABASES: Partial<Record<ResetScope, string[]>> = {

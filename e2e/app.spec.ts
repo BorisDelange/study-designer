@@ -1107,3 +1107,28 @@ test("settings: the Study Designer's one organization, users and roles waiting f
     await expect(page.getByRole("note")).toContainText("Non disponible en mode client seul");
   }
 });
+
+test("the Summary page, above the protocols, as a Linkr workspace's", async ({ page }) => {
+  // The protocols' page first: a new browser starts with the example protocol.
+  await openApp(page);
+  await page.goto("/summary");
+  await waitForIsland(page, "SummaryApp");
+  const nav = page.getByTestId("app-sidebar").getByRole("navigation").first();
+  const links = await nav.getByRole("link").allTextContents();
+  expect(links.indexOf("Résumé")).toBe(links.indexOf("Protocoles") - 1);
+  await expect(page.getByRole("heading", { name: "Study Designer", level: 1 })).toBeVisible();
+  // Named and described in its dialog.
+  await page.getByRole("button", { name: "Modifier ce Study Designer" }).click();
+  const dialog = page.getByRole("dialog", { name: "Modifier ce Study Designer" });
+  await dialog.getByRole("textbox", { name: "Nom" }).fill("Recherche CHU");
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByRole("heading", { name: "Recherche CHU", level: 1 })).toBeVisible();
+  // The latest items and their counts: the example protocol.
+  await expect(page.getByRole("region", { name: "Derniers éléments" }).getByRole("link", { name: /IMPACT/ })).toBeVisible();
+  await expect(page.getByTestId("summary-stat").first()).toContainText("1");
+  // Its organization, from the settings.
+  await expect(page.getByTestId("summary-organization")).toHaveAttribute("href", "/settings?tab=organization");
+  await page.reload();
+  await waitForIsland(page, "SummaryApp");
+  await expect(page.getByRole("heading", { name: "Recherche CHU", level: 1 })).toBeVisible();
+});

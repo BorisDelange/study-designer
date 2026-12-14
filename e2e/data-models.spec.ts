@@ -71,6 +71,8 @@ async function linkrPresetZip(version: string, patientSchema: string): Promise<{
 async function importFile(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Importer" }).first().click();
+  // Opened on the catalog: the file is in its own tab.
+  await page.getByRole("dialog").getByRole("tab", { name: "Fichier ZIP" }).click();
   await page.getByRole("button", { name: /^Déposez un fichier ici/ }).click();
   await (await chooser).setFiles(file);
 }
@@ -89,8 +91,9 @@ test("data models: read-only, imported from Linkr, opened on their own page as i
   await expect(docs).toHaveAttribute("href", "https://linkr.interhop.org/docs/warehouse/schemas/");
   await expect(docs).toHaveAttribute("target", "_blank");
   await expect(page.getByRole("button", { name: "Importer" })).toHaveCount(2);
-  // The catalog is one of the import dialog's sources.
-  await page.getByRole("button", { name: "Parcourir le catalogue Linkr" }).click();
+  // Import opens on the catalog; no button of its own for it.
+  await expect(page.getByRole("button", { name: "Parcourir le catalogue Linkr" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Importer" }).first().click();
   await expect(page.getByRole("dialog", { name: "Importer un modèle de données" }).getByRole("tab", { name: "Depuis le catalogue" })).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Escape");
 
@@ -323,7 +326,7 @@ test("data models: the English page", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Data models", level: 1 })).toBeVisible();
   await expect(page.getByText("Your warehouse's tables, to generate the protocols' SQL.")).toBeVisible();
   await expect(page.getByText("No saved data models")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Browse the Linkr catalog" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Import" })).toHaveCount(2);
   await expect(page.getByRole("note")).toContainText("Data models are created and edited in Linkr.");
   await expect(page.getByRole("link", { name: "Linkr documentation" })).toHaveAttribute("href", "https://linkr.interhop.org/en/docs/warehouse/schemas/");
 });

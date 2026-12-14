@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { ClipboardList, Coins, Database, FileText, GitBranch, Info, Library, Settings, Store, UsersRound } from "lucide-react";
+import { ClipboardList, Coins, LayoutDashboard, Database, FileText, GitBranch, Info, Library, Settings, Store, UsersRound } from "lucide-react";
 import { LinkrLogo } from "@/components/ui/linkr-logo";
 import { SidebarGroupLabel, SidebarMenuList, SidebarToggleButton, sidebarItemClass } from "./sidebar-parts";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -18,7 +18,7 @@ import {
 } from "@/lib/app-sidebar-store";
 import { cn } from "@/lib/utils";
 
-export type AppNavKey = "protocols" | "catalog" | "cost-references" | "vocabularies" | "templates" | "data-models" | "people" | "versioning" | "about" | "settings";
+export type AppNavKey = "summary" | "protocols" | "catalog" | "cost-references" | "vocabularies" | "templates" | "data-models" | "people" | "versioning" | "about" | "settings";
 
 export interface AppNavItem {
   key: AppNavKey;
@@ -27,6 +27,7 @@ export interface AppNavItem {
 }
 
 const NAV_ICONS: Record<AppNavKey, { icon: ComponentType<{ className?: string }>; color: string }> = {
+  summary: { icon: LayoutDashboard, color: "text-indigo-500" },
   protocols: { icon: ClipboardList, color: "text-violet-500" },
   // Linkr's catalog icon.
   catalog: { icon: Store, color: "text-fuchsia-500" },

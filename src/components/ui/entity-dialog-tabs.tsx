@@ -10,6 +10,8 @@ import { uiLabel } from "@/lib/ui-labels";
 interface EntityDialogTabsProps {
   general: ReactNode;
   metadata: ReactNode;
+  /** A domain tab of the entity's own (a cost table's sources), between General and Metadata. */
+  extraTabs?: { value: string; label: string; content: ReactNode }[];
   /** A dot on General, for a required field still empty there. */
   generalIncomplete?: boolean;
 }
@@ -19,10 +21,11 @@ interface EntityDialogTabsProps {
  * the dialog takes the tallest panel's height from the start and switching tabs never
  * moves the triggers from under the pointer.
  */
-export function EntityDialogTabs({ general, metadata, generalIncomplete }: EntityDialogTabsProps) {
+export function EntityDialogTabs({ general, metadata, extraTabs = [], generalIncomplete }: EntityDialogTabsProps) {
   const [tab, setTab] = useState("general");
   const tabs = [
     { value: "general", label: uiLabel("sd.entityTabs.general"), content: general, incomplete: generalIncomplete },
+    ...extraTabs.map((x) => ({ ...x, incomplete: false })),
     { value: "metadata", label: uiLabel("sd.entityTabs.metadata"), content: metadata, incomplete: false },
   ];
   return (

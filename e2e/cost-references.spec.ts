@@ -52,18 +52,24 @@ test("cost references: a salary grid made in place, its loaded costs computed, s
   await typeIn(page, "Brut, ligne 2", "2100,50");
   await expect(page.getByTestId("loaded-cost").nth(1)).toHaveText(/2\s835,68\s€/);
 
-  // Its sources, cited by a row.
-  await page.getByRole("tab", { name: "Informations" }).click();
-  await page.getByRole("button", { name: "Ajouter une source" }).click();
-  await page.getByLabel("Titre de la source 1").fill("Document fictif");
-  await page.getByRole("tab", { name: "Lignes" }).click();
-  await page.getByRole("combobox", { name: "Source" }).first().selectOption({ label: "Document fictif" });
-
-  // No versions tab: the version is set by hand, from 0.1.0 to 1.0.0.
+  // What it is, edited from its chip in the header, as an open template's: no Information tab.
+  await expect(page.getByRole("tab", { name: "Informations" })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Versions" })).toHaveCount(0);
-  await page.getByRole("tab", { name: "Informations" }).click();
-  await page.getByRole("button", { name: /^Majeur/ }).click();
-  await expect(page.getByLabel("Version", { exact: true })).toHaveValue("1.0.0");
+  await page.getByRole("banner").getByRole("button", { name: "Actions de la table Grille fictive" }).click();
+  await page.getByRole("menuitem", { name: "Modifier" }).click();
+  const edit = page.getByRole("dialog", { name: "Modifier la table de coûts" });
+  // Its sources, in their tab; the version, set by hand in Metadata, from 0.1.0 to 1.0.0.
+  await edit.getByRole("tab", { name: "Sources" }).click();
+  await edit.getByRole("button", { name: "Ajouter une source" }).click();
+  await edit.getByLabel("Titre de la source 1").fill("Document fictif");
+  await edit.getByRole("tab", { name: "Métadonnées" }).click();
+  await edit.getByRole("button", { name: /^Majeur/ }).click();
+  await expect(edit.getByLabel("Version", { exact: true })).toHaveValue("1.0.0");
+  await edit.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(edit).toBeHidden();
+  await expect(page.locator("main").getByText("v1.0.0")).toBeVisible();
+  // A row cites the source.
+  await page.getByRole("combobox", { name: "Source" }).first().selectOption({ label: "Document fictif" });
 
   // Its README and licence, as Linkr's tabs.
   await page.getByRole("tab", { name: "README" }).click();

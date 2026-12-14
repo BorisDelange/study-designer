@@ -85,6 +85,13 @@ is Linkr's header entity chip: a click (or a right click) opens the protocol's m
 right, in Linkr's order and styles (`HeaderActions.tsx`): *Docs* as an amber button to the
 tutorials, the language, the theme, then the user's avatar, whose menu holds the Profile.
 
+**Summary** (`/summary`, `components/summary/SummaryApp.tsx`, first in the sidebar, above the
+protocols): Study Designer's page, as a Linkr workspace's Summary (Study Designer stands where a
+workspace does, with no level above). A card with its name and a line on what it is for (edited in a
+dialog), its organisation at the right (Settings); then Overview (its README beside the latest
+protocols, templates, cost tables and data models, and a count of each, each a link), README and
+Licence (`instance-info.ts`, key `linkr-sd-instance`, reset with the profile).
+
 **Settings** (`/settings`, `components/settings/SettingsApp.tsx`, an island outside the app's
 provider): two groups of tabs, as Linkr's. *Study Designer*: *Badges* (the badge categories, see
 *Badges*) and *Reset*. *Accounts*: *Organization*, the one organisation this Study Designer belongs
@@ -1009,16 +1016,20 @@ allows, a link to its official text and its text, with *Change*, *Edit* (any lic
 its own island, sidebar entry after People & organizations, `Coins` in emerald), the budget plan's first step
 (`docs/planning/budget-plan.md`): the tables a budget takes its costs from. A list (Import, New, a
 card each: currency, version, the
-organisation, the validity, how many rows and the kinds they are; its menu duplicates, exports, deletes after asking) and,
-at `?table=` (`cost-reference-routes.ts`, a short id), a table's page with four tabs: **Rows**, edited
-in place, a section per kind of row; **Information** (name and description in each language, edited in the page's; currency;
-the employer or funder, an organisation of the directory whose name the table keeps; validity;
-its **version**, set by hand (`VersionField`; no history of versions, as Linkr); **sources**, each
-a document with its address and date, which a row can cite); **README** and **Licence** (the
-shared panels, *README and licence* below). Every change is kept at once.
+organisation, the validity, how many rows and the kinds they are; its menu edits, duplicates, exports, deletes after asking) and,
+at `?table=` (`cost-reference-routes.ts`, a short id), a table's page with three tabs: **Rows**, edited
+in place, a section per kind of row; **README** and **Licence** (the
+shared panels, *README and licence* below). Every change is kept at once. What the table is is edited
+as Linkr's entities are, from its chip in the header (`ui/HeaderEntityChip.tsx`: Edit, Export,
+Delete; a click or a right click) or its card's menu, in `CostTableDialog`, the dialog that also
+creates one: **General** (name and description in each language, edited in the page's; currency;
+the employer or funder, an organisation of the directory whose name the table keeps), **Sources**
+(each a document with its address and date, which a row can cite) and **Metadata** (its version,
+set by hand, `VersionField`, no history as Linkr; its validity). The new template dialog wears the
+same tabs (General, Metadata).
 
-**The model** (`lib/study-designer/cost-references.ts`, unit tested). *New table* asks only a name
-and a currency: a table has no kind, it holds rows of three kinds at once (`salary`, `units`,
+**The model** (`lib/study-designer/cost-references.ts`, unit tested). *New table* asks a name (the
+rest optional): a table has no kind, it holds rows of three kinds at once (`salary`, `units`,
 `rates`, always present), so that one table gathers what one document gives (a call's grid: staff,
 platforms, management fees). The Rows tab shows a section per kind in use (`sectionInUse`: rows, or
 for the salary grid its settings) or added during the visit; the kinds not shown are offered below

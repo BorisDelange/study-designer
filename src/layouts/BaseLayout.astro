@@ -31,6 +31,7 @@ const defaultDescription =
 const l = getStudyDesignerLabels(locale);
 const prefix = locale === "en" ? "/en" : "";
 const navItems: AppNavItem[] = [
+  { key: "summary", label: l["sd.nav.summary"], href: `${prefix}/summary` },
   { key: "protocols", label: l["sd.nav.protocols"], href: `${prefix}/` },
   { key: "templates", label: l["sd.nav.templates"], href: `${prefix}/templates` },
   { key: "people", label: l["sd.nav.authors"], href: `${prefix}/people` },

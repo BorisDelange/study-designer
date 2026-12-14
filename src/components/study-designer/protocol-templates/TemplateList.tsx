@@ -223,9 +223,10 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
         open={newOpen}
         onOpenChange={setNewOpen}
         sources={all.map(({ entry, template }) => ({ id: template.id, name: localizedText(template.name, locale), template: entry ? currentVersion(entry) : template }))}
-        onCreate={(source, name, description) =>
+        onCreate={(source, name, description, version) =>
           guard(() => {
             const entry = newLibraryTemplate(source, name, { authored: stampAuthored(), description });
+            entry.template.version = version;
             save([...templates, entry]);
             goToTemplate(entry.template.id);
           })

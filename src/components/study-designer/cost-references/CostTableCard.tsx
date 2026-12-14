@@ -1,4 +1,4 @@
-import { CalendarRange, Coins, Copy, Download, Landmark, MoreHorizontal, Rows3, Trash2 } from "lucide-react";
+import { CalendarRange, Coins, Copy, Download, Landmark, MoreHorizontal, Pencil, Rows3, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -20,7 +20,7 @@ export function validityText(from: string | undefined, to: string | undefined, l
 }
 
 /** A cost table: a click opens its page; the "…" menu duplicates, exports and deletes. */
-export default function CostTableCard({ entry, t, locale, onOpen, onDuplicate, onExport, onDelete }: { entry: LibraryCostTable; t: (key: string) => string; locale: string; onOpen: () => void; onDuplicate: () => void; onExport: () => void; onDelete: () => void }) {
+export default function CostTableCard({ entry, t, locale, onOpen, onEdit, onDuplicate, onExport, onDelete }: { entry: LibraryCostTable; t: (key: string) => string; locale: string; onOpen: () => void; onEdit: () => void; onDuplicate: () => void; onExport: () => void; onDelete: () => void }) {
   const table = entry.table;
   const name = costTableName(table, locale) || t("sd.ptpl.unnamed");
   const validity = validityText(table.validFrom, table.validTo, locale);
@@ -63,6 +63,10 @@ export default function CostTableCard({ entry, t, locale, onOpen, onDuplicate, o
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+              <DropdownMenuItem onClick={onEdit}>
+                <Pencil size={14} />
+                {t("sd.cost.edit")}
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={onDuplicate}>
                 <Copy size={14} />
                 {t("sd.cost.duplicate")}

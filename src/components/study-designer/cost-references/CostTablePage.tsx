@@ -1,21 +1,20 @@
 import { useEffect, useRef, type MouseEvent } from "react";
-import { ArrowLeft, BookOpen, Download, Info, Rows3, Scale, Trash2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Coins, Download, Pencil, Rows3, Scale, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { costTableName, type CostTable, type LibraryCostTable } from "@/lib/study-designer/cost-references";
-import type { Organization } from "@/lib/study-designer/organization-library";
+import { localizedText as costText } from "@/lib/study-designer/protocol-template";
 import { EntityLicensePanel } from "../ui/EntityLicensePanel";
 import { AttachmentsStoreProvider } from "../context/AttachmentsContext";
 import { releaseEntityAttachments } from "@/lib/study-designer/archive-store";
 import { EntityReadmePanel } from "../ui/EntityReadmePanel";
-import CostInfoPanel from "./CostInfoPanel";
+import { HeaderEntityChip } from "../ui/HeaderEntityChip";
 import CostRowsEditor from "./CostRowsEditor";
 import { validityText } from "./CostTableCard";
 
-const TABS = ["rows", "info", "readme", "license"] as const;
+const TABS = ["rows", "readme", "license"] as const;
 type CostTab = (typeof TABS)[number];
 
 interface CostTablePageProps {
@@ -26,17 +25,19 @@ interface CostTablePageProps {
   onChange: (table: CostTable) => void;
   onExport: () => void;
   onDelete: () => void;
-  organizations: Organization[];
+  /** Opens its dialog: name, currency, organisation, sources, version, validity. */
+  onEdit: () => void;
   t: (key: string) => string;
   locale: string;
 }
 
 /**
  * A cost table's own page, opened from the list at `?table=`: its rows edited in place (a
- * section per kind of row), what it is and where its figures come from (its version set by hand),
- * its README and its licence, as Linkr's entity tabs. Every change is kept at once.
+ * section per kind of row), its README and its licence, as Linkr's entity tabs. What it is (name,
+ * currency, organisation, sources, version, validity) is edited from its chip in the header,
+ * *Edit*, in its dialog, as an open template's. Every change is kept at once.
  */
-export default function CostTablePage({ entry, listHref, onBack, onChange, onExport, onDelete, organizations, t, locale }: CostTablePageProps) {
+export default function CostTablePage({ entry, listHref, onBack, onChange, onExport, onDelete, onEdit, t, locale }: CostTablePageProps) {
   const [tab, setTab] = useUrlTab<CostTab>({ key: "cost-table", tabs: TABS, defaultTab: "rows" });
   const titleRef = useRef<HTMLSpanElement>(null);
   const table = entry?.table;
@@ -77,21 +78,20 @@ export default function CostTablePage({ entry, listHref, onBack, onChange, onExp
             {name}
           </span>
         }
-        actions={
-          entry && (
-            <>
-              <Button variant="outline" className="gap-1" onClick={onExport}>
-                <Download size={14} />
-                {t("sd.cost.export")}
-              </Button>
-              <Button variant="outline" className="gap-1 text-destructive hover:text-destructive" onClick={onDelete}>
-                <Trash2 size={14} />
-                {t("sd.ptpl.delete")}
-              </Button>
-            </>
-          )
-        }
       />
+      {/* As an open template's: what it is is edited from its chip in the header. */}
+      {entry && (
+        <HeaderEntityChip
+          icon={Coins}
+          name={name}
+          menuLabel={t("sd.cost.menuLabel").replace("{name}", name)}
+          actions={[
+            { label: t("sd.cost.edit"), icon: Pencil, onClick: onEdit },
+            { label: t("sd.cost.export"), icon: Download, onClick: onExport },
+            { label: t("sd.ptpl.delete"), icon: Trash2, onClick: onDelete, destructive: true },
+          ]}
+        />
+      )}
 
       {!entry || !table ? (
         <p className="mt-1 text-sm text-muted-foreground">{t("sd.cost.notFoundDesc")}</p>
@@ -102,16 +102,31 @@ export default function CostTablePage({ entry, listHref, onBack, onChange, onExp
             <Badge variant="outline">v{table.version}</Badge>
             {validity && <span className="ml-1">{validity}</span>}
           </div>
+          {table.description && costText(table.description, locale) && <p className="mt-1 text-sm text-muted-foreground">{costText(table.description, locale)}</p>}
+          {table.sources.length > 0 && (
+            <p className="mt-1 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+              <span>{t("sd.cost.sources")} :</span>
+              {table.sources.map((s, i) => (
+                <span key={s.id}>
+                  {i + 1}.{" "}
+                  {s.url && /^https?:\/\//.test(s.url) ? (
+                    <a href={s.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+                      {s.title || s.url}
+                    </a>
+                  ) : (
+                    s.title
+                  )}
+                  {i < table.sources.length - 1 && ";"}
+                </span>
+              ))}
+            </p>
+          )}
 
           <Tabs value={tab} onValueChange={(v) => setTab(v as CostTab)} className="mt-6">
             <TabsList variant="line" className="self-start!">
               <TabsTrigger value="rows" className="gap-1.5">
                 <Rows3 size={14} />
                 {t("sd.cost.tabRows")}
-              </TabsTrigger>
-              <TabsTrigger value="info" className="gap-1.5">
-                <Info size={14} />
-                {t("sd.cost.tabInfo")}
               </TabsTrigger>
               <TabsTrigger value="readme" className="gap-1.5">
                 <BookOpen size={14} />
@@ -124,9 +139,6 @@ export default function CostTablePage({ entry, listHref, onBack, onChange, onExp
             </TabsList>
             <TabsContent value="rows" className="pt-4">
               <CostRowsEditor key={table.id} table={table} onChange={onChange} t={t} locale={locale} />
-            </TabsContent>
-            <TabsContent value="info" className="pt-4">
-              <CostInfoPanel table={table} onChange={onChange} organizations={organizations} t={t} locale={locale} />
             </TabsContent>
             <TabsContent value="readme" className="flex min-h-[70vh] flex-col pt-4">
               <AttachmentsStoreProvider

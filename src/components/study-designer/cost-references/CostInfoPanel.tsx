@@ -16,11 +16,12 @@ import { useConfirmDelete } from "../ui/useConfirmDelete";
 type T = (key: string) => string;
 
 /**
- * What a table is: its name and description in each language (edited in the page's), its
- * currency, its validity, the employer or funder it is for (an organisation of the directory),
- * its version (set by hand), and the documents it comes from.
+ * What a table is, a part per tab of its dialog: General (its name and description in each
+ * language, edited in the page's, its currency, the employer or funder it is for, an organisation
+ * of the directory), Sources (the documents it comes from), Metadata (its version, set by hand,
+ * and its validity).
  */
-export default function CostInfoPanel({ table, onChange, organizations, t, locale }: { table: CostTable; onChange: (table: CostTable) => void; organizations: Organization[]; t: T; locale: string }) {
+export default function CostInfoPanel({ table, onChange, organizations, t, locale, part }: { table: CostTable; onChange: (table: CostTable) => void; organizations: Organization[]; t: T; locale: string; part: "general" | "metadata" | "sources" }) {
   const lang = locale === "en" ? "en" : "fr";
   const other = lang === "fr" ? "en" : "fr";
   const ids = { name: useId(), description: useId(), currency: useId(), from: useId(), to: useId(), org: useId(), version: useId() };
@@ -46,23 +47,30 @@ export default function CostInfoPanel({ table, onChange, organizations, t, local
     else run();
   }
 
-  return (
-    <div className="grid max-w-4xl gap-4 md:grid-cols-2">
-      {dialog}
-      <div className="space-y-1.5 md:col-span-2">
+  if (part === "metadata") {
+    return (
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5 sm:col-span-2">
+          <FieldLabel label={t("sd.ptpl.version")} htmlFor={ids.version} info={t("sd.cost.versionInfo")} />
+          <VersionField id={ids.version} value={table.version} onChange={(version) => set({ version })} labels={{ major: t("sd.version.major"), minor: t("sd.version.minor"), patch: t("sd.version.patch") }} placeholder="0.1.0" />
+        </div>
+        <div className="space-y-1.5">
+          <FieldLabel label={t("sd.cost.validFrom")} htmlFor={ids.from} />
+          <Input id={ids.from} type="date" value={table.validFrom ?? ""} onChange={(e) => set({ validFrom: e.target.value || undefined })} />
+        </div>
+        <div className="space-y-1.5">
+          <FieldLabel label={t("sd.cost.validTo")} htmlFor={ids.to} />
+          <Input id={ids.to} type="date" value={table.validTo ?? ""} onChange={(e) => set({ validTo: e.target.value || undefined })} />
+        </div>
+      </div>
+    );
+  }
+
+  if (part === "general") return (
+    <div className="grid gap-4 sm:grid-cols-[1fr_9rem]">
+      <div className="space-y-1.5">
         <FieldLabel label={t("sd.cost.name")} htmlFor={ids.name} info={t("sd.labels.inPageLanguage")} required />
         <Input id={ids.name} value={table.name[lang] ?? ""} placeholder={localizedText(table.name, other)} onChange={(e) => set({ name: withText(table.name, lang, e.target.value) })} />
-      </div>
-      <div className="space-y-1.5 md:col-span-2">
-        <FieldLabel label={t("sd.cost.descriptionField")} htmlFor={ids.description} info={t("sd.labels.inPageLanguage")} />
-        <textarea
-          id={ids.description}
-          rows={2}
-          value={table.description?.[lang] ?? ""}
-          placeholder={localizedText(table.description, other)}
-          onChange={(e) => set({ description: withText(table.description, lang, e.target.value) })}
-          className={cn(TEXTAREA_CLASS, "resize-y")}
-        />
       </div>
       <div className="space-y-1.5">
         <FieldLabel label={t("sd.cost.currency")} htmlFor={ids.currency} />
@@ -74,7 +82,11 @@ export default function CostInfoPanel({ table, onChange, organizations, t, local
           ))}
         </select>
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-1.5 sm:col-span-2">
+        <FieldLabel label={t("sd.cost.descriptionField")} htmlFor={ids.description} info={t("sd.labels.inPageLanguage")} />
+        <Input id={ids.description} value={table.description?.[lang] ?? ""} placeholder={localizedText(table.description, other)} onChange={(e) => set({ description: withText(table.description, lang, e.target.value) })} />
+      </div>
+      <div className="space-y-1.5 sm:col-span-2">
         <FieldLabel label={t("sd.cost.organization")} htmlFor={ids.org} info={t("sd.cost.organizationInfo")} />
         <select
           id={ids.org}
@@ -99,26 +111,20 @@ export default function CostInfoPanel({ table, onChange, organizations, t, local
           ))}
         </select>
       </div>
-      <div className="space-y-1.5">
-        <FieldLabel label={t("sd.cost.validFrom")} htmlFor={ids.from} />
-        <Input id={ids.from} type="date" value={table.validFrom ?? ""} onChange={(e) => set({ validFrom: e.target.value || undefined })} />
-      </div>
-      <div className="space-y-1.5">
-        <FieldLabel label={t("sd.cost.validTo")} htmlFor={ids.to} />
-        <Input id={ids.to} type="date" value={table.validTo ?? ""} onChange={(e) => set({ validTo: e.target.value || undefined })} />
-      </div>
-      <div className="space-y-1.5">
-        <FieldLabel label={t("sd.ptpl.version")} htmlFor={ids.version} info={t("sd.cost.versionInfo")} />
-        <VersionField id={ids.version} value={table.version} onChange={(version) => set({ version })} labels={{ major: t("sd.version.major"), minor: t("sd.version.minor"), patch: t("sd.version.patch") }} placeholder="0.1.0" />
-      </div>
-      <section aria-label={t("sd.cost.sources")} className="space-y-2 md:col-span-2">
+    </div>
+  );
+
+  return (
+    <div>
+      {dialog}
+      <section aria-label={t("sd.cost.sources")} className="space-y-2">
         <FieldLabel label={t("sd.cost.sources")} info={t("sd.cost.sourcesInfo")} />
         {table.sources.length === 0 && <p className="text-sm text-muted-foreground">{t("sd.cost.noSource")}</p>}
         <ol className="space-y-2">
           {table.sources.map((s, i) => {
             const n = String(i + 1);
             return (
-              <li key={s.id} className="grid grid-cols-[1fr_auto] gap-2 rounded-md border p-2 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_9.5rem_auto]">
+              <li key={s.id} className="grid grid-cols-[1fr_auto] gap-2 rounded-md border p-2">
                 <Input value={s.title} onChange={(e) => setSource(s.id, { title: e.target.value })} aria-label={t("sd.cost.sourceTitleN").replace("{n}", n)} placeholder={t("sd.cost.sourceTitlePlaceholder")} className="h-8" />
                 <div className="flex items-center gap-1">
                   <Input value={s.url ?? ""} onChange={(e) => setSource(s.id, { url: e.target.value || undefined })} aria-label={t("sd.cost.sourceUrlN").replace("{n}", n)} placeholder="https://…" type="url" className="h-8" />
