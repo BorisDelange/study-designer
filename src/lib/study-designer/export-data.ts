@@ -312,6 +312,8 @@ export function fieldsData(protocol: StudyProtocol, t: (key: string) => string, 
         const text = fieldValueText(field, value, t, locale);
         out[`fields.${field.id}`] = field.type === "markdown" ? stripMarkdown(text) : text;
       }
+      // Its tag, when the template gave it one (`export-tags.ts`): the same value.
+      if (field.tag && !field.target) out[field.tag] = out[`fields.${field.id}`];
     }
     const written = fieldsPageOutput(page, values, t, locale);
     out[`pages.${page.id}`] = written ? pageOutputText(written) : "";

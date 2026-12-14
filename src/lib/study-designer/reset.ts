@@ -1,5 +1,6 @@
 import { AUTHOR_LIBRARY_CHANGED_EVENT, AUTHOR_LIBRARY_KEY } from "./author-library";
 import { ORGANIZATION_LIBRARY_KEY } from "./organization-library";
+import { INSTANCE_ORGANIZATION_KEY } from "./instance-organization";
 import { DATA_MODEL_LIBRARY_CHANGED_EVENT, DATA_MODEL_LIBRARY_KEY } from "./data-model-library";
 import { COST_REFERENCES_CHANGED_EVENT, COST_REFERENCES_KEY } from "./cost-references";
 import { CATALOG_CACHE_PREFIX } from "./catalog-sources";
@@ -21,7 +22,8 @@ export type ResetScope = (typeof RESET_SCOPES)[number];
 const KEYS: Partial<Record<ResetScope, string[]>> = {
   protocols: [PROTOCOLS_KEY],
   // The people and their organisations.
-  authors: [AUTHOR_LIBRARY_KEY, ORGANIZATION_LIBRARY_KEY],
+  // The people and organisations, and the Study Designer's own organisation (Settings).
+  authors: [AUTHOR_LIBRARY_KEY, ORGANIZATION_LIBRARY_KEY, INSTANCE_ORGANIZATION_KEY],
   // The protocol templates; their Word files are in the templates database.
   templates: [PROTOCOL_TEMPLATES_KEY, WORD_MIGRATION_KEY],
   dataModels: [DATA_MODEL_LIBRARY_KEY],

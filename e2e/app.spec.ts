@@ -1086,3 +1086,24 @@ test("a protocol opens on its Summary: README and to-do list side by side, licen
   await page.getByRole("tab", { name: "Tâches" }).click();
   await expect(page.getByRole("textbox", { name: "Notes" })).toHaveValue("Réunion du 12 décembre");
 });
+
+test("settings: the Study Designer's one organization, users and roles waiting for the server mode", async ({ page }) => {
+  await page.goto("/settings?tab=organization");
+  await waitForIsland(page, "SettingsApp");
+  await expect(page.getByText("Aucune organisation")).toBeVisible();
+  await page.getByRole("button", { name: "Définir l'organisation" }).click();
+  const dialog = page.getByRole("dialog", { name: "Organisation" });
+  await dialog.getByRole("textbox", { name: "Nom", exact: true }).fill("CHU de Rennes");
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  await expect(page.getByTestId("instance-organization")).toContainText("CHU de Rennes");
+  // One only: no second one to add.
+  await expect(page.getByRole("button", { name: "Définir l'organisation" })).toHaveCount(0);
+  await page.reload();
+  await waitForIsland(page, "SettingsApp");
+  await expect(page.getByTestId("instance-organization")).toContainText("CHU de Rennes");
+
+  for (const tab of ["Utilisateurs", "Rôles"]) {
+    await page.getByRole("tab", { name: tab }).click();
+    await expect(page.getByRole("note")).toContainText("Non disponible en mode client seul");
+  }
+});

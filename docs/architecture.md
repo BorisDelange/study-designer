@@ -86,7 +86,11 @@ right, in Linkr's order and styles (`HeaderActions.tsx`): *Docs* as an amber but
 tutorials, the language, the theme, then the user's avatar, whose menu holds the Profile.
 
 **Settings** (`/settings`, `components/settings/SettingsApp.tsx`, an island outside the app's
-provider): tabs *Badges* (the badge categories, see *Badges*) and *Reset*. *Reset* (`ResetPanel.tsx`, `lib/study-designer/reset.ts`)
+provider): two groups of tabs, as Linkr's. *Study Designer*: *Badges* (the badge categories, see
+*Badges*) and *Reset*. *Accounts*: *Organization*, the one organisation this Study Designer belongs
+to (Study Designer stands where a Linkr workspace does, with no level above, so one rather than a
+list; `instance-organization.ts`, key `linkr-sd-organization`, reset with the people), then
+*Users* and *Roles*, which say that they need the server mode (`ui/server-mode-notice.tsx`). *Reset* (`ResetPanel.tsx`, `lib/study-designer/reset.ts`)
 lists each kind this browser holds, one per line, all ticked at first: protocols (the example
 comes back), authors, templates (IndexedDB), data models, vocabularies and dictionaries
 (IndexedDB), the profile, and preferences (every other `linkr-sd-*` key and `theme`, the
@@ -318,9 +322,20 @@ on its own; the HTML / PDF report of before is read as the two), Word files with
 and HTML or Markdown texts with the same placeholders (an HTML one offered as a page, a PDF or both,
 `outputs`).
 
+**Export tags** (`export-tags.ts`, unit tested) come on two levels: the app's items have theirs,
+named once and for all (a block's: `authors` and `authors_list`, `inclusion_criteria`…; a tied
+field's: `context`, `primary_endpoint`…); a field of the template's own takes the tag chosen in its
+settings (`TemplateField.tag`, suggested from its label when it is added, checked against the app's
+tags and the other fields'), and is in no export without one. `fields.<id>` still works for files of
+before. The add menu offers four formats, **HTML, PDF, Word, Markdown**, each written from the
+template's pages (`export-starters.ts`: a title block, then each page's heading and its items' tags;
+Word: `buildTemplateWordStarter`, to download, lay out in Word and put back with *Replace*). No app
+document is added any more; one of before (`builtin`) is still read and offered, and *Customize*
+replaces it with the export of its format written from the template.
+
 The template's **Exports** tab takes the whole width: the exports at the left, the placeholders at
-the right in one column that scrolls on its own (`PlaceholderPanel`: the protocol's values, the
-loops, the template's own fields; a click copies one). An HTML or Markdown export opens in
+the right in one column that scrolls on its own (`PlaceholderPanel`: page after page, the tags of
+what it holds, then the app's tags no page holds; a click copies one). An HTML or Markdown export opens in
 `ExportEditor`, over the page but the site's sidebar, as Linkr edits a plugin: its files (an HTML
 export's `index.html` and `style.css`, a Markdown export's `document.md`), the one open in Monaco
 (HTML, CSS and Markdown highlighted, `load-monaco.ts`), and at the right, resizable, the preview

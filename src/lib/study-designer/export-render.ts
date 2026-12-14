@@ -50,7 +50,10 @@ export function buildExportData(protocol: StudyProtocol, t: (key: string) => str
     for (const field of pageFields(page)) {
       if (field.type !== "markdown") continue;
       const value = readFieldValue(field, values[field.id]);
-      if (typeof value === "string") markdown[`fields.${field.id}`] = value;
+      if (typeof value === "string") {
+        markdown[`fields.${field.id}`] = value;
+        if (field.tag && !field.target) markdown[field.tag] = value;
+      }
     }
   }
   const lists: Record<string, Scope[]> = {
@@ -228,73 +231,3 @@ ${sanitizeHtml(filled)}
 </body>
 </html>`;
 }
-
-// ── Starters ──
-
-/** The body a new HTML export starts from: the protocol's main parts, to rearrange. */
-export const STARTER_HTML = `<header>
-  <p class="eyebrow">[[acronym]][[#version]] · v[[version]][[/version]]</p>
-  <h1>[[title]]</h1>
-</header>
-
-[[#authors_list]]
-<p class="author"><strong>[[name]]</strong>[[#role]] — [[role]][[/role]][[#affiliations]]<br><span class="muted">[[affiliations]]</span>[[/affiliations]]</p>
-[[/authors_list]]
-
-[[#context]]
-<h2>Context</h2>
-[[context]]
-[[/context]]
-
-[[#primary_objective]]
-<h2>Objectives</h2>
-[[primary_objective]]
-[[/primary_objective]]
-
-[[#inclusion_criteria]]
-<h2>Population</h2>
-<p>[[inclusion_criteria]]</p>
-[[/inclusion_criteria]]
-
-[[#references]]
-<h2>References</h2>
-<ol>[[#references_list]]<li>[[citation]]</li>[[/references_list]]</ol>
-[[/references]]
-`;
-
-export const STARTER_HTML_STYLE = `h1 { font-size: 22pt; margin: 0 0 8pt; }
-h2 { font-size: 14pt; margin: 18pt 0 6pt; color: #4338ca; }
-.eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: 9pt; color: #64748b; }
-.muted { color: #64748b; font-size: 10pt; }
-.author { margin: 4pt 0; }
-`;
-
-/** The text a new Markdown export starts from. */
-export const STARTER_MARKDOWN = `# [[title]]
-
-[[#acronym]]**[[acronym]]**[[#version]] · v[[version]][[/version]][[/acronym]]
-
-[[#authors_list]]
-- **[[name]]**[[#role]], [[role]][[/role]][[#affiliations]] — [[affiliations]][[/affiliations]]
-[[/authors_list]]
-
-[[#context]]
-## Context
-
-[[context]]
-[[/context]]
-
-[[#primary_objective]]
-## Objectives
-
-[[primary_objective]]
-[[/primary_objective]]
-
-[[#references]]
-## References
-
-[[#references_list]]
-[[number]]. [[citation]]
-[[/references_list]]
-[[/references]]
-`;

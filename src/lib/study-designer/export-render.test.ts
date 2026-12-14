@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import { getStudyDesignerLabels } from "@/lib/i18n";
 import { createDefaultProtocol } from "./defaults";
 import { createExampleProtocol } from "./example-study";
-import { buildExportData, renderHtmlExport, renderMarkdownExport, renderPlaceholders, sanitizeCss, sanitizeHtml, STARTER_HTML, STARTER_HTML_STYLE, STARTER_MARKDOWN } from "./export-render";
+import { buildExportData, renderHtmlExport, renderMarkdownExport, renderPlaceholders, sanitizeCss, sanitizeHtml } from "./export-render";
+import { exportOutline, starterHtml, starterMarkdown } from "./export-starters";
 import { buildTemplateData } from "./export-data";
-import { parseProtocolTemplate } from "./protocol-template";
+import { DEFAULT_TEMPLATE, parseProtocolTemplate } from "./protocol-template";
 import { FIELDS_TEMPLATE_JSON, FIELDS_VALUES } from "./testing/fields-template";
 
 const fr = getStudyDesignerLabels("fr");
@@ -53,6 +54,17 @@ describe("an HTML template made safe", () => {
 });
 
 describe("the HTML and Markdown exports", () => {
+  it("start from the template, page after page, each item's tags under its name", () => {
+    const outline = exportOutline(DEFAULT_TEMPLATE, t, "fr", true);
+    const general = outline.find((p) => p.title === "Informations générales")!;
+    // The title block holds the acronym and the title; the authors go as their loop.
+    expect(general.items.map((i) => i.tag)).toEqual(expect.arrayContaining(["status", "version", "authors_list"]));
+    expect(general.items.map((i) => i.tag)).not.toContain("acronym");
+    expect(outline.flatMap((p) => p.items.map((i) => i.tag))).toEqual(expect.arrayContaining(["context", "primary_objective", "inclusion_criteria", "references_list"]));
+    // Word has no loops: the plain list instead.
+    expect(exportOutline(DEFAULT_TEMPLATE, t, "fr", false).flatMap((p) => p.items.map((i) => i.tag))).toContain("authors");
+  });
+
   it("fill the starters with the protocol: escaped values, long texts rendered, authors looped", () => {
     const p = createExampleProtocol();
     p.generalInfo.title = "Mortalité <en réa>";
@@ -61,15 +73,16 @@ describe("the HTML and Markdown exports", () => {
       { id: "b", firstName: "Marie", lastName: "Curie", role: "", profession: "", email: "", orcid: "" },
     ];
     const data = buildExportData(p, t, "fr");
-    const html = renderHtmlExport(STARTER_HTML, STARTER_HTML_STYLE, data, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => `<div class="md">${md.length}</div>` });
+    const { source, style } = starterHtml(DEFAULT_TEMPLATE, t, "fr");
+    const html = renderHtmlExport(source, style, data, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => `<div class="md">${md.length}</div>` });
     expect(html).toContain("Mortalité &lt;en réa&gt;");
     expect(html).toContain('<div class="md">');
     expect(html).toContain('<body data-ready="1">');
-    expect(html.match(/class="author"/g)?.length).toBe(2);
-    expect(html).toContain("<strong>Ada Lovelace</strong> — PI<br><span class=\"muted\">Inserm</span>");
+    expect(html).toContain("<li><strong>Ada Lovelace</strong> — PI<br><span class=\"muted\">Inserm</span></li>");
+    expect(html).toContain("<li><strong>Marie Curie</strong></li>");
     expect(html).not.toContain("[[");
 
-    const md = renderMarkdownExport(STARTER_MARKDOWN, data);
+    const md = renderMarkdownExport(starterMarkdown(DEFAULT_TEMPLATE, t, "fr"), data);
     expect(md).toContain("# Mortalité <en réa>");
     // A long text keeps its Markdown.
     expect(md).toContain(p.context.content.trim().slice(0, 40));

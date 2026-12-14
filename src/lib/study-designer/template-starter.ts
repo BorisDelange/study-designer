@@ -1,54 +1,44 @@
 import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
-import { TEMPLATE_PLACEHOLDERS, type TemplatePlaceholderTag } from "./template-placeholders";
+import { exportOutline } from "./export-starters";
+import { localizedText, type ProtocolTemplate } from "./protocol-template";
 
-/**
- * A ready-to-edit Word template that uses every placeholder: the title block, then
- * one heading per section with its placeholder under it. Users restyle it in Word
- * rather than starting from a blank page. Each placeholder is one text run, so Word
- * shows it whole.
- */
+/** Each placeholder is one text run, so Word shows it whole and finds it. */
 
 const FONT = "Calibri";
-
-/** Placeholders of the title block; every other one gets a section of its own. */
-const TITLE_BLOCK: TemplatePlaceholderTag[] = ["acronym", "title", "version", "status", "study_type", "start_date", "end_date"];
-
-const tag = (name: TemplatePlaceholderTag) => `[[${name}]]`;
 
 function line(text: string, options: { bold?: boolean; italics?: boolean; size?: number; color?: string } = {}): Paragraph {
   return new Paragraph({ children: [new TextRun({ text, font: FONT, ...options })], spacing: { after: 120 } });
 }
 
-export function buildStarterDocument(t: (key: string) => string): Document {
-  const label = (name: TemplatePlaceholderTag) => t(TEMPLATE_PLACEHOLDERS.find((p) => p.tag === name)!.descKey);
-  const sections = TEMPLATE_PLACEHOLDERS.filter((p) => !TITLE_BLOCK.includes(p.tag));
-  const field = (name: TemplatePlaceholderTag) => t("sd.templates.starterField").replace("{label}", label(name)).replace("{value}", tag(name));
-
-  return new Document({
+/**
+ * A template's Word export to start from: its title block, then page after page a heading and
+ * each item's tag under its name (`exportOutline`, lists as plain text: Word has no loops here),
+ * to download, lay out in Word and put back.
+ */
+export function buildTemplateWordStarter(template: ProtocolTemplate, t: (key: string) => string, locale: string): Promise<ArrayBuffer> {
+  const pages = exportOutline(template, t, locale, false);
+  const doc = new Document({
     creator: "Study Designer",
-    title: t("sd.templates.starterName"),
+    title: localizedText(template.name, locale),
     sections: [
       {
         children: [
           line(t("sd.templates.starterNote"), { italics: true, color: "71717A", size: 20 }),
           new Paragraph({
             heading: HeadingLevel.TITLE,
-            children: [new TextRun({ text: tag("acronym"), font: FONT }), new TextRun({ text: " — ", font: FONT }), new TextRun({ text: tag("title"), font: FONT })],
+            children: [new TextRun({ text: "[[acronym]]", font: FONT }), new TextRun({ text: " — ", font: FONT }), new TextRun({ text: "[[title]]", font: FONT })],
           }),
-          line(field("version")),
-          line(field("status")),
-          line(field("study_type")),
-          line(`${field("start_date")} · ${field("end_date")}`),
-          ...sections.flatMap((p) => [
-            new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun({ text: t(p.descKey), font: FONT })] }),
-            line(tag(p.tag)),
+          ...pages.flatMap((page) => [
+            new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun({ text: page.title, font: FONT })] }),
+            ...page.items.flatMap((item) =>
+              item.kind === "fact"
+                ? [line(t("sd.templates.starterField").replace("{label}", item.label).replace("{value}", `[[${item.tag}]]`))]
+                : [new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun({ text: item.label, font: FONT })] }), line(`[[${item.tag}]]`)],
+            ),
           ]),
         ],
       },
     ],
   });
-}
-
-export function buildStarterTemplate(t: (key: string) => string): Promise<ArrayBuffer> {
-  return Packer.toArrayBuffer(buildStarterDocument(t));
+  return Packer.toArrayBuffer(doc);
 }

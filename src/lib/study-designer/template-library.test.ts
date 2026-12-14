@@ -25,8 +25,8 @@ import {
 } from "./template-library";
 import { inspectDocx } from "./template-inspect";
 import { readTemplateFiles } from "./template-import";
-import { buildStarterTemplate } from "./template-starter";
-import { TEMPLATE_PLACEHOLDERS } from "./template-placeholders";
+import { buildTemplateWordStarter } from "./template-starter";
+import { DEFAULT_TEMPLATE } from "./protocol-template";
 
 const labels = getStudyDesignerLabels("en");
 const t = (key: string) => labels[key] ?? key;
@@ -196,10 +196,16 @@ describe("inspecting a document", () => {
     expect(inspectDocx(await docx([["[[acronym"]]))).toMatchObject({ ok: false, reason: "bad-placeholders" });
   });
 
-  it("the starter template uses every placeholder and nothing else", async () => {
-    const result = inspectDocx(await buildStarterTemplate(t));
-    expect(result.ok && [...result.placeholders].sort()).toEqual(TEMPLATE_PLACEHOLDERS.map((p) => p.tag).sort());
+  it("a template's Word starter holds its items' tags, and none unknown", async () => {
+    const result = inspectDocx(await buildTemplateWordStarter(DEFAULT_TEMPLATE, t, "fr"));
+    expect(result.ok && result.placeholders).toEqual(expect.arrayContaining(["acronym", "title", "context", "inclusion_criteria", "authors", "references"]));
     expect(result.ok && result.unknown).toEqual([]);
+  });
+
+  it("knows the tags of the template's own fields", async () => {
+    const data = await docx([["[[funder]]"]]);
+    expect(inspectDocx(data)).toMatchObject({ unknown: ["funder"] });
+    expect(inspectDocx(data, new Set(["funder"]))).toMatchObject({ unknown: [] });
   });
 });
 

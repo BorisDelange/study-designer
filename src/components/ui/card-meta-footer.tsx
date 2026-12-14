@@ -34,10 +34,15 @@ function initials(name: string): string {
   return (parts[0] ?? "").slice(0, 2).toUpperCase();
 }
 
+/** A row of the author's tooltip: a label, its value, and a link when it has one (email, ORCID, website). */
+export type AuthorRow = [string, string | undefined, string?];
+
 interface CardMetaFooterProps {
   author?: string;
   /** Label / value rows under the author's name in its tooltip; empty values are skipped. */
-  authorRows?: [string, string | undefined][];
+  authorRows?: AuthorRow[];
+  /** Further groups of rows, each under a rule, as Linkr's: the organization, then the dates. */
+  authorGroups?: AuthorRow[][];
   createdAt?: string;
   updatedAt?: string;
   locale: string;
@@ -48,7 +53,7 @@ interface CardMetaFooterProps {
   className?: string;
 }
 
-export function CardMetaFooter({ author, authorRows = [], createdAt, updatedAt, locale, labels, license, trailing, className }: CardMetaFooterProps) {
+export function CardMetaFooter({ author, authorRows = [], authorGroups = [], createdAt, updatedAt, locale, labels, license, trailing, className }: CardMetaFooterProps) {
   const created = formatCardDate(createdAt, locale);
   const updated = formatCardDate(updatedAt, locale);
   const shown = updated || created;
@@ -68,15 +73,31 @@ export function CardMetaFooter({ author, authorRows = [], createdAt, updatedAt, 
                   <span className="truncate">{author}</span>
                 </span>
               </TooltipTrigger>
-              <TooltipContent side="top">
-                <p className="font-medium">{author}</p>
-                {authorRows.some(([, v]) => v) && (
-                  <div className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-                    {authorRows.filter(([, v]) => v).map(([k, v]) => (
-                      <Fragment key={k}><span className="opacity-70">{k}</span><span>{v}</span></Fragment>
-                    ))}
-                  </div>
-                )}
+              <TooltipContent side="top" className="max-w-xs text-xs">
+                <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                  <div className="col-span-2 font-semibold">{author}</div>
+                  {[authorRows, ...authorGroups].map((rows, g) => {
+                    const shownRows = rows.filter(([, v]) => v);
+                    if (!shownRows.length) return null;
+                    return (
+                      <Fragment key={g}>
+                        {g > 0 && <div className="col-span-2 mt-1 border-t border-border/50 pt-1.5" />}
+                        {shownRows.map(([k, v, href]) => (
+                          <Fragment key={k}>
+                            <span className="opacity-70">{k}</span>
+                            {href ? (
+                              <a href={href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                                {v}
+                              </a>
+                            ) : (
+                              <span>{v}</span>
+                            )}
+                          </Fragment>
+                        ))}
+                      </Fragment>
+                    );
+                  })}
+                </div>
               </TooltipContent>
             </Tooltip>
           )}

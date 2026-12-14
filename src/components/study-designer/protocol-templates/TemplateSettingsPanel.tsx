@@ -25,6 +25,7 @@ import {
 import { FIELD_ID, FIELD_TYPES, FIELD_WIDTHS, isFieldWidth, TABLE_COLUMN_TYPES, type FieldType, type TableColumnType, type TemplateField } from "@/lib/study-designer/template-fields";
 import { FieldLabel, FormSelect } from "../ui/FormField";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
+import { itemTags, suggestTag, tagProblem } from "@/lib/study-designer/export-tags";
 import { InfoTip } from "../ui/InfoTip";
 import { LUCIDE_ICONS } from "../icons";
 import { useWorkspace } from "./workspace-context";
@@ -157,6 +158,62 @@ function DefaultValueSetting({ field, set }: { field: TemplateField; set: (chang
           )}
         </div>
       </DialogShell>
+    </div>
+  );
+}
+
+/**
+ * A field's export tag, `[[tag]]`: chosen for a field of the template's own (without one it is in
+ * no export), checked as it is typed (its form, the app's tags, the other fields'); an app item's
+ * tags are shown, fixed.
+ */
+function TagSetting({ field, set }: { field: TemplateField; set: (changes: Partial<TemplateField>) => void }) {
+  const ws = useWorkspace();
+  const { t } = ws;
+  const id = useId();
+  const [draft, setDraft] = useState(field.tag ?? "");
+  useEffect(() => setDraft(field.tag ?? ""), [field.id, field.tag]);
+  if (field.block || field.target) {
+    const tags = itemTags(field);
+    return (
+      <div className="space-y-1.5">
+        <FieldLabel label={t(tags.length > 1 ? "sd.ptpl.tags" : "sd.ptpl.tag")} info={t("sd.ptpl.appTagsInfo")} />
+        {tags.length ? (
+          <p className="flex flex-wrap gap-1">
+            {tags.map((tag) => (
+              <code key={tag} className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-violet-600 dark:text-violet-400">
+                [[{tag}]]
+              </code>
+            ))}
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">{t("sd.ptpl.noTag")}</p>
+        )}
+      </div>
+    );
+  }
+  const problem = draft ? tagProblem(ws.template, field.id, draft) : null;
+  return (
+    <div className="space-y-1.5">
+      <FieldLabel label={t("sd.ptpl.tag")} htmlFor={id} info={t("sd.ptpl.tagInfo")} />
+      <div className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
+        [[
+        <Input
+          id={id}
+          value={draft}
+          placeholder={suggestTag(ws.template, localizedText(field.label, ws.locale), field.id)}
+          aria-invalid={problem ? true : undefined}
+          onChange={(e) => {
+            const next = e.target.value.trim();
+            setDraft(next);
+            if (!next) set({ tag: undefined });
+            else if (!tagProblem(ws.template, field.id, next)) set({ tag: next });
+          }}
+          className="h-8 font-mono text-xs"
+        />
+        ]]
+      </div>
+      {problem ? <p className="text-xs text-destructive">{t(`sd.ptpl.tagProblem.${problem}`)}</p> : !field.tag && <p className="text-[11px] text-amber-700 dark:text-amber-400">{t("sd.ptpl.noTagYet")}</p>}
     </div>
   );
 }
@@ -532,6 +589,9 @@ export function FieldForm({ field, set, onType, wide, part }: { field: TemplateF
         </div>
         {help}
         {defaultValue}
+        <div className="max-w-sm">
+          <TagSetting field={field} set={set} />
+        </div>
         <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
           <div className="w-44">
             <WidthSetting field={field} set={set} t={t} />
@@ -562,6 +622,7 @@ export function FieldForm({ field, set, onType, wide, part }: { field: TemplateF
       {help}
       {placeholder}
       {defaultValue}
+      <TagSetting field={field} set={set} />
       {items}
     </>
   );
@@ -594,6 +655,7 @@ function BlockSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
           <TextSetting label={t("sd.ptpl.fieldHelp")} text={field.help} onChange={(help) => set({ help })} multiline optional info={t("sd.ptpl.blockLabelInfo")} />
         </>
       )}
+      <TagSetting field={field} set={set} />
       {!spec.whole && <WidthSetting field={field} set={set} t={t} />}
       <div className="flex gap-1">
         <Button variant="outline" size="sm" className="gap-1" disabled={index === 0} onClick={() => ws.change(moveField(template, id, page.id, tabId, index - 1))}>

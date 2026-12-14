@@ -54,7 +54,6 @@ export default function TemplateEditDialog({ open, onOpenChange }: { open: boole
       open={open}
       onOpenChange={onOpenChange}
       kind="form"
-      className="sm:max-w-lg"
       title={t("sd.ptpl.editTitle")}
       onConfirm={save}
       confirmDisabled={unchanged || !named}

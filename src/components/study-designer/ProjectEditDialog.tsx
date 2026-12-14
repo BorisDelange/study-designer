@@ -107,7 +107,6 @@ export default function ProjectEditDialog({
       open={open}
       onOpenChange={onOpenChange}
       kind="form"
-      className="sm:max-w-2xl"
       title={t(creating ? "sd.dashboard.newProject" : "sd.project.editTitle")}
       description={t("sd.project.editDesc")}
       onConfirm={save}

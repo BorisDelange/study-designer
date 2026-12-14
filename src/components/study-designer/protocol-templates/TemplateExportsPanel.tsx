@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, Code2, Download, FileText, FileType, Globe, Lock, Plus, Printer, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ChevronDown, Code2, Download, FileText, FileType, Globe, Lock, Plus, Printer, Trash2, Upload, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import { cn } from "@/lib/utils";
 import { generateId } from "@/lib/study-designer/defaults";
 import { downloadBlob } from "@/lib/study-designer/persistence";
-import { BUILTIN_EXPORTS, htmlOutputs, localizedText, type ExportTemplate } from "@/lib/study-designer/protocol-template";
+import { htmlOutputs, localizedText, templateFields, type ExportTemplate } from "@/lib/study-designer/protocol-template";
+import { starterHtml, starterMarkdown } from "@/lib/study-designer/export-starters";
+import { fileSlug } from "@/lib/study-designer/backup";
 import { formatFileSize } from "@/lib/study-designer/template-library";
 import { inspectDocx } from "@/lib/study-designer/template-inspect";
-import { STARTER_HTML, STARTER_HTML_STYLE, STARTER_MARKDOWN } from "@/lib/study-designer/export-render";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import PlaceholderReport, { invalidTemplateMessage } from "../templates/PlaceholderReport";
 import PlaceholderPanel from "./PlaceholderPanel";
@@ -21,6 +21,14 @@ import { useWorkspace } from "./workspace-context";
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 const FORMAT_ICON = { docx: FileText, html: Globe, md: FileType } as const;
+
+type StarterKind = "html" | "pdf" | "word" | "md";
+const STARTERS: { kind: StarterKind; icon: typeof Globe }[] = [
+  { kind: "html", icon: Globe },
+  { kind: "pdf", icon: Printer },
+  { kind: "word", icon: FileText },
+  { kind: "md", icon: FileType },
+];
 
 /**
  * A template's exports, the whole width: at the left the documents its protocols are written out
@@ -45,44 +53,69 @@ export default function TemplateExportsPanel() {
   }, []);
 
   const setExports = (next: ExportTemplate[]) => ws.change({ ...template, exports: next });
-  const missingBuiltins = BUILTIN_EXPORTS.filter((b) => !exports.some((e) => e.builtin === b.builtin));
+  // The tags of the template's own fields: known in its Word files, besides the app's.
+  const ownTags = new Set(templateFields(template).flatMap((f) => (f.tag && !f.block && !f.target ? [f.tag] : [])));
 
-  /** A Word file into the template's exports: checked, stored under a new export id. */
-  async function addWordFile(fileName: string, data: ArrayBuffer) {
-    const inspection = inspectDocx(data);
-    const invalid = invalidTemplateMessage(inspection, t);
+  /**
+   * A Word file checked and stored under a new id; the export made of it, added, or put in the
+   * place of `replacing` (a new file is a new id: a protocol's copy keeps the file it took).
+   */
+  async function wordExport(fileName: string, data: ArrayBuffer, name: ExportTemplate["name"]): Promise<ExportTemplate | null> {
+    const invalid = invalidTemplateMessage(inspectDocx(data, ownTags), t);
     if (invalid) {
       setError({ message: invalid, detail: fileName });
-      return;
+      return null;
     }
     const id = generateId();
     try {
       await storeExportFiles(new Map([[id, data]]), new Map([[id, fileName]]));
     } catch {
       setError({ message: t("sd.ptpl.storageError") });
-      return;
+      return null;
     }
     setFiles((m) => new Map(m).set(id, data));
-    setExports([...exports, { id, format: "docx", name: { [lang]: fileName.replace(/\.docx$/i, "") }, fileName, size: data.byteLength }]);
+    return { id, format: "docx", name, fileName, size: data.byteLength };
   }
 
-  async function addStarterWord() {
-    const { buildStarterTemplate } = await import("@/lib/study-designer/template-starter");
-    const data = await buildStarterTemplate(t);
-    await addWordFile(`${t("sd.templates.starterName")}.docx`, data);
+  /** The export a format starts with, written from what the template holds (`export-starters.ts`). */
+  async function starter(kind: StarterKind): Promise<ExportTemplate | null> {
+    const id = generateId();
+    const name = { [lang]: t(`sd.ptpl.newExport.${kind}`) };
+    if (kind === "word") {
+      const { buildTemplateWordStarter } = await import("@/lib/study-designer/template-starter");
+      return wordExport(`${fileSlug(localizedText(template.name, locale)) || "template"}.docx`, await buildTemplateWordStarter(template, t, locale), name);
+    }
+    if (kind === "md") return { id, format: "md", name, source: starterMarkdown(template, t, locale) };
+    return { id, format: "html", name, ...starterHtml(template, t, locale), outputs: [kind] };
+  }
+
+  async function add(kind: StarterKind) {
+    const e = await starter(kind);
+    if (!e) return;
+    setExports([...exports, e]);
+    if (e.format !== "docx") ws.editExport(e.id);
+  }
+
+  /** An app document of before, in its place as an export of its format, written from the template, to adapt. */
+  async function customize(builtin: ExportTemplate) {
+    const kind: StarterKind = builtin.builtin === "report-pdf" ? "pdf" : builtin.builtin === "report-html" ? "html" : builtin.builtin === "word" ? "word" : "md";
+    const e = await starter(kind);
+    if (e) setExports(exports.map((x) => (x.id === builtin.id ? e : x)));
+  }
+
+  /** A Word export's file replaced by one picked (laid out in Word, put back). */
+  async function replaceWord(e: ExportTemplate) {
+    const [file] = await pickFiles({ accept: DOCX_ACCEPT });
+    if (!file) return;
+    const next = await wordExport(file.name, await file.arrayBuffer(), e.name);
+    if (next) setExports(exports.map((x) => (x.id === e.id ? { ...next, description: e.description } : x)));
   }
 
   async function addWord() {
     const [file] = await pickFiles({ accept: DOCX_ACCEPT });
     if (!file) return;
-    await addWordFile(file.name, await file.arrayBuffer());
-  }
-
-  function addText(format: "html" | "md") {
-    const id = generateId();
-    const name = { [lang]: t(format === "html" ? "sd.ptpl.newHtmlExport" : "sd.ptpl.newMdExport") };
-    setExports([...exports, format === "html" ? { id, format, name, source: STARTER_HTML, style: STARTER_HTML_STYLE } : { id, format, name, source: STARTER_MARKDOWN }]);
-    ws.editExport(id);
+    const e = await wordExport(file.name, await file.arrayBuffer(), { [lang]: file.name.replace(/\.docx$/i, "") });
+    if (e) setExports([...exports, e]);
   }
 
   /** What a line under the export's name says: the app's document, the Word file, what an HTML one is offered as. */
@@ -108,37 +141,20 @@ export default function TemplateExportsPanel() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-80">
-                <DropdownMenuItem onClick={() => addText("html")}>
-                  <Globe size={14} />
-                  {t("sd.ptpl.addHtml")}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => addText("md")}>
-                  <FileType size={14} />
-                  {t("sd.ptpl.addMd")}
-                </DropdownMenuItem>
+                {STARTERS.map(({ kind, icon: Icon }) => (
+                  <DropdownMenuItem key={kind} onClick={() => void add(kind)} className="items-start">
+                    <Icon size={14} className="mt-0.5" />
+                    <span>
+                      {t(`sd.ptpl.addExport.${kind}`)}
+                      <span className="block text-xs text-muted-foreground">{t(`sd.ptpl.addExport.${kind}Desc`)}</span>
+                    </span>
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => void addWord()}>
-                  <FileText size={14} />
+                  <Upload size={14} />
                   {t("sd.ptpl.addWord")}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => void addStarterWord()} className="items-start">
-                  <FileText size={14} className="mt-0.5" />
-                  <span>
-                    {t("sd.ptpl.addStarterWord")}
-                    <span className="block text-xs text-muted-foreground">{t("sd.ptpl.addStarterWordDesc")}</span>
-                  </span>
-                </DropdownMenuItem>
-                {missingBuiltins.length > 0 && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="text-xs text-muted-foreground">{t("sd.ptpl.builtinExports")}</DropdownMenuLabel>
-                    {missingBuiltins.map((b) => (
-                      <DropdownMenuItem key={b.id} onClick={() => setExports([...exports, b])}>
-                        {b.builtin === "report-pdf" ? <Printer size={14} /> : <Lock size={14} />}
-                        {localizedText(b.name, locale)}
-                      </DropdownMenuItem>
-                    ))}
-                  </>
-                )}
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -185,6 +201,17 @@ export default function TemplateExportsPanel() {
                       {t("sd.ptpl.editSource")}
                     </Button>
                   )}
+                  {e.builtin && editable && (
+                    <Button variant="outline" size="sm" className="gap-1" title={t("sd.ptpl.customizeHint")} onClick={() => void customize(e)}>
+                      <Wand2 size={14} />
+                      {t("sd.ptpl.customize")}
+                    </Button>
+                  )}
+                  {e.format === "docx" && !e.builtin && editable && (
+                    <Button variant="ghost" size="icon-sm" aria-label={t("sd.ptpl.replaceFile")} title={t("sd.ptpl.replaceFile")} onClick={() => void replaceWord(e)}>
+                      <Upload size={14} />
+                    </Button>
+                  )}
                   {bytes && (
                     <Button variant="ghost" size="icon-sm" aria-label={t("sd.ptpl.download")} title={t("sd.ptpl.download")} onClick={() => downloadBlob(new Blob([bytes], { type: DOCX_MIME }), e.fileName ?? "template.docx")}>
                       <Download size={14} />
@@ -201,9 +228,8 @@ export default function TemplateExportsPanel() {
                       <Trash2 size={14} />
                     </Button>
                   )}
-                  {e.builtin && <Badge variant="secondary">{t("sd.ptpl.builtIn")}</Badge>}
                 </div>
-                {bytes && <PlaceholderReport inspection={inspectDocx(bytes)} t={t} className="mx-4 mb-4" />}
+                {bytes && <PlaceholderReport inspection={inspectDocx(bytes, ownTags)} t={t} className="mx-4 mb-4" />}
               </li>
             );
           })}

@@ -171,6 +171,12 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   await add.getByRole("button", { name: "Ajouter", exact: true }).click();
   // In the settings, its two tabs; the default value opens large.
   await expect(settings(page).getByRole("tab", { name: "Avancé" })).toBeVisible();
+  // Its export tag, made from its label; one of the app's is refused.
+  const tag = settings(page).getByLabel("Balise d'export");
+  await expect(tag).toHaveValue("organisme");
+  await tag.fill("acronym");
+  await expect(settings(page).getByText("Cette balise est celle d'un élément de l'app.")).toBeVisible();
+  await tag.fill("organisme");
   await settings(page).getByRole("button", { name: "Agrandir" }).click();
   const large = page.getByRole("dialog", { name: /^Valeur par défaut/ });
   await large.getByRole("textbox", { name: "Valeur par défaut" }).fill("CHU de Rennes, direction de la recherche");
@@ -183,10 +189,16 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   // The placeholders at the right, one column.
   await expect(page.getByTestId("placeholder-guide")).toContainText("[[acronym]]");
   await page.getByRole("button", { name: "Ajouter un export" }).click();
-  await page.getByRole("menuitem", { name: /Un modèle Word à adapter/ }).click();
-  await expect(page.getByText("Balises utilisées (24)")).toBeVisible();
+  // No document of the app's to add: four formats, each written from the template's pages.
+  await expect(page.getByRole("menuitem")).toHaveText([/^HTML/, /^PDF/, /^Word/, /^Markdown/, /^Importer un document Word/]);
+  await page.getByRole("menuitem", { name: /^Word/ }).click();
+  await expect(page.getByText(/Balises utilisées \(\d+\)/)).toBeVisible();
+  // The app's documents of before are customized into exports to adapt.
+  const markdownRow = page.getByRole("listitem").filter({ hasText: /^Markdown/ });
+  await markdownRow.getByRole("button", { name: "Personnaliser" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Document Markdown" })).toBeVisible();
   await page.getByRole("button", { name: "Ajouter un export" }).click();
-  await page.getByRole("menuitem", { name: "Un document HTML (page et PDF)" }).click();
+  await page.getByRole("menuitem", { name: /^HTML/ }).click();
   // Its editor, over the page as Linkr's plugin editor: its files, the code, the preview with the example study.
   const editor = page.getByRole("region", { name: /^Édition de l'export/ });
   await expect(editor.getByRole("button", { name: "style.css" })).toBeVisible();
@@ -219,6 +231,8 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   const html = await download(page, () => page.getByRole("button", { name: /^Document HTML \(HTML\)/ }).click());
   expect(html.name).toBe("chutest.html");
   expect(html.bytes.toString()).toContain("CHUTEST");
+  // The field's tag, written in the export made from the template's pages.
+  expect(html.bytes.toString()).toContain("CHU de Rennes, direction de la recherche");
   await page.getByRole("button", { name: /^Word depuis un template/ }).click();
   const word = page.getByRole("dialog", { name: "Export depuis un template" });
   await expect(word.getByText("Template du protocole : CHU")).toBeVisible();

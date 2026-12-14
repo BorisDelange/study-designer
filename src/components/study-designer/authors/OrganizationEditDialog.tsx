@@ -10,7 +10,10 @@ import { FieldLabel, FormField, FormSelect } from "../ui/FormField";
 
 interface OrganizationEditDialogProps {
   /** The organisation to edit; null creates one. */
-  organization: Organization | null;
+  organization: (OrganizationFields & Pick<Organization, "notes">) | null;
+  /** The user's notes (the directory's organisations); off for the Study Designer's own. */
+  withNotes?: boolean;
+  title?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSave: (fields: OrganizationFields, notes: string) => void;
@@ -25,7 +28,7 @@ const EMPTY: OrganizationFields = { name: {} };
  * *Other*, its type written in each language (edited in the page's language, the other one's
  * text as a hint), city, country, website, email, a registry identifier, and the user's notes.
  */
-export default function OrganizationEditDialog({ organization, open, onOpenChange, onSave, t, locale }: OrganizationEditDialogProps) {
+export default function OrganizationEditDialog({ organization, open, onOpenChange, onSave, t, locale, withNotes = true, title }: OrganizationEditDialogProps) {
   const lang = asLabelLanguage(locale);
   const other = lang === "fr" ? "en" : "fr";
   const [fields, setFields] = useState<OrganizationFields>(EMPTY);
@@ -56,7 +59,7 @@ export default function OrganizationEditDialog({ organization, open, onOpenChang
       onOpenChange={onOpenChange}
       kind="settings"
       className="sm:max-w-2xl"
-      title={organization ? t("sd.org.editTitle") : t("sd.org.newTitle")}
+      title={title ?? (organization ? t("sd.org.editTitle") : t("sd.org.newTitle"))}
       confirmLabel={organization ? undefined : t("sd.org.create")}
       onConfirm={() => {
         onSave(clean, notes);
@@ -84,10 +87,12 @@ export default function OrganizationEditDialog({ organization, open, onOpenChang
         <FormField label={t("sd.person.website")} value={fields.website ?? ""} onChange={(v) => set({ website: v })} type="url" placeholder="https://…" />
         <FormField label={t("sd.generalInfo.authorEmail")} value={fields.email ?? ""} onChange={(v) => set({ email: v })} type="email" />
         <FormField label={t("sd.org.referenceId")} value={fields.referenceId ?? ""} onChange={(v) => set({ referenceId: v })} tooltip={t("sd.org.referenceIdInfo")} placeholder="https://ror.org/…" className="sm:col-span-2" />
-        <div className="space-y-1.5 sm:col-span-2">
-          <FieldLabel label={t("sd.person.tabNotes")} info={t("sd.org.notesInfo")} htmlFor={notesId} />
-          <textarea id={notesId} value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className={cn(TEXTAREA_CLASS, "resize-y")} />
-        </div>
+        {withNotes && (
+          <div className="space-y-1.5 sm:col-span-2">
+            <FieldLabel label={t("sd.person.tabNotes")} info={t("sd.org.notesInfo")} htmlFor={notesId} />
+            <textarea id={notesId} value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className={cn(TEXTAREA_CLASS, "resize-y")} />
+          </div>
+        )}
       </div>
     </DialogShell>
   );

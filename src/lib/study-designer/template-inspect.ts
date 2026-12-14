@@ -30,7 +30,8 @@ interface TemplateErrorLike {
   properties?: { errors?: { properties?: { explanation?: string; xtag?: string } }[] };
 }
 
-export function inspectDocx(data: ArrayBuffer | Uint8Array): DocxInspection {
+/** `known`: the tags of the template the file is for (its fields' own), known besides the app's. */
+export function inspectDocx(data: ArrayBuffer | Uint8Array, known: ReadonlySet<string> = new Set()): DocxInspection {
   let zip: PizZip;
   try {
     zip = new PizZip(data);
@@ -61,5 +62,5 @@ export function inspectDocx(data: ArrayBuffer | Uint8Array): DocxInspection {
 
   const placeholders = [...seen].filter(Boolean);
   // `fields.<id>` and `pages.<id>` name a template's own fields and pages: known to the template, not here.
-  return { ok: true, placeholders, unknown: placeholders.filter((p) => !KNOWN.has(p) && !/^(fields|pages)\./.test(p)) };
+  return { ok: true, placeholders, unknown: placeholders.filter((p) => !KNOWN.has(p) && !known.has(p) && !/^(fields|pages)\./.test(p)) };
 }

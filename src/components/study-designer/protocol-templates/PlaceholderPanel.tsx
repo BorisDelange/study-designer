@@ -2,18 +2,17 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, CornerDownLeft } from "lucide-react";
 import { SearchInput } from "@/components/ui/search-input";
 import { cn } from "@/lib/utils";
-import { localizedText, templateFields, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
-import { isOwnField } from "@/lib/study-designer/template-fields";
+import { localizedText, pageFields, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
+import { itemTags, LOOP_TAGS, type LoopTag } from "@/lib/study-designer/export-tags";
 import { TEMPLATE_DELIMITERS, TEMPLATE_PLACEHOLDERS } from "@/lib/study-designer/template-placeholders";
 
 const written = (tag: string) => `${TEMPLATE_DELIMITERS.start}${tag}${TEMPLATE_DELIMITERS.end}`;
 
-/** The loops of the HTML and Markdown exports: the list, and the tags of each item. */
-const LOOPS = [
-  { tag: "authors_list", items: ["name", "role", "profession", "affiliations", "email", "orcid"], descKey: "sd.ptpl.ph.authorsList" },
-  { tag: "references_list", items: ["number", "citation"], descKey: "sd.ptpl.ph.referencesList" },
-  { tag: "secondary_objectives_list", items: ["text"], descKey: "sd.ptpl.ph.secondaryList" },
-] as const;
+const LOOP_DESC: Record<LoopTag, string> = {
+  authors_list: "sd.ptpl.ph.authorsList",
+  references_list: "sd.ptpl.ph.referencesList",
+  secondary_objectives_list: "sd.ptpl.ph.secondaryList",
+};
 
 interface Entry {
   tag: string;
@@ -23,8 +22,9 @@ interface Entry {
 }
 
 /**
- * The placeholders an export can use, in one column that scrolls on its own: the protocol's
- * values, the loops (HTML and Markdown), the template's own fields. A click inserts one at the
+ * The tags an export can use, in one column that scrolls on its own: page after page, those of
+ * what the page holds (an app item's, named once and for all; a field's own, chosen in its
+ * settings), then the app's that no page holds. A click inserts one at the
  * cursor (`onInsert`, in the export editor) or copies it (on the Exports tab, for a Word file).
  */
 export default function PlaceholderPanel({ template, t, locale, onInsert, className }: { template: ProtocolTemplate; t: (key: string) => string; locale: string; onInsert?: (snippet: string) => void; className?: string }) {
@@ -37,21 +37,34 @@ export default function PlaceholderPanel({ template, t, locale, onInsert, classN
     return () => clearTimeout(timer);
   }, [copied]);
 
-  const groups = useMemo(() => {
-    const values: Entry[] = TEMPLATE_PLACEHOLDERS.map((p) => ({ tag: p.tag, snippet: written(p.tag), description: t(p.descKey) }));
-    const loops: Entry[] = LOOPS.map((l) => ({
-      tag: l.tag,
-      snippet: `${written(`#${l.tag}`)}\n${l.items.map(written).join(" ")}\n${written(`/${l.tag}`)}`,
-      description: `${t(l.descKey)} ${l.items.map(written).join(", ")}`,
-    }));
-    const fields: Entry[] = templateFields(template)
-      .filter(isOwnField)
-      .map((f) => ({ tag: `fields.${f.id}`, snippet: written(`fields.${f.id}`), description: localizedText(f.label, locale) || f.id }));
-    return [
-      { id: "values", title: t("sd.ptpl.ph.values"), entries: values },
-      { id: "loops", title: t("sd.ptpl.ph.loops"), entries: loops },
-      { id: "fields", title: t("sd.ptpl.ph.fields"), entries: fields },
-    ];
+  // Page after page, the tags of what it holds (an app item's, a field's chosen one); then the
+  // app's tags no page holds, still written.
+  const { groups, untagged } = useMemo(() => {
+    const entry = (tag: string, label?: string): Entry => {
+      if (tag in LOOP_TAGS) {
+        const items = LOOP_TAGS[tag as LoopTag];
+        return { tag, snippet: `${written(`#${tag}`)}\n${items.map(written).join(" ")}\n${written(`/${tag}`)}`, description: `${t(LOOP_DESC[tag as LoopTag])} ${items.map(written).join(", ")}` };
+      }
+      const known = TEMPLATE_PLACEHOLDERS.find((p) => p.tag === tag);
+      return { tag, snippet: written(tag), description: label || (known ? t(known.descKey) : tag) };
+    };
+    const used = new Set<string>();
+    let untagged = 0;
+    const pages = template.sections.flatMap((page) => {
+      const entries: Entry[] = [];
+      for (const f of pageFields(page)) {
+        const tags = itemTags(f);
+        if (!f.block && !f.target && !tags.length) untagged++;
+        for (const tag of tags) {
+          used.add(tag);
+          // One tag: the item's own name; several (a block's): each tag's.
+          entries.push(entry(tag, tags.length === 1 ? localizedText(f.label, locale) || (f.block ? t(`sd.block.${f.block}`) : "") : undefined));
+        }
+      }
+      return entries.length ? [{ id: page.id, title: localizedText(page.label, locale) || page.id, entries }] : [];
+    });
+    const others = TEMPLATE_PLACEHOLDERS.filter((p) => !used.has(p.tag)).map((p) => entry(p.tag));
+    return { groups: [...pages, ...(others.length ? [{ id: "app", title: t("sd.ptpl.ph.otherApp"), entries: others }] : [])], untagged };
   }, [template, t, locale]);
 
   const q = query.trim().toLowerCase();
@@ -74,6 +87,7 @@ export default function PlaceholderPanel({ template, t, locale, onInsert, classN
         <SearchInput value={query} onChange={setQuery} placeholder={t("sd.ptpl.ph.search")} clearLabel={t("sd.common.clear")} size="dense" />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+        {untagged > 0 && <p className="mb-2 rounded-md bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">{t(untagged === 1 ? "sd.ptpl.ph.untaggedOne" : "sd.ptpl.ph.untagged").replace("{n}", String(untagged))}</p>}
         {shown.map((g) => (
           <div key={g.id} className="mt-2 first:mt-0">
             <p className="sticky top-0 bg-card py-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{g.title}</p>

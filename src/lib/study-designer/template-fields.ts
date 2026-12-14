@@ -1,3 +1,4 @@
+import { RESERVED_TAGS, TAG_PATTERN } from "./export-tags";
 import { asLabelLanguage, LABEL_LANGUAGES } from "./localized-labels";
 import type { LocalizedText } from "./protocol-template";
 import { blockSpec, isBlockId, isFieldTarget, targetSpec, type BlockId, type FieldTarget } from "./template-builtins";
@@ -51,6 +52,11 @@ export interface TemplateField {
   /** What the field expects, in an info bubble beside its label. */
   help?: LocalizedText;
   placeholder?: LocalizedText;
+  /**
+   * A field of the template's own: its tag in the export templates (`[[tag]]`, `export-tags.ts`),
+   * chosen in its settings; without one it is in no export. The app's items have theirs.
+   */
+  tag?: string;
   /** Text and Markdown: what a new protocol's field starts with (a regulation's usual wording), in each language. */
   defaultValue?: LocalizedText;
   required?: boolean;
@@ -392,6 +398,7 @@ export function parseTemplateField(raw: unknown): TemplateField | null {
   const type = typeName as FieldType;
   const field: TemplateField = { id: str(raw.id), type, label: labelOr(raw.label, str(raw.id)) };
   if (target) field.target = target;
+  if (!target && typeof raw.tag === "string" && TAG_PATTERN.test(raw.tag) && !RESERVED_TAGS.has(raw.tag)) field.tag = raw.tag;
   if (raw.hideLabel === true) field.hideLabel = true;
   const help = readLocalizedText(raw.help);
   const placeholder = readLocalizedText(raw.placeholder);
@@ -470,6 +477,9 @@ export function parseTemplateFields(raw: unknown, taken: Set<string>): TemplateF
     if (once && taken.has(once)) continue;
     taken.add(field.id);
     if (once) taken.add(once);
+    // A tag names one field: a second one with it keeps none.
+    if (field.tag && taken.has(`tag:${field.tag}`)) delete field.tag;
+    else if (field.tag) taken.add(`tag:${field.tag}`);
     out.push(field);
   }
   return out;

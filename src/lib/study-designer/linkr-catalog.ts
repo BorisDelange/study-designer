@@ -36,13 +36,15 @@ export interface CatalogEntry {
   git: { url: string; branch: string; subdir?: string };
   name: LocalizedValue;
   description: LocalizedValue;
-  author?: { name?: string; affiliation?: LocalizedValue };
-  organization?: { name?: LocalizedValue };
+  author?: { name?: string; affiliation?: LocalizedValue; profession?: LocalizedValue; email?: string; orcid?: string };
+  /** Linkr's `OrganizationInfo`. */
+  organization?: { name?: LocalizedValue; type?: string; customType?: LocalizedValue; location?: LocalizedValue; country?: LocalizedValue; website?: string; email?: string; referenceId?: string };
   badges?: string[];
   license?: string;
   minAppVersion?: string;
   status?: "wip" | "deprecated" | "unreachable";
   version?: string;
+  createdAt?: string;
   updatedAt?: string;
   lineageId?: string;
 }

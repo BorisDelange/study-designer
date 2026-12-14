@@ -10,6 +10,7 @@ import { TemplateFieldInput } from "../fields/TemplateFieldInput";
 import { FIELD_GRID, fieldSpan } from "../fields/field-width";
 import { LUCIDE_ICONS } from "../icons";
 import { FieldForm } from "./TemplateSettingsPanel";
+import { suggestTag } from "@/lib/study-designer/export-tags";
 import { BlockPreview } from "./TemplatePageView";
 import { useWorkspace } from "./workspace-context";
 
@@ -69,6 +70,8 @@ export default function AddFieldDialog({ open, onOpenChange, tabId }: { open: bo
         ? addField(ws.template, ws.pageId, tabId, choice.type, draft.label, defaults)
         : addAppItem(ws.template, ws.pageId, tabId, choice.item.block ? { block: choice.item.block } : { target: choice.item.target! });
     if (!added) return;
+    // A field of its own gets a tag from its label, unless one was chosen: it is in the exports at once.
+    if (choice.kind === "type" && !changes.tag) changes.tag = suggestTag(added.template, localizedText(draft.label, locale), added.id);
     ws.change(updateField(added.template, added.id, changes));
     ws.select({ kind: "field", id: added.id });
     onOpenChange(false);

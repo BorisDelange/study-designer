@@ -10,7 +10,8 @@ import { ListPageToolbar } from "@/components/ui/list-page-toolbar";
 import { PageHeader } from "@/components/ui/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TruncatedText } from "@/components/ui/truncated-text";
-import { CardMetaFooter, formatCardDate } from "@/components/ui/card-meta-footer";
+import { CardMetaFooter, formatCardDate, type AuthorRow } from "@/components/ui/card-meta-footer";
+import { ORGANIZATION_TYPES } from "@/lib/study-designer/organization-library";
 import { formatCatalogDate, restoreCommunityCatalog, type InstallableType } from "@/lib/study-designer/catalog-sources";
 import { filterCatalog, parseGitUrl, TEMPLATE_ENTRY_TYPE, type CatalogEntry, type LocalizedValue } from "@/lib/study-designer/linkr-catalog";
 import { isAppTooOld, LINKR_TARGET_VERSION } from "@/lib/study-designer/linkr-format";
@@ -392,11 +393,20 @@ function EntryCard({
         <CardMetaFooter
           className="mt-auto"
           author={author}
-          // The date in the author's tooltip, as Linkr's catalog cards: the row keeps room for the licence and Install.
+          // As Linkr's catalog cards: the author, the organization, then the dates, all in the
+          // author's tooltip, so the row keeps room for the licence and Install.
           authorRows={[
             [t("sd.profile.affiliation"), text(entry.author?.affiliation)],
-            [t("sd.catalog.organization"), text(entry.organization?.name)],
-            [t("sd.common.modified"), formatCardDate(entry.updatedAt, locale)],
+            [t("sd.generalInfo.authorProfession"), text(entry.author?.profession)],
+            [t("sd.generalInfo.authorEmail"), entry.author?.email, entry.author?.email ? `mailto:${entry.author.email}` : undefined],
+            ["ORCID", entry.author?.orcid, entry.author?.orcid ? `https://orcid.org/${entry.author.orcid.replace(/^https?:\/\/orcid\.org\//, "")}` : undefined],
+          ]}
+          authorGroups={[
+            organizationRows(entry, text, t),
+            [
+              [t("sd.common.created"), formatCardDate(entry.createdAt, locale)],
+              [t("sd.common.modified"), formatCardDate(entry.updatedAt, locale)],
+            ],
           ]}
           locale={locale}
           labels={{ created: t("sd.common.created"), modified: t("sd.common.modified") }}
@@ -406,4 +416,21 @@ function EntryCard({
       </div>
     </Card>
   );
+}
+
+/** The organization's rows in an author's tooltip, as Linkr's: its name, type, place, website, email, reference. */
+function organizationRows(entry: CatalogEntry, text: (v: LocalizedValue | undefined) => string, t: (key: string) => string): AuthorRow[] {
+  const org = entry.organization;
+  if (!org) return [];
+  const type = org.type === "other" && text(org.customType) ? text(org.customType) : org.type && (ORGANIZATION_TYPES as readonly string[]).includes(org.type) ? t(`sd.org.type.${org.type}`) : org.type;
+  const place = [text(org.location), text(org.country)].filter(Boolean).join(", ");
+  const website = org.website?.trim();
+  return [
+    [t("sd.catalog.organization"), text(org.name)],
+    [t("sd.org.type"), type],
+    [t("sd.catalog.location"), place],
+    [t("sd.catalog.website"), website, website ? (/^https?:\/\//i.test(website) ? website : `https://${website}`) : undefined],
+    [t("sd.generalInfo.authorEmail"), org.email, org.email ? `mailto:${org.email}` : undefined],
+    [t("sd.org.referenceId"), org.referenceId],
+  ];
 }
