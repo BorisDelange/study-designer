@@ -1,6 +1,6 @@
 import { useMemo, useState, useCallback, useEffect, useRef } from "react";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
-import { Download, FileCode, FilePlus, MoreHorizontal, PanelLeft, Pencil, RefreshCw, RotateCcw, Save, Trash2, X } from "lucide-react";
+import { Check, Download, FileCode, FilePlus, PanelLeft, Pencil, PenLine, RefreshCw, RotateCcw, Save, Trash2, X } from "lucide-react";
 import JSZip from "jszip";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -32,6 +32,7 @@ import {
 } from "@/lib/study-designer/scripts";
 import type { ProtocolScript } from "@/lib/study-designer/types";
 import ConfirmDialog from "../ui/ConfirmDialog";
+import { useContextMenuAt } from "../ui/use-context-menu-at";
 import { CodeExplorer, ToolbarIcon, editorTabClass, explorerItemClass } from "../ui/CodeExplorer";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { loadMonacoEditor } from "../sql/load-monaco";
@@ -56,6 +57,23 @@ function downloadBlob(blob: Blob, filename: string) {
  */
 const draftsByProtocol = new Map<string, Record<string, string>>();
 
+/**
+ * What sets a file apart, after its name: a pen for a generated file the user edited (it no
+ * longer follows the protocol), an orange dot for edits not saved yet (Linkr's mark).
+ */
+function FileMarks({ edited, unsaved, t }: { edited: boolean; unsaved: boolean; t: (key: string) => string }) {
+  return (
+    <>
+      {edited && (
+        <span role="img" aria-label={t("sd.scripts.editedShort")} title={t("sd.scripts.edited")} className="inline-flex shrink-0 text-amber-600 dark:text-amber-400">
+          <PenLine size={11} aria-hidden />
+        </span>
+      )}
+      {unsaved && <span aria-label={t("sd.scripts.unsaved")} title={t("sd.scripts.unsaved")} className="size-1.5 shrink-0 rounded-full bg-orange-400" />}
+    </>
+  );
+}
+
 /** The labels of the generated files, shown on hover in the explorer. */
 const GENERATED_LABEL_KEYS = {
   cohort: "sd.scripts.cohort",
@@ -79,6 +97,8 @@ export default function ScriptsSection({ locale: _locale }: { locale: string }) 
   const [MonacoEditor, setMonacoEditor] = useState<any>(null);
   const isDark = useIsDark();
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  // A file's menu opens where it was right-clicked.
+  const fileMenu = useContextMenuAt();
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [confirmRegenerate, setConfirmRegenerate] = useState(false);
   const [explorerVisible, setExplorerVisible] = useState(true);
@@ -249,27 +269,40 @@ export default function ScriptsSection({ locale: _locale }: { locale: string }) 
             {scripts.map((s) => {
               const isActive = activeScript?.id === s.id;
               const edited = isEditedGenerated(s);
+              // Renaming keeps the row's height, as Linkr's file tree: the name boxed in place,
+              // cancel and confirm beside it, what is wrong in the box's tooltip.
               if (renaming?.id === s.id) {
+                const error = renameError ? t(`sd.scripts.nameError.${renameError}`) : undefined;
                 return (
-                  <li key={s.id} className="px-2 py-0.5">
-                    <input
-                      ref={renameRef}
-                      aria-label={t("sd.scripts.rename")}
-                      value={renaming.name}
-                      onChange={(e) => setRenaming({ id: s.id, name: e.target.value })}
-                      onBlur={commitRename}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") commitRename();
-                        if (e.key === "Escape") setRenaming(null);
-                      }}
-                      aria-invalid={!!renameError}
-                      title={renameError ? t(`sd.scripts.nameError.${renameError}`) : undefined}
-                      className={cn(
-                        "h-7 w-full rounded border bg-background px-2 font-mono text-xs outline-none",
-                        renameError ? "border-destructive" : "border-primary",
-                      )}
-                    />
-                    {renameError && <p className="px-1 pt-0.5 text-[10px] text-destructive">{t(`sd.scripts.nameError.${renameError}`)}</p>}
+                  <li key={s.id} className="flex h-7 items-center gap-2 px-3 text-xs">
+                    <FileCode className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    <span className={cn("-ml-1 flex h-5 min-w-0 flex-1 items-center gap-0.5 rounded border bg-background pr-0.5", renameError ? "border-destructive" : "border-primary")}>
+                      <input
+                        ref={renameRef}
+                        aria-label={t("sd.scripts.rename")}
+                        value={renaming.name}
+                        onChange={(e) => setRenaming({ id: s.id, name: e.target.value })}
+                        onBlur={commitRename}
+                        onKeyDown={(e) => {
+                          e.stopPropagation();
+                          if (e.key === "Enter") commitRename();
+                          if (e.key === "Escape") {
+                            e.preventDefault();
+                            setRenaming(null);
+                          }
+                        }}
+                        aria-invalid={!!renameError}
+                        title={error}
+                        className="w-0 min-w-0 flex-1 bg-transparent px-1 text-xs outline-none"
+                      />
+                      <button type="button" tabIndex={-1} aria-label={t("sd.dialog.cancel")} onMouseDown={(e) => e.preventDefault()} onClick={() => setRenaming(null)} className="flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-destructive">
+                        <X size={11} />
+                      </button>
+                      <button type="button" tabIndex={-1} aria-label={t("sd.scripts.rename")} disabled={!!renameError} onMouseDown={(e) => e.preventDefault()} onClick={commitRename} className="flex size-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-green-600 disabled:pointer-events-none disabled:opacity-40">
+                        <Check size={11} />
+                      </button>
+                    </span>
+                    {error && <span className="sr-only" role="alert">{error}</span>}
                   </li>
                 );
               }
@@ -278,54 +311,44 @@ export default function ScriptsSection({ locale: _locale }: { locale: string }) 
                   key={s.id}
                   data-testid="script-file"
                   onContextMenu={(e) => {
-                    e.preventDefault();
                     setMenuFor(s.id);
+                    fileMenu.openAt(e);
                   }}
-                  className={cn("group flex items-center pr-1", isActive && "bg-accent")}
+                  className={cn("relative", isActive && "bg-accent")}
                 >
                   <button
                     type="button"
                     onClick={() => openFile(s.id)}
                     onDoubleClick={() => setRenaming({ id: s.id, name: s.name })}
                     title={s.generated ? t(GENERATED_LABEL_KEYS[s.generated]) : undefined}
-                    className={cn(explorerItemClass(isActive), "flex-1 bg-transparent")}
+                    className={cn(explorerItemClass(isActive), "bg-transparent")}
                   >
                     <FileCode className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{s.name}</span>
-                    {edited && (
-                      <span aria-label={t("sd.scripts.edited")} title={t("sd.scripts.edited")} className="size-1.5 shrink-0 rounded-full bg-amber-500" />
-                    )}
-                    {dirty(s) && (
-                      <span aria-label={t("sd.scripts.unsaved")} title={t("sd.scripts.unsaved")} className="size-1.5 shrink-0 rounded-full bg-orange-400" />
-                    )}
+                    <FileMarks edited={edited} unsaved={dirty(s)} t={t} />
                   </button>
-                  <DropdownMenu open={menuFor === s.id} onOpenChange={(open) => setMenuFor(open ? s.id : null)}>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={t("sd.scripts.fileActions").replace("{name}", s.name)}
-                        className={cn("shrink-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100", menuFor === s.id && "opacity-100")}
-                      >
-                        <MoreHorizontal size={14} />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="min-w-40">
-                      <DropdownMenuItem className="gap-2 text-xs" onSelect={() => setRenaming({ id: s.id, name: s.name })}>
-                        <Pencil size={14} />
-                        {t("sd.scripts.rename")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem className="gap-2 text-xs" onSelect={() => downloadFile(s)}>
-                        <Download size={14} />
-                        {t("sd.scripts.downloadFile")}
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem variant="destructive" className="gap-2 text-xs" onSelect={() => removeFile(s)}>
-                        <Trash2 size={14} />
-                        {t("sd.scripts.delete")}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  {menuFor === s.id && (
+                    <DropdownMenu open={fileMenu.at !== null} onOpenChange={(open) => !open && fileMenu.close()}>
+                      <DropdownMenuTrigger asChild>
+                        <span aria-hidden className="pointer-events-none absolute size-0" style={{ left: fileMenu.at?.x ?? 0, top: fileMenu.at?.y ?? 0 }} />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="min-w-40" onCloseAutoFocus={(e) => e.preventDefault()}>
+                        <DropdownMenuItem className="gap-2 text-xs" onSelect={() => setRenaming({ id: s.id, name: s.name })}>
+                          <Pencil size={14} />
+                          {t("sd.scripts.rename")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem className="gap-2 text-xs" onSelect={() => downloadFile(s)}>
+                          <Download size={14} />
+                          {t("sd.scripts.downloadFile")}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem variant="destructive" className="gap-2 text-xs" onSelect={() => removeFile(s)}>
+                          <Trash2 size={14} />
+                          {t("sd.scripts.delete")}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
                 </li>
               );
             })}
@@ -360,7 +383,7 @@ export default function ScriptsSection({ locale: _locale }: { locale: string }) 
                   >
                     <FileCode className="h-3 w-3 shrink-0" />
                     <span className="max-w-[140px] truncate">{s.name}</span>
-                    {dirty(s) && <span aria-label={t("sd.scripts.unsaved")} className="size-1.5 shrink-0 rounded-full bg-orange-400" />}
+                    <FileMarks edited={isEditedGenerated(s)} unsaved={dirty(s)} t={t} />
                     <button
                       type="button"
                       aria-label={t("sd.scripts.closeTab").replace("{name}", s.name)}
@@ -381,7 +404,7 @@ export default function ScriptsSection({ locale: _locale }: { locale: string }) 
           {/* An edited generated file no longer follows the protocol: say so, and offer to go back. */}
           {activeScript && isEditedGenerated(activeScript) && (
             <div className="flex items-center gap-2 border-b border-border bg-amber-500/10 px-3 py-1 text-xs text-amber-800 dark:text-amber-300">
-              <span className="size-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden />
+              <PenLine size={12} className="shrink-0" aria-hidden />
               <span className="min-w-0 flex-1 truncate">{t("sd.scripts.edited")}</span>
               <Button
                 variant="ghost"

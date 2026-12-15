@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
-import { Braces, ChevronDown, Code2, Download, FileText, FileType, Globe, Lock, MoreHorizontal, Plus, Printer, Trash2, Upload, Wand2 } from "lucide-react";
+import { Braces, Code2, Download, FileText, FileType, Globe, Lock, MoreHorizontal, Pencil, Plus, Printer, Trash2, Upload, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { CardGrid } from "@/components/ui/card-grid";
 import { DialogShell } from "@/components/ui/dialog-shell";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ErrorDialog } from "@/components/ui/error-dialog";
-import { cardMenuTriggerClass, cn } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { generateId } from "@/lib/study-designer/defaults";
 import { downloadBlob } from "@/lib/study-designer/persistence";
 import { htmlOutputs, localizedText, templateFields, type ExportTemplate } from "@/lib/study-designer/protocol-template";
@@ -15,7 +13,8 @@ import { fileSlug } from "@/lib/study-designer/backup";
 import { formatFileSize } from "@/lib/study-designer/template-library";
 import { inspectDocx } from "@/lib/study-designer/template-inspect";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
-import { PlaceholdersUsedButton, invalidTemplateMessage } from "../templates/PlaceholderReport";
+import { invalidTemplateMessage } from "../templates/PlaceholderReport";
+import { ExportFormDialog, WordExportDialog, type ExportKind } from "./ExportDialogs";
 import PlaceholderPanel from "./PlaceholderPanel";
 import { pickFiles, DOCX_ACCEPT } from "../templates/pick-files";
 import { loadExportFiles, storeExportFiles } from "./template-files";
@@ -26,19 +25,14 @@ const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingm
 const FORMAT_ICON = { docx: FileText, html: Globe, md: FileType } as const;
 
 type StarterKind = "html" | "pdf" | "word" | "md";
-const STARTERS: { kind: StarterKind; icon: typeof Globe }[] = [
-  { kind: "html", icon: Globe },
-  { kind: "pdf", icon: Printer },
-  { kind: "word", icon: FileText },
-  { kind: "md", icon: FileType },
-];
 
 /**
- * A template's exports, the documents its protocols are written out as, as cards (the app's other
- * lists). *Placeholders* opens the ones they can use in a dialog; *Add an export* writes one from
- * the template's pages. A Word file with placeholders is added, downloaded, replaced, removed; an
- * HTML or Markdown export is a text with the same placeholders, opened in its editor over the page
- * (`ExportEditor`). An app document of before is customized into one of these.
+ * A template's exports, the documents its protocols are written out as, one row each, clicked to
+ * open: an HTML, PDF or Markdown export in its editor over the page (`ExportEditor`), a Word one
+ * in a dialog with the placeholders it uses, its download and its replacement. *Add an export*
+ * asks its name, description and format in a dialog; the row's "…" menu edits them, the same way.
+ * *Available placeholders* opens the ones they can use in a dialog. An app document of before is
+ * customized into one of these.
  */
 export default function TemplateExportsPanel() {
   const ws = useWorkspace();
@@ -48,6 +42,9 @@ export default function TemplateExportsPanel() {
   const [files, setFiles] = useState<Map<string, ArrayBuffer>>(new Map());
   const [error, setError] = useState<{ message: string; detail?: string } | null>(null);
   const [placeholdersOpen, setPlaceholdersOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [editingMeta, setEditingMeta] = useState<ExportTemplate | null>(null);
+  const [openWord, setOpenWord] = useState<string | null>(null);
   const { confirmDelete, dialog } = useConfirmDelete(t);
 
   useEffect(() => {
@@ -93,10 +90,19 @@ export default function TemplateExportsPanel() {
     return { id, format: "html", name, ...starterHtml(template, t, locale), outputs: [kind] };
   }
 
-  async function add(kind: StarterKind) {
+  /** The export added from the dialog: its format written from the template, or a Word file picked. */
+  async function add({ name, description, kind }: { name: string; description: string; kind: ExportKind }) {
+    const texts = { name: { [lang]: name }, description: description ? { [lang]: description } : undefined };
+    if (kind === "word-file") {
+      const [file] = await pickFiles({ accept: DOCX_ACCEPT });
+      if (!file) return;
+      const e = await wordExport(file.name, await file.arrayBuffer(), texts.name);
+      if (e) setExports([...exports, { ...e, description: texts.description }]);
+      return;
+    }
     const e = await starter(kind);
     if (!e) return;
-    setExports([...exports, e]);
+    setExports([...exports, { ...e, ...texts }]);
     if (e.format !== "docx") ws.editExport(e.id);
   }
 
@@ -112,14 +118,15 @@ export default function TemplateExportsPanel() {
     const [file] = await pickFiles({ accept: DOCX_ACCEPT });
     if (!file) return;
     const next = await wordExport(file.name, await file.arrayBuffer(), e.name);
-    if (next) setExports(exports.map((x) => (x.id === e.id ? { ...next, description: e.description } : x)));
+    if (!next) return;
+    setExports(exports.map((x) => (x.id === e.id ? { ...next, description: e.description } : x)));
+    // The file is a new one, under a new id: its dialog stays open on it.
+    setOpenWord((id) => (id === e.id ? next.id : id));
   }
 
-  async function addWord() {
-    const [file] = await pickFiles({ accept: DOCX_ACCEPT });
-    if (!file) return;
-    const e = await wordExport(file.name, await file.arrayBuffer(), { [lang]: file.name.replace(/\.docx$/i, "") });
-    if (e) setExports([...exports, e]);
+  function saveMeta(e: ExportTemplate, name: string, description: string) {
+    const next = { ...(e.description ?? {}), [lang]: description };
+    setExports(exports.map((x) => (x.id === e.id ? { ...x, name: { ...x.name, [lang]: name }, description: Object.values(next).some((v) => v?.trim()) ? next : undefined } : x)));
   }
 
   /** What a line under the export's name says: the app's document, the Word file, what an HTML one is offered as. */
@@ -131,7 +138,16 @@ export default function TemplateExportsPanel() {
   };
 
   const hue = (e: ExportTemplate) =>
-    e.format === "docx" ? "bg-blue-500/10 text-blue-600 dark:text-blue-400" : e.builtin === "report-pdf" ? "bg-red-500/10 text-red-600 dark:text-red-400" : e.format === "html" ? "bg-violet-500/10 text-violet-600 dark:text-violet-400" : "bg-slate-500/10 text-slate-600 dark:text-slate-400";
+    e.format === "docx" ? "bg-blue-500/10 text-blue-600 dark:text-blue-400" : e.builtin === "report-pdf" || (e.format === "html" && htmlOutputs(e).join() === "pdf") ? "bg-red-500/10 text-red-600 dark:text-red-400" : e.format === "html" ? "bg-violet-500/10 text-violet-600 dark:text-violet-400" : "bg-slate-500/10 text-slate-600 dark:text-slate-400";
+  const word = openWord ? exports.find((e) => e.id === openWord) ?? null : null;
+  const wordBytes = word ? files.get(word.id) : undefined;
+
+  /** A row opens its export: a text one in its editor, a Word one in its dialog, an app document of before in its settings. */
+  const openExport = (e: ExportTemplate) => {
+    if ((e.format === "html" || e.format === "md") && !e.builtin) ws.editExport(e.id);
+    else if (e.format === "docx" && !e.builtin) setOpenWord(e.id);
+    else setEditingMeta(e);
+  };
 
   return (
     <section aria-label={t("sd.ptpl.tab.exports")} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pb-1.5">
@@ -143,143 +159,109 @@ export default function TemplateExportsPanel() {
             {t("sd.export.templatePlaceholders")}
           </Button>
           {editable && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="sm" className="shrink-0 gap-1">
-                  <Plus size={14} />
-                  {t("sd.ptpl.addExport")}
-                  <ChevronDown size={14} />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-80">
-                {STARTERS.map(({ kind, icon: Icon }) => (
-                  <DropdownMenuItem key={kind} onClick={() => void add(kind)} className="cursor-pointer items-start">
-                    <Icon size={14} className="mt-0.5" />
-                    <span>
-                      {t(`sd.ptpl.addExport.${kind}`)}
-                      <span className="block text-xs text-muted-foreground">{t(`sd.ptpl.addExport.${kind}Desc`)}</span>
-                    </span>
-                  </DropdownMenuItem>
-                ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => void addWord()} className="cursor-pointer">
-                  <Upload size={14} />
-                  {t("sd.ptpl.addWord")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Button size="sm" className="shrink-0 gap-1" onClick={() => setAdding(true)}>
+              <Plus size={14} />
+              {t("sd.ptpl.addExport")}
+            </Button>
           )}
         </div>
       </div>
 
-      {exports.length === 0 ? (
-        <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">{t("sd.ptpl.noExport")}</p>
-      ) : (
-        <CardGrid aria-label={t("sd.ptpl.tab.exports")} role="list">
-          {exports.map((e) => {
-            const Icon = e.builtin === "report-pdf" ? Printer : FORMAT_ICON[e.format];
-            const bytes = e.format === "docx" && !e.builtin ? files.get(e.id) : undefined;
-            const text = (e.format === "html" || e.format === "md") && !e.builtin;
-            const name = localizedText(e.name, locale);
-            const description = localizedText(e.description, locale);
-            const open = text ? () => ws.editExport(e.id) : undefined;
-            return (
-              <Card
-                key={e.id}
-                role="listitem"
-                data-testid="template-export-card"
-                onClick={open}
-                className={cn("relative flex min-h-36 flex-col gap-0 py-0", open && "cursor-pointer transition-colors hover:bg-accent")}
+      <ul className="space-y-2" aria-label={t("sd.ptpl.tab.exports")}>
+        {exports.length === 0 && <li className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">{t("sd.ptpl.noExport")}</li>}
+        {exports.map((e) => {
+          const Icon = e.builtin === "report-pdf" || (e.format === "html" && htmlOutputs(e).join() === "pdf") ? Printer : FORMAT_ICON[e.format];
+          const bytes = e.format === "docx" && !e.builtin ? files.get(e.id) : undefined;
+          const text = (e.format === "html" || e.format === "md") && !e.builtin;
+          const name = localizedText(e.name, locale);
+          const description = localizedText(e.description, locale);
+          return (
+            <li key={e.id}>
+              <div
+                role="button"
+                tabIndex={0}
+                data-testid="template-export"
+                aria-label={name}
+                onClick={() => openExport(e)}
+                onKeyDown={(ev) => {
+                  if (ev.target !== ev.currentTarget) return;
+                  if (ev.key === "Enter" || ev.key === " ") {
+                    ev.preventDefault();
+                    openExport(e);
+                  }
+                }}
+                className="flex cursor-pointer items-center gap-3 rounded-xl border bg-card p-4 shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <div className="flex flex-1 flex-col gap-3 px-4 py-4">
-                  <div className="flex items-start gap-2.5">
-                    <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", hue(e))}>
-                      <Icon size={20} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      {text ? (
-                        <button type="button" onClick={(ev) => { ev.stopPropagation(); ws.editExport(e.id); }} className="block max-w-full truncate text-left text-sm font-medium text-foreground">
-                          {name}
-                        </button>
-                      ) : e.format === "docx" && !e.builtin && editable ? (
-                        // A Word file is named here; a text export, in its editor.
-                        <input
-                          value={e.name[lang] ?? ""}
-                          placeholder={name}
-                          onChange={(ev) => setExports(exports.map((x) => (x.id === e.id ? { ...x, name: { ...x.name, [lang]: ev.target.value } } : x)))}
-                          aria-label={t("sd.ptpl.exportName")}
-                          className="-ml-1 w-full rounded border border-transparent bg-transparent px-1 text-sm font-medium text-foreground hover:border-input focus:border-input focus:outline-none"
-                        />
-                      ) : (
-                        <p className="truncate text-sm font-medium text-foreground">{name}</p>
-                      )}
-                      <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                        {e.builtin && <Lock size={10} className="shrink-0" />}
-                        <span className="truncate">{subtitle(e, bytes)}</span>
-                        {e.format === "docx" && !e.builtin && !bytes && <span className="text-destructive"> · {t("sd.ptpl.fileMissing")}</span>}
-                      </p>
-                    </div>
-                    {editable && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon-sm" className={cardMenuTriggerClass} aria-label={t("sd.ptpl.exportActions").replace("{name}", name)} onClick={(ev) => ev.stopPropagation()}>
-                            <MoreHorizontal size={14} />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" onClick={(ev) => ev.stopPropagation()}>
-                          {text && (
-                            <DropdownMenuItem onClick={() => ws.editExport(e.id)}>
-                              <Code2 size={14} />
-                              {t("sd.ptpl.editSource")}
-                            </DropdownMenuItem>
-                          )}
-                          {e.builtin && (
-                            <DropdownMenuItem onClick={() => void customize(e)} title={t("sd.ptpl.customizeHint")}>
-                              <Wand2 size={14} />
-                              {t("sd.ptpl.customize")}
-                            </DropdownMenuItem>
-                          )}
-                          {e.format === "docx" && !e.builtin && (
-                            <DropdownMenuItem onClick={() => void replaceWord(e)}>
-                              <Upload size={14} />
-                              {t("sd.ptpl.replaceFile")}
-                            </DropdownMenuItem>
-                          )}
-                          {bytes && (
-                            <DropdownMenuItem onClick={() => downloadBlob(new Blob([bytes], { type: DOCX_MIME }), e.fileName ?? "template.docx")}>
-                              <Download size={14} />
-                              {t("sd.ptpl.download")}
-                            </DropdownMenuItem>
-                          )}
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            variant="destructive"
-                            onClick={() => confirmDelete(name, () => setExports(exports.filter((x) => x.id !== e.id)))}
-                          >
-                            <Trash2 size={14} />
-                            {t("sd.ptpl.removeExport").replace("{name}", name)}
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
-                  </div>
-                  {description && <p className="line-clamp-2 text-xs text-muted-foreground">{description}</p>}
-                  <div className="mt-auto">
-                    {bytes && <PlaceholdersUsedButton inspection={inspectDocx(bytes, ownTags)} t={t} title={name} />}
-                    {e.builtin && editable && (
-                      <Button variant="outline" size="xs" className="gap-1" title={t("sd.ptpl.customizeHint")} onClick={() => void customize(e)}>
-                        <Wand2 size={12} />
-                        {t("sd.ptpl.customize")}
-                      </Button>
-                    )}
-                  </div>
+                <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", hue(e))}>
+                  <Icon size={18} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-foreground">{name}</p>
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                    {e.builtin && <Lock size={10} className="shrink-0" />}
+                    <span className="truncate">{[subtitle(e, bytes), description].filter(Boolean).join(" · ")}</span>
+                    {e.format === "docx" && !e.builtin && !bytes && <span className="text-destructive"> · {t("sd.ptpl.fileMissing")}</span>}
+                  </p>
                 </div>
-              </Card>
-            );
-          })}
-        </CardGrid>
-      )}
+                {e.builtin && editable && (
+                  <Button variant="outline" size="sm" className="gap-1" title={t("sd.ptpl.customizeHint")} onClick={(ev) => { ev.stopPropagation(); void customize(e); }}>
+                    <Wand2 size={14} />
+                    {t("sd.ptpl.customize")}
+                  </Button>
+                )}
+                {editable && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={t("sd.ptpl.exportActions").replace("{name}", name)} onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()}>
+                        <MoreHorizontal size={14} />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" onClick={(ev) => ev.stopPropagation()}>
+                      <DropdownMenuItem className="cursor-pointer" onClick={() => setEditingMeta(e)}>
+                        <Pencil size={14} />
+                        {t("sd.ptpl.edit")}
+                      </DropdownMenuItem>
+                      {text && (
+                        <DropdownMenuItem className="cursor-pointer" onClick={() => ws.editExport(e.id)}>
+                          <Code2 size={14} />
+                          {t("sd.ptpl.editSource")}
+                        </DropdownMenuItem>
+                      )}
+                      {e.format === "docx" && !e.builtin && (
+                        <DropdownMenuItem className="cursor-pointer" onClick={() => void replaceWord(e)}>
+                          <Upload size={14} />
+                          {t("sd.ptpl.replaceFile")}
+                        </DropdownMenuItem>
+                      )}
+                      {bytes && (
+                        <DropdownMenuItem className="cursor-pointer" onClick={() => downloadBlob(new Blob([bytes], { type: DOCX_MIME }), e.fileName ?? "template.docx")}>
+                          <Download size={14} />
+                          {t("sd.ptpl.download")}
+                        </DropdownMenuItem>
+                      )}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem variant="destructive" className="cursor-pointer" onClick={() => confirmDelete(name, () => setExports(exports.filter((x) => x.id !== e.id)))}>
+                        <Trash2 size={14} />
+                        {t("sd.ptpl.removeExport").replace("{name}", name)}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
 
+      <ExportFormDialog open={adding} onOpenChange={setAdding} onSave={(v) => void add(v)} />
+      <ExportFormDialog open={editingMeta !== null} onOpenChange={(o) => !o && setEditingMeta(null)} editing={editingMeta ?? undefined} onSave={(v) => editingMeta && saveMeta(editingMeta, v.name, v.description)} />
+      <WordExportDialog
+        exp={word}
+        onOpenChange={(o) => !o && setOpenWord(null)}
+        inspection={wordBytes ? inspectDocx(wordBytes, ownTags) : null}
+        onDownload={() => word && wordBytes && downloadBlob(new Blob([wordBytes], { type: DOCX_MIME }), word.fileName ?? "template.docx")}
+        onReplace={() => word && void replaceWord(word)}
+      />
       <DialogShell open={placeholdersOpen} onOpenChange={setPlaceholdersOpen} kind="workbench" title={t("sd.export.templatePlaceholders")}>
         <PlaceholderPanel template={template} t={t} locale={locale} className="h-[60vh]" />
       </DialogShell>

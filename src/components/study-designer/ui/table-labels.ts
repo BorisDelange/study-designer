@@ -12,5 +12,13 @@ export function tableLabels(t: (key: string) => string): DataTableLabels {
     previousPage: t("sd.table.previousPage"),
     nextPage: t("sd.table.nextPage"),
     page: t("sd.table.page"),
+    select: {
+      search: t("sd.table.selectSearch"),
+      all: t("sd.table.selectAll"),
+      none: t("sd.table.selectNone"),
+      selected: t("sd.table.selectedCount"),
+      noMatch: t("sd.noResults"),
+    },
+    empty: t("sd.table.emptyValue"),
   };
 }

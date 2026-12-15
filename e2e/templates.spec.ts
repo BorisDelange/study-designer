@@ -193,24 +193,41 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   await expect(placeholders.getByTestId("placeholder-guide")).toContainText("[[acronym]]");
   await placeholders.getByRole("button", { name: "Fermer" }).first().click();
   await expect(placeholders).toBeHidden();
+  // Add an export: its name, description and format in a dialog.
   await page.getByRole("button", { name: "Ajouter un export" }).click();
-  // No document of the app's to add: four formats, each written from the template's pages.
-  await expect(page.getByRole("menuitem")).toHaveText([/^HTML/, /^PDF/, /^Word/, /^Markdown/, /^Importer un document Word/]);
-  await page.getByRole("menuitem", { name: /^Word/ }).click();
-  // A Word export's placeholders: a button on its card, the list in a dialog.
-  await page.getByRole("button", { name: /Balises utilisées \(\d+\)/ }).click();
-  await expect(page.getByRole("dialog", { name: /^Balises utilisées/ })).toContainText("[[acronym]]");
+  const addExport = page.getByRole("dialog", { name: "Ajouter un export" });
+  await expect(addExport.getByRole("radio")).toHaveText([/^HTML/, /^PDF/, /^Word/, /^Markdown/, /^Mon document Word/]);
+  await addExport.getByRole("radio", { name: /^Word/ }).click();
+  await addExport.getByLabel("Nom de l'export").fill("Dossier CHU");
+  await addExport.getByRole("button", { name: "Créer" }).click();
+  // The exports are rows, each opened by a click: a Word one shows the placeholders it uses,
+  // the app's Word document's sections among them.
+  const exportsList = page.getByTestId("template-export");
+  await exportsList.filter({ hasText: "Dossier CHU" }).click();
+  const wordExport = page.getByRole("dialog", { name: "Dossier CHU" });
+  await expect(wordExport).toContainText(/Balises utilisées \(\d+\)/);
+  await expect(wordExport).toContainText("[[report.criteria]]");
   await page.keyboard.press("Escape");
+  // Its name and description are edited in the same dialog, from its menu.
+  await page.getByRole("button", { name: "Actions sur l'export Dossier CHU" }).click();
+  await page.getByRole("menuitem", { name: "Modifier", exact: true }).click();
+  const editExport = page.getByRole("dialog", { name: "Modifier l'export" });
+  await expect(editExport.getByLabel("Nom de l'export")).toHaveValue("Dossier CHU");
+  await editExport.getByLabel("Description").fill("Pour le comité");
+  await editExport.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(exportsList.filter({ hasText: "Dossier CHU" })).toContainText("Pour le comité");
   // The app's documents of before are customized into exports to adapt.
   const markdownRow = page.getByRole("listitem").filter({ hasText: /^Markdown/ });
   await markdownRow.getByRole("button", { name: "Personnaliser" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "Document Markdown" })).toBeVisible();
   await page.getByRole("button", { name: "Ajouter un export" }).click();
-  await page.getByRole("menuitem", { name: /^HTML/ }).click();
+  await addExport.getByRole("button", { name: "Créer" }).click();
   // Its editor, over the page as Linkr's plugin editor: its files, the code, the preview with the example study.
   const editor = page.getByRole("region", { name: /^Édition de l'export/ });
   await expect(editor.getByRole("button", { name: "style.css" })).toBeVisible();
   await expect(editor.frameLocator("iframe").getByText("IMPACT").first()).toBeVisible();
+  // Laid out as the app's report: its cover, its contents, its sections.
+  await expect(editor.frameLocator("iframe").locator(".cover nav.toc li").first()).toBeVisible();
   // A placeholder inserted, then saved.
   await editor.getByRole("tab", { name: "Balises" }).click();
   await editor.getByRole("button", { name: /^\[\[start_date\]\]/ }).click();
@@ -287,7 +304,7 @@ test("the Word templates of before move into a template of their own", async ({ 
   await expect(card(page, "Template par défaut (mes exports)")).toBeVisible();
   await card(page, "Template par défaut (mes exports)").click();
   await page.getByRole("tab", { name: "Exports" }).click();
-  await expect(page.getByRole("textbox", { name: "Nom de l'export" })).toHaveValue("CPP Ouest");
+  await expect(page.getByTestId("template-export").filter({ hasText: "CPP Ouest" })).toBeVisible();
 });
 
 test("importing a template: from its git repository, or from the catalog, nothing fetched until asked", async ({ page }) => {

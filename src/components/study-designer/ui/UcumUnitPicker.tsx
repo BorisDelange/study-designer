@@ -1,6 +1,9 @@
 import { useState, useEffect, useRef, useMemo } from "react";
+import { ArrowRight, Library } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { INPUT_CLASS } from "@/components/ui/input";
+import { listVocabularies, vocabularyConcepts } from "@/lib/study-designer/vocabularies/vocab-db";
+import { vocabulariesHref } from "../sections/concept-sets/VocabularyConceptPicker";
 
 interface UcumUnit {
   concept_id: number;
@@ -18,11 +21,17 @@ const FREQUENT_CODES = [
 
 let ucumCache: UcumUnit[] | null = null;
 
-async function loadUcumUnits(): Promise<UcumUnit[]> {
+/**
+ * The units offered: the UCUM vocabulary's concepts, imported with the OHDSI vocabularies on the
+ * Vocabularies page (nothing is bundled with the site). Null when UCUM is not imported.
+ */
+async function loadUcumUnits(): Promise<UcumUnit[] | null> {
   if (ucumCache) return ucumCache;
-  const res = await fetch("/data/ucum/ucum-units.json");
-  ucumCache = await res.json();
-  return ucumCache!;
+  const imported = await listVocabularies();
+  if (!imported.some((v) => v.vocabularyId === "UCUM")) return null;
+  const concepts = await vocabularyConcepts("UCUM");
+  ucumCache = concepts.map((c) => ({ concept_id: c.conceptId, concept_name: c.conceptName, concept_code: c.conceptCode, concept_class_id: c.conceptClassId }));
+  return ucumCache;
 }
 
 interface UcumUnitPickerProps {
@@ -31,6 +40,8 @@ interface UcumUnitPickerProps {
   onChange: (code: string, label: string) => void;
   readOnly?: boolean;
   placeholder?: string;
+  /** The page's language, for the link to the Vocabularies page. */
+  locale: string;
   t: (key: string) => string;
 }
 
@@ -40,9 +51,12 @@ export default function UcumUnitPicker({
   onChange,
   readOnly,
   placeholder,
+  locale,
   t,
 }: UcumUnitPickerProps) {
   const [units, setUnits] = useState<UcumUnit[]>([]);
+  // UCUM not imported: said under the field, with the way to the Vocabularies page.
+  const [missing, setMissing] = useState(false);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState(false);
@@ -51,8 +65,14 @@ export default function UcumUnitPicker({
 
   useEffect(() => {
     loadUcumUnits()
-      .then(setUnits)
-      .catch((e) => console.warn("UCUM unit list unavailable", e));
+      .then((list) => {
+        setMissing(list === null);
+        setUnits(list ?? []);
+      })
+      .catch((e) => {
+        console.warn("UCUM unit list unavailable", e);
+        setMissing(true);
+      });
   }, []);
 
   useEffect(() => {
@@ -144,7 +164,17 @@ export default function UcumUnitPicker({
         placeholder={placeholder || t("sd.conceptSets.retainedUnitPlaceholder")}
         className={cn(INPUT_CLASS, "px-2 text-xs")}
       />
-      {(showFrequent || showFiltered) && !readOnly && (
+      {missing && !readOnly && (
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground" data-testid="ucum-missing">
+          <Library size={12} className="shrink-0" />
+          {t("sd.conceptSets.ucumMissing")}
+          <a href={vocabulariesHref(locale)} className="inline-flex items-center gap-0.5 font-medium text-primary underline-offset-2 hover:underline">
+            {t("sd.conceptSets.search.openVocabularies")}
+            <ArrowRight size={12} />
+          </a>
+        </p>
+      )}
+      {(showFrequent || showFiltered) && !readOnly && !missing && (
         <div className="absolute z-50 mt-1 w-full max-h-56 overflow-y-auto rounded-md border border-border bg-card shadow-lg">
           {showFrequent && (
             <>

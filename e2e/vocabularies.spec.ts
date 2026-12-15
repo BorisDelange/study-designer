@@ -116,7 +116,8 @@ test("a data dictionary from a ZIP: preview, add, browse, pick in a protocol, de
   // filter per column, columns shown or hidden.
   await page.getByTestId("dictionary-row").click();
   await expect(page.getByRole("tab", { name: "Jeux de concepts" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByLabel("Filtrer Dictionnaire")).toHaveValue("Test dictionary");
+  // Category, subcategory, dictionary and status are dropdowns of their values.
+  await expect(page.getByRole("button", { name: "Filtrer Dictionnaire" })).toHaveText("Test dictionary");
   await expect(page.getByTestId("concept-set-source").first()).toHaveText("Test dictionary");
   const count = page.getByTestId("data-table-count");
   await expect(count).toHaveText("30 / 30 résultats");
@@ -125,7 +126,10 @@ test("a data dictionary from a ZIP: preview, add, browse, pick in a protocol, de
   await page.getByRole("button", { name: "Page suivante" }).click();
   await expect(rows).toHaveCount(5);
   await expect(page.getByRole("textbox", { name: "Page" })).toHaveValue("2");
-  await page.getByLabel("Filtrer Catégorie").fill("signes");
+  await page.getByRole("button", { name: "Filtrer Catégorie" }).click();
+  await page.getByRole("textbox", { name: "Rechercher… Filtrer Catégorie" }).fill("signes");
+  await page.getByRole("option", { name: "Signes vitaux" }).getByRole("checkbox").click();
+  await page.keyboard.press("Escape");
   await expect(count).toHaveText("2 / 30 résultats");
   await expect(rows).toHaveCount(2);
   await expect(page.getByTestId("data-table-pagination")).toHaveCount(0);
@@ -138,7 +142,7 @@ test("a data dictionary from a ZIP: preview, add, browse, pick in a protocol, de
   await expect(page.getByRole("columnheader", { name: "Version" })).toHaveCount(0);
   // No search box: the Name column's filter finds a set.
   await expect(page.getByPlaceholder("Rechercher un jeu de concepts…")).toHaveCount(0);
-  await page.getByLabel("Filtrer Catégorie").fill("");
+  await page.getByRole("columnheader", { name: "Filtrer Catégorie" }).getByRole("button", { name: "Aucun" }).click();
   await page.getByLabel("Filtrer Nom").fill("respir");
   await expect(count).toHaveText("1 / 30 résultats");
   await page.getByRole("button", { name: "Fréquence respiratoire" }).click();
@@ -190,12 +194,21 @@ test("an ATHENA download: import, search a concept, remove", async ({ page }) =>
   await expect(row).toContainText("LOINC 2.80");
   await expect(row).toContainText("2");
 
+  // The concepts' table searches in its columns, as Linkr's: the name on Enter, the code too, the vocabulary from a dropdown.
   await page.getByRole("tab", { name: "Concepts" }).click();
-  await page.getByPlaceholder("Rechercher par nom, code ou identifiant…").fill("heart");
+  await expect(page.getByPlaceholder("Rechercher par nom, code ou identifiant…")).toHaveCount(0);
+  const nameFilter = page.getByRole("textbox", { name: "Filtrer Nom du concept" });
+  await nameFilter.fill("heart");
+  await nameFilter.press("Enter");
   await expect(page.getByRole("cell", { name: "Heart rate" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Respiratory rate" })).toHaveCount(0);
-  await page.getByPlaceholder("Rechercher par nom, code ou identifiant…").fill("9279-1");
+  await nameFilter.fill("");
+  await nameFilter.press("Enter");
+  const codeFilter = page.getByRole("textbox", { name: "Filtrer Code" });
+  await codeFilter.fill("9279-1");
+  await codeFilter.press("Enter");
   await expect(page.getByRole("cell", { name: "Respiratory rate" })).toBeVisible();
+  await expect(page.getByTestId("concept-row")).toHaveCount(1);
 
   // A protocol's concept set adds a concept found in the imported vocabularies.
   await openApp(page);
@@ -204,7 +217,9 @@ test("an ATHENA download: import, search a concept, remove", async ({ page }) =>
   await page.getByRole("row", { name: /Fréquence cardiaque/ }).click();
   await page.getByRole("button", { name: "Ajouter un concept" }).click();
   const add = page.getByRole("dialog", { name: "Ajouter un concept" });
-  await add.getByPlaceholder("Rechercher par nom, code ou identifiant…").fill("rate");
+  await add.getByRole("textbox", { name: "Filtrer Nom du concept" }).fill("rate");
+  await add.getByRole("textbox", { name: "Filtrer Nom du concept" }).press("Enter");
+  await expect(add).toBeVisible();
   // Heart rate is in the set already: shown, not offered.
   await expect(add.getByRole("row", { name: /3027018/ })).toContainText("Déjà dans le jeu");
   await expect(add.getByRole("button", { name: "Heart rate" })).toHaveCount(0);

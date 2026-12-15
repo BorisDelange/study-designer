@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 import { localizedText, pageFields, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
 import { itemTags, LOOP_TAGS, type LoopTag } from "@/lib/study-designer/export-tags";
 import { TEMPLATE_DELIMITERS, TEMPLATE_PLACEHOLDERS } from "@/lib/study-designer/template-placeholders";
+import { reportSlots } from "@/lib/study-designer/report/render-html";
+import { wordSlots } from "@/lib/study-designer/export-word";
 
 const written = (tag: string) => `${TEMPLATE_DELIMITERS.start}${tag}${TEMPLATE_DELIMITERS.end}`;
 
@@ -24,10 +26,12 @@ interface Entry {
 /**
  * The tags an export can use, in one column that scrolls on its own: page after page, those of
  * what the page holds (an app item's, named once and for all; a field's own, chosen in its
- * settings), then the app's that no page holds. A click inserts one at the
- * cursor (`onInsert`, in the export editor) or copies it (on the Exports tab, for a Word file).
+ * settings), then the app's that no page holds, then the sections the app lays out itself: the
+ * report's for an HTML export (`[[report.<id>]]`), the Word document's for a Word one
+ * (`[[@report.<key>]]`, alone in its paragraph). A click inserts one at the cursor (`onInsert`, in
+ * the export editor) or copies it (on the Exports tab, for a Word file).
  */
-export default function PlaceholderPanel({ template, t, locale, onInsert, className }: { template: ProtocolTemplate; t: (key: string) => string; locale: string; onInsert?: (snippet: string) => void; className?: string }) {
+export default function PlaceholderPanel({ template, t, locale, onInsert, format, className }: { template: ProtocolTemplate; t: (key: string) => string; locale: string; onInsert?: (snippet: string) => void; format?: "html" | "md"; className?: string }) {
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -64,8 +68,19 @@ export default function PlaceholderPanel({ template, t, locale, onInsert, classN
       return entries.length ? [{ id: page.id, title: localizedText(page.label, locale) || page.id, entries }] : [];
     });
     const others = TEMPLATE_PLACEHOLDERS.filter((p) => !used.has(p.tag)).map((p) => entry(p.tag));
-    return { groups: [...pages, ...(others.length ? [{ id: "app", title: t("sd.ptpl.ph.otherApp"), entries: others }] : [])], untagged };
-  }, [template, t, locale]);
+    // The sections the app writes laid out: the report's (HTML), the Word document's (Word).
+    const report: Entry[] = [
+      { tag: "report.toc", snippet: written("report.toc"), description: t("sd.ptpl.ph.reportToc") },
+      { tag: "report.identity", snippet: written("report.identity"), description: t("sd.ptpl.ph.reportIdentity") },
+      ...reportSlots(template, t, locale).map((s) => ({ tag: s.tag, snippet: written(`#${s.tag}`) + `\n${written(s.tag)}\n` + written(`/${s.tag}`), description: s.title })),
+    ];
+    const word: Entry[] = wordSlots(template, t, locale).map((s) => ({ tag: `@${s.tag}`, snippet: written(`@${s.tag}`), description: s.title }));
+    const laidOut = [
+      ...(format !== "md" ? [{ id: "report", title: t("sd.ptpl.ph.reportSections"), entries: report }] : []),
+      ...(!format ? [{ id: "word", title: t("sd.ptpl.ph.wordSections"), entries: word }] : []),
+    ];
+    return { groups: [...pages, ...(others.length ? [{ id: "app", title: t("sd.ptpl.ph.otherApp"), entries: others }] : []), ...laidOut], untagged };
+  }, [template, t, locale, format]);
 
   const q = query.trim().toLowerCase();
   const shown = groups.map((g) => ({ ...g, entries: q ? g.entries.filter((e) => e.tag.toLowerCase().includes(q) || e.description.toLowerCase().includes(q)) : g.entries })).filter((g) => g.entries.length);

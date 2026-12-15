@@ -206,7 +206,7 @@ export default function ExportEditor({ exportId, onClose }: { exportId: string; 
           </div>
           <div className={cn("min-h-0 flex-1", resizing && "pointer-events-none")}>
             {pane === "preview" && <Preview html={html} draft={draft} />}
-            {pane === "placeholders" && <PlaceholderPanel template={template} t={t} locale={locale} onInsert={insert} className="h-full bg-card" />}
+            {pane === "placeholders" && <PlaceholderPanel template={template} t={t} locale={locale} onInsert={insert} format={html ? "html" : "md"} className="h-full bg-card" />}
             {pane === "settings" && (
               <div className="space-y-4 overflow-y-auto p-4">
                 <div className="space-y-1.5">

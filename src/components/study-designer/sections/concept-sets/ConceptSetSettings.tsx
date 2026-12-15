@@ -51,6 +51,7 @@ export default function ConceptSetSettings({ part, set, sets, locale, readOnly, 
           label={t("sd.conceptSets.retainedUnit")}
           onChange={(code, unitLabel) => onChange({ retainedUnit: code, retainedUnitLabel: unitLabel })}
           readOnly={readOnly}
+          locale={locale}
           t={t}
         />
         <div className="grid grid-cols-2 gap-x-4 gap-y-6">

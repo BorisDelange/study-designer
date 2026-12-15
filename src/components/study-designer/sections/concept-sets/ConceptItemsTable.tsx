@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { Ban, Check, Pencil, Plus, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Ban, Check, ListChecks, Pencil, Plus, SquareX, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
@@ -26,6 +26,8 @@ interface ConceptItemsTableProps {
   readOnly: boolean;
   onEdit: (index: number) => void;
   onDelete: (index: number) => void;
+  /** Deletes the concepts picked at once (their indexes), after the page asks. */
+  onDeleteMany: (indexes: number[]) => void;
   onAdd: () => void;
   t: (key: string) => string;
 }
@@ -62,8 +64,11 @@ function FlagCell({ on, label, danger }: { on: boolean; label: string; danger?: 
 }
 
 /** The concepts of one set, Linkr-style: sortable, filterable, columns shown or hidden. */
-export default function ConceptItemsTable({ items, readOnly, onEdit, onDelete, onAdd, t }: ConceptItemsTableProps) {
+export default function ConceptItemsTable({ items, readOnly, onEdit, onDelete, onDeleteMany, onAdd, t }: ConceptItemsTableProps) {
   const [visibility, setVisibility] = useColumnVisibility(CONCEPT_COLUMNS_STORAGE_KEY, DEFAULT_CONCEPT_COLUMNS);
+  // The concepts picked for an action on several at once, as the sets' list: null while not picking.
+  const [selected, setSelected] = useState<Set<number> | null>(null);
+  const picking = selected !== null && !readOnly;
   const rows = useMemo<ConceptRow[]>(() => items.map((item, index) => ({ item, index })), [items]);
 
   const columns = useMemo<DataTableColumn<ConceptRow>[]>(() => {
@@ -119,7 +124,7 @@ export default function ConceptItemsTable({ items, readOnly, onEdit, onDelete, o
       flag("includeMapped", 80),
     ];
 
-    if (!readOnly) {
+    if (!readOnly && !picking) {
       cols.push({
         id: "_actions",
         header: "",
@@ -150,9 +155,38 @@ export default function ConceptItemsTable({ items, readOnly, onEdit, onDelete, o
       });
     }
     return cols;
-  }, [readOnly, onEdit, onDelete, t]);
+  }, [readOnly, picking, onEdit, onDelete, t]);
 
   return (
+    <div className="space-y-3">
+      {!readOnly && items.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {picking && (
+            <>
+              <Button variant="outline" size="sm-tight" onClick={() => setSelected(new Set())} disabled={selected.size === 0}>
+                <SquareX size={12} />
+                {t("sd.conceptSets.deselectAll")}
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm-tight"
+                disabled={selected.size === 0}
+                onClick={() => {
+                  onDeleteMany([...selected]);
+                  setSelected(new Set());
+                }}
+              >
+                <Trash2 size={12} />
+                {t("sd.conceptSets.deleteSelected").replace("{count}", String(selected.size))}
+              </Button>
+            </>
+          )}
+          <Button variant="outline" size="sm" className="ml-auto" onClick={() => setSelected(picking ? null : new Set())}>
+            {picking ? <Check size={14} /> : <ListChecks size={14} />}
+            {t(picking ? "sd.conceptSets.exitSelection" : "sd.conceptSets.select")}
+          </Button>
+        </div>
+      )}
     <DataTable
       data={rows}
       columns={columns}
@@ -169,8 +203,18 @@ export default function ConceptItemsTable({ items, readOnly, onEdit, onDelete, o
         noResults: t("sd.noResults"),
         filterPlaceholder: t("sd.table.filter"),
       }}
+      selection={
+        picking
+          ? {
+              selected,
+              onChange: (next) => setSelected(new Set([...next].map(Number))),
+              allLabel: t("sd.conceptSets.selectAll"),
+              rowLabel: (r) => t("sd.conceptSets.selectSet").replace("{name}", r.item.concept.conceptName || r.item.concept.conceptId),
+            }
+          : undefined
+      }
       footerAction={
-        readOnly ? undefined : (
+        readOnly || picking ? undefined : (
           <Button variant="outline" size="sm" onClick={onAdd}>
             <Plus size={14} />
             {t("sd.conceptSets.addConcept")}
@@ -178,5 +222,6 @@ export default function ConceptItemsTable({ items, readOnly, onEdit, onDelete, o
         )
       }
     />
+    </div>
   );
 }

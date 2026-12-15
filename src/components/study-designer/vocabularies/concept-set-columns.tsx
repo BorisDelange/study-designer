@@ -48,6 +48,7 @@ interface ConceptSetColumnsOptions<R> {
  * The columns a concept set shows wherever sets are listed, the protocol's Concept sets page
  * and the installed dictionaries' list, so both read the same (as Linkr's
  * `concept-set-columns.tsx`): category, subcategory, name, items, dictionary, version, status.
+ * Category, subcategory, dictionary and status are filtered from a dropdown of their values.
  */
 export function conceptSetColumns<R>({ t, locale, set, dictionary, onOpen }: ConceptSetColumnsOptions<R>): DataTableColumn<R>[] {
   const statusText = (r: R) => {
@@ -55,8 +56,8 @@ export function conceptSetColumns<R>({ t, locale, set, dictionary, onOpen }: Con
     return status ? reviewStatusLabel(status, t) : "";
   };
   return [
-    { id: "category", header: t("sd.conceptSets.category"), accessor: (r) => getConceptSetCategory(set(r), locale), filter: true, width: 140, cellClassName: "text-muted-foreground" },
-    { id: "subcategory", header: t("sd.conceptSets.subcategory"), accessor: (r) => getConceptSetSubcategory(set(r), locale), filter: true, width: 140, cellClassName: "text-muted-foreground" },
+    { id: "category", header: t("sd.conceptSets.category"), accessor: (r) => getConceptSetCategory(set(r), locale), filter: "select", width: 140, cellClassName: "text-muted-foreground" },
+    { id: "subcategory", header: t("sd.conceptSets.subcategory"), accessor: (r) => getConceptSetSubcategory(set(r), locale), filter: "select", width: 140, cellClassName: "text-muted-foreground" },
     {
       id: "name",
       header: t("sd.conceptSets.name"),
@@ -83,7 +84,7 @@ export function conceptSetColumns<R>({ t, locale, set, dictionary, onOpen }: Con
       id: "dictionary",
       header: t("sd.dictionaries.colDictionary"),
       accessor: (r) => dictionary(r) || t("sd.conceptSets.manual"),
-      filter: true,
+      filter: "select",
       width: 140,
       cell: (r) => <DictionaryBadge name={dictionary(r)} t={t} />,
     },
@@ -92,7 +93,7 @@ export function conceptSetColumns<R>({ t, locale, set, dictionary, onOpen }: Con
       id: "status",
       header: t("sd.dictionaries.colStatus"),
       accessor: statusText,
-      filter: true,
+      filter: "select",
       width: 130,
       align: "center",
       cell: (r) => {

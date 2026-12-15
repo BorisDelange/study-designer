@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeftRight, BookMarked, CalendarSync, ExternalLink, FileArchive, ListTree, MoreHorizontal, Plus, RefreshCw, Ruler, Sparkles, Trash2 } from "lucide-react";
+import { BookMarked, CalendarSync, ExternalLink, FileArchive, ListTree, MoreHorizontal, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -73,16 +73,16 @@ function DictionaryCard({ dictionary: d, onBrowse, onUpdate, onDelete }: Diction
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-              <DropdownMenuItem onClick={onBrowse}>
+              <DropdownMenuItem onClick={onBrowse} className="cursor-pointer">
                 <ListTree size={14} />
                 {t("sd.dictionaries.browse")}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={onUpdate}>
+              <DropdownMenuItem onClick={onUpdate} className="cursor-pointer">
                 <RefreshCw size={14} />
                 {t("sd.dictionaries.update")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
+              <DropdownMenuItem onClick={onDelete} className="cursor-pointer text-destructive focus:text-destructive">
                 <Trash2 size={14} className="text-destructive" />
                 {t("sd.dictionaries.delete")}
               </DropdownMenuItem>
@@ -105,8 +105,6 @@ function DictionaryCard({ dictionary: d, onBrowse, onUpdate, onDelete }: Diction
             line(FileArchive, t("sd.dictionaries.fromZip"))
           )}
           {line(ListTree, t("sd.dictionaries.setCount", { count: d.conceptSetCount }))}
-          {line(ArrowLeftRight, t("sd.dictionaries.conversionCount", { count: d.unitConversionCount }))}
-          {line(Ruler, t("sd.dictionaries.unitCount", { count: d.recommendedUnitCount }))}
           {d.syncedAt && line(CalendarSync, t("sd.dictionaries.syncedOnCap", { date: formatDate(d.syncedAt, locale) }))}
         </div>
       </div>

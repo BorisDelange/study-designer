@@ -196,9 +196,9 @@ describe("inspecting a document", () => {
     expect(inspectDocx(await docx([["[[acronym"]]))).toMatchObject({ ok: false, reason: "bad-placeholders" });
   });
 
-  it("a template's Word starter holds its items' tags, and none unknown", async () => {
+  it("a template's Word starter is the app's Word document, its sections' placeholders, none unknown", async () => {
     const result = inspectDocx(await buildTemplateWordStarter(DEFAULT_TEMPLATE, t, "fr"));
-    expect(result.ok && result.placeholders).toEqual(expect.arrayContaining(["acronym", "title", "context", "inclusion_criteria", "authors", "references"]));
+    expect(result.ok && result.placeholders).toEqual(expect.arrayContaining(["acronym", "title", "study_type", "report.general-info", "report.criteria", "report.references"]));
     expect(result.ok && result.unknown).toEqual([]);
   });
 

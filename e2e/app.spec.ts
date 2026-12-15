@@ -799,16 +799,21 @@ test("concept sets: a table with category and subcategory, sorted, filtered, cat
   await page.locator("aside").first().getByRole("button", { name: "Jeux de concepts" }).click();
 
   await expect(page.getByRole("columnheader", { name: "Catégorie", exact: true })).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "Sous-catégorie" })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "Sous-catégorie", exact: true })).toBeVisible();
   const lactate = page.getByRole("row", { name: /Gaz du sang - Lactate/ });
   await expect(lactate).toContainText("Biologie");
   await expect(lactate).toContainText("Gaz du sang");
 
+  // Category is filtered from a dropdown of its values, with a search inside, as in Linkr.
   const total = await page.getByRole("row").count();
-  await page.getByRole("textbox", { name: "Filtrer Catégorie" }).fill("biolo");
+  await page.getByRole("button", { name: "Filtrer Catégorie" }).click();
+  await page.getByRole("textbox", { name: "Rechercher… Filtrer Catégorie" }).fill("biolo");
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await page.getByRole("option", { name: "Biologie" }).getByRole("checkbox").click();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("row", { name: /Fréquence cardiaque/ })).toHaveCount(0);
   await expect(lactate).toBeVisible();
-  await page.getByRole("textbox", { name: "Filtrer Catégorie" }).fill("");
+  await page.getByRole("columnheader", { name: "Filtrer Catégorie" }).getByRole("button", { name: "Aucun" }).click();
   await expect(page.getByRole("row")).toHaveCount(total);
 
   const nameHeader = page.getByRole("columnheader", { name: "Nom", exact: true });

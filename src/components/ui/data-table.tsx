@@ -12,6 +12,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "luci
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ColumnVisibilityMenu, type ColumnVisibilityMenuLabels } from "@/components/ui/column-visibility-menu"
+import { MultiSelectFilter, type MultiSelectFilterLabels } from "@/components/ui/multi-select-filter"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
 import {
@@ -43,8 +44,13 @@ export interface DataTableColumn<T> {
   cell?: (row: T) => ReactNode
   /** Default true for a column with a header and an accessor. */
   sortable?: boolean
-  /** A text filter under the header. */
-  filter?: boolean
+  /**
+   * A filter under the header: `true` a text field, `"select"` a dropdown of the values the
+   * column holds (several picked, a search field inside), as Linkr's for a category or a status.
+   */
+  filter?: boolean | "select"
+  /** Draws a value in a select filter's list (a status as its badge). */
+  selectOptionRender?: (option: { value: string; label: string }) => ReactNode
   align?: "left" | "center" | "right"
   /** Fixed width in px. Columns without one share what is left. */
   width?: number
@@ -63,6 +69,10 @@ export interface DataTableLabels extends ColumnVisibilityMenuLabels {
   nextPage?: string
   /** The page field's name, for screen readers. */
   page?: string
+  /** A select filter's popover, needed with `filter: "select"`. */
+  select?: MultiSelectFilterLabels
+  /** An empty value in a select filter's list. */
+  empty?: string
 }
 
 interface DataTableProps<T> {
@@ -89,7 +99,7 @@ interface DataTableProps<T> {
    */
   pageSize?: number
   /** Filters set when the table opens, by column id (a page that opens it on one dictionary). */
-  initialFilters?: Record<string, string>
+  initialFilters?: Record<string, string | string[]>
   /**
    * Rows picked for an action on several at once, as Linkr's tables in their edit mode: a
    * checkbox starts each row, and the header's checks or unchecks every row the filters
@@ -127,22 +137,40 @@ export function DataTable<T>({
   selection,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<TableSorting>(null)
-  const [filters, setFilters] = useState<Record<string, string>>(initialFilters ?? {})
+  // A text filter's words, or a select filter's values; a single value given for a select column picks it.
+  const [filters, setFilters] = useState<Record<string, string | string[]>>(() =>
+    Object.fromEntries(Object.entries(initialFilters ?? {}).map(([id, v]) => [id, columns.find((c) => c.id === id)?.filter === "select" && typeof v === "string" ? [v] : v])),
+  )
   const [page, setPage] = useState(0)
 
   const hideable = columns.filter((c) => c.header !== "")
   const visible = columns.filter((c) => c.header === "" || columnVisibility[c.id] !== false)
   const hasFilterRow = visible.some((c) => c.filter)
 
+  // A select filter's values: those the column holds, sorted, the empty one last.
+  const selectOptions = useMemo(() => {
+    const out: Record<string, { value: string; label: string }[]> = {}
+    for (const c of columns) {
+      if (c.filter !== "select" || !c.accessor) continue
+      const values = [...new Set(data.map((r) => String(c.accessor!(r) ?? "")))]
+      values.sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, undefined, { numeric: true })))
+      out[c.id] = values.map((v) => ({ value: v, label: v || (labels.empty ?? "—") }))
+    }
+    return out
+  }, [columns, data, labels.empty])
+
   const shown = useMemo(() => {
     let rows = data
     for (const c of columns) {
       const q = filters[c.id]
-      if (!q || !c.filter || !c.accessor) continue
+      if (!q || !q.length || !c.filter || !c.accessor) continue
       // A hidden column's filter would narrow the rows with no field to show why.
       if (columnVisibility[c.id] === false) continue
       const acc = c.accessor
-      rows = filterRows(rows, (r) => String(acc(r) ?? ""), q)
+      if (Array.isArray(q)) {
+        const picked = new Set(q)
+        rows = rows.filter((r) => picked.has(String(acc(r) ?? "")))
+      } else rows = filterRows(rows, (r) => String(acc(r) ?? ""), q)
     }
     if (sorting) {
       const col = columns.find((c) => c.id === sorting.columnId)
@@ -260,15 +288,25 @@ export function DataTable<T>({
                   {selection && <th />}
                   {visible.map((c) => (
                     <th key={c.id} className="px-1 py-1 font-normal">
-                      {c.filter && (
+                      {c.filter === "select" && labels.select ? (
+                        <MultiSelectFilter
+                          value={Array.isArray(filters[c.id]) ? (filters[c.id] as string[]) : []}
+                          options={selectOptions[c.id] ?? []}
+                          placeholder={`${labels.filterPlaceholder} ${c.header}`}
+                          onChange={(v) => setFilters((f) => ({ ...f, [c.id]: v }))}
+                          labels={labels.select}
+                          renderOption={c.selectOptionRender}
+                          triggerClass={FILTER_INPUT_CLASS}
+                        />
+                      ) : c.filter ? (
                         <input
-                          value={filters[c.id] ?? ""}
+                          value={typeof filters[c.id] === "string" ? (filters[c.id] as string) : ""}
                           onChange={(e) => setFilters((f) => ({ ...f, [c.id]: e.target.value }))}
                           placeholder={labels.filterPlaceholder}
                           aria-label={`${labels.filterPlaceholder} ${c.header}`}
                           className={FILTER_INPUT_CLASS}
                         />
-                      )}
+                      ) : null}
                     </th>
                   ))}
                 </tr>

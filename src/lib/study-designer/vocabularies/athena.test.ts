@@ -141,6 +141,10 @@ describe("concept search", () => {
     expect(passesFilters(concept, { standard: "N" })).toBe(false);
     expect(passesFilters({ ...concept, standardConcept: "" }, { standard: "N" })).toBe(true);
     expect(passesFilters(concept, { vocabularyId: "LOINC" })).toBe(false);
+    // Several values: any of them.
+    expect(passesFilters(concept, { vocabularyId: ["LOINC", "SNOMED"], standard: ["C", "S"] })).toBe(true);
+    expect(passesFilters(concept, { domainId: ["Drug", "Measurement"] })).toBe(false);
+    expect(passesFilters(concept, { vocabularyId: [], domainId: [] })).toBe(true);
   });
 });
 

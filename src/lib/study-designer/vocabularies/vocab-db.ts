@@ -14,6 +14,7 @@
  */
 import type { DataDictionary, DictionaryContent, DictionarySyncPlan, StoredConceptSet } from "./dictionary-content";
 import {
+  filterValues,
   nameMatches,
   passesFilters,
   probeWord,
@@ -174,6 +175,14 @@ export async function listVocabularies(): Promise<LibraryVocabulary[]> {
   return list.sort((a, b) => a.vocabularyId.localeCompare(b.vocabularyId));
 }
 
+/** Every concept of one imported vocabulary (UCUM's units, a thousand or so), as stored. */
+export async function vocabularyConcepts(vocabularyId: string): Promise<AthenaConcept[]> {
+  const db = await openVocabDb();
+  const index = db.transaction(STORES.concepts).objectStore(STORES.concepts).index("vocabularyId");
+  const all = (await promised(index.getAll(IDBKeyRange.only(vocabularyId)))) as StoredConcept[];
+  return all.map(strip);
+}
+
 export interface ConceptSearchResult {
   concepts: AthenaConcept[];
   /** More concepts match than the limit shows. */
@@ -242,8 +251,10 @@ export async function searchConcepts(query: string, filters: ConceptFilters, lim
       return nameMatches(c, q.words) ? take(c) : true;
     });
   } else if (!q.code) {
-    const source = filters.vocabularyId
-      ? store().index("vocabularyId").openCursor(IDBKeyRange.only(filters.vocabularyId))
+    // One vocabulary is read from its index; several, or none, from the whole store.
+    const vocabularies = filterValues(filters.vocabularyId);
+    const source = vocabularies.length === 1
+      ? store().index("vocabularyId").openCursor(IDBKeyRange.only(vocabularies[0]))
       : store().openCursor();
     let scanned = 0;
     await walk(source, (c) => {

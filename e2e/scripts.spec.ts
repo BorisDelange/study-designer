@@ -71,12 +71,16 @@ test("scripts: create, rename, edit and delete files, then regenerate them after
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("-- edited");
   await expect(page.locator(".monaco-editor .view-lines")).not.toContainText("-- draft");
 
-  // Rename a generated file from its menu, delete another after confirming.
-  await page.getByRole("button", { name: "Actions sur 2_wide_format.sql" }).click();
+  // A file's menu opens on a right click (no "…" button): rename a generated file, delete another after confirming.
+  await expect(page.getByRole("button", { name: /^Actions sur/ })).toHaveCount(0);
+  await files.filter({ hasText: "2_wide_format.sql" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Renommer" }).click();
+  // The name is boxed in place, the row keeping its height.
+  const rowHeight = (await files.first().boundingBox())!.height;
+  expect((await page.getByRole("textbox", { name: "Renommer" }).locator("xpath=ancestor::li").boundingBox())!.height).toBeCloseTo(rowHeight, 0);
   await page.getByRole("textbox", { name: "Renommer" }).fill("wide");
   await page.getByRole("textbox", { name: "Renommer" }).press("Enter");
-  await page.getByRole("button", { name: "Actions sur 1_filtered_views.sql" }).click();
+  await files.filter({ hasText: "1_filtered_views.sql" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Supprimer" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
   await expect(files).toHaveText(["0_cohort.sql", "wide.sql", "checks.sql"]);

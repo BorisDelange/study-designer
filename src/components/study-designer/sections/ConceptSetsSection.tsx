@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { ArrowLeft, Download, Info, ListChecks, Plus, Ruler, SquareX, Trash2, X } from "lucide-react";
+import { ArrowLeft, Check, Download, Info, ListChecks, Plus, Ruler, SquareX, Trash2 } from "lucide-react";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { SectionHeader } from "../ui/SectionHeader";
 import ConceptSetPicker from "../variables/ConceptSetPicker";
@@ -35,6 +35,7 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
   // The sets picked for an action on several at once, as Linkr's Edit mode: null while not picking.
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [conceptsToDelete, setConceptsToDelete] = useState<{ setId: string; indexes: number[] } | null>(null);
   // A set's page shows its concepts, its labels, or the unit and values it retains.
   const [detailTab, setDetailTab] = useState<"concepts" | "labels" | "values">("concepts");
 
@@ -130,7 +131,7 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
             {conceptSets.length > 0 &&
               (selected ? (
                 <Button variant="outline" onClick={() => setSelected(null)}>
-                  <X size={14} />
+                  <Check size={14} />
                   {t("sd.conceptSets.exitSelection")}
                 </Button>
               ) : (
@@ -204,6 +205,7 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
                     updateConceptSets(removeConceptItem(conceptSets, detailSet.id, index)),
                   )
                 }
+                onDeleteMany={(indexes) => setConceptsToDelete({ setId: detailSet.id, indexes })}
                 t={t}
               />
             </TabsContent>
@@ -239,6 +241,22 @@ export default function ConceptSetsSection({ locale }: { locale: string }) {
         />
       )}
 
+      <ConfirmDialog
+        open={conceptsToDelete !== null}
+        onClose={() => setConceptsToDelete(null)}
+        onConfirm={() => {
+          if (conceptsToDelete) {
+            const drop = new Set(conceptsToDelete.indexes);
+            updateSet(conceptsToDelete.setId, (s) => ({ ...s, expression: { items: s.expression.items.filter((_, i) => !drop.has(i)) } }));
+          }
+          setConceptsToDelete(null);
+        }}
+        title={t("sd.conceptSets.deleteConceptsTitle")}
+        message={t("sd.conceptSets.deleteConceptsMessage").replace("{count}", String(conceptsToDelete?.indexes.length ?? 0))}
+        confirmLabel={t("sd.confirm.delete")}
+        cancelLabel={t("sd.dialog.cancel")}
+        variant="destructive"
+      />
       <ConfirmDialog
         open={confirmBulkDelete}
         onClose={() => setConfirmBulkDelete(false)}

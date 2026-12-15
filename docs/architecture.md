@@ -334,19 +334,40 @@ named once and for all (a block's: `authors` and `authors_list`, `inclusion_crit
 field's: `context`, `primary_endpoint`…); a field of the template's own takes the tag chosen in its
 settings (`TemplateField.tag`, suggested from its label when it is added, checked against the app's
 tags and the other fields'), and is in no export without one. `fields.<id>` still works for files of
-before. The add menu offers four formats, **HTML, PDF, Word, Markdown**, each written from the
-template's pages (`export-starters.ts`: a title block, then each page's heading and its items' tags;
-Word: `buildTemplateWordStarter`, to download, lay out in Word and put back with *Replace*). No app
-document is added any more; one of before (`builtin`) is still read and offered, and *Customize*
-replaces it with the export of its format written from the template.
+before. *Add an export* asks, in a dialog (`ExportDialogs.tsx`), its name and description (in the
+page's language) and its format: **HTML, PDF, Word, Markdown**, or a Word file of one's own.
 
-The template's **Exports** tab lists the exports as cards (`CardGrid`, the app's other lists): an
-HTML or Markdown one opens its editor on a click, a Word one is named on its card, its
-*Placeholders used (n)* (and the unknown ones, in orange) a button opening the report in a dialog
-(`PlaceholdersUsedButton`); the "…" menu edits the code, customizes an app document of before,
-replaces or downloads the Word file, removes the export. *Available placeholders*, beside *Add an
-export*, opens them in a dialog (`PlaceholderPanel`: page after page, the tags of what it holds,
-then the app's tags no page holds; a click copies one). An HTML or Markdown export opens in
+- **HTML and PDF start as the app's report** (`starterHtml`, `export-starters.ts`): its stylesheet
+  (`REPORT_STYLE`), its header, its cover and contents, the study at a glance, then a section per
+  part the template can hold, in the report's order with the template's own pages among them
+  (`reportSlots`), its heading written in the export and its body the report's own:
+  `[[report.<id>]]` (`report.page.<id>` for a page of the template's), wrapped in
+  `[[#report.<id>]]…[[/report.<id>]]` so a section with nothing to write goes, heading and all.
+  These values are the report's HTML (`reportFragments`, `render-html.ts`, the same `reportModel`
+  the report renders), written as they are; `[[report.toc]]` is the export's own contents, made
+  after filling from its sections' headings marked `data-toc` (`withTableOfContents`). Not
+  paginated by a script: the section numbers come from the stylesheet. The text around, the order,
+  the headings and the CSS are the export's to change.
+- **Word starts as the app's Word document** (`buildWordStarter`, `export-word.ts`): its title page,
+  its contents, then a heading per section (`wordSlots`) above `[[@report.<key>]]`, alone in its
+  paragraph. Filling it (`exportFromTemplate`), the app's document is cut into its sections
+  (`wordContent`, the content `exportToWord` packs) and each section's OOXML written there
+  (`wordFragments`, docxtemplater's raw XML); each is packed by the same frame, so its lists
+  (numbering 1) and styles are the starter's. A missing value writes nothing (`nullGetter`).
+- **Markdown** is written from the template's pages: a title block, then each page's heading and
+  its items' tags (`exportOutline`).
+
+No app document is added any more; one of before (`builtin`) is still read and offered, and
+*Customize* replaces it with the export of its format.
+
+The template's **Exports** tab lists the exports one row each, a row opened by a click: an HTML,
+PDF or Markdown export in its editor, a Word one in a dialog with its file, *Download*, *Replace*,
+and the placeholders it uses (the unknown ones in orange, `PlaceholderReport`), an app document of
+before in the edit dialog. The "…" menu edits its name and description (the add dialog, the format
+aside), edits the code, replaces or downloads the Word file, removes the export. *Available
+placeholders*, beside *Add an export*, opens them in a dialog (`PlaceholderPanel`: page after page,
+the tags of what it holds, then the app's tags no page holds, then the report's and the Word
+document's sections; a click copies one). An HTML or Markdown export opens in
 `ExportEditor`, over the page but the site's sidebar, as Linkr edits a plugin: its files (an HTML
 export's `index.html` and `style.css`, a Markdown export's `document.md`) in the explorer the
 Scripts page has (`ui/CodeExplorer.tsx`: resized from its edge, its width kept, hidden from its
@@ -719,7 +740,7 @@ sidebar marks the page with a dot, and the Summary lists the pages, each a link 
 | `references` | Bibliography: DOI lookup, BibTeX / RIS / pasted citations, Vancouver / APA / Harvard |
 | `attachments` | The protocol's attached files: added, described (FR / EN), opened, deleted; where each is used. See *Attachments* below |
 | `schema` | *Data model*: which data model the protocol uses (the default OMOP CDM v5.4 or one from the data models page), a summary of its tables, the full mapping as Linkr shows it (advanced) |
-| `scripts` | The protocol's SQL files in Monaco (advanced), laid out as Linkr's SQL editor: the explorer (new file, *Regenerate* after a confirmation, download all, hide the explorer), then a toolbar above the tabs to save the open file (also Cmd/Ctrl+S) or download it. The three generated ones follow the protocol until edited; files can be added, renamed, deleted, and *Regenerate* goes back to the generated three (`scripts.ts`, stored in `protocol.scripts` once changed). As in Linkr, the files are edited in either mode of the app: an edit is a draft (an orange dot, `isScriptDirty`) until saved, kept while the site stays open, and closing its tab asks to save it or not. The Linkr export writes them as they are |
+| `scripts` | The protocol's SQL files in Monaco (advanced), laid out as Linkr's SQL editor: the explorer (new file, *Regenerate* after a confirmation, download all, hide the explorer), then a toolbar above the tabs to save the open file (also Cmd/Ctrl+S) or download it. The three generated ones follow the protocol until edited; files can be added, renamed, deleted, and *Regenerate* goes back to the generated three (`scripts.ts`, stored in `protocol.scripts` once changed). As in Linkr, the files are edited in either mode of the app: an edit is a draft (an orange dot, `isScriptDirty`) until saved, kept while the site stays open, and closing its tab asks to save it or not; a generated file edited since carries a pen. A file's menu (rename, download, delete) opens on a right click, where it was clicked (`ui/use-context-menu-at.ts`); renaming boxes the name in place, the row keeping its height, as Linkr's file tree. The Linkr export writes them as they are |
 | `export` | Backup (ZIP), reports (PDF, HTML, Word, Word template, Markdown), Excel, Linkr |
 
 ### Concept sets
@@ -730,8 +751,11 @@ sidebar marks the page with a dot, and the Summary lists the pages, each a link 
   installed dictionaries' list shows too (`vocabularies/concept-set-columns.tsx`, as Linkr's):
   category, subcategory, name, items, dictionary, version, status; then the retained unit and
   values, and the organization. Version, status and organization are hidden by default (column
-  menu, kept in `linkr-sd-concept-set-columns`). A click on a row (or on the name, for the
-  keyboard) opens the set; the bin deletes it after `useConfirmDelete`.
+  menu, kept in `linkr-sd-concept-set-columns`). Category, subcategory, dictionary and status are
+  filtered from a dropdown of their values (several picked, a search inside, *All* / *None*,
+  `filter: "select"`, `ui/multi-select-filter.tsx`), as Linkr's; the name, the version, the unit and
+  the organization from a text field. A click on a row (or on the name, for the keyboard) opens
+  the set; the bin deletes it after `useConfirmDelete`.
 - **Where a set comes from**: the Dictionary column is a badge, the dictionary's name (cut, in
   full on hover), or *Manual* for a set written in the protocol. The picker stores the name in
   `ConceptSet.dictionary` when it adds a set (dictionaries are installed per browser, so the
@@ -742,7 +766,10 @@ sidebar marks the page with a dot, and the Summary lists the pages, each a link 
   click on a row then picks it. *Deselect all* and *Delete the selection (n)*, after a
   confirmation, sit at the left of the toolbar; *Done* leaves.
 - **A set's page** has three tabs: *Concepts* (the default), *Labels* (where a new set opens, the
-  cursor in its name) and *Unit and values* (`ConceptSetSettings`, `part`).
+  cursor in its name) and *Unit and values* (`ConceptSetSettings`, `part`). Its concepts' table has
+  the same *Select* as the list (deleting several after a confirmation). The units offered are the
+  UCUM vocabulary's concepts imported on the Vocabularies page (`vocabularyConcepts`, `vocab-db.ts`);
+  nothing is bundled: without UCUM imported, the field says so and links to that page.
 - **Creating a set by hand** (`createConceptSet`) opens its page at once, the cursor in its name;
   there is no name field before it. A set left with no name in any language and no concept is
   dropped on the way back to the list (`isBlankConceptSet`).
@@ -812,7 +839,7 @@ labels' fallback. The example protocol's anchors, analyses and phases are writte
 `/vocabularies` (`/en/vocabularies`) holds the reference terminologies a protocol draws on, on
 Linkr's model (`features/warehouse/vocabularies`): a landing with two cards, then one section per
 kind, `?section=ohdsi` or `?section=dictionaries`, each with a browse tab and a manage tab
-(`?tab=manage`, through `useUrlTab`). The installed dictionaries are cards (`DictionariesPanel`):
+(`?tab=manage`, through `useUrlTab`). The installed dictionaries are cards (`DictionariesPanel`: their source, sets and sync date):
 a click lists the dictionary's sets (the browse tab, its Dictionary filter set), the "…" menu
 updates or deletes it. The page is its own island
 (`components/study-designer/vocabularies/VocabulariesApp.tsx`); its labels are the same `sd.*`
@@ -853,11 +880,15 @@ inflated by the browser's `DecompressionStream` (no library, nothing held whole 
 lines parsed (tabs, ATHENA's format; quoted commas accepted) and written in batches of 5,000.
 VOCABULARY.csv gives the preview (new, same version, other version) and the release (the `None`
 row). Importing a vocabulary first clears its previous concepts. Only CONCEPT and VOCABULARY are
-read. The Concepts tab searches by id (key), code (index) and name: the longest query word is
+read. The Concepts tab is a table whose columns search, as Linkr's concept tables: the id, the name
+and the code each from their column's field, run on Enter (a ↵ mark says so), the vocabulary, the
+domain and the standard status from their column's dropdown (several values each,
+`ConceptFilters`); nothing outside the table. The index reads one field (the id, else the code,
+else the name) and the others narrow its result. It searches by id (key), code (index) and name: the longest query word is
 looked up as a prefix in the `words` index, the other words checked on each candidate; 100
 results at most. Measured in Chromium: ~35,000 concepts imported per second; searches answer in
 tens of milliseconds on 300,000 concepts. The search (debounce, filters, late answers dropped) is
-`hooks/use-concept-search.ts`, its box, filters and results `ConceptSearchPanel.tsx`; the
+`hooks/use-concept-search.ts`, its table `ConceptSearchPanel.tsx`; the
 protocol's concept dialog uses both to add an imported concept to a set (*Concept sets* above).
 
 ## Criteria

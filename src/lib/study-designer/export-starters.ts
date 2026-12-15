@@ -1,12 +1,15 @@
 import { itemTags, LOOP_TAGS, MARKDOWN_TAGS } from "./export-tags";
 import { localizedText, pageFields, type ProtocolTemplate } from "./protocol-template";
 import { TEMPLATE_PLACEHOLDERS } from "./template-placeholders";
+import { reportSlots } from "./report/render-html";
+import { LINKR_LOGO_SVG, REPORT_STYLE } from "./report/report-template";
 
 /**
- * The exports a template starts with, one per format (HTML, PDF, Word, Markdown), written from
- * what the template holds: a title block, then page after page a heading and each item's tags
- * (an app item's, a field's chosen one), to adapt afterwards. Pure; the Word document is laid out
- * by `template-starter.ts` from `exportOutline`.
+ * The exports a template starts with, one per format. HTML and PDF: the app's report, laid out
+ * as it is (its stylesheet, its cover, a section per part the template can hold, each filled by
+ * the report itself through `report.<id>`), its text and order free to change. Word: the app's
+ * Word document the same way (`template-starter.ts`). Markdown: page after page a heading and
+ * each item's tags (an app item's, a field's chosen one). Pure.
  */
 
 /** Tags shown as one line each in the title block, never repeated in a page. */
@@ -65,21 +68,49 @@ const HTML_LOOPS: Record<string, string> = {
   secondary_objectives_list: `<ul>[[#secondary_objectives_list]]<li>[[text]]</li>[[/secondary_objectives_list]]</ul>`,
 };
 
-/** A whole HTML export: its body and its stylesheet. */
+/**
+ * A whole HTML export laid out as the app's report: its stylesheet, its page header, its cover
+ * (title, description, badges, authors, table of contents), the study at a glance, then each
+ * section the template can hold, its heading written here and its body the report's
+ * (`[[report.<id>]]`, left out with nothing to write), and the appendix of concepts. Not
+ * paginated by a script as the report is: the section numbers come from the stylesheet.
+ */
 export function starterHtml(template: ProtocolTemplate, t: (key: string) => string, locale: string): { source: string; style: string } {
-  const body: string[] = [`<header>\n  <p class="eyebrow">[[acronym]][[#version]] · v[[version]][[/version]]</p>\n  <h1>[[title]]</h1>\n</header>`];
-  for (const page of exportOutline(template, t, locale, true)) {
-    const lines = [`<h2>${esc(page.title)}</h2>`];
-    for (const item of page.items) {
-      const label = esc(item.label);
-      if (item.kind === "fact") lines.push(`[[#${item.tag}]]<p class="fact"><span class="muted">${label}</span> [[${item.tag}]]</p>[[/${item.tag}]]`);
-      else if (item.kind === "loop") lines.push(`[[#${item.tag}]]\n<h3>${label}</h3>\n${HTML_LOOPS[item.tag]}\n[[/${item.tag}]]`);
-      else if (item.kind === "markdown") lines.push(`[[#${item.tag}]]\n<h3>${label}</h3>\n[[${item.tag}]]\n[[/${item.tag}]]`);
-      else lines.push(`[[#${item.tag}]]\n<h3>${label}</h3>\n<p>[[${item.tag}]]</p>\n[[/${item.tag}]]`);
-    }
-    body.push(`<section>\n${lines.join("\n\n")}\n</section>`);
-  }
-  return { source: `${body.join("\n\n")}\n`, style: STARTER_STYLE };
+  const sections = reportSlots(template, t, locale).map((slot) => {
+    const cls = slot.annex ? ' class="new annex"' : "";
+    return `[[#${slot.tag}]]\n<section${cls} style="--sec:${slot.color}"><h2 data-toc><span class="h2-ic">${slot.iconSvg}</span><span>${esc(slot.title)}</span></h2>\n[[${slot.tag}]]\n</section>\n[[/${slot.tag}]]`;
+  });
+  const eyebrow = esc(t("sd.report.eyebrow"));
+  const source = `<div id="source">
+<header class="rpt-header">
+  <div class="rpt-brand">${LINKR_LOGO_SVG}<span class="rpt-brand-name">Study Designer</span></div>
+  <div style="display:flex;flex-direction:column;align-items:flex-end;line-height:1.2">
+    <span class="rpt-eyebrow">${eyebrow}</span>
+    <span class="rpt-meta">[[acronym]][[#acronym]] · [[/acronym]]<span class="num">[[report.meta]]</span></span>
+  </div>
+</header>
+<main class="rpt">
+<div class="cover">
+  <div class="cover-eyebrow">${eyebrow}[[#study_type]] · [[study_type]][[/study_type]]</div>
+  [[#acronym]]<h1>[[acronym]]</h1>
+  [[#title]]<p class="cover-sub">[[title]]</p>[[/title]][[/acronym]]
+  [[^acronym]]<h1>[[title]]</h1>[[/acronym]]
+  [[report.description]]
+  [[report.badges]]
+  [[report.cover_authors]]
+  <div class="cover-rule"></div>
+  <nav class="toc"><div class="toc-title">${esc(t("sd.report.toc"))}</div>[[report.toc]]</nav>
+  <p class="cover-meta">[[report.meta]]</p>
+</div>
+
+[[report.identity]]
+
+${sections.join("\n\n")}
+</main>
+<footer class="rpt-footer">[[acronym]][[#acronym]] · [[/acronym]]${esc(t("sd.report.generatedWith"))} Study Designer</footer>
+</div>
+`;
+  return { source, style: `${REPORT_STYLE}\n${STARTER_STYLE}` };
 }
 
 const MARKDOWN_LOOPS: Record<string, string> = {
@@ -102,12 +133,8 @@ export function starterMarkdown(template: ProtocolTemplate, t: (key: string) => 
   return `${parts.join("\n\n")}\n`;
 }
 
-const STARTER_STYLE = `h1 { font-size: 22pt; margin: 0 0 8pt; }
-h2 { font-size: 15pt; margin: 22pt 0 6pt; padding-bottom: 3pt; border-bottom: 1px solid #e2e8f0; color: #4338ca; }
-h3 { font-size: 11.5pt; margin: 12pt 0 4pt; }
-.eyebrow { text-transform: uppercase; letter-spacing: .08em; font-size: 9pt; color: #64748b; }
-.muted { color: #64748b; }
-.fact { margin: 2pt 0; }
-.authors { padding-left: 1.2em; }
-section { break-inside: auto; }
+/** What the report's script did that a stylesheet does here: the sections' numbers. */
+const STARTER_STYLE = `/* Study Designer: the export is not paginated by a script, so its sections are numbered here. */
+main.rpt { counter-reset: sec; }
+main.rpt > section:not(.annex) > h2 > span:last-child::before { counter-increment: sec; content: counter(sec) ". "; }
 `;

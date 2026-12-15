@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FILTER_INPUT_CLASS } from "@/components/ui/data-table";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 type DetailTab = "details" | "concepts" | "description";
 
@@ -99,10 +100,18 @@ function ReviewStatusBadge({ status, t }: { status: string; t: (key: string) => 
   const style = REVIEW_STATUS_STYLES[status] ?? "border-gray-300 bg-gray-100 text-gray-600";
   const key = `sd.conceptSets.reviewStatus.${status}` as any;
   const label = t(key);
+  // One line, cut when the column is too narrow; the whole status on hover.
   return (
-    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${style}`}>
-      {label}
-    </span>
+    <TooltipProvider delayDuration={300}>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className={`inline-flex max-w-full items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${style}`}>
+          <span className="truncate">{label}</span>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="top">{label}</TooltipContent>
+    </Tooltip>
+    </TooltipProvider>
   );
 }
 
@@ -693,7 +702,7 @@ export default function ConceptSetPicker({
                             <SortIcon field="name" />
                           </button>
                         </th>
-                        <th className="w-32 px-3 py-1.5 text-left font-medium text-muted-foreground">
+                        <th className="w-44 px-3 py-1.5 text-left font-medium text-muted-foreground">
                           {t("sd.dictionaries.colStatus")}
                         </th>
                         <th className="w-24 px-3 py-1.5 text-right whitespace-nowrap">
@@ -806,7 +815,7 @@ export default function ConceptSetPicker({
                             <td className="px-3 py-1.5 font-medium text-foreground truncate">
                               {getConceptSetName(set, locale)}
                             </td>
-                            <td className="px-3 py-1.5">
+                            <td className="max-w-0 px-3 py-1.5">
                               {set.metadata?.reviewStatus && <ReviewStatusBadge status={set.metadata.reviewStatus} t={t} />}
                             </td>
                             <td className="px-3 py-1.5 text-right text-muted-foreground">

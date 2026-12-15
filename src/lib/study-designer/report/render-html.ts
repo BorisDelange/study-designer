@@ -18,7 +18,7 @@ import { describeBadge, type BadgeCategory } from "../badge-categories";
 import { formatReferenceCitation } from "../reference-utils";
 import { getConceptSetName } from "../concept-sets";
 import { dataCollectionColumnLabel } from "../data-collection";
-import { fieldsPagesPlacement, protocolTemplate, sectionHex, type FieldsTemplateSection } from "../protocol-template";
+import { fieldsPagesPlacement, localizedText, protocolTemplate, sectionHex, type FieldsTemplateSection, type ProtocolTemplate } from "../protocol-template";
 import { fieldsPageOutput, type PageOutput } from "../fields-output";
 import type { SectionId } from "../types";
 import { anchorTimelineFigures, ANCHOR_PALETTE, orderedAnchors, TIMELINE_WIDTH_LANDSCAPE, windowText } from "./anchor-timeline";
@@ -138,7 +138,7 @@ function placeFieldsPages(sections: Section[], protocol: StudyProtocol, t: T, la
   const placement = fieldsPagesPlacement(template, sections.map(anchorOf));
   const page = (p: FieldsTemplateSection): Section[] => {
     const out = fieldsPageOutput(p, protocol.fields, t, lang);
-    return out ? [{ id: out.id, title: out.title, icon: "document", body: fieldsPageBody(out) }] : [];
+    return out ? [{ id: out.id, title: out.title, icon: "document", body: fieldsPageBody(out), own: true }] : [];
   };
   const placed: Section[] = (placement.get("") ?? []).flatMap(page);
   sections.forEach((s, i) => {
@@ -237,6 +237,8 @@ interface Section {
   icon: ReportIcon;
   body: string;
   newPage?: boolean;
+  /** A page of the template's own (its fields), not one of the app's. */
+  own?: boolean;
 }
 
 export function renderProtocolHtml(source: StudyProtocol, t: T, opts: ReportOptions): string {
@@ -250,7 +252,23 @@ export function renderProtocolHtml(source: StudyProtocol, t: T, opts: ReportOpti
   }
 }
 
-function renderReport(source: StudyProtocol, t: T, opts: ReportOptions): string {
+/** The report's parts: its sections (each a title, an icon, a colour and its body), and the cover's. */
+interface ReportModel {
+  sections: Section[];
+  colorOf: (s: Section) => string;
+  title: string;
+  subtitle: string;
+  studyType: string;
+  description: string;
+  authors: string[];
+  identity: string;
+  badges: string;
+  meta: string;
+  footer: string;
+  lang: string;
+}
+
+function reportModel(source: StudyProtocol, t: T, opts: ReportOptions): ReportModel {
   // The labels written in each language (variables, anchors, analyses, phases) in the report's.
   const protocol = protocolInLanguage(source, opts.locale);
   const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, anchors, conceptSets } = protocol;
@@ -499,9 +517,6 @@ function renderReport(source: StudyProtocol, t: T, opts: ReportOptions): string 
     return sectionHex(template, s.id);
   };
 
-  const toc = sections
-    .map((s, i) => `<li><a href="#s${i + 1}"><span class="toc-ic" style="color:${colorOf(s)}">${icon(s.icon, 14)}</span><span class="toc-n">${s.id === "annex" ? "A" : i + 1}</span><span class="toc-t">${esc(s.title)}</span><span class="toc-dots"></span><span class="toc-pg" data-for="s${i + 1}"></span></a></li>`)
-    .join("");
 
   // The study at a glance, opening the report after the cover.
   const fact = (ic: ReportIcon, label: string, value: string) =>
@@ -523,6 +538,98 @@ function renderReport(source: StudyProtocol, t: T, opts: ReportOptions): string 
   const meta = [gi.version ? `${t("sd.generalInfo.version")} ${gi.version}` : "", generated].filter(Boolean).join(" · ");
   const footer = [title, `${t("sd.report.generatedWith")} Study Designer v${opts.appVersion}`].join(" · ");
 
+  return { sections, colorOf, title, subtitle, studyType, description: gi.description?.trim() ?? "", authors, identity, badges, meta, footer, lang };
+}
+
+/** A report section's placeholder in an HTML export: `report.<id>`, `report.page.<id>` for a page of the template's own. */
+export function reportSectionTag(s: Pick<Section, "id" | "own">): string {
+  return s.own ? `report.page.${s.id}` : `report.${s.id}`;
+}
+
+/**
+ * The report's parts as an HTML export's placeholders (`export-render.ts`): each section's body
+ * as the report writes it (`report.criteria`, `report.page.<id>`…), the study at a glance
+ * (`report.identity`), the cover's badges, description and authors (`report.badges`,
+ * `report.description`, `report.cover_authors`), and its last line (`report.meta`: the version and
+ * the day).
+ * A section with nothing to write has none. An export laid out as the report (`reportSlots`)
+ * reads as it, its sections editable around them.
+ */
+export function reportFragments(source: StudyProtocol, t: T, opts: ReportOptions): Record<string, string> {
+  reportAttachmentUrls = opts.attachmentUrls ?? {};
+  try {
+    const protocol = documentProtocol(source);
+    const m = reportModel(protocol, documentLabels(t, protocolTemplate(protocol), opts.locale.slice(0, 2)), opts);
+    const out: Record<string, string> = {};
+    for (const s of m.sections) out[reportSectionTag(s)] = s.body;
+    if (m.identity) out["report.identity"] = m.identity;
+    if (m.badges) out["report.badges"] = `<div class="cover-badges">${m.badges}</div>`;
+    if (m.description) out["report.description"] = `<p class="cover-desc">${esc(m.description)}</p>`;
+    if (m.authors.length) out["report.cover_authors"] = `<p class="cover-who">${esc(m.authors.join(", "))}</p>`;
+    // The version and the day it is written, as the cover's last line and the page header say them.
+    out["report.meta"] = esc(m.meta);
+    return out;
+  } finally {
+    reportAttachmentUrls = {};
+  }
+}
+
+/** The app's sections, in the report's order, with the label and icon each is titled with. */
+const REPORT_SECTIONS: { id: string; label: string; icon: ReportIcon; anchor?: string }[] = [
+  { id: "authors", label: "sd.generalInfo.authors", icon: "authors", anchor: "general-info" },
+  { id: "context", label: "sd.nav.context", icon: "context" },
+  { id: "objectives", label: "sd.nav.objectives", icon: "objectives" },
+  { id: "data-sources", label: "sd.nav.dataSources", icon: "dataSources" },
+  { id: "concept-sets", label: "sd.nav.conceptSets", icon: "conceptSets" },
+  { id: "criteria", label: "sd.nav.criteria", icon: "criteria" },
+  { id: "variables", label: "sd.nav.variables", icon: "variables" },
+  { id: "data-collection", label: "sd.nav.dataCollection", icon: "dataCollection" },
+  { id: "sample-size", label: "sd.nav.sampleSize", icon: "sampleSize" },
+  { id: "missing-data", label: "sd.nav.missingData", icon: "missingData" },
+  { id: "analysis", label: "sd.nav.analysis", icon: "analysis" },
+  { id: "timeline", label: "sd.nav.timeline", icon: "timeline" },
+  { id: "regulatory", label: "sd.nav.regulatory", icon: "regulatory" },
+  { id: "references", label: "sd.nav.references", icon: "references" },
+  { id: "attachments", label: "sd.nav.attachments", icon: "attachments" },
+];
+
+export interface ReportSlot {
+  /** Its placeholder (`reportSectionTag`). */
+  tag: string;
+  title: string;
+  /** Its heading's icon, as the report draws it (inline SVG). */
+  iconSvg: string;
+  /** Its group's colour. */
+  color: string;
+  /** The appendix: not numbered, on its own pages. */
+  annex?: boolean;
+}
+
+/**
+ * Every section a protocol on this template can have in the report, in the report's order, the
+ * template's own pages among the app's ones (each after the app's section before it in the
+ * template), titled as the report titles them: what an HTML export laid out as the report holds.
+ */
+export function reportSlots(template: ProtocolTemplate, t: T, locale: string): ReportSlot[] {
+  const lang = locale.slice(0, 2);
+  const label = documentLabels(t, template, lang);
+  const placement = fieldsPagesPlacement(template, REPORT_SECTIONS.map((s) => s.anchor ?? s.id));
+  const own = (anchor: string): ReportSlot[] =>
+    (placement.get(anchor) ?? []).map((p) => ({ tag: reportSectionTag({ id: p.id, own: true }), title: localizedText(p.label, lang) || p.id, iconSvg: icon("document", 17), color: sectionHex(template, p.id) }));
+  const slots: ReportSlot[] = own("");
+  for (const s of REPORT_SECTIONS) {
+    slots.push({ tag: reportSectionTag({ id: s.id }), title: label(s.label), iconSvg: icon(s.icon, 17), color: sectionHex(template, s.anchor ?? s.id) });
+    slots.push(...own(s.anchor ?? s.id));
+  }
+  slots.push({ tag: "report.annex", title: label("sd.report.annexConcepts"), iconSvg: icon("annex", 17), color: GROUP_HEX.outputs, annex: true });
+  return slots;
+}
+
+function renderReport(source: StudyProtocol, t: T, opts: ReportOptions): string {
+  const { sections, colorOf, title, subtitle, studyType, description, authors, identity, badges, meta, footer, lang } = reportModel(source, t, opts);
+  const toc = sections
+    .map((s, i) => `<li><a href="#s${i + 1}"><span class="toc-ic" style="color:${colorOf(s)}">${icon(s.icon, 14)}</span><span class="toc-n">${s.id === "annex" ? "A" : i + 1}</span><span class="toc-t">${esc(s.title)}</span><span class="toc-dots"></span><span class="toc-pg" data-for="s${i + 1}"></span></a></li>`)
+    .join("");
   return `<!DOCTYPE html>
 <html lang="${esc(lang)}">
 <head>
@@ -546,7 +653,7 @@ function renderReport(source: StudyProtocol, t: T, opts: ReportOptions): string 
   <div class="cover-eyebrow">${esc(t("sd.report.eyebrow"))}${studyType ? ` · ${esc(studyType)}` : ""}</div>
   <h1>${esc(title)}</h1>
   ${subtitle ? `<p class="cover-sub">${esc(subtitle)}</p>` : ""}
-  ${gi.description?.trim() ? `<p class="cover-desc">${esc(gi.description.trim())}</p>` : ""}
+  ${description ? `<p class="cover-desc">${esc(description)}</p>` : ""}
   ${badges ? `<div class="cover-badges">${badges}</div>` : ""}
   ${authors.length ? `<p class="cover-who">${esc(authors.join(", "))}</p>` : ""}
   <div class="cover-rule"></div>

@@ -8,7 +8,7 @@ import {
   ShadingType, PageBreak,
 } from "docx";
 import { localizedLabel } from "./localized-labels";
-import { fieldsPagesPlacement, protocolTemplate } from "./protocol-template";
+import { fieldsPagesPlacement, localizedText, protocolTemplate, type ProtocolTemplate } from "./protocol-template";
 import { fieldsPageOutput, type PageOutput } from "./fields-output";
 
 /** The built-in sections the Word document writes, in its order: the template's own pages go among them. */
@@ -185,9 +185,8 @@ function dataCell(text: string, width?: number): TableCell {
   });
 }
 
-/** A template page's written fields: a tab's name as a heading, each field under its label. */
+/** A template page's written fields, under its heading: a tab's name as a heading, each field under its label. */
 function writeFieldsPage(out: PageOutput, children: (Paragraph | Table | TableOfContents)[]): void {
-  children.push(heading1(out.title));
   for (const part of out.parts) {
     if (part.title) children.push(heading2(part.title));
     for (const f of part.fields) {
@@ -209,24 +208,168 @@ function writeFieldsPage(out: PageOutput, children: (Paragraph | Table | TableOf
   }
 }
 
+type WordChild = Paragraph | Table | TableOfContents;
+
+/** The Word document's content: its title page and contents, then its sections, each where it starts. */
+interface WordContent {
+  heading: string;
+  children: WordChild[];
+  /** Each section's key (`general-info`, `page.<id>`…) and the index of its heading in `children`. */
+  sections: { key: string; start: number }[];
+}
+
+/** The Word document's frame: its font and size, its fields updated when opened (the contents). */
+function wordDocument(description: string, children: WordChild[]): Document {
+  return new Document({
+    creator: "Linkr Study Designer",
+    description,
+    styles: {
+      default: {
+        document: {
+          run: { font: FONT, size: FONT_SIZE },
+        },
+      },
+    },
+    features: {
+      updateFields: true,
+    },
+    sections: [{
+      properties: {},
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      children: children as any[],
+    }],
+  });
+}
+
 export async function exportToWord(
   source: StudyProtocol,
   appT: (key: string) => string,
   /** The language of the labels written in each language (a variable's name). */
   locale = "fr",
 ): Promise<Blob> {
+  const content = wordContent(source, appT, locale);
+  return Packer.toBlob(wordDocument(content.heading || "", content.children));
+}
+
+/**
+ * The Word document's sections, each as the OOXML of its body (its heading left out), for a Word
+ * export laid out as the app's document (`template-starter.ts`): `report.<key>`, which a
+ * `[[@report.<key>]]` placeholder writes as it is. A section with nothing to write has none.
+ * Each is written by the same frame as the whole document, so its lists and styles are the ones a
+ * document made by `buildTemplateWordStarter` defines.
+ */
+export async function wordFragments(source: StudyProtocol, appT: (key: string) => string, locale = "fr"): Promise<Record<string, string>> {
+  const { default: PizZip } = await import("pizzip");
+  const content = wordContent(source, appT, locale);
+  const out: Record<string, string> = {};
+  for (const [i, s] of content.sections.entries()) {
+    const body = content.children.slice(s.start + 1, content.sections[i + 1]?.start ?? content.children.length);
+    if (!body.length) continue;
+    const zip = new PizZip(await Packer.toArrayBuffer(wordDocument("", body)));
+    const xml = zip.file("word/document.xml")?.asText() ?? "";
+    const inner = xml.match(/<w:body>([\s\S]*?)<w:sectPr[\s\S]*<\/w:body>/)?.[1] ?? "";
+    if (inner.trim()) out[`report.${s.key}`] = inner;
+  }
+  // The title page's line of authors, as the document writes it.
+  const authors = documentProtocol(source).generalInfo.authors.map((a) => `${a.firstName} ${a.lastName}`.trim()).filter(Boolean);
+  if (authors.length) out["report.authors_line"] = authors.join(", ");
+  return out;
+}
+
+/** The label each of the document's sections is titled with. */
+const WORD_SECTION_LABELS: Record<string, string> = {
+  "general-info": "sd.nav.generalInfo",
+  context: "sd.nav.context",
+  objectives: "sd.nav.objectives",
+  "data-sources": "sd.nav.dataSources",
+  "concept-sets": "sd.nav.conceptSets",
+  criteria: "sd.nav.criteria",
+  "sample-size": "sd.nav.sampleSize",
+  variables: "sd.nav.variables",
+  "missing-data": "sd.nav.missingData",
+  analysis: "sd.nav.analysis",
+  timeline: "sd.nav.timeline",
+  regulatory: "sd.nav.regulatory",
+  references: "sd.nav.references",
+};
+
+/**
+ * Every section a protocol on this template can have in the Word document, in its order, the
+ * template's own pages among the app's (each after the app's section before it), titled as the
+ * document titles them.
+ */
+export function wordSlots(template: ProtocolTemplate, appT: (key: string) => string, locale: string): { tag: string; title: string }[] {
+  const t = documentLabels(appT, template, locale);
+  const placement = fieldsPagesPlacement(template, WORD_SECTIONS);
+  const own = (anchor: string) => (placement.get(anchor) ?? []).map((p) => ({ tag: `report.page.${p.id}`, title: localizedText(p.label, locale) || p.id }));
+  return [...own(""), ...WORD_SECTIONS.flatMap((id) => [{ tag: `report.${id}`, title: t(WORD_SECTION_LABELS[id]) }, ...own(id)])];
+}
+
+/** A paragraph holding one placeholder: a section's start or end (dropped when filled), or its raw body. */
+function tagParagraph(text: string): Paragraph {
+  return new Paragraph({ children: [new TextRun({ text, font: FONT, size: FONT_SIZE })] });
+}
+
+/**
+ * A Word export laid out as the app's Word document: its title page (the acronym and title, the
+ * study type, version and status, the authors), the contents, then each section the template can
+ * hold, its heading written here and its body the document's (`[[@report.<key>]]`, its OOXML,
+ * `wordFragments`), the section left out with nothing to write. Every placeholder is one run, so
+ * Word shows it whole. To download, adapt in Word and put back.
+ */
+export function buildWordStarter(template: ProtocolTemplate, appT: (key: string) => string, locale: string): Promise<ArrayBuffer> {
+  const t = documentLabels(appT, template, locale);
+  const run = (text: string, opts: { bold?: boolean; italics?: boolean; size?: number; color?: string } = {}) => new TextRun({ text, font: FONT, size: opts.size ?? FONT_SIZE, ...opts });
+  const meta = (label: string, tag: string) =>
+    new Paragraph({
+      children: [run(`[[#${tag}]]`), run(`${label}: `, { bold: true, color: "6B7280" }), run(`[[${tag}]]`, { color: "374151" }), run(`[[/${tag}]]`)],
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 40 },
+    });
+  const children: WordChild[] = [
+    new Paragraph({
+      children: [run("[[#acronym]]", { size: 52 }), run("[[acronym]] — ", { size: 52, bold: true, color: HEADING_COLOR }), run("[[/acronym]]", { size: 52 }), run("[[title]]", { size: 52, bold: true, color: HEADING_COLOR })],
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 2400, after: 200 },
+    }),
+    meta(t("sd.general.studyType"), "study_type"),
+    meta(t("sd.general.version"), "version"),
+    meta(t("sd.general.status"), "status"),
+    emptyParagraph(),
+    new Paragraph({ children: [run("[[report.authors_line]]", { italics: true, color: "6B7280" })], alignment: AlignmentType.CENTER, spacing: { after: 200 } }),
+    new Paragraph({ children: [new PageBreak()] }),
+    new TableOfContents(t("sd.export.toc"), { hyperlink: true, headingStyleRange: "1-2" }),
+    new Paragraph({ children: [new PageBreak()] }),
+    ...wordSlots(template, appT, locale).flatMap((slot) => [tagParagraph(`[[#${slot.tag}]]`), heading1(slot.title), tagParagraph(`[[@${slot.tag}]]`), tagParagraph(`[[/${slot.tag}]]`)]),
+  ];
+  return Packer.toArrayBuffer(wordDocument(localizedText(template.name, locale), children));
+}
+
+function wordContent(
+  source: StudyProtocol,
+  appT: (key: string) => string,
+  locale: string,
+): WordContent {
   // What the protocol's template holds, under the names it gives (`document-view.ts`).
   const protocol = documentProtocol(source);
   const t = documentLabels(appT, protocolTemplate(protocol), locale);
   const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, anchors, conceptSets } = protocol;
 
   const children: (Paragraph | Table | TableOfContents)[] = [];
+  const sections: WordContent["sections"] = [];
+  /** A section starts: its heading, where it is. */
+  const begin = (key: string, title: string) => {
+    sections.push({ key, start: children.length });
+    children.push(heading1(title));
+  };
   // The template's own pages, each after the built-in section before it in the template.
   const placement = fieldsPagesPlacement(protocolTemplate(protocol), WORD_SECTIONS);
   const emitPages = (anchor: string) =>
     (placement.get(anchor) ?? []).forEach((p) => {
       const out = fieldsPageOutput(p, protocol.fields, t, locale);
-      if (out) writeFieldsPage(out, children);
+      if (!out) return;
+      begin(`page.${p.id}`, out.title);
+      writeFieldsPage(out, children);
     });
   const anchorName = (id: string) => {
     const a = anchors.find((x) => x.id === id);
@@ -286,7 +429,7 @@ export async function exportToWord(
   emitPages("");
 
   // ── General Information ──
-  children.push(heading1(t("sd.nav.generalInfo")));
+  begin("general-info", t("sd.nav.generalInfo"));
 
   // Authors table
   if (gi.authors.length > 0) {
@@ -337,7 +480,7 @@ export async function exportToWord(
 
   // ── Context ──
   if (context.content) {
-    children.push(heading1(t("sd.nav.context")));
+    begin("context", t("sd.nav.context"));
     addTextContent(context.content, children);
   }
 
@@ -345,7 +488,7 @@ export async function exportToWord(
 
   // ── Objectives ──
   if (objectives.primaryObjective || objectives.secondaryObjectives.length > 0) {
-    children.push(heading1(t("sd.nav.objectives")));
+    begin("objectives", t("sd.nav.objectives"));
     if (objectives.primaryObjective) {
       children.push(heading2(t("sd.objectives.primaryObjective")));
       addTextContent(objectives.primaryObjective, children);
@@ -370,7 +513,7 @@ export async function exportToWord(
 
   // ── Data Sources ──
   if (dataSources.description || dataSources.studyDesign) {
-    children.push(heading1(t("sd.nav.dataSources")));
+    begin("data-sources", t("sd.nav.dataSources"));
     if (dataSources.studyDesign) {
       children.push(fieldValueParagraph(t("sd.dataSources.studyDesign"), t(`sd.dataSources.${dataSources.studyDesign}`)));
     }
@@ -384,7 +527,7 @@ export async function exportToWord(
 
   // ── Concept Sets ──
   if (conceptSets.length > 0) {
-    children.push(heading1(t("sd.nav.conceptSets")));
+    begin("concept-sets", t("sd.nav.conceptSets"));
     conceptSets.forEach((cs) => {
       children.push(heading3(cs.name));
       if (cs.metadata?.description) {
@@ -402,7 +545,7 @@ export async function exportToWord(
 
   // ── Criteria ──
   if (criteria.children.length > 0) {
-    children.push(heading1(t("sd.nav.criteria")));
+    begin("criteria", t("sd.nav.criteria"));
     renderCriteriaNode(criteria, children, t, 0);
     children.push(emptyParagraph());
   }
@@ -411,7 +554,7 @@ export async function exportToWord(
 
   // ── Sample Size ──
   if (sampleSize.content) {
-    children.push(heading1(t("sd.nav.sampleSize")));
+    begin("sample-size", t("sd.nav.sampleSize"));
     addTextContent(sampleSize.content, children);
   }
 
@@ -419,7 +562,7 @@ export async function exportToWord(
 
   // ── Variables (table) ──
   if (variables.length > 0) {
-    children.push(heading1(t("sd.nav.variables")));
+    begin("variables", t("sd.nav.variables"));
     const sorted = [...variables].sort((a, b) => a.order - b.order);
     const varRows = sorted.map((v) => {
       const twText = (v.timeWindowStart != null || v.timeWindowEnd != null)
@@ -461,7 +604,7 @@ export async function exportToWord(
 
   // ── Missing Data ──
   if (missingData.content) {
-    children.push(heading1(t("sd.nav.missingData")));
+    begin("missing-data", t("sd.nav.missingData"));
     addTextContent(missingData.content, children);
   }
 
@@ -469,7 +612,7 @@ export async function exportToWord(
 
   // ── Analysis ──
   if (analysis.analyses.length > 0 || analysis.software) {
-    children.push(heading1(t("sd.nav.analysis")));
+    begin("analysis", t("sd.nav.analysis"));
     if (analysis.analyses.length > 0) {
       const sorted = [...analysis.analyses].sort((a, b) => a.order - b.order);
       sorted.forEach((item) => {
@@ -507,7 +650,7 @@ export async function exportToWord(
 
   // ── Timeline ──
   if (timeline.phases.length > 0) {
-    children.push(heading1(t("sd.nav.timeline")));
+    begin("timeline", t("sd.nav.timeline"));
     const sorted = [...timeline.phases].sort((a, b) => a.order - b.order);
     const phaseRows = sorted.map((p) =>
       new TableRow({
@@ -540,7 +683,7 @@ export async function exportToWord(
 
   // ── Regulatory ──
   if (regulatory.regulatoryProcedures) {
-    children.push(heading1(t("sd.nav.regulatory")));
+    begin("regulatory", t("sd.nav.regulatory"));
     addTextContent(regulatory.regulatoryProcedures, children);
   }
 
@@ -548,7 +691,7 @@ export async function exportToWord(
 
   // ── References ──
   if (references.length > 0) {
-    children.push(heading1(t("sd.nav.references")));
+    begin("references", t("sd.nav.references"));
     references.forEach((r, i) => {
       const citation = formatReferenceCitation(r, protocol.citationStyle);
       children.push(textParagraph(`${i + 1}. ${citation}`));
@@ -558,26 +701,7 @@ export async function exportToWord(
 
   emitPages("references");
 
-  const doc = new Document({
-    creator: "Linkr Study Designer",
-    description: heading || "",
-    styles: {
-      default: {
-        document: {
-          run: { font: FONT, size: FONT_SIZE },
-        },
-      },
-    },
-    features: {
-      updateFields: true,
-    },
-    sections: [{
-      properties: {},
-      children: children as any[],
-    }],
-  });
-
-  return Packer.toBlob(doc);
+  return { heading, children, sections };
 }
 
 // ── Criteria tree rendering ──

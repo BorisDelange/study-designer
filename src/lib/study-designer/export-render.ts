@@ -4,6 +4,8 @@ import { personAffiliations, professionLabel } from "./person";
 import { pageFields, protocolTemplate, protocolFieldValues } from "./protocol-template";
 import { readFieldValue } from "./template-fields";
 import { formatReferenceCitation } from "./reference-utils";
+import { reportFragments } from "./report/render-html";
+import { APP_VERSION } from "../version";
 
 /**
  * The HTML and Markdown exports of a template (docs/planning/protocol-templates-plan.md,
@@ -28,6 +30,12 @@ export interface ExportData {
   /** The tags whose value is written in Markdown, with their Markdown. */
   markdown: Record<string, string>;
   lists: Record<string, Scope[]>;
+  /**
+   * The report's parts, written as HTML by the report itself (`reportFragments`): a section's
+   * body (`report.criteria`…), the study at a glance, the cover's lines. An HTML export writes
+   * them as they are; `report.toc` is the export's own table of contents.
+   */
+  html: Record<string, string>;
 }
 
 /** Every value an HTML or Markdown export can use. */
@@ -68,7 +76,8 @@ export function buildExportData(protocol: StudyProtocol, t: (key: string) => str
     references_list: [...protocol.references].sort((a, b) => a.order - b.order).map((r, i) => ({ number: String(i + 1), citation: formatReferenceCitation(r, protocol.citationStyle) })),
     secondary_objectives_list: protocol.objectives.secondaryObjectives.filter((s) => s.trim()).map((s) => ({ text: s })),
   };
-  return { text, markdown, lists };
+  const html = reportFragments(protocol, t, { locale, generatedAt: new Date(), appVersion: APP_VERSION });
+  return { text, markdown, lists, html };
 }
 
 const TAG = /\[\[\s*([#^/]?)\s*([A-Za-z0-9_.-]+)\s*\]\]/g;
@@ -140,7 +149,34 @@ export function renderPlaceholders(source: string, root: Scope, write: (tag: str
 }
 
 function rootScope(data: ExportData): Scope {
-  return { ...data.text, ...data.lists };
+  return { ...data.text, ...data.lists, ...data.html, [TOC_TAG]: "1" };
+}
+
+/** The placeholder of an HTML export's table of contents: its sections' headings marked `data-toc`. */
+export const TOC_TAG = "report.toc";
+const TOC_MARK = "@@SD-TOC@@";
+
+/**
+ * The table of contents of a filled HTML export: each `<section>` whose heading is marked
+ * `data-toc`, in order, numbered (the appendix, `class="annex"`, as A), its heading given an id to
+ * link to, its icon and its colour (`--sec`) taken along, as the report's cover lists them.
+ */
+export function withTableOfContents(html: string): string {
+  if (!html.includes(TOC_MARK)) return html;
+  const items: string[] = [];
+  let n = 0;
+  const body = html.replace(/<section\b([^>]*)>(\s*)<h2\b([^>]*\bdata-toc\b[^>]*)>([\s\S]*?)<\/h2>/g, (_all, sectionAttrs: string, gap: string, h2Attrs: string, inner: string) => {
+    const annex = /class\s*=\s*"[^"]*\bannex\b/.test(sectionAttrs);
+    const number = annex ? "A" : String(++n);
+    const id = h2Attrs.match(/\bid\s*=\s*"([^"]+)"/)?.[1] ?? `s${items.length + 1}`;
+    const color = sectionAttrs.match(/--sec:\s*([^;"]+)/)?.[1]?.trim() ?? "";
+    const iconSvg = inner.match(/<span class="h2-ic">([\s\S]*?)<\/span>/)?.[1] ?? "";
+    const title = inner.replace(/<span class="h2-ic">[\s\S]*?<\/span>/, "").replace(/<[^>]+>/g, "").trim();
+    items.push(`<li><a href="#${id}"><span class="toc-ic"${color ? ` style="color:${color}"` : ""}>${iconSvg}</span><span class="toc-n">${number}</span><span class="toc-t">${title}</span></a></li>`);
+    const attrs = /\bid\s*=/.test(h2Attrs) ? h2Attrs : `${h2Attrs} id="${id}"`;
+    return `<section${sectionAttrs}>${gap}<h2${attrs}>${inner}</h2>`;
+  });
+  return body.replaceAll(TOC_MARK, items.length ? `<ol>${items.join("")}</ol>` : "");
 }
 
 export function escapeHtml(s: string): string {
@@ -149,7 +185,8 @@ export function escapeHtml(s: string): string {
 
 /** Fills a Markdown export: values as written, long texts in their own Markdown. */
 export function renderMarkdownExport(source: string, data: ExportData): string {
-  return renderPlaceholders(source, rootScope(data), (tag, value) => (typeof value === "string" ? (data.markdown[tag] ?? value) : ""));
+  // The report's parts are HTML: an HTML export's only.
+  return renderPlaceholders(source, rootScope(data), (tag, value) => (tag.startsWith("report.") ? "" : typeof value === "string" ? (data.markdown[tag] ?? value) : ""));
 }
 
 // ── HTML ──
@@ -206,6 +243,9 @@ export function renderHtmlExport(
   options: { title: string; lang: string; renderMarkdown: (md: string) => string },
 ): string {
   const filled = renderPlaceholders(sanitizeHtml(body), rootScope(data), (tag, value) => {
+    if (tag === TOC_TAG) return TOC_MARK;
+    // The report's parts are HTML already, written and escaped by the report.
+    if (data.html[tag] !== undefined) return data.html[tag];
     if (typeof value !== "string") return "";
     const md = data.markdown[tag];
     if (md !== undefined) return md.trim() ? options.renderMarkdown(md) : "";
@@ -227,7 +267,7 @@ ${sanitizeCss(style)}
 </style>
 </head>
 <body data-ready="1">
-${sanitizeHtml(filled)}
+${withTableOfContents(sanitizeHtml(filled))}
 </body>
 </html>`;
 }

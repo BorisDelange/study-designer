@@ -112,7 +112,7 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `DataModelMappingView` (`study-designer/schema/`) | A data model's mapping, read-only, as Linkr shows it (subject tabs, one tinted block per relation, Linkr's column names): a data model's page and a protocol's Data model section. |
 | `ArchiveSelectionList` (`study-designer/versioning/`) | Pick what goes in or out, by kind then by element, as Linkr's workspace export: a row per kind (icon in its hue, name, count, a checkbox that takes or leaves all, indeterminate when some), a muted line on what the kind holds, a checkbox per element; an empty kind is greyed. An optional pill after a name (*already here*). Used by both tabs of Versioning & export. |
 | `DataTable` + `ColumnVisibilityMenu` | A table of records (the protocol's concept sets, a concept set's concepts, the dictionaries' concept sets, paged). Written after Linkr's (not copies, see below). |
-| `ConceptSearchPanel` (`study-designer/vocabularies/`) + `useConceptSearch` | Search the imported OHDSI concepts (box, vocabulary / domain / standard filters, results). Read-only on the Vocabularies page; with `onPick`, rows become choices (the concept dialog of a set). |
+| `ConceptSearchPanel` (`study-designer/vocabularies/`) + `useConceptSearch` | The imported OHDSI concepts as a table whose columns search, as Linkr's concept tables: id, name and code on Enter (a ↵ mark), vocabulary, domain and standard from dropdowns. Read-only on the Vocabularies page; with `onPick`, rows become choices (the concept dialog of a set). |
 
 ## Tables
 
@@ -123,7 +123,10 @@ Linkr's look, rebuilt without TanStack (Linkr's file is AGPL; this one is writte
   `TruncatedText` (full value on hover). Ids and codes in `font-mono`.
 - A click on a header sorts: ascending, descending, off (`nextSorting`, `lib/data-table.ts`).
   Empty values stay last.
-- `filter: true` puts a dashed text field under the header (every word, accents aside).
+- `filter: true` puts a dashed text field under the header (every word, accents aside);
+  `filter: "select"` a dropdown of the values the column holds (a category, a status, a source):
+  several picked, a search field inside, *All* / *None*, as Linkr's (`MultiSelectFilter`, its labels
+  in `tableLabels(t).select`).
 - A row that opens something is clicked as a whole: its name is not underlined on hover. The
   table leaves room under its rows for the horizontal scrollbar, so it never covers the last one.
 - `pageSize` pages a long table as Linkr does: previous / the page as a field ("3 / 12", typed to

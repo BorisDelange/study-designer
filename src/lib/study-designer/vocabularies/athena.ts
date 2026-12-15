@@ -149,10 +149,17 @@ export function nameWords(name: string): string[] {
 export type StandardFilter = "" | "S" | "C" | "N";
 
 export interface ConceptFilters {
-  vocabularyId?: string;
-  domainId?: string;
-  /** `S` standard, `C` classification, `N` non-standard; empty for all. */
-  standard?: StandardFilter;
+  /** One vocabulary, or any of several; none for all. */
+  vocabularyId?: string | string[];
+  domainId?: string | string[];
+  /** `S` standard, `C` classification, `N` non-standard (one, or any of several); empty for all. */
+  standard?: StandardFilter | StandardFilter[];
+}
+
+/** A filter's values as a list: empty when it does not filter. */
+export function filterValues<V extends string>(value: V | V[] | undefined): V[] {
+  if (Array.isArray(value)) return value.filter(Boolean);
+  return value ? [value] : [];
 }
 
 export interface ConceptQuery {
@@ -186,11 +193,14 @@ export function nameMatches(concept: Pick<StoredConcept, "words">, words: readon
 }
 
 export function passesFilters(concept: AthenaConcept, filters: ConceptFilters): boolean {
-  if (filters.vocabularyId && concept.vocabularyId !== filters.vocabularyId) return false;
-  if (filters.domainId && concept.domainId !== filters.domainId) return false;
-  if (filters.standard === "S" || filters.standard === "C") return concept.standardConcept === filters.standard;
-  if (filters.standard === "N") return concept.standardConcept !== "S" && concept.standardConcept !== "C";
-  return true;
+  const vocabularies = filterValues(filters.vocabularyId);
+  if (vocabularies.length && !vocabularies.includes(concept.vocabularyId)) return false;
+  const domains = filterValues(filters.domainId);
+  if (domains.length && !domains.includes(concept.domainId)) return false;
+  const standards = filterValues(filters.standard);
+  if (!standards.length) return true;
+  const kind = concept.standardConcept === "S" || concept.standardConcept === "C" ? concept.standardConcept : "N";
+  return standards.includes(kind as StandardFilter);
 }
 
 // ── Library ──

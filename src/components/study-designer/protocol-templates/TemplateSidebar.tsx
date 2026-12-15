@@ -14,6 +14,7 @@ import { problemText } from "./problem-text";
 import { LUCIDE_ICONS } from "../icons";
 import { goToTemplate } from "./template-url";
 import { pageProblems, useWorkspace } from "./workspace-context";
+import { useContextMenuAt } from "../ui/use-context-menu-at";
 
 /**
  * An open template's sidebar: the one its protocols will have, edited in place in design mode
@@ -214,22 +215,6 @@ function GroupLabel({ id, label, dot, empty }: { id: string; label: string; dot:
       )}
     </div>
   );
-}
-
-/** Where a right click (or the context-menu key) opened an item's menu, within the item. */
-function useContextMenuAt() {
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
-  return {
-    at,
-    close: () => setAt(null),
-    openAt: (e: React.MouseEvent<HTMLElement>) => {
-      e.preventDefault();
-      const box = e.currentTarget.getBoundingClientRect();
-      // The context-menu key gives no pointer position: the menu then opens under the item.
-      const keyed = e.clientX === 0 && e.clientY === 0;
-      setAt(keyed ? { x: 8, y: box.height } : { x: e.clientX - box.left, y: e.clientY - box.top });
-    },
-  };
 }
 
 /** The actions of a page or a group, opened where it was right-clicked. */

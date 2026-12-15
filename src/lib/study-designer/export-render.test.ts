@@ -65,28 +65,42 @@ describe("the HTML and Markdown exports", () => {
     expect(exportOutline(DEFAULT_TEMPLATE, t, "fr", false).flatMap((p) => p.items.map((i) => i.tag))).toContain("authors");
   });
 
-  it("fill the starters with the protocol: escaped values, long texts rendered, authors looped", () => {
+  it("lay an HTML export out as the app's report: its sections written by the report, numbered, a table of contents", () => {
     const p = createExampleProtocol();
     p.generalInfo.title = "Mortalité <en réa>";
-    p.generalInfo.authors = [
-      { id: "a", firstName: "Ada", lastName: "Lovelace", role: "PI", profession: "", email: "", orcid: "", affiliations: [{ id: "f", text: "Inserm" }] },
-      { id: "b", firstName: "Marie", lastName: "Curie", role: "", profession: "", email: "", orcid: "" },
-    ];
     const data = buildExportData(p, t, "fr");
     const { source, style } = starterHtml(DEFAULT_TEMPLATE, t, "fr");
+    // The report's stylesheet, and each section's body a placeholder the report fills.
+    expect(style).toContain(".cover");
+    expect(source).toContain("[[report.criteria]]");
+    expect(source).toContain("[[report.toc]]");
     const html = renderHtmlExport(source, style, data, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => `<div class="md">${md.length}</div>` });
     expect(html).toContain("Mortalité &lt;en réa&gt;");
-    expect(html).toContain('<div class="md">');
-    expect(html).toContain('<body data-ready="1">');
-    expect(html).toContain("<li><strong>Ada Lovelace</strong> — PI<br><span class=\"muted\">Inserm</span></li>");
-    expect(html).toContain("<li><strong>Marie Curie</strong></li>");
-    expect(html).not.toContain("[[");
+    expect(html).toContain(data.html["report.criteria"]);
+    expect(html).toContain('class="fact-grid"');
+    // No placeholder left (the timeline's tooltips hold JSON, "[[…", of their own).
+    expect(html).not.toMatch(/\[\[\s*[#^/]?\s*[A-Za-z0-9_.-]+\s*\]\]/);
+    // The contents list every section written, linked to its heading.
+    const toc = html.match(/<nav class="toc">[\s\S]*?<\/nav>/)![0];
+    expect(toc).toContain('href="#s1"');
+    expect(toc).toContain('<span class="toc-t">Population et critères</span>');
+    expect(toc).toContain('<span class="toc-n">A</span>');
+    expect(html).toContain('<h2 data-toc id="s1">');
+    // A section with nothing to write is left out, heading and all.
+    const empty = buildExportData({ ...p, references: [] }, t, "fr");
+    expect(renderHtmlExport(source, style, empty, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => md })).not.toContain(">Références</span></h2>");
+  });
 
+  it("fill the Markdown starter with the protocol, long texts in their Markdown", () => {
+    const p = createExampleProtocol();
+    p.generalInfo.title = "Mortalité <en réa>";
+    const data = buildExportData(p, t, "fr");
     const md = renderMarkdownExport(starterMarkdown(DEFAULT_TEMPLATE, t, "fr"), data);
     expect(md).toContain("# Mortalité <en réa>");
-    // A long text keeps its Markdown.
     expect(md).toContain(p.context.content.trim().slice(0, 40));
     expect(md).not.toContain("[[");
+    // The report's HTML parts are an HTML export's only.
+    expect(renderMarkdownExport("[[report.criteria]]", data)).toBe("");
   });
 
   it("give every field of the template's own pages, and each page, a placeholder", () => {

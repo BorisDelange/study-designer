@@ -61,6 +61,7 @@ export function inspectDocx(data: ArrayBuffer | Uint8Array, known: ReadonlySet<s
   }
 
   const placeholders = [...seen].filter(Boolean);
-  // `fields.<id>` and `pages.<id>` name a template's own fields and pages: known to the template, not here.
-  return { ok: true, placeholders, unknown: placeholders.filter((p) => !KNOWN.has(p) && !known.has(p) && !/^(fields|pages)\./.test(p)) };
+  // `fields.<id>` and `pages.<id>` name a template's own fields and pages: known to the template, not
+  // here; `report.<key>` the app's document's sections (`wordFragments`).
+  return { ok: true, placeholders, unknown: placeholders.filter((p) => !KNOWN.has(p) && !known.has(p) && !/^(fields|pages|report)\./.test(p)) };
 }
