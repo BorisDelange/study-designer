@@ -5,6 +5,7 @@ import { pageFields, protocolTemplate, protocolFieldValues } from "./protocol-te
 import { readFieldValue } from "./template-fields";
 import { formatReferenceCitation } from "./reference-utils";
 import { reportFragments } from "./report/render-html";
+import { markdownFragments } from "./export-markdown";
 import { APP_VERSION } from "../version";
 
 /**
@@ -36,6 +37,8 @@ export interface ExportData {
    * them as they are; `report.toc` is the export's own table of contents.
    */
   html: Record<string, string>;
+  /** The same parts as the app's Markdown writes them (`markdownFragments`), a Markdown export's. */
+  reportMarkdown: Record<string, string>;
 }
 
 /** Every value an HTML or Markdown export can use. */
@@ -77,7 +80,8 @@ export function buildExportData(protocol: StudyProtocol, t: (key: string) => str
     secondary_objectives_list: protocol.objectives.secondaryObjectives.filter((s) => s.trim()).map((s) => ({ text: s })),
   };
   const html = reportFragments(protocol, t, { locale, generatedAt: new Date(), appVersion: APP_VERSION });
-  return { text, markdown, lists, html };
+  const reportMarkdown = markdownFragments(protocol, t, locale);
+  return { text, markdown, lists, html, reportMarkdown };
 }
 
 const TAG = /\[\[\s*([#^/]?)\s*([A-Za-z0-9_.-]+)\s*\]\]/g;
@@ -183,10 +187,33 @@ export function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-/** Fills a Markdown export: values as written, long texts in their own Markdown. */
+/**
+ * Fills a Markdown export: values as written, long texts in their own Markdown, the report's
+ * parts as the app's Markdown writes them, `report.toc` the list of the `##` headings after it.
+ */
 export function renderMarkdownExport(source: string, data: ExportData): string {
-  // The report's parts are HTML: an HTML export's only.
-  return renderPlaceholders(source, rootScope(data), (tag, value) => (tag.startsWith("report.") ? "" : typeof value === "string" ? (data.markdown[tag] ?? value) : ""));
+  const root = { ...data.text, ...data.lists, ...data.reportMarkdown, [TOC_TAG]: "1" };
+  const out = renderPlaceholders(source, root, (tag, value) => {
+    if (tag === TOC_TAG) return TOC_MARK;
+    if (tag.startsWith("report.")) return data.reportMarkdown[tag] ?? "";
+    return typeof value === "string" ? (data.markdown[tag] ?? value) : "";
+  });
+  return withMarkdownToc(out);
+}
+
+/** The list of a Markdown text's `##` headings after its table of contents' mark, in its place. */
+function withMarkdownToc(md: string): string {
+  const at = md.indexOf(TOC_MARK);
+  if (at < 0) return md;
+  let fenced = false;
+  const titles: string[] = [];
+  for (const line of md.slice(at + TOC_MARK.length).split("\n")) {
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
+    const m = !fenced && /^## +(.+?)\s*#*\s*$/.exec(line);
+    if (m) titles.push(m[1]);
+  }
+  const anchor = (title: string) => title.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, "").trim().replace(/\s+/g, "-");
+  return md.split(TOC_MARK).join(titles.map((title) => `- [${title}](#${anchor(title)})`).join("\n"));
 }
 
 // ── HTML ──

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { expect, gitArchive, openApp, test, waitForIsland } from "./fixtures";
+import { expect, gitRepo, openApp, test, waitForIsland } from "./fixtures";
 
 async function openCatalog(page: Page, path = "/catalog"): Promise<void> {
   await page.goto(path);
@@ -46,7 +46,8 @@ async function mockCatalogs(page: Page, communityName = "Appel régional"): Prom
       reads.org++;
       return route.fulfill({ json: { schemaVersion: 1, entries: [entry("chu", "schema-preset", "Entrepôt du CHU", "https://gitlab.example.org/research/warehouse")] } });
     }
-    if (url.includes("org/shared/repository/archive.zip")) return route.fulfill({ contentType: "application/zip", body: await gitArchive({ "template.json": TEMPLATE }) });
+    const repo = gitRepo(url, "org/shared", { "template.json": TEMPLATE });
+    if (repo) return route.fulfill(repo);
     return route.fulfill({ status: 404, body: "" });
   });
   return reads;
@@ -180,7 +181,8 @@ test("importing a protocol from its git repository: its backup's files, read fro
   const legacy = readFileSync(fileURLToPath(new URL("../src/lib/study-designer/testing/legacy-study-file.json", import.meta.url)), "utf8");
   await page.route("https://framagit.org/api/v4/projects/**", async (route) => {
     const url = decodeURIComponent(route.request().url());
-    if (url.includes("org/legacy-study/repository/archive.zip?sha=main")) return route.fulfill({ contentType: "application/zip", body: await gitArchive({ "protocol.json": legacy, "README.md": "A study" }) });
+    const repo = gitRepo(url, "org/legacy-study", { "protocol.json": legacy, "README.md": "A study" });
+    if (repo) return route.fulfill(repo);
     return route.fulfill({ status: 404, body: "" });
   });
   await openApp(page);

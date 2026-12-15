@@ -22,9 +22,12 @@ import { useContextMenuAt } from "../ui/use-context-menu-at";
  * the Simple / Advanced switch when the template has it, its name, the Summary, then its groups
  * and pages. Designing, *+* beside the name adds a page or a group (in a dialog), a page is
  * dragged within its group, and a page's or a group's menu (its button, or a right click)
- * edits, moves or deletes it. *Backup & export* is locked.
+ * edits, moves or deletes it. *Backup & export* is locked. `collapsed`: the icon-only rail the
+ * site's sidebar becomes when dragged narrow, as a protocol's: its pages' icons (named on hover),
+ * its groups apart by a line, and *+* designing; the back link, the switch and the name are in the
+ * header then.
  */
-export default function TemplateSidebar() {
+export default function TemplateSidebar({ collapsed = false }: { collapsed?: boolean }) {
   const ws = useWorkspace();
   const { template, design, t, locale } = ws;
   const [advanced, setAdvanced] = useState(true);
@@ -45,19 +48,29 @@ export default function TemplateSidebar() {
   const summary = summaryNav(t);
   const SummaryIcon = LUCIDE_ICONS[summary.icon];
 
+  const summaryButton = (
+    <button type="button" aria-current={ws.pageId === "summary" ? "page" : undefined} aria-label={collapsed ? summary.label : undefined} onClick={() => ws.goToPage("summary")} className={sidebarItemClass(ws.pageId === "summary", collapsed)}>
+      {SummaryIcon && <SummaryIcon className={summary.hue.text} />}
+      {!collapsed && <span>{summary.label}</span>}
+    </button>
+  );
+
   return (
+    <TooltipProvider delayDuration={300}>
     <div className="flex min-h-0 w-full flex-1 flex-col">
-      <div className="mx-2 mb-1">
-        <button
-          type="button"
-          onClick={() => goToTemplate(null)}
-          className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
-        >
-          <ArrowLeft size={12} />
-          {t("sd.ptpl.backToList")}
-        </button>
-      </div>
-      {modes && (
+      {!collapsed && (
+        <div className="mx-2 mb-1">
+          <button
+            type="button"
+            onClick={() => goToTemplate(null)}
+            className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
+          >
+            <ArrowLeft size={12} />
+            {t("sd.ptpl.backToList")}
+          </button>
+        </div>
+      )}
+      {modes && !collapsed && (
         <div className="mt-1 flex justify-center px-2">
           <div className="inline-flex rounded-md bg-muted/60 p-0.5">
             {[false, true].map((a) => (
@@ -75,32 +88,44 @@ export default function TemplateSidebar() {
         </div>
       )}
 
-      <nav aria-label={t("sd.ptpl.outline")} className="flex min-h-0 flex-1 flex-col pt-2">
-        {/* The name and its + stay in sight: the pages scroll under them. */}
-        <div className="mx-2 flex h-8 shrink-0 items-center gap-1 pl-2 text-sm font-semibold text-sidebar-foreground">
-          <span title={localizedText(template.name, locale)} className="min-w-0 flex-1 truncate">{localizedText(template.name, locale)}</span>
-          {design && <AddMenu />}
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 scrollbar-none" data-testid="template-outline-scroll">
-        <div className="mb-2">
-          <SidebarMenuList>
+      <nav aria-label={t("sd.ptpl.outline")} className={cn("flex min-h-0 flex-1 flex-col", !collapsed && "pt-2")}>
+        {/* The name and its + stay in sight: the pages scroll under them. On the rail, the + alone. */}
+        {collapsed ? (
+          design && (
+            <div className="flex h-8 shrink-0 items-center justify-center">
+              <AddMenu />
+            </div>
+          )
+        ) : (
+          <div className="mx-2 flex h-8 shrink-0 items-center gap-1 pl-2 text-sm font-semibold text-sidebar-foreground">
+            <span title={localizedText(template.name, locale)} className="min-w-0 flex-1 truncate">{localizedText(template.name, locale)}</span>
+            {design && <AddMenu />}
+          </div>
+        )}
+        <div className={cn("min-h-0 flex-1 overflow-y-auto pb-2 scrollbar-none", collapsed ? "p-2" : "px-2")} data-testid="template-outline-scroll">
+        <div className={cn(collapsed ? "mb-2 border-b border-sidebar-border pb-2" : "mb-2")}>
+          <SidebarMenuList rail={collapsed}>
             <li>
-              <button type="button" aria-current={ws.pageId === "summary" ? "page" : undefined} onClick={() => ws.goToPage("summary")} className={sidebarItemClass(ws.pageId === "summary")}>
-                {SummaryIcon && <SummaryIcon className={summary.hue.text} />}
-                <span>{summary.label}</span>
-              </button>
+              {collapsed ? (
+                <Tooltip>
+                  <TooltipTrigger asChild>{summaryButton}</TooltipTrigger>
+                  <TooltipContent side="right">{summary.label}</TooltipContent>
+                </Tooltip>
+              ) : (
+                summaryButton
+              )}
             </li>
           </SidebarMenuList>
         </div>
 
         {groups.map((group, gi) => (
-          <div key={group.id} role="group" aria-label={group.label} className={cn(gi > 0 && "mt-2")}>
-            <GroupLabel id={group.id} label={group.label} dot={group.hue.dot} />
+          <div key={group.id} role="group" aria-label={group.label} className={cn(gi > 0 && (collapsed ? "mt-2 border-t border-sidebar-border pt-2" : "mt-2"))}>
+            {!collapsed && <GroupLabel id={group.id} label={group.label} dot={group.hue.dot} />}
             <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd(group.id)}>
               <SortableContext items={group.sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-                <SidebarMenuList>
+                <SidebarMenuList rail={collapsed}>
                   {group.sections.map((section) => (
-                    <PageItem key={section.id} section={section} color={group.hue.text} />
+                    <PageItem key={section.id} section={section} color={group.hue.text} rail={collapsed} />
                   ))}
                 </SidebarMenuList>
               </SortableContext>
@@ -109,6 +134,7 @@ export default function TemplateSidebar() {
         ))}
         {/* A group with no page is not in the nav: it is listed here, to edit, fill or delete. */}
         {design &&
+          !collapsed &&
           template.groups
             .filter((g) => !groups.some((x) => x.id === g.id))
             .map((g) => (
@@ -119,17 +145,35 @@ export default function TemplateSidebar() {
         </div>
       </nav>
     </div>
+    </TooltipProvider>
   );
 }
 
-function PageItem({ section, color }: { section: NavSection; color: string }) {
+function PageItem({ section, color, rail = false }: { section: NavSection; color: string; rail?: boolean }) {
   const ws = useWorkspace();
   const menu = useContextMenuAt();
   const locked = section.id === LOCKED_PAGE;
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: section.id, disabled: !ws.design || locked });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: section.id, disabled: !ws.design || locked || rail });
   const Icon = LUCIDE_ICONS[section.icon];
   const active = ws.pageId === section.id;
   const problems = ws.design ? pageProblems(ws.problems, section.id) : [];
+  const button = (
+    <button
+      type="button"
+      aria-current={active ? "page" : undefined}
+      aria-label={rail ? section.label : undefined}
+      onClick={() => {
+        ws.goToPage(section.id);
+        ws.select(null);
+      }}
+      className={cn(sidebarItemClass(active, rail), ws.design && !rail && "pr-7", rail && "relative")}
+    >
+      {Icon && <Icon className={color} />}
+      {!rail && <span className="truncate">{section.label}</span>}
+      {/* On the rail, the dot on the icon's corner. */}
+      {problems.length > 0 && (rail ? <span aria-hidden data-testid="page-problems" className="absolute top-1 right-1 size-1.5 rounded-full bg-amber-500" /> : <ProblemDot problems={problems} />)}
+    </button>
+  );
   return (
     <li
       ref={setNodeRef}
@@ -137,20 +181,15 @@ function PageItem({ section, color }: { section: NavSection; color: string }) {
       className={cn("group/page relative", isDragging && "z-10 opacity-80")}
       onContextMenu={ws.design ? menu.openAt : undefined}
     >
-      <button
-        type="button"
-        aria-current={active ? "page" : undefined}
-        onClick={() => {
-          ws.goToPage(section.id);
-          ws.select(null);
-        }}
-        className={cn(sidebarItemClass(active), ws.design && "pr-7")}
-      >
-        {Icon && <Icon className={color} />}
-        <span className="truncate">{section.label}</span>
-        {problems.length > 0 && <ProblemDot problems={problems} />}
-      </button>
-      {ws.design && (
+      {rail ? (
+        <Tooltip>
+          <TooltipTrigger asChild>{button}</TooltipTrigger>
+          <TooltipContent side="right">{section.label}</TooltipContent>
+        </Tooltip>
+      ) : (
+        button
+      )}
+      {ws.design && !rail && (
         <span className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center">
           {locked ? (
             <Lock aria-label={ws.t("sd.ptpl.locked")} size={12} className="mx-1 shrink-0 text-muted-foreground" />

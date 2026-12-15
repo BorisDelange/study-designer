@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import JSZip from "jszip";
-import { expect, gitArchive, openApp, test, waitForIsland } from "./fixtures";
+import { expect, gitRepo, openApp, test, waitForIsland } from "./fixtures";
 
 async function openTemplates(page: Page): Promise<void> {
   await page.goto("/templates");
@@ -200,13 +200,16 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   await addExport.getByRole("radio", { name: /^Word/ }).click();
   await addExport.getByLabel("Nom de l'export").fill("Dossier CHU");
   await addExport.getByRole("button", { name: "Créer" }).click();
-  // The exports are rows, each opened by a click: a Word one shows the placeholders it uses,
+  // The exports are cards, each opened by a click: a Word one shows the placeholders it uses,
   // the app's Word document's sections among them.
   const exportsList = page.getByTestId("template-export");
   await exportsList.filter({ hasText: "Dossier CHU" }).click();
   const wordExport = page.getByRole("dialog", { name: "Dossier CHU" });
   await expect(wordExport).toContainText(/Balises utilisées \(\d+\)/);
   await expect(wordExport).toContainText("[[report.criteria]]");
+  // Its preview: the file filled with the example study.
+  const wordPreview = await download(page, () => wordExport.getByRole("button", { name: "Télécharger un aperçu" }).click());
+  expect(await (await JSZip.loadAsync(wordPreview.bytes)).file("word/document.xml")!.async("string")).toContain("IMPACT");
   await page.keyboard.press("Escape");
   // Its name and description are edited in the same dialog, from its menu.
   await page.getByRole("button", { name: "Actions sur l'export Dossier CHU" }).click();
@@ -216,10 +219,14 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   await editExport.getByLabel("Description").fill("Pour le comité");
   await editExport.getByRole("button", { name: "Enregistrer" }).click();
   await expect(exportsList.filter({ hasText: "Dossier CHU" })).toContainText("Pour le comité");
-  // The app's documents of before are customized into exports to adapt.
-  const markdownRow = page.getByRole("listitem").filter({ hasText: /^Markdown/ });
-  await markdownRow.getByRole("button", { name: "Personnaliser" }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: "Document Markdown" })).toBeVisible();
+  // The app's documents of before are exports as any other, editable: the Markdown one opens in
+  // its editor, the app's Markdown laid out with its placeholders.
+  await expect(page.getByRole("button", { name: "Personnaliser" })).toHaveCount(0);
+  await exportsList.filter({ hasText: /^Markdown/ }).click();
+  const mdEditor = page.getByRole("region", { name: /^Édition de l'export/ });
+  await expect(mdEditor.getByTestId("export-preview")).toContainText("Sommaire");
+  await mdEditor.getByRole("button", { name: "Retour aux exports" }).click();
+  await expect(mdEditor).toBeHidden();
   await page.getByRole("button", { name: "Ajouter un export" }).click();
   await addExport.getByRole("button", { name: "Créer" }).click();
   // Its editor, over the page as Linkr's plugin editor: its files, the code, the preview with the example study.
@@ -228,6 +235,17 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   await expect(editor.frameLocator("iframe").getByText("IMPACT").first()).toBeVisible();
   // Laid out as the app's report: its cover, its contents, its sections.
   await expect(editor.frameLocator("iframe").locator(".cover nav.toc li").first()).toBeVisible();
+  // Linkr's eyes: the editor hidden, the preview takes the place; a link of its contents stays in it.
+  await editor.getByRole("button", { name: "Afficher ou masquer l'éditeur" }).click();
+  await expect(editor.getByRole("tab", { name: "index.html" })).toHaveAttribute("aria-selected", "false");
+  await editor.frameLocator("iframe").locator(".cover nav.toc a").first().click();
+  await expect(editor.frameLocator("iframe").locator(".cover nav.toc")).toBeAttached();
+  await expect(editor.frameLocator("iframe").locator("aside")).toHaveCount(0);
+  await editor.getByRole("tab", { name: "index.html" }).click();
+  await expect(editor.getByRole("tab", { name: "index.html" })).toHaveAttribute("aria-selected", "true");
+  // The preview, downloaded as it is.
+  const preview = await download(page, () => editor.getByRole("button", { name: "Télécharger l'aperçu" }).click());
+  expect(preview.bytes.toString()).toContain("IMPACT");
   // A placeholder inserted, then saved.
   await editor.getByRole("tab", { name: "Balises" }).click();
   await editor.getByRole("button", { name: /^\[\[start_date\]\]/ }).click();
@@ -332,9 +350,11 @@ test("importing a template: from its git repository, or from the catalog, nothin
         json: { schemaVersion: 1, entries: [{ id: "shared", type: "protocol-template", git: { url: "https://framagit.org/org/shared", branch: "main" }, name: { fr: "Template partagé" }, description: { fr: "Pour tous" }, lineageId: "lin-shared", version: "1.0.0" }] },
       });
     }
-    if (url.includes("org/shared/repository/archive.zip?sha=main")) return route.fulfill({ contentType: "application/zip", body: await gitArchive({ "template.json": shared("lin-shared", "Template partagé") }) });
+    const sharedRepo = gitRepo(url, "org/shared", { "template.json": shared("lin-shared", "Template partagé") });
+    if (sharedRepo) return route.fulfill(sharedRepo);
     // A repository holding several templates, one per folder, at a tag.
-    if (url.includes("org/calls/repository/archive.zip?sha=v2")) return route.fulfill({ contentType: "application/zip", body: await gitArchive({ "README.md": "Calls", "anr/template.json": shared("lin-anr", "Appel ANR"), "phrc/template.json": shared("lin-phrc", "Appel PHRC") }) });
+    const calls = url.includes("ref=v2") ? gitRepo(url, "org/calls", { "README.md": "Calls", "anr/template.json": shared("lin-anr", "Appel ANR"), "phrc/template.json": shared("lin-phrc", "Appel PHRC") }) : null;
+    if (calls) return route.fulfill(calls);
     return route.fulfill({ status: 404, body: "" });
   });
 

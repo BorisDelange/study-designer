@@ -53,10 +53,29 @@ function DialogContent({
   children,
   showCloseButton = true,
   onKeyDown,
+  onOpenAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  // A dialog opens on its field to fill: the one marked data-autofocus, else its
+  // first text field; with none, on itself. Never on its first button, which
+  // may be an info icon whose tooltip would then show on its own.
+  const handleOpenAutoFocus = (e: Event) => {
+    onOpenAutoFocus?.(e)
+    if (e.defaultPrevented) return
+    const content = e.target as HTMLElement
+    const shown = (el: HTMLElement) => el.offsetParent !== null
+    const fields = Array.from(
+      content.querySelectorAll<HTMLElement>(
+        '[data-autofocus], input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=range]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly]), [contenteditable="true"]',
+      ),
+    ).filter(shown)
+    const field = fields.find((el) => el.hasAttribute('data-autofocus')) ?? fields[0]
+    e.preventDefault()
+    ;(field ?? content).focus({ preventScroll: true })
+  }
+
   // Enter in a plain text input submits the dialog: click the footer's primary
   // (last enabled) button. Textareas, selects, IME composition, modified Enter,
   // and inputs opting out via data-no-dialog-submit are left alone. Inputs with
@@ -87,6 +106,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         onKeyDown={handleKeyDown}
+        onOpenAutoFocus={handleOpenAutoFocus}
         className={cn(
           "dialog-form-scale bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border px-6 pt-6 pb-4 shadow-lg duration-200 outline-none sm:max-w-lg",
           className

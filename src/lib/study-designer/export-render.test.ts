@@ -5,6 +5,7 @@ import { createExampleProtocol } from "./example-study";
 import { buildExportData, renderHtmlExport, renderMarkdownExport, renderPlaceholders, sanitizeCss, sanitizeHtml } from "./export-render";
 import { exportOutline, starterHtml, starterMarkdown } from "./export-starters";
 import { buildTemplateData } from "./export-data";
+import { exportToMarkdown } from "./export-markdown";
 import { DEFAULT_TEMPLATE, parseProtocolTemplate } from "./protocol-template";
 import { FIELDS_TEMPLATE_JSON, FIELDS_VALUES } from "./testing/fields-template";
 
@@ -91,16 +92,25 @@ describe("the HTML and Markdown exports", () => {
     expect(renderHtmlExport(source, style, empty, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => md })).not.toContain(">Références</span></h2>");
   });
 
-  it("fill the Markdown starter with the protocol, long texts in their Markdown", () => {
+  it("fill the Markdown starter as the app's Markdown: its sections, their table of contents, an empty one left out", () => {
     const p = createExampleProtocol();
     p.generalInfo.title = "Mortalité <en réa>";
     const data = buildExportData(p, t, "fr");
     const md = renderMarkdownExport(starterMarkdown(DEFAULT_TEMPLATE, t, "fr"), data);
-    expect(md).toContain("# Mortalité <en réa>");
+    expect(md).toContain(`# ${p.generalInfo.acronym} — Mortalité <en réa>`);
     expect(md).toContain(p.context.content.trim().slice(0, 40));
     expect(md).not.toContain("[[");
-    // The report's HTML parts are an HTML export's only.
-    expect(renderMarkdownExport("[[report.criteria]]", data)).toBe("");
+    // Each section's body is the app's Markdown's.
+    const builtin = exportToMarkdown(p, t, "fr");
+    expect(data.reportMarkdown["report.criteria"]).toBeTruthy();
+    expect(builtin).toContain(data.reportMarkdown["report.criteria"]);
+    expect(md).toContain(data.reportMarkdown["report.criteria"]);
+    expect(md).toContain(data.reportMarkdown["report.badges"]);
+    // The table of contents lists the sections written.
+    expect(md).toContain("- [Contexte et justification](#contexte-et-justification)");
+    const empty = buildExportData({ ...p, references: [] }, t, "fr");
+    expect(empty.reportMarkdown["report.references"]).toBeUndefined();
+    expect(renderMarkdownExport(starterMarkdown(DEFAULT_TEMPLATE, t, "fr"), empty)).not.toMatch(/^## Références/m);
   });
 
   it("give every field of the template's own pages, and each page, a placeholder", () => {

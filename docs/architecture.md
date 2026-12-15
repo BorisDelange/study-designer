@@ -354,16 +354,20 @@ page's language) and its format: **HTML, PDF, Word, Markdown**, or a Word file o
   (`wordContent`, the content `exportToWord` packs) and each section's OOXML written there
   (`wordFragments`, docxtemplater's raw XML); each is packed by the same frame, so its lists
   (numbering 1) and styles are the starter's. A missing value writes nothing (`nullGetter`).
-- **Markdown** is written from the template's pages: a title block, then each page's heading and
-  its items' tags (`exportOutline`).
+- **Markdown starts as the app's Markdown** (`starterMarkdown`): its title, description and facts
+  (`[[report.description]]`, `[[report.badges]]`), a contents list (`[[report.toc]]`, the `##`
+  headings written after it), then a heading per section (`reportSlots`, the appendix aside) above
+  `[[report.<id>]]`. In a Markdown export these values are the app's Markdown cut into its parts
+  (`markdownFragments`, `export-markdown.ts`, marked as `exportToMarkdown` writes them).
 
-No app document is added any more; one of before (`builtin`) is still read and offered, and
-*Customize* replaces it with the export of its format.
+No app document is added any more; one of before (`builtin`) is listed as any other export and,
+opened, is written out as the export of its format (the same document, its parts filled by the
+app), keeping its name: nothing to *customize* first.
 
-The template's **Exports** tab lists the exports one row each, a row opened by a click: an HTML,
-PDF or Markdown export in its editor, a Word one in a dialog with its file, *Download*, *Replace*,
-and the placeholders it uses (the unknown ones in orange, `PlaceholderReport`), an app document of
-before in the edit dialog. The "…" menu edits its name and description (the add dialog, the format
+The template's **Exports** tab lists the exports as cards (`CardGrid`), a card opened by a click:
+an HTML, PDF or Markdown export in its editor, a Word one in a dialog with its file, *Download*,
+*Download a preview* (the file filled with the example study), *Replace*, and the placeholders it
+uses (the unknown ones in orange, `PlaceholderReport`). The "…" menu edits its name and description (the add dialog, the format
 aside), edits the code, replaces or downloads the Word file, removes the export. *Available
 placeholders*, beside *Add an export*, opens them in a dialog (`PlaceholderPanel`: page after page,
 the tags of what it holds, then the app's tags no page holds, then the report's and the Word
@@ -373,9 +377,12 @@ export's `index.html` and `style.css`, a Markdown export's `document.md`) in the
 Scripts page has (`ui/CodeExplorer.tsx`: resized from its edge, its width kept, hidden from its
 header and shown again from the toolbar), the same tabs, the one open in Monaco (HTML, CSS and
 Markdown highlighted, `load-monaco.ts`, the Scripts page's options), and at the right, resizable,
-the preview filled with the example study (sandboxed), the placeholders (a click inserts one at
-the cursor) and its settings (description, outputs as Linkr's checkboxes); kept on *Save* or
-Cmd/Ctrl+S, leaving with changes asks.
+the preview filled with the example study (sandboxed; a link to a part of it scrolls there, under
+`<base href="about:srcdoc">`, one elsewhere opens a tab), the placeholders (a click inserts one at
+the cursor) and its settings (description, outputs as Linkr's checkboxes). As in Linkr's plugin
+editor, one toolbar brings the explorer back, shows or hides the editor and the right panel (its
+eyes) and downloads the preview as it is; one tab bar holds the files' tabs then the panel's. Kept
+on *Save* or Cmd/Ctrl+S, leaving with changes asks.
 
 Designing, a field of the template's own with no export tag is outlined in orange with a *No tag*
 chip, its page's dot in the sidebar lights up and the header's check lists it (`no-tag`, a warning:
@@ -1154,11 +1161,14 @@ and, for a kind a catalog lists, *From the catalog* (the same browser, on that t
 (*Import* on the dashboard: no catalog type for them in Linkr), templates and data models use it.
 *From Git* takes a repository's address (page, clone or `/-/tree/…` URL), a branch, tag or commit,
 and the folder holding the entity. Unlike Linkr's client-only mode, which needs its server to
-clone, it works with no server: GitLab's API serves a repository as one ZIP
-(`repository/archive.zip`, with `access-control-allow-origin: *`), read by `git-import.ts`
-(unit tested), its top folder and the folder named stripped, and imported as a picked file is
-(a protocol's `protocol.json` and `attachments/`, a template's `template.json`, a preset's
-`entity.json` and `mapping.json`). Public repositories only, up to 50 MB; a missing one, a
+clone, it works with no server: GitLab's API lists a repository's files (`repository/tree`,
+recursive, page after page) and serves each (`repository/files/…/raw`), both with
+`access-control-allow-origin: *`; `git-import.ts` (unit tested) reads the files under the folder
+named, a few at a time, and puts them in a ZIP, imported as a picked file is. (Its archive,
+`repository/archive.zip`, answers 406 to a page's cross-origin read, on framagit and gitlab.com.)
+The ZIP holds
+ a protocol's `protocol.json` and `attachments/`, a template's `template.json`, a preset's
+`entity.json` and `mapping.json`. Public repositories only, up to 500 files and 50 MB; a missing one, a
 private one, a branch or a folder not found say so in the dialog. A catalog install reads its
 entry's repository the same way, at its branch and `subdir`.
 
@@ -1313,7 +1323,8 @@ None at load. Only on a user's action:
   the catalog* and *Refresh* (the Catalog page, the import dialogs), and once when a catalog is
   added or pointed elsewhere. Its last load is kept in the browser, so a later visit shows it
   without a call until *Refresh*.
-- a repository's files: `<host>/api/v4/projects/…/repository/archive.zip` (`git-import.ts`), on
+- a repository's files: `<host>/api/v4/projects/…/repository/tree`, then each file's
+  `…/repository/files/…/raw` (`git-import.ts`), on
   *Install* (a catalog entry's repository) and *Import from Git* (the address the user typed).
 
 **At build time**, not in the browser: `npm run build` first runs

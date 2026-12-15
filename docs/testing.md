@@ -44,7 +44,7 @@ source link, the editor filling the window with the sidebar down to the footer (
 kept across a reload, the English site, a file of the previous Study Designer imported from the
 dashboard (the synthetic fixture above). `e2e/catalog.spec.ts`: the Catalog page (before *Versioning* in the sidebar, nothing
 fetched until asked, a Linkr project left out, the type filter and `?type=`, a template installed
-from its mocked repository archive), a catalog kept after a reload with no new fetch, its date,
+from its mocked repository, `gitRepo` in `e2e/fixtures.ts`), a catalog kept after a reload with no new fetch, its date,
 *Refresh*, a failed refresh keeping it shown, an unreadable stored one offering to load it again,
 another catalog added (refused when unnamed, listed or not https; loaded at once), picked,
 removed after asking with the community one, which is put back; a protocol imported from a

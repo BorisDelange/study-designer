@@ -51,6 +51,36 @@ export function exportToMarkdown(
   /** The language of the labels written in each language (a variable's name). */
   locale = "fr",
 ): string {
+  return writeMarkdown(source, appT, locale).lines.join("\n");
+}
+
+/** The report section a part of the Markdown fills, as an export's placeholder (`reportSectionTag`). */
+const FRAGMENT_TAG: Record<string, string> = { "general-info": "report.authors", description: "report.description", badges: "report.badges" };
+
+/**
+ * The Markdown's parts as an export's placeholders, as `reportFragments` has the report's: each
+ * section's body under its heading (`report.criteria`, `report.page.<id>`…), the description
+ * (`report.description`) and the lines of facts under the title (`report.badges`). A section with
+ * nothing to write has none.
+ */
+export function markdownFragments(source: StudyProtocol, appT: (key: string) => string, locale = "fr"): Record<string, string> {
+  const { lines, marks } = writeMarkdown(source, appT, locale);
+  const out: Record<string, string> = {};
+  marks.forEach(([key, start], i) => {
+    if (key.startsWith("_")) return;
+    let part = lines.slice(start, marks[i + 1]?.[1] ?? lines.length);
+    // The section's heading is the export's own.
+    if (part[0]?.startsWith("## ")) part = part.slice(1);
+    const text = part.join("\n").trim();
+    if (text) out[FRAGMENT_TAG[key] ?? `report.${key}`] = text;
+  });
+  return out;
+}
+
+function writeMarkdown(source: StudyProtocol, appT: (key: string) => string, locale: string): { lines: string[]; marks: [string, number][] } {
+  // Where each part starts, for `markdownFragments`; a key starting with "_" is no part.
+  const marks: [string, number][] = [];
+  const begin = (key: string) => marks.push([key, lines.length]);
   // What the protocol's template holds, under the names it gives (`document-view.ts`).
   const protocol = documentProtocol(source);
   const t = documentLabels(appT, protocolTemplate(protocol), locale);
@@ -65,12 +95,14 @@ export function exportToMarkdown(
   const heading = gi.acronym ? `${gi.acronym} — ${gi.title}` : gi.title;
   lines.push(`# ${heading || t("sd.export.untitled")}`);
   lines.push("");
+  begin("description");
   if (gi.description?.trim()) {
     lines.push(`> ${gi.description.trim().split("\n").join("\n> ")}`);
     lines.push("");
   }
 
   // Metadata
+  begin("badges");
   if (gi.studyType) {
     const typeLabel = gi.studyType === "other" && gi.studyTypeOther ? gi.studyTypeOther : t(`sd.studyType.${gi.studyType}`);
     lines.push(`**${t("sd.general.studyType")}**: ${typeLabel}`);
@@ -90,6 +122,7 @@ export function exportToMarkdown(
   lines.push("");
 
   // Table of contents
+  begin("_toc");
   lines.push("---");
   lines.push("");
   lines.push("## Table of contents");
@@ -98,7 +131,11 @@ export function exportToMarkdown(
   const placement = fieldsPagesPlacement(protocolTemplate(protocol), MARKDOWN_SECTIONS);
   const pagesAfter = (anchor: string) =>
     (placement.get(anchor) ?? []).map((p) => fieldsPageOutput(p, protocol.fields, t, locale)).filter((o): o is PageOutput => o !== null);
-  const emitPages = (anchor: string) => pagesAfter(anchor).forEach((out) => writeFieldsPage(out, lines));
+  const emitPages = (anchor: string) =>
+    pagesAfter(anchor).forEach((out) => {
+      begin(`page.${out.id}`);
+      writeFieldsPage(out, lines);
+    });
   const tocSections: [string, boolean][] = [];
   if (gi.authors.length > 0) tocSections.push([t("sd.general.authors"), true]);
   if (context.content) tocSections.push([t("sd.nav.context"), true]);
@@ -154,6 +191,7 @@ export function exportToMarkdown(
   emitPages("");
 
   // Authors
+  begin("general-info");
   if (gi.authors.length > 0) {
     lines.push(`## ${t("sd.general.authors")}`);
     lines.push("");
@@ -170,6 +208,7 @@ export function exportToMarkdown(
   emitPages("general-info");
 
   // Context
+  begin("context");
   if (context.content) {
     lines.push(`## ${t("sd.nav.context")}`);
     lines.push("");
@@ -180,6 +219,7 @@ export function exportToMarkdown(
   emitPages("context");
 
   // Objectives
+  begin("objectives");
   if (objectives.primaryObjective || objectives.secondaryObjectives.length > 0) {
     lines.push(`## ${t("sd.nav.objectives")}`);
     lines.push("");
@@ -202,6 +242,7 @@ export function exportToMarkdown(
   emitPages("objectives");
 
   // Data sources
+  begin("data-sources");
   if (dataSources.description || dataSources.studyDesign) {
     lines.push(`## ${t("sd.nav.dataSources")}`);
     lines.push("");
@@ -218,6 +259,7 @@ export function exportToMarkdown(
   emitPages("data-sources");
 
   // Criteria
+  begin("criteria");
   if (criteria.children.length > 0) {
     lines.push(`## ${t("sd.nav.criteria")}`);
     lines.push("");
@@ -228,6 +270,7 @@ export function exportToMarkdown(
   emitPages("criteria");
 
   // Concept Sets
+  begin("concept-sets");
   if (conceptSets.length > 0) {
     lines.push(`## ${t("sd.nav.conceptSets")}`);
     lines.push("");
@@ -248,6 +291,7 @@ export function exportToMarkdown(
   emitPages("concept-sets");
 
   // Variables
+  begin("variables");
   if (variables.length > 0) {
     lines.push(`## ${t("sd.nav.variables")}`);
     lines.push("");
@@ -265,6 +309,7 @@ export function exportToMarkdown(
   emitPages("variables");
 
   // Sample size
+  begin("sample-size");
   if (sampleSize.content) {
     lines.push(`## ${t("sd.nav.sampleSize")}`);
     lines.push("");
@@ -275,6 +320,7 @@ export function exportToMarkdown(
   emitPages("sample-size");
 
   // Missing data
+  begin("missing-data");
   if (missingData.content) {
     lines.push(`## ${t("sd.nav.missingData")}`);
     lines.push("");
@@ -285,6 +331,7 @@ export function exportToMarkdown(
   emitPages("missing-data");
 
   // Analysis
+  begin("analysis");
   if (analysis.analyses.length > 0 || analysis.software) {
     lines.push(`## ${t("sd.nav.analysis")}`);
     lines.push("");
@@ -319,6 +366,7 @@ export function exportToMarkdown(
   emitPages("analysis");
 
   // Timeline
+  begin("timeline");
   if (timeline.phases.length > 0) {
     lines.push(`## ${t("sd.nav.timeline")}`);
     lines.push("");
@@ -333,6 +381,7 @@ export function exportToMarkdown(
   emitPages("timeline");
 
   // Regulatory
+  begin("regulatory");
   if (regulatory.regulatoryProcedures) {
     lines.push(`## ${t("sd.nav.regulatory")}`);
     lines.push("");
@@ -343,6 +392,7 @@ export function exportToMarkdown(
   emitPages("regulatory");
 
   // References
+  begin("references");
   if (references.length > 0) {
     lines.push(`## ${t("sd.nav.references")}`);
     lines.push("");
@@ -356,6 +406,7 @@ export function exportToMarkdown(
   emitPages("references");
 
   // Attachments: links to the files, which the export puts beside the text (attachments/).
+  begin("attachments");
   if (attachments.length > 0) {
     lines.push(`## ${t("sd.nav.attachments")}`);
     lines.push("");
@@ -369,7 +420,7 @@ export function exportToMarkdown(
 
   emitPages("attachments");
 
-  return lines.join("\n");
+  return { lines, marks };
 }
 
 function renderCriteriaTree(

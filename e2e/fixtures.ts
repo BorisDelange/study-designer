@@ -1,4 +1,3 @@
-import JSZip from "jszip";
 import { test as base, expect, type Page } from "@playwright/test";
 
 /** Every journey fails on an uncaught exception in the page. */
@@ -39,9 +38,19 @@ export async function createProtocol(page: Page, acronym = "ESSAI"): Promise<voi
 
 export { expect };
 
-/** A repository as GitLab's API serves it (`repository/archive.zip`): every file under one `<repo>-<ref>-<sha>/` folder. */
-export async function gitArchive(files: Record<string, string | Buffer>): Promise<Buffer> {
-  const zip = new JSZip();
-  for (const [path, data] of Object.entries(files)) zip.file(`repo-main-0123abc/${path}`, data);
-  return zip.generateAsync({ type: "nodebuffer" });
+/**
+ * A repository as GitLab's API serves it to a page: the list of its files (`repository/tree`,
+ * under `path`) and each file (`repository/files/<path>/raw`). The answer to a request of the
+ * repository `project` (the end of its path), else null. `url` decoded.
+ */
+export function gitRepo(url: string, project: string, files: Record<string, string | Buffer>): { status?: number; json?: unknown; body?: string | Buffer } | null {
+  if (!url.includes(`/${project}/repository/`)) return null;
+  const u = new URL(url);
+  if (u.pathname.endsWith("/repository/tree")) {
+    const path = u.searchParams.get("path");
+    const paths = Object.keys(files).filter((p) => !path || p.startsWith(`${path}/`));
+    return paths.length ? { json: paths.map((p) => ({ type: "blob", path: p })) } : { status: 404, body: "" };
+  }
+  const m = /\/repository\/files\/(.+)\/raw$/.exec(u.pathname);
+  return m && m[1] in files ? { body: files[m[1]] } : { status: 404, body: "" };
 }

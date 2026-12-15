@@ -103,6 +103,8 @@ interface FormFieldProps extends FieldHelpProps {
   error?: string;
   /** A red asterisk after the label, and `aria-required` on the field. */
   required?: boolean;
+  /** The field a dialog opens on, when it is not its first (`DialogContent`). */
+  primary?: boolean;
 }
 
 export function FormField({
@@ -118,6 +120,7 @@ export function FormField({
   readOnly,
   error,
   required,
+  primary,
 }: FormFieldProps) {
   const id = useId();
   if (readOnly) {
@@ -140,6 +143,7 @@ export function FormField({
         placeholder={placeholder}
         aria-required={required || undefined}
         aria-invalid={!!error || undefined}
+        data-autofocus={primary || undefined}
         className={fieldInputClass(error)}
       />
       {error && <p className="text-xs text-destructive">{error}</p>}

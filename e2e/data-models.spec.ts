@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import JSZip from "jszip";
-import { expect, gitArchive, openApp, test, waitForIsland } from "./fixtures";
+import { expect, gitRepo, openApp, test, waitForIsland } from "./fixtures";
 
 async function openDataModels(page: Page, path = "/data-models"): Promise<void> {
   await page.goto(path);
@@ -28,13 +28,11 @@ async function mockCatalog(page: Page, entryName = "Modèle démo"): Promise<{ c
           { id: "a-project", type: "project", git: { url: repo, branch: "main" }, name: { en: "A project" }, description: {} },
         ] }
       : null;
-    if (url.includes("demo-schema/repository/archive.zip")) {
-      await route.fulfill({ contentType: "application/zip", body: await gitArchive({
-        "entity.json": JSON.stringify({ entityId: "demo-schema", type: "schema-preset", name: { en: "Demo model", fr: "Modèle démo" }, lineageId: "lin-demo", version: "0.1.0", appVersion: "2.4.7", minAppVersion: "2.4.3" }),
-        "mapping.json": JSON.stringify({ formatVersion: 2, patient: { from: { table: "person", alias: "p" }, fields: { patient_id: "p.person_id" } } }),
-      }) });
-      return;
-    }
+    const repoAnswer = gitRepo(url, "demo-schema", {
+      "entity.json": JSON.stringify({ entityId: "demo-schema", type: "schema-preset", name: { en: "Demo model", fr: "Modèle démo" }, lineageId: "lin-demo", version: "0.1.0", appVersion: "2.4.7", minAppVersion: "2.4.3" }),
+      "mapping.json": JSON.stringify({ formatVersion: 2, patient: { from: { table: "person", alias: "p" }, fields: { patient_id: "p.person_id" } } }),
+    });
+    if (repoAnswer) return route.fulfill(repoAnswer);
     await (body ? route.fulfill({ json: body }) : route.fulfill({ status: 404, body: "" }));
   });
   return calls;

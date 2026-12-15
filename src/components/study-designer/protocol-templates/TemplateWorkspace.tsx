@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Separator } from "@/components/ui/separator";
 import { useAppSidebar } from "@/hooks/use-app-sidebar";
 import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
-import { HEADER_SLOT_ID, SIDEBAR_SLOT_ID, setSidebarState } from "@/lib/app-sidebar-store";
+import { HEADER_SLOT_ID, SIDEBAR_SLOT_ID, isRail, setSidebarState } from "@/lib/app-sidebar-store";
 import { cn } from "@/lib/utils";
 import { asLabelLanguage } from "@/lib/study-designer/localized-labels";
 import { DEFAULT_TEMPLATE_ID, localizedText, summaryNav, templateSection, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
@@ -179,7 +179,7 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
 
   return (
     <TemplateWorkspaceContext.Provider value={ws}>
-      {sidebarSlot && createPortal(<TemplateSidebar />, sidebarSlot)}
+      {sidebarSlot && createPortal(<TemplateSidebar collapsed={isRail(sidebar.width)} />, sidebarSlot)}
       {headerSlot && createPortal(header, headerSlot)}
       {/* Positioned: an export's editor covers it all, the site's sidebar and header left. */}
       <div className="relative flex min-h-0 flex-1">

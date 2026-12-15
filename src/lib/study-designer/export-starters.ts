@@ -8,8 +8,7 @@ import { LINKR_LOGO_SVG, REPORT_STYLE } from "./report/report-template";
  * The exports a template starts with, one per format. HTML and PDF: the app's report, laid out
  * as it is (its stylesheet, its cover, a section per part the template can hold, each filled by
  * the report itself through `report.<id>`), its text and order free to change. Word: the app's
- * Word document the same way (`template-starter.ts`). Markdown: page after page a heading and
- * each item's tags (an app item's, a field's chosen one). Pure.
+ * Word document the same way (`template-starter.ts`). Markdown: the app's Markdown, the same way. Pure.
  */
 
 /** Tags shown as one line each in the title block, never repeated in a page. */
@@ -113,24 +112,32 @@ ${sections.join("\n\n")}
   return { source, style: `${REPORT_STYLE}\n${STARTER_STYLE}` };
 }
 
-const MARKDOWN_LOOPS: Record<string, string> = {
-  authors_list: `[[#authors_list]]\n- **[[name]]**[[#role]], [[role]][[/role]][[#affiliations]] — [[affiliations]][[/affiliations]]\n[[/authors_list]]`,
-  references_list: `[[#references_list]]\n[[number]]. [[citation]]\n[[/references_list]]`,
-  secondary_objectives_list: `[[#secondary_objectives_list]]\n- [[text]]\n[[/secondary_objectives_list]]`,
-};
-
-/** A whole Markdown export. */
+/**
+ * A whole Markdown export laid out as the app's Markdown: the title, the description, the facts,
+ * a table of contents, then each section the template can hold, its heading written here and its
+ * body the app's (`[[report.<id>]]`, left out with nothing to write).
+ */
 export function starterMarkdown(template: ProtocolTemplate, t: (key: string) => string, locale: string): string {
-  const parts: string[] = [`# [[title]]`, `[[#acronym]]**[[acronym]]**[[#version]] · v[[version]][[/version]][[/acronym]]`];
-  for (const page of exportOutline(template, t, locale, true)) {
-    parts.push(`## ${page.title}`);
-    for (const item of page.items) {
-      if (item.kind === "fact") parts.push(`[[#${item.tag}]]**${item.label}** : [[${item.tag}]][[/${item.tag}]]`);
-      else if (item.kind === "loop") parts.push(`[[#${item.tag}]]\n### ${item.label}\n\n${MARKDOWN_LOOPS[item.tag]}\n[[/${item.tag}]]`);
-      else parts.push(`[[#${item.tag}]]\n### ${item.label}\n\n[[${item.tag}]]\n[[/${item.tag}]]`);
-    }
-  }
-  return `${parts.join("\n\n")}\n`;
+  const sections = reportSlots(template, t, locale)
+    .filter((slot) => !slot.annex)
+    .map((slot) => `[[#${slot.tag}]]\n## ${slot.title}\n\n[[${slot.tag}]]\n\n[[/${slot.tag}]]`);
+  return `[[#acronym]]# [[acronym]] — [[title]][[/acronym]][[^acronym]]# [[title]][[/acronym]]
+
+[[#report.description]]
+[[report.description]]
+
+[[/report.description]]
+[[report.badges]]
+
+---
+
+## ${t("sd.report.toc")}
+
+[[report.toc]]
+
+---
+
+${sections.join("\n")}`;
 }
 
 /** What the report's script did that a stylesheet does here: the sections' numbers. */

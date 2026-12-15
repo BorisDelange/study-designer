@@ -84,7 +84,7 @@ export default function AuthorFields({ value, onChange, withRole, notes, organiz
       <TabsContent value="identity">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,7rem)_1fr_1fr]">
           <FormField label={t("sd.person.title")} value={value.title} onChange={set("title")} placeholder={t("sd.person.titlePlaceholder")} />
-          <FormField label={t("sd.generalInfo.authorFirstName")} value={value.firstName} onChange={set("firstName")} />
+          <FormField label={t("sd.generalInfo.authorFirstName")} value={value.firstName} onChange={set("firstName")} primary />
           <FormField label={t("sd.generalInfo.authorLastName")} value={value.lastName} onChange={set("lastName")} />
         </div>
         {/* Same columns as the name row: the profession and the specialty take the title and the first name's width. */}

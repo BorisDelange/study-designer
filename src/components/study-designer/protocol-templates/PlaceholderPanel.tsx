@@ -27,7 +27,7 @@ interface Entry {
  * The tags an export can use, in one column that scrolls on its own: page after page, those of
  * what the page holds (an app item's, named once and for all; a field's own, chosen in its
  * settings), then the app's that no page holds, then the sections the app lays out itself: the
- * report's for an HTML export (`[[report.<id>]]`), the Word document's for a Word one
+ * report's for an HTML or Markdown export (`[[report.<id>]]`), the Word document's for a Word one
  * (`[[@report.<key>]]`, alone in its paragraph). A click inserts one at the cursor (`onInsert`, in
  * the export editor) or copies it (on the Exports tab, for a Word file).
  */
@@ -71,12 +71,12 @@ export default function PlaceholderPanel({ template, t, locale, onInsert, format
     // The sections the app writes laid out: the report's (HTML), the Word document's (Word).
     const report: Entry[] = [
       { tag: "report.toc", snippet: written("report.toc"), description: t("sd.ptpl.ph.reportToc") },
-      { tag: "report.identity", snippet: written("report.identity"), description: t("sd.ptpl.ph.reportIdentity") },
-      ...reportSlots(template, t, locale).map((s) => ({ tag: s.tag, snippet: written(`#${s.tag}`) + `\n${written(s.tag)}\n` + written(`/${s.tag}`), description: s.title })),
+      ...(format === "md" ? [] : [{ tag: "report.identity", snippet: written("report.identity"), description: t("sd.ptpl.ph.reportIdentity") }]),
+      ...reportSlots(template, t, locale).filter((s) => format !== "md" || !s.annex).map((s) => ({ tag: s.tag, snippet: written(`#${s.tag}`) + `\n${written(s.tag)}\n` + written(`/${s.tag}`), description: s.title })),
     ];
     const word: Entry[] = wordSlots(template, t, locale).map((s) => ({ tag: `@${s.tag}`, snippet: written(`@${s.tag}`), description: s.title }));
     const laidOut = [
-      ...(format !== "md" ? [{ id: "report", title: t("sd.ptpl.ph.reportSections"), entries: report }] : []),
+      { id: "report", title: t("sd.ptpl.ph.reportSections"), entries: report },
       ...(!format ? [{ id: "word", title: t("sd.ptpl.ph.wordSections"), entries: word }] : []),
     ];
     return { groups: [...pages, ...(others.length ? [{ id: "app", title: t("sd.ptpl.ph.otherApp"), entries: others }] : []), ...laidOut], untagged };

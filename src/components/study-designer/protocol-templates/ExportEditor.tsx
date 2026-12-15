@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Braces, Eye, FileCode2, FileText, Globe, PanelLeft, Paintbrush, Save, Settings2 } from "lucide-react";
+import { ArrowLeft, Braces, Download, Eye, EyeOff, FileCode2, FileText, Globe, PanelLeft, Paintbrush, Save, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useResizableSidebar, RESIZE_HANDLE_ACTIVE, RESIZE_HANDLE_CLASS } from "@/hooks/use-resizable-sidebar";
 import { cn } from "@/lib/utils";
 import { createExampleProtocol } from "@/lib/study-designer/example-study";
+import { downloadFile } from "@/lib/study-designer/persistence";
+import { fileSlug } from "@/lib/study-designer/backup";
 import { buildExportData, renderHtmlExport, renderMarkdownExport } from "@/lib/study-designer/export-render";
 import { HTML_OUTPUTS, localizedText, type ExportTemplate, type HtmlOutput } from "@/lib/study-designer/protocol-template";
 import { CodeEditor } from "../ui/CodeEditor";
@@ -40,9 +42,11 @@ const draftOf = (e: ExportTemplate, lang: string): Draft => ({
  * An HTML or Markdown export, edited as Linkr edits a plugin: over the whole page but the
  * site's sidebar. At the left its files (an HTML export's body and stylesheet, a Markdown
  * export's text) in the explorer the Scripts page has (resized, hidden), then the one open in
- * the code editor (Monaco, highlighted) under the same toolbar and tabs, and at the right its
- * preview with the example study, the placeholders (a click inserts one at the cursor) and its
- * settings. Kept on *Save* (or Cmd/Ctrl+S); leaving with changes asks first.
+ * the code editor (Monaco, highlighted), and at the right its preview with the example study
+ * (downloaded as it is), the placeholders (a click inserts one at the cursor) and its settings.
+ * As in Linkr's plugin editor, one toolbar shows the explorer back and shows or hides the editor
+ * and the right panel (the eyes), and one tab bar holds the files' tabs and the panel's.
+ * Kept on *Save* (or Cmd/Ctrl+S); leaving with changes asks first.
  */
 export default function ExportEditor({ exportId, onClose }: { exportId: string; onClose: () => void }) {
   const ws = useWorkspace();
@@ -53,12 +57,15 @@ export default function ExportEditor({ exportId, onClose }: { exportId: string; 
   const [pane, setPane] = useState<Pane>("preview");
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [explorerVisible, setExplorerVisible] = useState(true);
+  const [editorVisible, setEditorVisible] = useState(true);
+  const [panelVisible, setPanelVisible] = useState(true);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const editorRef = useRef<any>(null);
   const { width, handleProps, resizing } = useResizableSidebar({ defaultWidth: 520, minWidth: 320, maxWidth: 1100, storageKey: "linkr-sd-export-editor-preview-width", anchor: "right" });
 
   const html = saved?.format === "html";
   const dirty = !!saved && JSON.stringify(draft) !== JSON.stringify(draftOf(saved, lang));
+  const rendered = useRenderedExport(html, draft);
 
   function save() {
     if (!saved || !dirty) return;
@@ -97,6 +104,15 @@ export default function ExportEditor({ exportId, onClose }: { exportId: string; 
       ]
     : [{ key: "source", name: "document.md", language: "markdown", icon: FileText }];
   const current = files.find((f) => f.key === file) ?? files[0];
+  // A tab shows what it opens, hidden or not.
+  const openFile = (key: FileKey) => {
+    setFile(key);
+    setEditorVisible(true);
+  };
+  const openPane = (id: Pane) => {
+    setPane(id);
+    setPanelVisible(true);
+  };
 
   /** A placeholder at the cursor of the file open, as if typed (Cmd/Ctrl+Z undoes it). */
   function insert(snippet: string) {
@@ -109,7 +125,7 @@ export default function ExportEditor({ exportId, onClose }: { exportId: string; 
     }
     // The stylesheet takes no placeholder: it goes at the end of the body.
     setDraft((d) => ({ ...d, source: `${d.source}${d.source.endsWith("\n") || !d.source ? "" : "\n"}${snippet}` }));
-    setFile("source");
+    openFile("source");
   }
 
   const name = draft.name || localizedText(saved.name, locale);
@@ -157,7 +173,7 @@ export default function ExportEditor({ exportId, onClose }: { exportId: string; 
           <ul className="py-1" aria-label={t("sd.ptpl.editor.files")}>
             {files.map((f) => (
               <li key={f.key}>
-                <button type="button" aria-current={f.key === current.key ? "true" : undefined} onClick={() => setFile(f.key)} className={explorerItemClass(f.key === current.key)}>
+                <button type="button" aria-current={f.key === current.key ? "true" : undefined} onClick={() => openFile(f.key)} className={explorerItemClass(f.key === current.key)}>
                   <f.icon size={14} className="shrink-0" />
                   <span className="truncate">{f.name}</span>
                 </button>
@@ -166,77 +182,91 @@ export default function ExportEditor({ exportId, onClose }: { exportId: string; 
           </ul>
         </CodeExplorer>
 
-        {/* Code: the Scripts page's toolbar and tabs, then Monaco. */}
         <div className="flex min-w-0 flex-1 flex-col">
-          {!explorerVisible && (
-            <div className="flex items-center gap-1 border-b border-border px-3 py-1.5">
-              <ToolbarIcon label={t("sd.scripts.expandExplorer")} icon={<PanelLeft size={14} />} onClick={() => setExplorerVisible(true)} />
-            </div>
-          )}
-          <div className="flex items-center overflow-x-auto border-b border-border bg-muted/30 scrollbar-none" role="tablist" aria-label={t("sd.ptpl.editor.files")}>
-            {files.map((f) => (
-              <button key={f.key} type="button" role="tab" aria-selected={f.key === current.key} onClick={() => setFile(f.key)} className={editorTabClass(f.key === current.key)}>
-                <f.icon className="h-3 w-3 shrink-0" />
-                <span className="max-w-[140px] truncate">{f.name}</span>
-              </button>
-            ))}
+          {/* Linkr's toolbar: the explorer back, the editor's eye; the preview's download, the panel's eye. */}
+          <div className="flex items-center gap-1 border-b border-border px-2 py-1.5">
+            {!explorerVisible && <ToolbarIcon label={t("sd.scripts.expandExplorer")} icon={<PanelLeft size={14} />} onClick={() => setExplorerVisible(true)} />}
+            <EyeToggle label={t("sd.ptpl.editor.toggleEditor")} on={editorVisible} onClick={() => setEditorVisible((v) => !v)} />
+            <span className="flex-1" />
+            <ToolbarIcon label={t("sd.ptpl.editor.downloadPreview")} icon={<Download size={14} />} disabled={!rendered} onClick={() => downloadFile(rendered, `${fileSlug(name) || "export"}-preview.${html ? "html" : "md"}`, html ? "text/html" : "text/markdown")} />
+            <EyeToggle label={t("sd.ptpl.editor.togglePanel")} on={panelVisible} onClick={() => setPanelVisible((v) => !v)} />
           </div>
-          <CodeEditor
-            key={current.key}
-            label={current.name}
-            language={current.language}
-            value={draft[current.key]}
-            onChange={(v) => setDraft((d) => ({ ...d, [current.key]: v }))}
-            onMount={(editor) => (editorRef.current = editor)}
-            bare
-            className="min-h-0 flex-1"
-          />
-        </div>
 
-        {/* Preview, placeholders, settings */}
-        <div style={{ width }} className="relative flex shrink-0 flex-col border-l">
-          <div {...handleProps} role="separator" aria-orientation="vertical" aria-label={t("sd.ptpl.editor.resize")} className={cn(RESIZE_HANDLE_CLASS, "left-0", resizing && RESIZE_HANDLE_ACTIVE)} />
-          <div role="tablist" className="flex shrink-0 items-center overflow-x-auto border-b border-border bg-muted/30 scrollbar-none">
-            {PANES.map((p) => (
-              <button key={p.id} type="button" role="tab" aria-selected={pane === p.id} onClick={() => setPane(p.id)} className={editorTabClass(pane === p.id)}>
-                <p.icon className="h-3 w-3 shrink-0" />
-                {p.label}
-              </button>
-            ))}
+          {/* One tab bar: the files' tabs, then the panel's. */}
+          <div className="flex items-center overflow-x-auto border-b border-border bg-muted/30 scrollbar-none">
+            <div role="tablist" aria-label={t("sd.ptpl.editor.files")} className="flex items-center">
+              {files.map((f) => (
+                <button key={f.key} type="button" role="tab" aria-selected={editorVisible && f.key === current.key} onClick={() => openFile(f.key)} className={editorTabClass(editorVisible && f.key === current.key)}>
+                  <f.icon className="h-3 w-3 shrink-0" />
+                  <span className="max-w-[140px] truncate">{f.name}</span>
+                </button>
+              ))}
+            </div>
+            <div className="mx-0.5 h-4 w-px shrink-0 bg-border" />
+            <div role="tablist" aria-label={t("sd.ptpl.editor.preview")} className="flex items-center">
+              {PANES.map((p) => (
+                <button key={p.id} type="button" role="tab" aria-selected={panelVisible && pane === p.id} onClick={() => openPane(p.id)} className={editorTabClass(panelVisible && pane === p.id)}>
+                  <p.icon className="h-3 w-3 shrink-0" />
+                  {p.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className={cn("min-h-0 flex-1", resizing && "pointer-events-none")}>
-            {pane === "preview" && <Preview html={html} draft={draft} />}
-            {pane === "placeholders" && <PlaceholderPanel template={template} t={t} locale={locale} onInsert={insert} format={html ? "html" : "md"} className="h-full bg-card" />}
-            {pane === "settings" && (
-              <div className="space-y-4 overflow-y-auto p-4">
-                <div className="space-y-1.5">
-                  <FieldLabel label={t("sd.ptpl.exportDescription")} htmlFor="sd-export-description" info={`${t("sd.ptpl.exportDescriptionInfo")} ${t("sd.labels.inPageLanguage")}`} />
-                  <input
-                    id="sd-export-description"
-                    value={draft.description}
-                    onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
-                    className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-[13px]"
-                  />
-                </div>
-                {html && (
-                  <fieldset className="space-y-2.5">
-                    <legend className="mb-2 text-sm font-medium text-foreground/80">{t("sd.ptpl.outputs")}</legend>
-                    {HTML_OUTPUTS.map((o) => (
-                      <div key={o} className="flex items-center gap-2">
-                        <Checkbox
-                          id={`sd-export-output-${o}`}
-                          checked={draft.outputs.includes(o)}
-                          // At least one: an export offered as nothing would be no export.
-                          disabled={draft.outputs.length === 1 && draft.outputs.includes(o)}
-                          onCheckedChange={(checked) => setDraft((d) => ({ ...d, outputs: checked === true ? HTML_OUTPUTS.filter((x) => x === o || d.outputs.includes(x)) : d.outputs.filter((x) => x !== o) }))}
+
+          <div className="flex min-h-0 flex-1">
+            {editorVisible && (
+              <CodeEditor
+                key={current.key}
+                label={current.name}
+                language={current.language}
+                value={draft[current.key]}
+                onChange={(v) => setDraft((d) => ({ ...d, [current.key]: v }))}
+                onMount={(editor) => (editorRef.current = editor)}
+                bare
+                className="min-h-0 min-w-0 flex-1"
+              />
+            )}
+            {/* Preview, placeholders, settings: beside the editor at their width, else the whole place. */}
+            {panelVisible && (
+              <div style={editorVisible ? { width } : undefined} className={cn("relative flex min-w-0 flex-col", editorVisible ? "shrink-0 border-l" : "flex-1")}>
+                {editorVisible && <div {...handleProps} role="separator" aria-orientation="vertical" aria-label={t("sd.ptpl.editor.resize")} className={cn(RESIZE_HANDLE_CLASS, "left-0", resizing && RESIZE_HANDLE_ACTIVE)} />}
+                <div className={cn("min-h-0 flex-1", resizing && "pointer-events-none")}>
+                  {pane === "preview" && <Preview html={html} rendered={rendered} />}
+                  {pane === "placeholders" && <PlaceholderPanel template={template} t={t} locale={locale} onInsert={insert} format={html ? "html" : "md"} className="h-full bg-card" />}
+                  {pane === "settings" && (
+                    <div className="space-y-4 overflow-y-auto p-4">
+                      <div className="space-y-1.5">
+                        <FieldLabel label={t("sd.ptpl.exportDescription")} htmlFor="sd-export-description" info={`${t("sd.ptpl.exportDescriptionInfo")} ${t("sd.labels.inPageLanguage")}`} />
+                        <input
+                          id="sd-export-description"
+                          value={draft.description}
+                          onChange={(e) => setDraft((d) => ({ ...d, description: e.target.value }))}
+                          className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-[13px]"
                         />
-                        <Label htmlFor={`sd-export-output-${o}`} className="text-sm font-normal">{t(`sd.ptpl.output.${o}`)}</Label>
                       </div>
-                    ))}
-                  </fieldset>
-                )}
+                      {html && (
+                        <fieldset className="space-y-2.5">
+                          <legend className="mb-2 text-sm font-medium text-foreground/80">{t("sd.ptpl.outputs")}</legend>
+                          {HTML_OUTPUTS.map((o) => (
+                            <div key={o} className="flex items-center gap-2">
+                              <Checkbox
+                                id={`sd-export-output-${o}`}
+                                checked={draft.outputs.includes(o)}
+                                // At least one: an export offered as nothing would be no export.
+                                disabled={draft.outputs.length === 1 && draft.outputs.includes(o)}
+                                onCheckedChange={(checked) => setDraft((d) => ({ ...d, outputs: checked === true ? HTML_OUTPUTS.filter((x) => x === o || d.outputs.includes(x)) : d.outputs.filter((x) => x !== o) }))}
+                              />
+                              <Label htmlFor={`sd-export-output-${o}`} className="text-sm font-normal">{t(`sd.ptpl.output.${o}`)}</Label>
+                            </div>
+                          ))}
+                        </fieldset>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
+            {!editorVisible && !panelVisible && <div className="flex-1 bg-muted/30" />}
           </div>
         </div>
       </div>
@@ -259,8 +289,22 @@ export default function ExportEditor({ exportId, onClose }: { exportId: string; 
   );
 }
 
+/** An eye that shows or hides a part of the editor, as Linkr's: on, it stands out. */
+function EyeToggle({ label, on, onClick }: { label: string; on: boolean; onClick: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button variant={on ? "secondary" : "ghost"} size="icon-xs" aria-label={label} aria-pressed={on} onClick={onClick}>
+          {on ? <Eye size={14} /> : <EyeOff size={14} />}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 /** The export filled with the example study, as a protocol will write it; redrawn as it is typed. */
-function Preview({ html, draft }: { html: boolean; draft: Draft }) {
+function useRenderedExport(html: boolean, draft: Draft): string {
   const ws = useWorkspace();
   const { template, t, locale } = ws;
   // The example study on this template, so its own fields' placeholders are known.
@@ -279,15 +323,38 @@ function Preview({ html, draft }: { html: boolean; draft: Draft }) {
       clearTimeout(timer);
     };
   }, [html, draft.source, draft.style, data, locale]);
+  return rendered;
+}
 
+/**
+ * The page in the preview's frame: a link to a part of it goes there (its address is the frame's
+ * own, not the app's, which the frame would otherwise load), a link elsewhere opens a new tab.
+ */
+function framedPreview(page: string): string {
+  const doc = new DOMParser().parseFromString(page, "text/html");
+  const base = doc.createElement("base");
+  base.setAttribute("href", "about:srcdoc");
+  doc.head.prepend(base);
+  for (const a of Array.from(doc.querySelectorAll("a[href]"))) {
+    if ((a.getAttribute("href") ?? "").trim().startsWith("#")) continue;
+    a.setAttribute("target", "_blank");
+    a.setAttribute("rel", "noopener noreferrer");
+  }
+  return `<!DOCTYPE html>\n${doc.documentElement.outerHTML}`;
+}
+
+function Preview({ html, rendered }: { html: boolean; rendered: string }) {
+  const { t } = useWorkspace();
+  const framed = useMemo(() => (html && rendered ? framedPreview(rendered) : ""), [html, rendered]);
   return (
     <div className="flex h-full flex-col">
       <p className="shrink-0 border-b px-3 py-1.5 text-[11px] text-muted-foreground">{t("sd.ptpl.editor.previewNote")}</p>
       {html ? (
-        // No script runs in it: the page is sanitized, and the frame sandboxed.
+        // No script runs in it: the page is sanitized, and the frame sandboxed (a link elsewhere
+        // may open a tab of its own, out of the sandbox).
         // Drawn as a page on a grey desk, as it will print.
         <div className="min-h-0 flex-1 bg-muted/60 p-4">
-          <iframe title={t("sd.ptpl.editor.preview")} sandbox="" srcDoc={rendered} className="h-full w-full rounded-sm bg-white px-6 shadow-md" data-testid="export-preview" />
+          <iframe title={t("sd.ptpl.editor.preview")} sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={framed} className="h-full w-full rounded-sm bg-white px-6 shadow-md" data-testid="export-preview" />
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto p-4" data-testid="export-preview">

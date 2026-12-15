@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download, FileText, FileType, Globe, Printer, Upload, type LucideIcon } from "lucide-react";
+import { Download, Eye, FileText, FileType, Globe, Printer, Upload, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogShell } from "@/components/ui/dialog-shell";
 import { cn } from "@/lib/utils";
@@ -107,11 +107,13 @@ interface WordExportDialogProps {
   onOpenChange: (open: boolean) => void;
   inspection: DocxInspection | null;
   onDownload: () => void;
+  /** The file filled with the example study, as a protocol will write it. */
+  onDownloadPreview: () => void;
   onReplace: () => void;
 }
 
-/** A Word export opened: its file, the placeholders it uses (and the unknown ones), download and replace. */
-export function WordExportDialog({ exp, onOpenChange, inspection, onDownload, onReplace }: WordExportDialogProps) {
+/** A Word export opened: its file, the placeholders it uses (and the unknown ones), download (as it is, or filled with the example study) and replace. */
+export function WordExportDialog({ exp, onOpenChange, inspection, onDownload, onDownloadPreview, onReplace }: WordExportDialogProps) {
   const { t, locale } = useWorkspace();
   const name = exp ? localizedText(exp.name, locale) : "";
   return (
@@ -123,6 +125,10 @@ export function WordExportDialog({ exp, onOpenChange, inspection, onDownload, on
             <Button variant="outline" size="sm" className="gap-1" onClick={onDownload} disabled={!inspection}>
               <Download size={14} />
               {t("sd.ptpl.download")}
+            </Button>
+            <Button variant="outline" size="sm" className="gap-1" onClick={onDownloadPreview} disabled={!inspection} title={t("sd.ptpl.downloadPreviewHint")}>
+              <Eye size={14} />
+              {t("sd.ptpl.downloadPreview")}
             </Button>
             <Button variant="outline" size="sm" className="gap-1" onClick={onReplace}>
               <Upload size={14} />
