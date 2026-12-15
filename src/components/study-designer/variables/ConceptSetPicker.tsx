@@ -445,6 +445,9 @@ export default function ConceptSetPicker({
     );
   };
 
+  // The set keeps the name of the dictionary it comes from: the Concept sets page shows it.
+  const fromDictionary = (set: ConceptSet): ConceptSet => (activeDictionary ? { ...set, dictionary: activeDictionary.name } : set);
+
   // Add single set — fetch resolved concepts first
   const [addingIds, setAddingIds] = useState<Set<string>>(new Set());
 
@@ -456,13 +459,13 @@ export default function ConceptSetPicker({
         ...set,
         expression: { items: resolved },
       };
-      onSelect(enrichedSet);
+      onSelect(fromDictionary(enrichedSet));
       if (mode === "pick-one") {
         onClose();
       }
     } catch {
       // Fallback: add with catalog items if resolved fetch fails
-      onSelect(set);
+      onSelect(fromDictionary(set));
     } finally {
       setAddingIds((prev) => {
         const next = new Set(prev);
@@ -503,9 +506,9 @@ export default function ConceptSetPicker({
       if (set && !alreadyAddedIds?.has(set.id)) {
         try {
           const resolved = await conceptsOf(set);
-          onSelect({ ...set, expression: { items: resolved } });
+          onSelect(fromDictionary({ ...set, expression: { items: resolved } }));
         } catch {
-          onSelect(set);
+          onSelect(fromDictionary(set));
         }
       }
     }

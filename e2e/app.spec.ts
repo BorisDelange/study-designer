@@ -315,7 +315,11 @@ test("variables: added in a dialog with two tabs, a required identifier, the nam
   await expect(dialog.getByRole("radio", { name: "Concept set" })).toHaveAttribute("aria-checked", "true");
   await save.click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("cell", { name: /^Fréquence cardiaque à H6/ })).toBeVisible();
+  const added = page.getByRole("cell", { name: /^Fréquence cardiaque à H6/ });
+  await expect(added).toBeVisible();
+  // One line a variable: its identifier and description on hover of its name.
+  await added.locator("span").first().hover();
+  await expect(page.getByRole("tooltip")).toContainText("hr_h6");
 });
 
 test("anchors: folding cards, expand or collapse all, added from the top", async ({ page }) => {
@@ -835,19 +839,49 @@ test("concept sets: a table with category and subcategory, sorted, filtered, cat
   await expect(created).toContainText("Neurologie");
   await expect(created).toContainText("Sédation");
 
-  // Opened again, its name can still be changed.
+  // Opened again, on its concepts, its name can still be changed in its labels.
   await created.click();
+  await expect(page.getByRole("tab", { name: "Concepts" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Libellés" }).click();
   await page.getByLabel("Nom", { exact: true }).fill("Score de sédation local");
   await page.getByRole("button", { name: "Retour à la liste" }).click();
   await expect(created).toHaveCount(0);
   const renamed = page.getByRole("row", { name: /Score de sédation local/ });
   await expect(renamed).toBeVisible();
 
+  // A set written by hand says so in the Dictionary column.
+  await expect(renamed.getByTestId("concept-set-source")).toHaveText("Manuel");
+
+  // A set's page: its concepts, its labels, its unit and values, one tab each.
+  await renamed.click();
+  await page.getByRole("tab", { name: "Unité et valeurs" }).click();
+  await expect(page.getByLabel("Valeur min retenue")).toBeVisible();
+  await expect(page.getByLabel("Nom", { exact: true })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Libellés" }).click();
+  await expect(page.getByLabel("Nom", { exact: true })).toHaveValue("Score de sédation local");
+  await page.getByRole("button", { name: "Retour à la liste" }).click();
+
   // Deleting asks first, naming the set.
   await renamed.getByRole("button", { name: "Supprimer le jeu de concepts" }).click();
   await expect(page.getByRole("alertdialog")).toContainText("Score de sédation local");
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
   await expect(renamed).toHaveCount(0);
+
+  // Select: a checkbox starts each row, the header's picks every row, the picked sets are deleted together.
+  await expect(page.getByTestId("data-table-count")).toHaveText("11 / 11 résultats");
+  await page.getByRole("button", { name: "Sélectionner", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Tout sélectionner" }).click();
+  await expect(page.getByRole("button", { name: "Supprimer la sélection (11)" })).toBeVisible();
+  await page.getByRole("button", { name: "Tout désélectionner" }).click();
+  await page.getByRole("checkbox", { name: "Sélectionner Gaz du sang - Lactate" }).click();
+  await page.getByRole("row", { name: /Fréquence cardiaque/ }).click();
+  await page.getByRole("button", { name: "Supprimer la sélection (2)" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("2 jeu(x) de concepts");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.getByTestId("data-table-count")).toHaveText("9 / 9 résultats");
+  await expect(lactate).toHaveCount(0);
+  await page.getByRole("button", { name: "Terminer" }).click();
+  await expect(page.getByRole("checkbox", { name: "Tout sélectionner" })).toHaveCount(0);
 });
 
 test("concept sets: a local concept takes an id in the OMOP local band", async ({ page }) => {

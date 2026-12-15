@@ -10,6 +10,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { ColumnVisibilityMenu, type ColumnVisibilityMenuLabels } from "@/components/ui/column-visibility-menu"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { TruncatedText } from "@/components/ui/truncated-text"
@@ -87,7 +88,25 @@ interface DataTableProps<T> {
    * footer. Without it every row shows.
    */
   pageSize?: number
+  /** Filters set when the table opens, by column id (a page that opens it on one dictionary). */
+  initialFilters?: Record<string, string>
+  /**
+   * Rows picked for an action on several at once, as Linkr's tables in their edit mode: a
+   * checkbox starts each row, and the header's checks or unchecks every row the filters
+   * show. A click on a row then picks it instead of opening it.
+   */
+  selection?: {
+    selected: ReadonlySet<string | number>
+    onChange: (next: Set<string | number>) => void
+    /** The header checkbox's name. */
+    allLabel: string
+    /** A row checkbox's name. */
+    rowLabel: (row: T) => string
+  }
 }
+
+/** The checkbox column of a table whose rows are being picked. */
+const SELECT_COLUMN_WIDTH = 36
 
 /** A column with no width still needs room when the table scrolls sideways. */
 const FLEX_COLUMN_MIN_WIDTH = 220
@@ -104,9 +123,11 @@ export function DataTable<T>({
   onRowClick,
   footerAction,
   pageSize,
+  initialFilters,
+  selection,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<TableSorting>(null)
-  const [filters, setFilters] = useState<Record<string, string>>({})
+  const [filters, setFilters] = useState<Record<string, string>>(initialFilters ?? {})
   const [page, setPage] = useState(0)
 
   const hideable = columns.filter((c) => c.header !== "")
@@ -136,7 +157,28 @@ export function DataTable<T>({
   const safePage = clampPage(page, shown.length, pageSize)
   const pageOfRows = useMemo(() => pageRows(shown, safePage, pageSize), [shown, safePage, pageSize])
 
-  const minWidth = visible.reduce((sum, c) => sum + (c.width ?? FLEX_COLUMN_MIN_WIDTH), 0)
+  const minWidth = visible.reduce((sum, c) => sum + (c.width ?? FLEX_COLUMN_MIN_WIDTH), 0) + (selection ? SELECT_COLUMN_WIDTH : 0)
+  const colSpan = visible.length + (selection ? 1 : 0)
+
+  const pickedShown = selection ? shown.filter((r) => selection.selected.has(rowKey(r))).length : 0
+  const toggleRow = (row: T) => {
+    if (!selection) return
+    const next = new Set(selection.selected)
+    const key = rowKey(row)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    selection.onChange(next)
+  }
+  const toggleShown = () => {
+    if (!selection) return
+    const next = new Set(selection.selected)
+    const all = pickedShown === shown.length
+    for (const r of shown) {
+      if (all) next.delete(rowKey(r))
+      else next.add(rowKey(r))
+    }
+    selection.onChange(next)
+  }
   const alignClass = (c: DataTableColumn<T>) =>
     c.align === "center" ? "text-center" : c.align === "right" ? "text-right" : "text-left"
 
@@ -150,12 +192,24 @@ export function DataTable<T>({
         <div className="overflow-x-auto pb-3">
           <table className="w-full table-fixed text-xs" style={{ minWidth }}>
             <colgroup>
+              {selection && <col style={{ width: SELECT_COLUMN_WIDTH }} />}
               {visible.map((c) => (
                 <col key={c.id} style={c.width ? { width: c.width } : undefined} />
               ))}
             </colgroup>
             <thead className="bg-muted/50">
               <tr className="border-b border-border">
+                {selection && (
+                  <th scope="col" className="h-9 px-2 align-middle">
+                    <Checkbox
+                      checked={pickedShown > 0 && pickedShown === shown.length ? true : pickedShown > 0 ? "indeterminate" : false}
+                      disabled={shown.length === 0}
+                      onCheckedChange={toggleShown}
+                      aria-label={selection.allLabel}
+                      className="align-middle"
+                    />
+                  </th>
+                )}
                 {visible.map((c) => {
                   const canSort = c.header !== "" && !!c.accessor && c.sortable !== false
                   const active = sorting?.columnId === c.id
@@ -203,6 +257,7 @@ export function DataTable<T>({
               </tr>
               {hasFilterRow && (
                 <tr className="border-b border-border">
+                  {selection && <th />}
                   {visible.map((c) => (
                     <th key={c.id} className="px-1 py-1 font-normal">
                       {c.filter && (
@@ -222,7 +277,7 @@ export function DataTable<T>({
             <tbody>
               {shown.length === 0 ? (
                 <tr>
-                  <td colSpan={visible.length} className="h-16 px-2 text-center text-xs text-muted-foreground">
+                  <td colSpan={colSpan} className="h-16 px-2 text-center text-xs text-muted-foreground">
                     {data.length === 0 ? emptyMessage : labels.noResults}
                   </td>
                 </tr>
@@ -230,13 +285,24 @@ export function DataTable<T>({
                 pageOfRows.map((row) => (
                   <tr
                     key={rowKey(row)}
-                    onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    onClick={selection ? () => toggleRow(row) : onRowClick ? () => onRowClick(row) : undefined}
                     className={cn(
                       "border-b border-border transition-colors last:border-b-0 hover:bg-muted/50",
-                      onRowClick && "cursor-pointer",
+                      (selection || onRowClick) && "cursor-pointer",
+                      selection?.selected.has(rowKey(row)) && "bg-primary/5",
                       rowClassName?.(row),
                     )}
                   >
+                    {selection && (
+                      <td className="px-2 py-1 align-middle" onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={selection.selected.has(rowKey(row))}
+                          onCheckedChange={() => toggleRow(row)}
+                          aria-label={selection.rowLabel(row)}
+                          className="align-middle"
+                        />
+                      </td>
+                    )}
                     {visible.map((c) => (
                       <td key={c.id} className={cn("overflow-hidden px-2 py-1 align-middle whitespace-nowrap", alignClass(c), c.cellClassName)}>
                         {c.cell ? c.cell(row) : <TruncatedText text={String(c.accessor?.(row) ?? "")} className="text-xs" />}

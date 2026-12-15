@@ -46,6 +46,11 @@ export function scriptSql(script: ProtocolScript, generated: Record<GeneratedScr
   return script.generated ? generated[script.generated] : "";
 }
 
+/** Whether a file's unsaved SQL (the editor's draft) differs from what it holds. */
+export function isScriptDirty(draft: string | undefined, script: ProtocolScript, generated: Record<GeneratedScriptKey, string>): boolean {
+  return draft !== undefined && draft !== scriptSql(script, generated);
+}
+
 /** A generated file the user edited: it no longer follows the protocol. */
 export function isEditedGenerated(script: ProtocolScript): boolean {
   return !!script.generated && script.sql !== undefined;

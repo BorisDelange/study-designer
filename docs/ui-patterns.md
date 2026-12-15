@@ -130,6 +130,11 @@ Linkr's look, rebuilt without TanStack (Linkr's file is AGPL; this one is writte
   jump) / next, at the right of the footer; a new sort or filter goes back to page 1. Take the
   labels, paging included, from `tableLabels(t)` (`study-designer/ui/table-labels.ts`). A table
   with column filters needs no search box above it (the dictionaries' concept sets).
+- `selection` picks rows for an action on several (Linkr's Edit mode): a checkbox column first,
+  the header's checking or unchecking the rows the filters show (indeterminate when some are),
+  a row click picking instead of opening. The page holds the picked keys and its own toolbar
+  (*Deselect all*, *Delete the selection (n)*), as the protocol's concept sets.
+- `initialFilters` opens a table already filtered (a dictionary's card opens its sets).
 - `headerHint` puts a tooltip on a header, for a header that is an identifier (`patient_id`) and
   a label that says what it holds (the Data collection preview).
 - **Example data** (a preview filled with made-up values, as the Data collection page): say so

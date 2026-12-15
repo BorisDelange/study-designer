@@ -15,6 +15,8 @@ import type { ConceptSet } from "@/lib/study-designer/types";
 import { cn } from "@/lib/utils";
 
 interface ConceptSetSettingsProps {
+  /** The set's labels, or the unit and values it retains: one tab each on the set's page. */
+  part: "labels" | "values";
   set: ConceptSet;
   /** Every set of the protocol: for the categories offered and the names already taken. */
   sets: ConceptSet[];
@@ -29,9 +31,9 @@ interface ConceptSetSettingsProps {
 
 /**
  * What a set carries besides its concepts: its labels, written in each language
- * (name, category, subcategory, description), then the unit and values retained.
+ * (name, category, subcategory, description), or the unit and values retained.
  */
-export default function ConceptSetSettings({ set, sets, locale, readOnly, focusName, onLabel, onChange, t }: ConceptSetSettingsProps) {
+export default function ConceptSetSettings({ part, set, sets, locale, readOnly, focusName, onLabel, onChange, t }: ConceptSetSettingsProps) {
   // The labels are written in the page's language (Linkr's rule).
   const lang: ConceptSetLanguage = locale === "en" ? "en" : "fr";
   const number = (value: string) => (value === "" ? undefined : parseFloat(value));
@@ -41,72 +43,8 @@ export default function ConceptSetSettings({ set, sets, locale, readOnly, focusN
   // A language with no name of its own shows the other one: say which, in the field.
   const namePlaceholder = getConceptSetName(set, lang) || t("sd.conceptSets.namePlaceholder");
 
-  return (
-    <div className="space-y-4">
-      <div className="space-y-6 rounded-lg border border-border bg-card p-4">
-        <div className="flex items-center gap-1">
-          <h4 className="text-sm font-medium text-foreground">{t("sd.conceptSets.labels")}</h4>
-          <InfoTip label={t("sd.conceptSets.labelsHelp")}>{t("sd.conceptSets.labelsHint")}</InfoTip>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="concept-set-name">{t("sd.conceptSets.name")}</Label>
-          <Input
-            id="concept-set-name"
-            lang={lang}
-            value={name}
-            onChange={(e) => onLabel(lang, "name", e.target.value)}
-            readOnly={readOnly}
-            autoFocus={focusName && !readOnly}
-            placeholder={namePlaceholder}
-            aria-invalid={nameTaken || undefined}
-            aria-describedby={nameTaken ? "concept-set-name-taken" : undefined}
-          />
-          {nameTaken && (
-            <p id="concept-set-name-taken" className="text-xs text-destructive">
-              {t("sd.conceptSets.nameTaken")}
-            </p>
-          )}
-        </div>
-        <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="concept-set-category">{t("sd.conceptSets.category")}</Label>
-            <Input
-              id="concept-set-category"
-              lang={lang}
-              value={label("category")}
-              onChange={(e) => onLabel(lang, "category", e.target.value)}
-              readOnly={readOnly}
-              list={`concept-set-categories-${lang}`}
-            />
-            <datalist id={`concept-set-categories-${lang}`}>
-              {conceptSetCategories(sets, lang).map((c) => <option key={c} value={c} />)}
-            </datalist>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="concept-set-subcategory">{t("sd.conceptSets.subcategory")}</Label>
-            <Input
-              id="concept-set-subcategory"
-              lang={lang}
-              value={label("subcategory")}
-              onChange={(e) => onLabel(lang, "subcategory", e.target.value)}
-              readOnly={readOnly}
-            />
-          </div>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="concept-set-description">{t("sd.conceptSets.detail.description")}</Label>
-          <Textarea
-            id="concept-set-description"
-            lang={lang}
-            value={label("shortDescription")}
-            onChange={(e) => onLabel(lang, "shortDescription", e.target.value)}
-            readOnly={readOnly}
-            rows={2}
-          />
-        </div>
-      </div>
-
+  if (part === "values") {
+    return (
       <div className="space-y-6 rounded-lg border border-border bg-card p-4">
         <UcumUnitPicker
           value={set.retainedUnit || ""}
@@ -139,6 +77,72 @@ export default function ConceptSetSettings({ set, sets, locale, readOnly, focusN
             />
           </div>
         </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 rounded-lg border border-border bg-card p-4">
+      <div className="flex items-center gap-1">
+        <h4 className="text-sm font-medium text-foreground">{t("sd.conceptSets.labels")}</h4>
+        <InfoTip label={t("sd.conceptSets.labelsHelp")}>{t("sd.conceptSets.labelsHint")}</InfoTip>
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="concept-set-name">{t("sd.conceptSets.name")}</Label>
+        <Input
+          id="concept-set-name"
+          lang={lang}
+          value={name}
+          onChange={(e) => onLabel(lang, "name", e.target.value)}
+          readOnly={readOnly}
+          autoFocus={focusName && !readOnly}
+          placeholder={namePlaceholder}
+          aria-invalid={nameTaken || undefined}
+          aria-describedby={nameTaken ? "concept-set-name-taken" : undefined}
+        />
+        {nameTaken && (
+          <p id="concept-set-name-taken" className="text-xs text-destructive">
+            {t("sd.conceptSets.nameTaken")}
+          </p>
+        )}
+      </div>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="concept-set-category">{t("sd.conceptSets.category")}</Label>
+          <Input
+            id="concept-set-category"
+            lang={lang}
+            value={label("category")}
+            onChange={(e) => onLabel(lang, "category", e.target.value)}
+            readOnly={readOnly}
+            list={`concept-set-categories-${lang}`}
+          />
+          <datalist id={`concept-set-categories-${lang}`}>
+            {conceptSetCategories(sets, lang).map((c) => <option key={c} value={c} />)}
+          </datalist>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="concept-set-subcategory">{t("sd.conceptSets.subcategory")}</Label>
+          <Input
+            id="concept-set-subcategory"
+            lang={lang}
+            value={label("subcategory")}
+            onChange={(e) => onLabel(lang, "subcategory", e.target.value)}
+            readOnly={readOnly}
+          />
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="concept-set-description">{t("sd.conceptSets.detail.description")}</Label>
+        <Textarea
+          id="concept-set-description"
+          lang={lang}
+          value={label("shortDescription")}
+          onChange={(e) => onLabel(lang, "shortDescription", e.target.value)}
+          readOnly={readOnly}
+          rows={2}
+        />
       </div>
     </div>
   );

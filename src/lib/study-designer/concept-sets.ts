@@ -123,6 +123,17 @@ export function getConceptSetSubcategory(
   return "";
 }
 
+/**
+ * The data dictionary a protocol's set comes from, or "" for a set written by hand: the name
+ * kept when it was added, else, for a set added before that was kept, its repository's name.
+ */
+export function conceptSetDictionary(set: ConceptSet): string {
+  if (set.dictionary?.trim()) return set.dictionary.trim();
+  const repo = set.metadata?.sourceRepo?.trim();
+  if (!repo) return "";
+  return repo.replace(/\.git$/, "").replace(/\/+$/, "").split("/").pop() ?? "";
+}
+
 export function getConceptSetOrganization(set: ConceptSet): string {
   const org = set.metadata?.organization;
   if (!org) return "";
@@ -236,17 +247,18 @@ export const CONCEPT_SET_COLUMN_IDS = [
   "category",
   "subcategory",
   "name",
-  "conceptCount",
+  "items",
+  "dictionary",
+  "version",
+  "status",
   "retainedUnit",
   "retainedRange",
-  "version",
-  "reviewStatus",
   "organization",
 ] as const;
 
 export type ConceptSetColumnId = (typeof CONCEPT_SET_COLUMN_IDS)[number];
 
-const SET_COLUMNS_HIDDEN_BY_DEFAULT: ConceptSetColumnId[] = ["version", "reviewStatus", "organization"];
+const SET_COLUMNS_HIDDEN_BY_DEFAULT: ConceptSetColumnId[] = ["version", "status", "organization"];
 
 export const DEFAULT_CONCEPT_SET_COLUMNS: Record<string, boolean> = Object.fromEntries(
   CONCEPT_SET_COLUMN_IDS.map((id) => [id, !SET_COLUMNS_HIDDEN_BY_DEFAULT.includes(id)]),

@@ -39,17 +39,37 @@ test("scripts: create, rename, edit and delete files, then regenerate them after
   await rename.press("Enter");
   await expect(files).toHaveText(["0_cohort.sql", "1_filtered_views.sql", "2_wide_format.sql", "checks.sql"]);
 
-  // Typed SQL is kept.
+  // Typed SQL is a draft until saved, from the toolbar above the tabs.
+  const save = page.getByTestId("scripts-toolbar").getByRole("button", { name: /^Enregistrer/ });
+  await expect(save).toBeDisabled();
   await page.locator(".monaco-editor .view-lines").click();
   await page.keyboard.type("SELECT 42;");
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("SELECT 42;");
+  await expect(page.getByTestId("scripts-toolbar")).toContainText("Modifications non enregistrées");
+  await save.click();
+  await expect(save).toBeDisabled();
 
-  // Editing a generated file marks it: it no longer follows the protocol.
+  // Editing a generated file, saved with Cmd/Ctrl+S, marks it: it no longer follows the protocol.
   await files.filter({ hasText: "0_cohort.sql" }).getByRole("button").first().click();
   await page.locator(".monaco-editor .view-lines").click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type("\n-- edited");
+  await expect(page.getByText("Modifié : ce script ne suit plus le protocole")).toHaveCount(0);
+  // Monaco reads the platform from the user agent, Windows's in this profile: Ctrl, not Cmd.
+  await page.keyboard.press("Control+s");
   await expect(page.getByText("Modifié : ce script ne suit plus le protocole").first()).toBeVisible();
+
+  // Closing a tab with unsaved edits asks; not saving drops them.
+  await page.locator(".monaco-editor .view-lines").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("\n-- draft");
+  await page.getByRole("button", { name: "Fermer 0_cohort.sql" }).click();
+  const unsaved = page.getByRole("alertdialog");
+  await expect(unsaved).toContainText("0_cohort.sql a des modifications non enregistrées");
+  await unsaved.getByRole("button", { name: "Ne pas enregistrer" }).click();
+  await files.filter({ hasText: "0_cohort.sql" }).getByRole("button").first().click();
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("-- edited");
+  await expect(page.locator(".monaco-editor .view-lines")).not.toContainText("-- draft");
 
   // Rename a generated file from its menu, delete another after confirming.
   await page.getByRole("button", { name: "Actions sur 2_wide_format.sql" }).click();

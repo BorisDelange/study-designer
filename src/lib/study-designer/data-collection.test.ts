@@ -184,6 +184,13 @@ describe("variableDimensions", () => {
     ]);
   });
 
+  it("names the concept set in the page's language while the protocol holds it, else by the name kept", () => {
+    const set = { id: "cs", name: "Heart rate", expression: { items: [] }, metadata: { translations: { fr: { name: "Fréquence cardiaque", category: "" }, en: { name: "Heart rate", category: "" } } } };
+    const v = { ...variable("v", "FC", 0), conceptSetId: "cs", conceptSetName: "Heart rate" } as VariableDefinition;
+    expect(variableDimensions(v, anchors, t, "fr", [set])[0].value).toBe("Fréquence cardiaque");
+    expect(variableDimensions(v, anchors, t, "fr", [])[0].value).toBe("Heart rate");
+  });
+
   it("names what a computed variable computes, and puts a dash where nothing is set", () => {
     const v = { ...variable("v", "Age", 0), variableType: "computed", computedKind: "age" } as VariableDefinition;
     expect(variableDimensions(v, anchors, t).map((d) => d.value)).toEqual(["[sd.variables.computedKind.age]", "—", "—", "—"]);

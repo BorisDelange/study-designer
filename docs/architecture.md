@@ -706,18 +706,30 @@ sidebar marks the page with a dot, and the Summary lists the pages, each a link 
 | `references` | Bibliography: DOI lookup, BibTeX / RIS / pasted citations, Vancouver / APA / Harvard |
 | `attachments` | The protocol's attached files: added, described (FR / EN), opened, deleted; where each is used. See *Attachments* below |
 | `schema` | *Data model*: which data model the protocol uses (the default OMOP CDM v5.4 or one from the data models page), a summary of its tables, the full mapping as Linkr shows it (advanced) |
-| `scripts` | The protocol's SQL files in Monaco (advanced): the three generated ones follow the protocol until edited; files can be added, renamed, deleted, and *Regenerate* goes back to the generated three (`scripts.ts`, stored in `protocol.scripts` once changed). The Linkr export writes them as they are |
+| `scripts` | The protocol's SQL files in Monaco (advanced), laid out as Linkr's SQL editor: the explorer (new file, *Regenerate* after a confirmation, download all, hide the explorer), then a toolbar above the tabs to save the open file (also Cmd/Ctrl+S) or download it. The three generated ones follow the protocol until edited; files can be added, renamed, deleted, and *Regenerate* goes back to the generated three (`scripts.ts`, stored in `protocol.scripts` once changed). As in Linkr, the files are edited in either mode of the app: an edit is a draft (an orange dot, `isScriptDirty`) until saved, kept while the site stays open, and closing its tab asks to save it or not. The Linkr export writes them as they are |
 | `export` | Backup (ZIP), reports (PDF, HTML, Word, Word template, Markdown), Excel, Linkr |
 
 ### Concept sets
 
 `sections/ConceptSetsSection.tsx`, its parts in `sections/concept-sets/`.
 
-- **The list** is a `DataTable` (`ConceptSetsTable.tsx`): category, subcategory, name, number of
-  concepts, retained unit and retained values shown; version, review status and organization
-  hidden by default (column menu, kept in `linkr-sd-concept-set-columns`). Text filters under
-  category, subcategory, name and unit. A click on a row (or on the name, for the keyboard) opens
-  the set; the bin deletes it after `useConfirmDelete`.
+- **The list** is a `DataTable` (`ConceptSetsTable.tsx`), 25 rows a page, with the columns the
+  installed dictionaries' list shows too (`vocabularies/concept-set-columns.tsx`, as Linkr's):
+  category, subcategory, name, items, dictionary, version, status; then the retained unit and
+  values, and the organization. Version, status and organization are hidden by default (column
+  menu, kept in `linkr-sd-concept-set-columns`). A click on a row (or on the name, for the
+  keyboard) opens the set; the bin deletes it after `useConfirmDelete`.
+- **Where a set comes from**: the Dictionary column is a badge, the dictionary's name (cut, in
+  full on hover), or *Manual* for a set written in the protocol. The picker stores the name in
+  `ConceptSet.dictionary` when it adds a set (dictionaries are installed per browser, so the
+  name travels with the protocol, not an id); a set added before that shows its
+  `metadata.sourceRepo`'s last segment (`conceptSetDictionary`, `concept-sets.ts`).
+- **Several sets at once**: *Select* (as Linkr's Edit) puts a checkbox before each row, the
+  header's checking or unchecking every row the filters show (`DataTable`'s `selection`); a
+  click on a row then picks it. *Deselect all* and *Delete the selection (n)*, after a
+  confirmation, sit at the left of the toolbar; *Done* leaves.
+- **A set's page** has three tabs: *Concepts* (the default), *Labels* (where a new set opens, the
+  cursor in its name) and *Unit and values* (`ConceptSetSettings`, `part`).
 - **Creating a set by hand** (`createConceptSet`) opens its page at once, the cursor in its name;
   there is no name field before it. A set left with no name in any language and no concept is
   dropped on the way back to the list (`isBlankConceptSet`).
@@ -754,7 +766,11 @@ sidebar marks the page with a dot, and the Summary lists the pages, each a link 
 
 `sections/VariablesSection.tsx`; a variable is added or edited in `variables/VariableDialog.tsx`
 (`DialogShell`), in two tabs: **Information** (name, identifier, description) and **Definition**
-(data type, concept set or computed, anchor, time window, aggregation).
+(data type, concept set or computed, anchor, time window, aggregation). The Variables tab lists
+them one line each (`VariableTable.tsx`): name and unit, what is measured, anchor, window,
+aggregation; the name's tooltip gives its name, identifier and description. The Data collection
+page lists their columns one line each too, their four dimensions cut to the line and in full on
+hover.
 
 - **The identifier is required**: it heads the variable's column in the data collection table,
   so it follows the column rule (`variableIdError` over `validateColumnName`: a plain SQL
@@ -783,7 +799,9 @@ labels' fallback. The example protocol's anchors, analyses and phases are writte
 `/vocabularies` (`/en/vocabularies`) holds the reference terminologies a protocol draws on, on
 Linkr's model (`features/warehouse/vocabularies`): a landing with two cards, then one section per
 kind, `?section=ohdsi` or `?section=dictionaries`, each with a browse tab and a manage tab
-(`?tab=manage`, through `useUrlTab`). The page is its own island
+(`?tab=manage`, through `useUrlTab`). The installed dictionaries are cards (`DictionariesPanel`):
+a click lists the dictionary's sets (the browse tab, its Dictionary filter set), the "…" menu
+updates or deletes it. The page is its own island
 (`components/study-designer/vocabularies/VocabulariesApp.tsx`); its labels are the same `sd.*`
 table, passed by the Astro page. It is client-only like the rest. The logic is ours: Linkr's app is
 AGPL, so only its Apache-2.0 format package (`dictionary-files.ts`) is copied.

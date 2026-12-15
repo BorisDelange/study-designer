@@ -27,6 +27,20 @@ export default defineConfig({
   },
   vite: {
     plugins: [tailwindcss()],
+    // Monaco's core and its language contributions, prebundled together when the dev
+    // server starts: found one by one as pages open them, they were bundled apart and
+    // a contribution could register its language with another copy of the editor,
+    // which then showed the SQL without highlighting.
+    optimizeDeps: {
+      include: [
+        "@monaco-editor/react",
+        "monaco-editor/esm/vs/editor/edcore.main.js",
+        "monaco-editor/esm/vs/basic-languages/sql/sql.contribution.js",
+        "monaco-editor/esm/vs/basic-languages/html/html.contribution.js",
+        "monaco-editor/esm/vs/basic-languages/css/css.contribution.js",
+        "monaco-editor/esm/vs/basic-languages/markdown/markdown.contribution.js",
+      ],
+    },
     define: {
       __APP_VERSION__: JSON.stringify(version),
       __APP_COMMIT__: JSON.stringify(readCommit()),

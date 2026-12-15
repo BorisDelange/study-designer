@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { BookMarked, ExternalLink, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeftRight, BookMarked, CalendarSync, ExternalLink, FileArchive, ListTree, MoreHorizontal, Plus, RefreshCw, Ruler, Sparkles, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { CardGrid } from "@/components/ui/card-grid";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { TruncatedText } from "@/components/ui/truncated-text";
+import { cardMenuTriggerClass } from "@/lib/utils";
 import ConfirmDialog from "@/components/study-designer/ui/ConfirmDialog";
 import {
   DEFAULT_BRANCH,
@@ -16,12 +19,107 @@ import { deleteDictionary, listDictionaries } from "@/lib/study-designer/vocabul
 import { errorText, formatDate, useVocabLabels } from "./labels";
 import DictionarySyncDialog, { type SyncTarget } from "./DictionarySyncDialog";
 
+interface DictionaryCardProps {
+  dictionary: DataDictionary;
+  onBrowse: () => void;
+  onUpdate: () => void;
+  onDelete: () => void;
+}
+
+/** An installed dictionary, as the app's other cards: a click lists its concept sets, the "…" menu updates or deletes it. */
+function DictionaryCard({ dictionary: d, onBrowse, onUpdate, onDelete }: DictionaryCardProps) {
+  const { t, locale } = useVocabLabels();
+  const repo = d.sourceRepo?.replace(/\.git$/, "");
+  const line = (Icon: typeof ListTree, text: string) => (
+    <div className="flex min-w-0 items-center gap-1.5">
+      <Icon size={12} className="shrink-0" />
+      <span className="truncate">{text}</span>
+    </div>
+  );
+  return (
+    <Card
+      data-testid="dictionary-row"
+      role="button"
+      tabIndex={0}
+      aria-label={d.name}
+      className="relative flex min-h-40 cursor-pointer flex-col gap-0 py-0 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      onClick={onBrowse}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onBrowse();
+        }
+      }}
+    >
+      <div className="flex flex-1 flex-col px-4 py-5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <BookMarked size={20} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <TruncatedText text={d.name} className="text-sm font-medium text-card-foreground" />
+              <div className="mt-0.5 flex flex-wrap gap-1">
+                {d.branch && <Badge variant="outline">{d.branch}</Badge>}
+                {d.commit && <Badge variant="outline" className="font-mono">{d.commit.slice(0, 7)}</Badge>}
+              </div>
+            </div>
+          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" className={cardMenuTriggerClass} aria-label={t("sd.common.actions")} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                <MoreHorizontal size={14} />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+              <DropdownMenuItem onClick={onBrowse}>
+                <ListTree size={14} />
+                {t("sd.dictionaries.browse")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={onUpdate}>
+                <RefreshCw size={14} />
+                {t("sd.dictionaries.update")}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
+                <Trash2 size={14} className="text-destructive" />
+                {t("sd.dictionaries.delete")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        <div className="mt-3 flex-1 space-y-1 text-xs text-muted-foreground">
+          {repo ? (
+            <a
+              href={repo}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="flex min-w-0 items-center gap-1.5 text-muted-foreground no-underline hover:text-foreground"
+            >
+              <ExternalLink size={12} className="shrink-0" />
+              <span className="truncate">{repo.replace(/^https?:\/\//, "")}</span>
+            </a>
+          ) : (
+            line(FileArchive, t("sd.dictionaries.fromZip"))
+          )}
+          {line(ListTree, t("sd.dictionaries.setCount", { count: d.conceptSetCount }))}
+          {line(ArrowLeftRight, t("sd.dictionaries.conversionCount", { count: d.unitConversionCount }))}
+          {line(Ruler, t("sd.dictionaries.unitCount", { count: d.recommendedUnitCount }))}
+          {d.syncedAt && line(CalendarSync, t("sd.dictionaries.syncedOnCap", { date: formatDate(d.syncedAt, locale) }))}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 /**
  * The data dictionaries installed in this browser: concept sets, with their unit
  * conversions and recommended units, synced from a repository or a ZIP. The
- * protocol's concept set picker reads them.
+ * protocol's concept set picker reads them. Shown as cards, as the app's other lists.
  */
-export default function DictionariesPanel() {
+export default function DictionariesPanel({ onBrowse }: { onBrowse: (dictionary: DataDictionary) => void }) {
   const { t, locale } = useVocabLabels();
   const [dictionaries, setDictionaries] = useState<DataDictionary[] | null>(null);
   const [syncTarget, setSyncTarget] = useState<SyncTarget | null>(null);
@@ -82,57 +180,17 @@ export default function DictionariesPanel() {
           <EmptyState icon={BookMarked} title={t("sd.dictionaries.emptyTitle")} description={t("sd.dictionaries.emptyDesc")} />
         </Card>
       ) : (
-        <div className="space-y-2">
+        <CardGrid>
           {dictionaries.map((d) => (
-            <Card key={d.id} data-testid="dictionary-row" className="flex-row items-center gap-3 px-4 py-3">
-              <BookMarked size={16} className="shrink-0 text-muted-foreground" />
-              <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="truncate text-sm font-medium text-foreground">{d.name}</span>
-                  {d.sourceRepo ? (
-                    <a
-                      href={d.sourceRepo.replace(/\.git$/, "")}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground no-underline hover:text-foreground"
-                    >
-                      <span className="truncate">{d.sourceRepo.replace(/^https?:\/\//, "")}{d.branch ? ` @ ${d.branch}` : ""}</span>
-                      <ExternalLink size={11} className="shrink-0" />
-                    </a>
-                  ) : (
-                    <span className="truncate text-xs text-muted-foreground">{t("sd.dictionaries.fromZip")}</span>
-                  )}
-                </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {t("sd.dictionaries.counts", { sets: d.conceptSetCount, conversions: d.unitConversionCount, units: d.recommendedUnitCount })}
-                  {" · "}
-                  {t("sd.dictionaries.syncedOn", { date: formatDate(d.syncedAt, locale) })}
-                  {d.commit && <span className="font-mono"> ({d.commit.slice(0, 7)})</span>}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <Button size="sm-tight" variant="outline" onClick={() => setSyncTarget({ kind: "update", dictionary: d })}>
-                  <RefreshCw size={12} />
-                  {t("sd.dictionaries.update")}
-                </Button>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-muted-foreground hover:text-destructive"
-                      aria-label={t("sd.dictionaries.delete")}
-                      onClick={() => setToDelete(d)}
-                    >
-                      <Trash2 size={14} />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>{t("sd.dictionaries.delete")}</TooltipContent>
-                </Tooltip>
-              </div>
-            </Card>
+            <DictionaryCard
+              key={d.id}
+              dictionary={d}
+              onBrowse={() => onBrowse(d)}
+              onUpdate={() => setSyncTarget({ kind: "update", dictionary: d })}
+              onDelete={() => setToDelete(d)}
+            />
           ))}
-        </div>
+        </CardGrid>
       )}
 
       {error && <p className="text-xs text-destructive">{error}</p>}

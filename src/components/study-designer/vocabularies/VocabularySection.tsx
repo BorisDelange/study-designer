@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import { ArrowLeft, Database, ListTree, Search, Settings2 } from "lucide-react";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -22,6 +22,8 @@ export default function VocabularySection({ section }: VocabularySectionProps) {
   const { t } = useVocabLabels();
   const [tab, setTab] = useUrlTab<SectionTab>({ key: `vocabularies:${section}`, tabs: TABS, defaultTab: "browse" });
   const ohdsi = section === "ohdsi";
+  // A dictionary's card opens the list on its sets.
+  const [browsing, setBrowsing] = useState<string | undefined>(undefined);
 
   const back = (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -45,7 +47,14 @@ export default function VocabularySection({ section }: VocabularySectionProps) {
         title={ohdsi ? t("sd.vocabularies.ohdsiTitle") : t("sd.vocabularies.dictionariesTitle")}
       />
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as SectionTab)} className="mt-6">
+      <Tabs
+        value={tab}
+        onValueChange={(v) => {
+          setBrowsing(undefined);
+          setTab(v as SectionTab);
+        }}
+        className="mt-6"
+      >
         <TabsList>
           <TabsTrigger value="browse" className="gap-1.5 px-3">
             {ohdsi ? <Search size={14} /> : <ListTree size={14} />}
@@ -58,10 +67,19 @@ export default function VocabularySection({ section }: VocabularySectionProps) {
         </TabsList>
 
         <TabsContent value="browse" className="pt-4">
-          {ohdsi ? <ConceptsBrowser onManage={() => setTab("manage")} /> : <ConceptSetsBrowser onManage={() => setTab("manage")} />}
+          {ohdsi ? <ConceptsBrowser onManage={() => setTab("manage")} /> : <ConceptSetsBrowser key={browsing ?? ""} dictionary={browsing} onManage={() => setTab("manage")} />}
         </TabsContent>
         <TabsContent value="manage" className="pt-4">
-          {ohdsi ? <VocabularyLibraryPanel /> : <DictionariesPanel />}
+          {ohdsi ? (
+            <VocabularyLibraryPanel />
+          ) : (
+            <DictionariesPanel
+              onBrowse={(d) => {
+                setBrowsing(d.name);
+                setTab("browse");
+              }}
+            />
+          )}
         </TabsContent>
       </Tabs>
     </PageContainer>

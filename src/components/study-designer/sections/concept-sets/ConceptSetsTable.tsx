@@ -7,15 +7,14 @@ import { useColumnVisibility } from "@/hooks/use-column-visibility";
 import {
   CONCEPT_SET_COLUMNS_STORAGE_KEY,
   DEFAULT_CONCEPT_SET_COLUMNS,
+  conceptSetDictionary,
   formatRetainedRange,
-  getConceptSetCategory,
   getConceptSetName,
   getConceptSetOrganization,
-  getConceptSetSubcategory,
-  type ConceptSetColumnId,
 } from "@/lib/study-designer/concept-sets";
 import type { ConceptSet } from "@/lib/study-designer/types";
-import ReviewStatusBadge, { reviewStatusLabel } from "../../vocabularies/ReviewStatusBadge";
+import { tableLabels } from "../../ui/table-labels";
+import { conceptSetColumns } from "../../vocabularies/concept-set-columns";
 
 interface ConceptSetsTableProps {
   sets: ConceptSet[];
@@ -23,49 +22,24 @@ interface ConceptSetsTableProps {
   readOnly: boolean;
   onOpen: (set: ConceptSet) => void;
   onDelete: (set: ConceptSet) => void;
+  /** The sets picked for an action on several at once; null when the rows are not being picked. */
+  selected: ReadonlySet<string> | null;
+  onSelectedChange: (next: Set<string>) => void;
   t: (key: string) => string;
 }
 
-/** The protocol's concept sets: sortable, filterable, columns shown or hidden. A row opens its set. */
-export default function ConceptSetsTable({ sets, locale, readOnly, onOpen, onDelete, t }: ConceptSetsTableProps) {
+/**
+ * The protocol's concept sets: sortable, filterable, columns shown or hidden, the same
+ * columns as the installed dictionaries' list, then the unit and values retained. A row
+ * opens its set; while rows are picked, a click picks it.
+ */
+export default function ConceptSetsTable({ sets, locale, readOnly, onOpen, onDelete, selected, onSelectedChange, t }: ConceptSetsTableProps) {
   const [visibility, setVisibility] = useColumnVisibility(CONCEPT_SET_COLUMNS_STORAGE_KEY, DEFAULT_CONCEPT_SET_COLUMNS);
+  const picking = selected !== null;
 
   const columns = useMemo<DataTableColumn<ConceptSet>[]>(() => {
-    const text = (id: ConceptSetColumnId, header: string, get: (s: ConceptSet) => string, width?: number): DataTableColumn<ConceptSet> => ({
-      id,
-      header,
-      accessor: get,
-      filter: true,
-      width,
-      cell: (s) => <TruncatedText text={get(s)} className="text-xs text-muted-foreground" />,
-    });
-
     const cols: DataTableColumn<ConceptSet>[] = [
-      text("category", t("sd.conceptSets.category"), (s) => getConceptSetCategory(s, locale), 150),
-      text("subcategory", t("sd.conceptSets.subcategory"), (s) => getConceptSetSubcategory(s, locale), 150),
-      {
-        id: "name",
-        header: t("sd.conceptSets.name"),
-        accessor: (s) => getConceptSetName(s, locale),
-        filter: true,
-        cell: (s) => (
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); onOpen(s); }}
-            className="block max-w-full truncate text-left font-medium text-foreground"
-          >
-            {getConceptSetName(s, locale)}
-          </button>
-        ),
-      },
-      {
-        id: "conceptCount",
-        header: t("sd.conceptSets.conceptCount"),
-        accessor: (s) => s.expression.items.length,
-        align: "right",
-        width: 112,
-        cell: (s) => <span className="tabular-nums">{s.expression.items.length}</span>,
-      },
+      ...conceptSetColumns<ConceptSet>({ t, locale, set: (s) => s, dictionary: conceptSetDictionary, onOpen: picking ? undefined : onOpen }),
       {
         id: "retainedUnit",
         header: t("sd.conceptSets.column.unit"),
@@ -82,22 +56,17 @@ export default function ConceptSetsTable({ sets, locale, readOnly, onOpen, onDel
         width: 130,
         cell: (s) => <span className="tabular-nums">{formatRetainedRange(s.retainedValueMin, s.retainedValueMax)}</span>,
       },
-      text("version", t("sd.conceptSets.detail.version"), (s) => s.metadata?.version ?? "", 90),
       {
-        id: "reviewStatus",
-        header: t("sd.conceptSets.detail.reviewStatus"),
-        accessor: (s) => s.metadata?.reviewStatus ?? "",
-        align: "center",
+        id: "organization",
+        header: t("sd.conceptSets.detail.organization"),
+        accessor: (s) => getConceptSetOrganization(s),
+        filter: true,
         width: 140,
-        cell: (s) => {
-          const status = s.metadata?.reviewStatus;
-          return status ? <ReviewStatusBadge status={status} label={reviewStatusLabel(status, t)} /> : null;
-        },
+        cellClassName: "text-muted-foreground",
       },
-      text("organization", t("sd.conceptSets.detail.organization"), (s) => getConceptSetOrganization(s), 140),
     ];
 
-    if (!readOnly) {
+    if (!readOnly && !picking) {
       cols.push({
         id: "_actions",
         header: "",
@@ -117,7 +86,7 @@ export default function ConceptSetsTable({ sets, locale, readOnly, onOpen, onDel
       });
     }
     return cols;
-  }, [locale, readOnly, onOpen, onDelete, t]);
+  }, [locale, readOnly, picking, onOpen, onDelete, t]);
 
   return (
     <DataTable
@@ -128,14 +97,18 @@ export default function ConceptSetsTable({ sets, locale, readOnly, onOpen, onDel
       onColumnVisibilityChange={setVisibility}
       onRowClick={onOpen}
       emptyMessage={t(readOnly ? "sd.conceptSets.emptyTableRead" : "sd.conceptSets.emptyTable")}
-      labels={{
-        columns: t("sd.table.columns"),
-        all: t("sd.table.showAll"),
-        none: t("sd.table.showNone"),
-        results: t("sd.table.results"),
-        noResults: t("sd.noResults"),
-        filterPlaceholder: t("sd.table.filter"),
-      }}
+      labels={tableLabels(t)}
+      pageSize={25}
+      selection={
+        selected
+          ? {
+              selected,
+              onChange: (next) => onSelectedChange(new Set([...next].map(String))),
+              allLabel: t("sd.conceptSets.selectAll"),
+              rowLabel: (s) => t("sd.conceptSets.selectSet").replace("{name}", getConceptSetName(s, locale)),
+            }
+          : undefined
+      }
     />
   );
 }

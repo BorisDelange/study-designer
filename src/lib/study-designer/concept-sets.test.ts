@@ -3,6 +3,7 @@ import {
   CONCEPT_SET_COLUMN_IDS,
   DEFAULT_CONCEPT_SET_COLUMNS,
   conceptSetCategories,
+  conceptSetDictionary,
   formatRetainedRange,
   getConceptSetCategory,
   getConceptSetName,
@@ -178,5 +179,21 @@ describe("concept set table columns", () => {
     expect(DEFAULT_CONCEPT_SET_COLUMNS.category).toBe(true);
     expect(DEFAULT_CONCEPT_SET_COLUMNS.subcategory).toBe(true);
     expect(DEFAULT_CONCEPT_SET_COLUMNS.version).toBe(false);
+    expect(DEFAULT_CONCEPT_SET_COLUMNS.dictionary).toBe(true);
+  });
+});
+
+describe("conceptSetDictionary", () => {
+  const base: ConceptSet = { id: "1", name: "Heart rate", expression: { items: [] } };
+
+  it("is the dictionary the set was added from, or nothing for a set written by hand", () => {
+    expect(conceptSetDictionary({ ...base, dictionary: "INDICATE Data Dictionary" })).toBe("INDICATE Data Dictionary");
+    expect(conceptSetDictionary(base)).toBe("");
+    expect(conceptSetDictionary({ ...base, dictionary: "  " })).toBe("");
+  });
+
+  it("falls back on the repository's name for a set added before the name was kept", () => {
+    expect(conceptSetDictionary({ ...base, metadata: { sourceRepo: "https://github.com/indicate-eu/data-dictionary.git" } })).toBe("data-dictionary");
+    expect(conceptSetDictionary({ ...base, metadata: { sourceRepo: "https://example.org/dicts/icu/" } })).toBe("icu");
   });
 });

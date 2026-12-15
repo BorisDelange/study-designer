@@ -112,8 +112,12 @@ test("a data dictionary from a ZIP: preview, add, browse, pick in a protocol, de
   await expect(page.getByTestId("dictionary-row")).toContainText("Test dictionary");
   await expect(page.getByTestId("dictionary-row")).toContainText("30 jeux de concepts");
 
-  // Linkr's table: 25 rows a page, sort, a filter per column, columns shown or hidden.
-  await page.getByRole("tab", { name: "Jeux de concepts" }).click();
+  // A dictionary's card opens the list on its sets: Linkr's table, 25 rows a page, sort, a
+  // filter per column, columns shown or hidden.
+  await page.getByTestId("dictionary-row").click();
+  await expect(page.getByRole("tab", { name: "Jeux de concepts" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByLabel("Filtrer Dictionnaire")).toHaveValue("Test dictionary");
+  await expect(page.getByTestId("concept-set-source").first()).toHaveText("Test dictionary");
   const count = page.getByTestId("data-table-count");
   await expect(count).toHaveText("30 / 30 résultats");
   const rows = page.locator("[data-slot=data-table] tbody tr");
@@ -158,8 +162,14 @@ test("a data dictionary from a ZIP: preview, add, browse, pick in a protocol, de
   await page.getByRole("checkbox", { name: "Déprécié" }).check();
   await expect(page.getByText("Analyse 30", { exact: true })).toBeVisible();
 
+  // Added to the protocol, the set keeps its dictionary's name.
+  await page.getByRole("row", { name: /Analyse 29/ }).getByRole("button", { name: "Ajouter" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("row", { name: /Analyse 29/ }).getByTestId("concept-set-source")).toHaveText("Test dictionary");
+
   await openVocabularies(page, "/vocabularies?section=dictionaries&tab=manage");
-  await page.getByRole("button", { name: "Supprimer le dictionnaire" }).click();
+  await page.getByTestId("dictionary-row").getByRole("button", { name: "Actions" }).click();
+  await page.getByRole("menuitem", { name: "Supprimer le dictionnaire" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
   await expect(page.getByTestId("dictionary-row")).toHaveCount(0);
 });

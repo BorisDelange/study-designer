@@ -7,6 +7,7 @@ import {
   deleteScript,
   generatedSql,
   isEditedGenerated,
+  isScriptDirty,
   nextScriptName,
   normalizeScripts,
   protocolScripts,
@@ -42,6 +43,17 @@ describe("protocol scripts", () => {
     const generated = generatedSql(protocol);
     expect(scriptSql(scripts[0], generated)).toBe("SELECT 1;");
     expect(scriptSql(scripts[1], generated)).toBe(generated.filteredViews);
+  });
+
+  it("have unsaved edits only when the editor's draft differs from what the file holds", () => {
+    const generated = generatedSql(createExampleProtocol());
+    const [cohort] = defaultScripts();
+    expect(isScriptDirty(undefined, cohort, generated)).toBe(false);
+    expect(isScriptDirty(generated.cohort, cohort, generated)).toBe(false);
+    expect(isScriptDirty(`${generated.cohort}\n-- more`, cohort, generated)).toBe(true);
+    const own = { id: "a", name: "a.sql", sql: "SELECT 1;" };
+    expect(isScriptDirty("SELECT 1;", own, generated)).toBe(false);
+    expect(isScriptDirty("SELECT 2;", own, generated)).toBe(true);
   });
 
   it("are added, renamed and deleted, a name getting .sql when it has no extension", () => {

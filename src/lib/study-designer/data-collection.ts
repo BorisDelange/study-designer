@@ -4,9 +4,11 @@
  * both from `dataCollectionTableColumns`, so the two always agree.
  */
 import { localizedLabel } from "./localized-labels";
+import { getConceptSetName } from "./concept-sets";
 import { createDefaultDataCollection, generateId } from "./defaults";
 import { windowText } from "./report/anchor-timeline";
 import type {
+  ConceptSet,
   DataCollectionBuiltIn,
   DataCollectionColumn,
   DataCollectionColumnKind,
@@ -136,16 +138,22 @@ export interface DataCollectionTableColumn {
   details?: { label: string; value: string }[];
 }
 
-/** A variable's four dimensions, each "—" when not set. */
+/**
+ * A variable's four dimensions, each "—" when not set. Its concept set is named in the page's
+ * language when the protocol still holds it (`conceptSets`), else by the name kept with the variable.
+ */
 export function variableDimensions(
   v: VariableDefinition,
   anchors: TemporalAnchor[],
   t: (key: string) => string,
   locale = "fr",
+  conceptSets: ConceptSet[] = [],
 ): { label: string; value: string }[] {
+  const set = v.conceptSetId ? conceptSets.find((c) => c.id === v.conceptSetId) : undefined;
+  const setName = (set && getConceptSetName(set, locale)) || v.conceptSetName;
   const what = v.variableType === "computed"
     ? { label: t("sd.variables.computedKind"), value: v.computedKind ? t(`sd.variables.computedKind.${v.computedKind}`) : "—" }
-    : { label: t("sd.variables.conceptSet"), value: v.conceptSetName || "—" };
+    : { label: t("sd.variables.conceptSet"), value: setName || "—" };
   const found = anchors.find((a) => a.id === v.temporalAnchor);
   const anchor = v.temporalAnchor ? (found && localizedLabel(found, "name", locale)) || v.temporalAnchor : "";
   return [
@@ -176,7 +184,7 @@ export function dataCollectionTableColumns(protocol: StudyProtocol, t: (key: str
       name: (v.sqlId || toSqlId(v.name)).trim(),
       label: localizedLabel(v, "name", locale),
       kind: "variable",
-      details: variableDimensions(v, protocol.anchors ?? [], t, locale),
+      details: variableDimensions(v, protocol.anchors ?? [], t, locale, protocol.conceptSets),
     }))
     .filter((c) => c.name);
   return [...own, ...vars];

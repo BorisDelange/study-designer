@@ -558,6 +558,11 @@ export interface ConceptSet {
   name: string;
   expression: { items: ConceptSetItem[] };
   metadata?: ConceptSetMetadata;
+  /**
+   * The name of the data dictionary the set was added from (Concept sets page), kept with the
+   * protocol: dictionaries are installed per browser. Absent for a set written by hand.
+   */
+  dictionary?: string;
   retainedUnit?: string;
   retainedUnitLabel?: string;
   retainedValueMin?: number;
