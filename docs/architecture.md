@@ -881,10 +881,15 @@ concepts when the dictionary's GitHub repository publishes them
 expression's items.
 
 **OHDSI vocabularies** (`athena.ts`, `zip-reader.ts`, `athena-import.worker.ts`,
-`athena-client.ts`): an ATHENA download, as its ZIP or its CONCEPT.csv and VOCABULARY.csv. A Web
+`athena-client.ts`): an ATHENA download, as its ZIP or its CONCEPT and VOCABULARY files (CSV or Parquet). A Web
 Worker streams it: the ZIP's central directory is read from the end of the file and the entry
 inflated by the browser's `DecompressionStream` (no library, nothing held whole in memory), the
 lines parsed (tabs, ATHENA's format; quoted commas accepted) and written in batches of 5,000.
+The same tables in **Parquet** (`CONCEPT.parquet`, `VOCABULARY.parquet`, as Linkr, DuckDB or
+pandas write them, picked or in the ZIP) are read by `parquet-table.ts` with hyparquet (MIT, pure
+JS, in the worker only; every codec through `hyparquet-compressors`), a row group at a time, the
+needed columns only, their cells given as the CSV's (`readTable`, one reader for both): a Parquet
+file inside a ZIP is read whole first, since Parquet is read from its end.
 VOCABULARY.csv gives the preview (new, same version, other version) and the release (the `None`
 row). Importing a vocabulary first clears its previous concepts. Only CONCEPT and VOCABULARY are
 read. The Concepts tab is a table whose columns search, as Linkr's concept tables: the id, the name

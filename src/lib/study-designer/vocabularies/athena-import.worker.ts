@@ -1,9 +1,10 @@
 /// <reference lib="webworker" />
 /**
  * Imports an ATHENA download into IndexedDB off the main thread: the CONCEPT
- * table can hold millions of rows. The file is streamed (out of the ZIP when it
- * is one), parsed line by line and written in batches; nothing holds the whole
- * table in memory. Messages and replies: `athena-client.ts`.
+ * table can hold millions of rows. A CSV is streamed (out of the ZIP when it
+ * is one), parsed line by line, a Parquet table read a row group at a time
+ * (`parquet-table.ts`), and written in batches; nothing holds the whole table's
+ * rows in memory. Messages and replies: `athena-client.ts`.
  */
 import {
   CONCEPT_COLUMNS,
@@ -13,16 +14,14 @@ import {
   isConceptFile,
   isVocabularyFile,
   nameWords,
-  readHeader,
-  readLines,
   releaseOf,
-  splitRow,
   vocabularyFromRow,
   type AthenaVocabulary,
   type LibraryVocabulary,
   type StoredConcept,
-  type TableHeader,
 } from "./athena";
+import { CONCEPT_READ, VOCABULARY_READ, bufferOfStream, isParquetName, readTable, type TableSource } from "./parquet-table";
+import { asyncBufferFromBlob } from "hyparquet";
 import type { AthenaTask, AthenaReply, InspectResult } from "./athena-client";
 import { STORES, openVocabDb, promised, transactionDone } from "./vocab-db";
 import { isZipName, listZipEntries, openZipEntry } from "./zip-reader";
@@ -35,27 +34,22 @@ const ERRORS = {
   badConcept: "sd.vocabularies.errors.badConcept",
 } as const;
 
-interface TableSource {
-  name: string;
-  size: number;
-  open: () => Promise<ReadableStream<Uint8Array>>;
-}
-
-/** The CONCEPT and VOCABULARY tables among the files picked, inside a ZIP or not. */
+/** The CONCEPT and VOCABULARY tables among the files picked, inside a ZIP or not, CSV or Parquet. */
 async function findTables(files: File[]): Promise<{ concept: TableSource | null; vocabulary: TableSource | null }> {
   let concept: TableSource | null = null;
   let vocabulary: TableSource | null = null;
+  const take = (source: TableSource) => {
+    if (!concept && isConceptFile(source.name)) concept = source;
+    if (!vocabulary && isVocabularyFile(source.name)) vocabulary = source;
+  };
   for (const file of files) {
     if (isZipName(file.name)) {
       for (const entry of await listZipEntries(file)) {
-        const source = { name: entry.name, size: entry.size, open: () => openZipEntry(file, entry) };
-        if (!concept && isConceptFile(entry.name)) concept = source;
-        if (!vocabulary && isVocabularyFile(entry.name)) vocabulary = source;
+        const open = () => openZipEntry(file, entry);
+        take({ name: entry.name, size: entry.size, open, parquet: isParquetName(entry.name) ? async () => bufferOfStream(await open()) : undefined });
       }
     } else {
-      const source = { name: file.name, size: file.size, open: async () => file.stream() };
-      if (!concept && isConceptFile(file.name)) concept = source;
-      if (!vocabulary && isVocabularyFile(file.name)) vocabulary = source;
+      take({ name: file.name, size: file.size, open: async () => file.stream(), parquet: isParquetName(file.name) ? async () => asyncBufferFromBlob(file) : undefined });
     }
   }
   return { concept, vocabulary };
@@ -63,15 +57,10 @@ async function findTables(files: File[]): Promise<{ concept: TableSource | null;
 
 async function readVocabularies(source: TableSource): Promise<AthenaVocabulary[]> {
   const rows: AthenaVocabulary[] = [];
-  let header: TableHeader | null = null;
-  await readLines(await source.open(), (lines) => {
-    for (const line of lines) {
-      if (!header) {
-        header = readHeader(line);
-        if (!hasColumns(header, VOCABULARY_COLUMNS)) return;
-        continue;
-      }
-      const row = vocabularyFromRow(splitRow(line, header.delimiter), header);
+  await readTable(source, VOCABULARY_READ, (cells, header) => {
+    if (!hasColumns(header, VOCABULARY_COLUMNS)) return;
+    for (const fields of cells) {
+      const row = vocabularyFromRow(fields, header);
       if (row) rows.push(row);
     }
   });
@@ -126,18 +115,13 @@ async function runImport(
   // so concepts dropped from the new release do not linger (nor rows of an import
   // that was interrupted).
   const cleared = new Set<string>();
-  let header: TableHeader | null = null;
   let rows = 0;
 
-  await readLines(await concept.open(), async (lines, bytesRead) => {
+  await readTable(concept, CONCEPT_READ, async (cells, header, done, total) => {
+    if (!hasColumns(header, CONCEPT_COLUMNS)) throw new Error(ERRORS.badConcept);
     const batch: StoredConcept[] = [];
-    for (const line of lines) {
-      if (!header) {
-        header = readHeader(line);
-        if (!hasColumns(header, CONCEPT_COLUMNS)) throw new Error(ERRORS.badConcept);
-        continue;
-      }
-      const row = conceptFromRow(splitRow(line, header.delimiter), header);
+    for (const fields of cells) {
+      const row = conceptFromRow(fields, header);
       if (!row || (selected && !selected.has(row.vocabularyId))) continue;
       batch.push({ ...row, words: nameWords(row.conceptName) });
       counts.set(row.vocabularyId, (counts.get(row.vocabularyId) ?? 0) + 1);
@@ -154,7 +138,7 @@ async function runImport(
     }
     for (let i = 0; i < batch.length; i += BATCH) await writeConcepts(batch.slice(i, i + BATCH));
     rows += batch.length;
-    progress({ type: "progress", rows, bytesRead, totalBytes: concept.size });
+    progress({ type: "progress", rows, bytesRead: done, totalBytes: total });
   });
 
   // A ticked vocabulary the CONCEPT table did not hold: drop what the library had of it.

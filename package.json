@@ -41,6 +41,8 @@
     "docx": "^9.6.0",
     "docxtemplater": "^3.68.3",
     "exceljs": "^4.4.0",
+    "hyparquet": "^1.35.1",
+    "hyparquet-compressors": "^1.1.5",
     "jszip": "^3.10.1",
     "katex": "^0.16.47",
     "lucide-react": "^0.575.0",
@@ -63,6 +65,7 @@
     "@playwright/test": "^1.65.2",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
+    "hyparquet-writer": "^0.18.9",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },

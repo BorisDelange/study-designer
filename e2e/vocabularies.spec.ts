@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { parquetWriteBuffer } from "hyparquet-writer";
 import { expect, openApp, test, waitForIsland } from "./fixtures";
 import type { Page } from "@playwright/test";
 
@@ -176,6 +177,51 @@ test("a data dictionary from a ZIP: preview, add, browse, pick in a protocol, de
   await page.getByRole("menuitem", { name: "Supprimer le dictionnaire" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
   await expect(page.getByTestId("dictionary-row")).toHaveCount(0);
+});
+
+/** The same tables in Parquet, as DuckDB or Linkr write them: upper-case names, 64-bit ids. */
+function athenaParquet(): { concept: Buffer; vocabulary: Buffer } {
+  const strings = (name: string, data: (string | null)[]) => ({ name, data, type: "STRING" as const });
+  return {
+    vocabulary: Buffer.from(parquetWriteBuffer({ columnData: [strings("VOCABULARY_ID", ["None", "LOINC"]), strings("VOCABULARY_NAME", ["OMOP Standardized Vocabularies", "LOINC"]), strings("VOCABULARY_VERSION", ["v5.0 27-FEB-26", "LOINC 2.80"])] })),
+    concept: Buffer.from(
+      parquetWriteBuffer({
+        columnData: [
+          { name: "CONCEPT_ID", data: [3027018n, 3024171n], type: "INT64" },
+          strings("CONCEPT_NAME", ["Heart rate", "Respiratory rate"]),
+          strings("DOMAIN_ID", ["Measurement", "Measurement"]),
+          strings("VOCABULARY_ID", ["LOINC", "LOINC"]),
+          strings("CONCEPT_CLASS_ID", ["Clinical Observation", "Clinical Observation"]),
+          strings("STANDARD_CONCEPT", ["S", "S"]),
+          strings("CONCEPT_CODE", ["8867-4", "9279-1"]),
+          strings("INVALID_REASON", [null, null]),
+        ],
+      }),
+    ),
+  };
+}
+
+test("an ATHENA vocabulary in Parquet: its CONCEPT and VOCABULARY files picked, imported, searched", async ({ page }) => {
+  await openVocabularies(page, "/vocabularies?section=ohdsi&tab=manage");
+  await page.getByRole("button", { name: "Importer depuis ATHENA" }).click();
+  const dialog = page.getByRole("dialog", { name: "Importer des vocabulaires" });
+  const chooser = page.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "Choisir les fichiers" }).click();
+  const { concept, vocabulary } = athenaParquet();
+  await (await chooser).setFiles([
+    { name: "CONCEPT.parquet", mimeType: "application/octet-stream", buffer: concept },
+    { name: "VOCABULARY.parquet", mimeType: "application/octet-stream", buffer: vocabulary },
+  ]);
+  await expect(dialog.getByText("Version ATHENA : v5.0 27-FEB-26")).toBeVisible();
+  await dialog.getByRole("button", { name: "Importer", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const row = page.getByRole("row", { name: /LOINC/ });
+  await expect(row).toContainText("LOINC 2.80");
+  await page.getByRole("tab", { name: "Concepts" }).click();
+  const codeFilter = page.getByRole("textbox", { name: "Filtrer Code" });
+  await codeFilter.fill("9279-1");
+  await codeFilter.press("Enter");
+  await expect(page.getByRole("cell", { name: "Respiratory rate" })).toBeVisible();
 });
 
 test("an ATHENA download: import, search a concept, remove", async ({ page }) => {

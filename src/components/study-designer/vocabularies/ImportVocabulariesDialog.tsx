@@ -139,7 +139,7 @@ export default function ImportVocabulariesDialog({ open, onOpenChange, library, 
             ref={fileInput}
             type="file"
             multiple
-            accept=".zip,.csv,.tsv,.txt"
+            accept=".zip,.csv,.tsv,.txt,.parquet"
             className="hidden"
             onChange={(e) => {
               const picked = Array.from(e.target.files ?? []);
