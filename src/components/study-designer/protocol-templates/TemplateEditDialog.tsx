@@ -2,19 +2,40 @@ import { useEffect, useState } from "react";
 import { DialogShell } from "@/components/ui/dialog-shell";
 import { EntityDialogTabs } from "@/components/ui/entity-dialog-tabs";
 import { VersionField } from "@/components/ui/version-field";
-import { localizedText } from "@/lib/study-designer/protocol-template";
+import { localizedText, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
+import type { LabelLanguage } from "@/lib/study-designer/localized-labels";
 import { FieldLabel, FormField } from "../ui/FormField";
 import { useWorkspace } from "./workspace-context";
 
 /**
  * A template's name, description and version, edited as Linkr edits an entity: from the
- * header's chip, *Edit*, in a dialog with General (name and description, in the page's
+ * header's chip or a card's menu on the Templates page, *Edit*, in a dialog with General (name and description, in the page's
  * language, and whether protocols offer simple and advanced modes) and Metadata (the version,
  * set by hand). Saved on *Save*; a cancelled edit leaves nothing behind.
  */
 export default function TemplateEditDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const ws = useWorkspace();
-  const { template, t, locale, lang } = ws;
+  return <TemplateMetaDialog open={open} onOpenChange={onOpenChange} template={ws.template} onChange={ws.change} t={ws.t} locale={ws.locale} lang={ws.lang} />;
+}
+
+/** The same dialog on any template (a card's on the Templates page), `onChange` keeping it. */
+export function TemplateMetaDialog({
+  open,
+  onOpenChange,
+  template,
+  onChange,
+  t,
+  locale,
+  lang,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  template: ProtocolTemplate;
+  onChange: (next: ProtocolTemplate) => void;
+  t: (key: string) => string;
+  locale: string;
+  lang: LabelLanguage;
+}) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [modes, setModes] = useState(false);
@@ -39,7 +60,7 @@ export default function TemplateEditDialog({ open, onOpenChange }: { open: boole
   const named = !!name.trim() || Object.entries(template.name).some(([l, v]) => l !== lang && v?.trim());
 
   function save() {
-    ws.change({
+    onChange({
       ...template,
       name: { ...template.name, [lang]: name.trim() },
       description: { ...template.description, [lang]: description.trim() },

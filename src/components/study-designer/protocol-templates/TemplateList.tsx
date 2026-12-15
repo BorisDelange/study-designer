@@ -1,6 +1,6 @@
 import { loadEntityAttachmentBytes } from "@/lib/study-designer/archive-store";
 import { useMemo, useState } from "react";
-import { Copy, Download, FolderOpen, LayoutTemplate, MoreHorizontal, Plus, Search, Trash2, Upload, RotateCcw } from "lucide-react";
+import { Copy, Download, LayoutTemplate, MoreHorizontal, Pencil, Plus, Search, Trash2, Upload, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -27,6 +27,8 @@ import {
   protocolsUsing,
   templateCopyName,
   templateZipName,
+  updateDraft,
+  upsertLibraryTemplate,
   type LibraryTemplate,
 } from "@/lib/study-designer/protocol-template-library";
 import { TEMPLATE_ENTRY_TYPE } from "@/lib/study-designer/linkr-catalog";
@@ -34,6 +36,8 @@ import { fetchEntryZip } from "@/lib/study-designer/git-import";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import ImportDialog from "../catalog/ImportDialog";
 import NewTemplateDialog from "./NewTemplateDialog";
+import { TemplateMetaDialog } from "./TemplateEditDialog";
+import { asLabelLanguage } from "@/lib/study-designer/localized-labels";
 import { goToTemplate } from "./template-url";
 import { loadExportFiles, releaseExportFiles } from "./template-files";
 import { copyLabels, templateEntryState, useTemplateImport } from "./use-template-import";
@@ -50,6 +54,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
   const [search, setSearch] = useState("");
   const [newOpen, setNewOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const templateImport = useTemplateImport({ templates, save, t, locale });
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +96,8 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
   }
 
   const deleteTarget = templates.find((e) => e.template.id === deleteId);
+  // The template edited from its card's menu, kept as its page keeps it (`updateDraft`).
+  const edited = editing === DEFAULT_TEMPLATE_ID ? defaults.entry : templates.find((e) => e.template.id === editing);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -162,9 +169,9 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                            <DropdownMenuItem onClick={() => goToTemplate(template.id)}>
-                              <FolderOpen size={14} />
-                              {t("sd.ptpl.open")}
+                            <DropdownMenuItem onClick={() => setEditing(template.id)}>
+                              <Pencil size={14} />
+                              {t("sd.ptpl.edit")}
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => duplicate(template, entry)}>
                               <Copy size={14} />
@@ -195,8 +202,6 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
                       </div>
                       <TruncatedText text={localizedText(template.description, locale)} lines={2} className="mt-2 h-8 text-xs leading-4 text-muted-foreground" />
                       <div className="mt-1.5 flex min-h-5 min-w-0 flex-wrap items-center gap-1.5">
-                        {builtIn && <Badge variant="secondary">{t("sd.ptpl.builtIn")}</Badge>}
-                        {builtIn && defaults.edited && <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-400">{t("sd.ptpl.changed")}</Badge>}
                         <Badge variant="outline">v{template.version}</Badge>
                         <span className="text-[10px] text-muted-foreground">{t(used === 1 ? "sd.ptpl.usedOne" : "sd.ptpl.usedMany").replace("{n}", String(used))}</span>
                       </div>
@@ -235,6 +240,17 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
         locale={locale}
       />
 
+      {edited && (
+        <TemplateMetaDialog
+          open
+          onOpenChange={(open) => !open && setEditing(null)}
+          template={edited.template}
+          onChange={(next) => guard(() => save(upsertLibraryTemplate(templates, updateDraft(edited, next))))}
+          t={t}
+          locale={locale}
+          lang={asLabelLanguage(locale)}
+        />
+      )}
       <ConfirmDialog
         open={deleteId !== null}
         onClose={() => setDeleteId(null)}

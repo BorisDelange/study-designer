@@ -46,7 +46,6 @@ export default function TemplateSummary() {
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-2xl font-bold text-foreground">{localizedText(template.name, locale)}</h2>
           <Badge variant="outline">v{template.version}</Badge>
-          {ws.template.id === DEFAULT_TEMPLATE_ID && <Badge variant="secondary">{t("sd.ptpl.builtIn")}</Badge>}
         </div>
         {localizedText(template.description, locale) && <p className="mt-1 text-sm text-muted-foreground">{localizedText(template.description, locale)}</p>}
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">

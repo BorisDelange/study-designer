@@ -413,10 +413,11 @@ test("the Markdown editor: Linkr's toolbar, undoable, its syntax help, formulas,
 test("importing a backup of a renamed protocol recognizes it and can replace it", async ({ page }) => {
   await openApp(page);
   const card = page.getByRole("button", { name: "IMPACT", exact: true });
-  const [backup] = await Promise.all([
-    page.waitForEvent("download"),
-    card.getByRole("button", { name: "Actions" }).click().then(() => page.getByRole("menuitem", { name: "Télécharger une sauvegarde" }).click()),
-  ]);
+  // The backup, from the protocol's Backup & export page (no menu item for it).
+  await card.click();
+  await page.locator("aside").first().getByRole("button", { name: "Sauvegarde et export" }).click();
+  const [backup] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Télécharger une sauvegarde" }).click()]);
+  await openApp(page);
 
   // Renamed since the backup: still the same protocol.
   await card.getByRole("button", { name: "Actions" }).click();
@@ -509,7 +510,7 @@ test("the protocol's chip in the header edits, duplicates, backs up and deletes 
 
   // The same actions as the dashboard card: switching protocol goes through the dashboard.
   await chip("IMPACT").click();
-  await expect(page.getByRole("menuitem")).toHaveText(["Modifier", "Dupliquer", "Télécharger une sauvegarde", "Supprimer"]);
+  await expect(page.getByRole("menuitem")).toHaveText(["Modifier", "Dupliquer", "Supprimer"]);
 
   // Edit the acronym: the chip follows.
   await page.getByRole("menuitem", { name: "Modifier" }).click();
@@ -520,10 +521,9 @@ test("the protocol's chip in the header edits, duplicates, backs up and deletes 
   await expect(chip("IMPACT-2")).toHaveText("IMPACT-2");
   await expect(page.getByRole("button", { name: "Résumé" }).first()).toHaveAttribute("aria-current", "page");
 
-  const [backup] = await Promise.all([
-    page.waitForEvent("download"),
-    chip("IMPACT-2").click().then(() => page.getByRole("menuitem", { name: "Télécharger une sauvegarde" }).click()),
-  ]);
+  // Its backup, from its Backup & export page, named after the new acronym.
+  await page.locator("aside").first().getByRole("button", { name: "Sauvegarde et export" }).click();
+  const [backup] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Télécharger une sauvegarde" }).click()]);
   expect(backup.suggestedFilename()).toBe("study-designer-impact-2.zip");
 
   // The copy opens, under a name of its own.

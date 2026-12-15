@@ -312,9 +312,12 @@ from the previous version*, written only when needed (on the Summary, where the 
 A protocol template is a protocol's structure and its documents (`lib/study-designer/protocol-template.ts`;
 the plan: [planning/protocol-templates-plan.md](planning/protocol-templates-plan.md)). The default
 template (`DEFAULT_TEMPLATE`, read from `default-template/template.json`, the content of its
-repository `linkr-public-content/protocol-templates/research-study`) is the app's until the user
-changes it: the library then holds it under its id, marked *Changed*, until *Reset*
-(`defaultTemplateEntry`; `ownTemplates` are the others). The user's are in `localStorage`
+repository `linkr-public-content/protocol-templates/research-study`) is installed by default, not
+built in: no badge says so, nor that it was changed (as Linkr has no built-in entities). Changed,
+the library holds it under its id until *Reset*, which brings back the version installed
+(`defaultTemplateEntry`; `ownTemplates` are the others). A card's "…" menu edits a template's name,
+description and version (`TemplateMetaDialog`, the header chip's dialog), duplicates, exports or
+deletes it; a click on the card opens it. The user's are in `localStorage`
 `linkr-sd-protocol-templates` (`protocol-template-library.ts`, unit tested), each a `LibraryTemplate`
 (`{ template }`), changed in place. **No version history** (decided 2026-12-12, as Linkr): the
 version is a number set by hand in the template's edit dialog (`VersionField`: major, minor, patch), git keeps

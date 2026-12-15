@@ -56,10 +56,19 @@ async function bump(page: Page, button: RegExp) {
   await expect(dialog).toBeHidden();
 }
 
-test("templates: the default one built in, changed then reset; a new one designed in place, published, exported and imported back", async ({ page }) => {
+test("templates: the default one installed, edited from its card, changed then reset; a new one designed in place, published, exported and imported back", async ({ page }) => {
   await openTemplates(page);
   await expect(page.getByRole("heading", { name: "Templates de protocole" })).toBeVisible();
-  await expect(card(page, "Template par défaut")).toContainText("Intégré");
+  // Installed by default, not built in: no badge saying so, nor that it was changed. Its menu
+  // edits it (no Open: a click on the card opens it).
+  await expect(card(page, "Template par défaut")).not.toContainText("Intégré");
+  await card(page, "Template par défaut").getByRole("button", { name: "Actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Ouvrir" })).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Modifier" }).click();
+  const meta = page.getByRole("dialog", { name: "Modifier le template" });
+  await expect(meta.getByLabel("Nom")).toHaveValue("Template par défaut");
+  await page.keyboard.press("Escape");
+  await expect(meta).toBeHidden();
 
   // The default template is edited as any other: its pages are fields and the app's blocks.
   await card(page, "Template par défaut").click();
@@ -78,11 +87,14 @@ test("templates: the default one built in, changed then reset; a new one designe
   await settings(page).getByLabel("Libellé", { exact: true }).fill("Question principale");
   await expect(page.getByRole("textbox", { name: "Question principale" })).toBeVisible();
   await page.getByRole("button", { name: "Retour aux templates" }).first().click();
-  // Changed, it says so, and comes back to the app's after asking.
-  await expect(card(page, "Template par défaut")).toContainText("Modifié");
+  // Changed, it comes back to the version installed after asking.
+  await expect(card(page, "Template par défaut")).not.toContainText("Modifié");
   await cardMenu(page, "Template par défaut", "Réinitialiser");
   await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
-  await expect(card(page, "Template par défaut")).not.toContainText("Modifié");
+  await card(page, "Template par défaut").click();
+  await outline(page).getByRole("button", { name: "Objectifs", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Objectif principal" })).toBeVisible();
+  await page.getByRole("button", { name: "Retour aux templates" }).first().click();
 
   await newTemplate(page, "Appel régional");
   await expect(page).toHaveURL(/\/templates\?t=/);
