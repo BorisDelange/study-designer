@@ -141,6 +141,9 @@ describe("the template check", () => {
     expect(problems).toContainEqual({ kind: "missing-text", lang: "en", target: "field", id: "appel", page: "dossier" });
     expect(problems).toContainEqual({ kind: "no-options", page: "dossier", id: "appel" });
     expect(problems).toContainEqual({ kind: "empty-group", id: "empty" });
+    // A field of its own with no export tag is in no export: a warning.
+    expect(problems).toContainEqual({ kind: "no-tag", page: "dossier", id: "appel" });
+    expect(checkTemplate(updateField(t, "appel", { tag: "appel" }))).not.toContainEqual({ kind: "no-tag", page: "dossier", id: "appel" });
     expect(blockingProblems(problems).map((p) => p.kind)).toEqual(["no-identity-page", "no-options"]);
     // The edited template still reads back as it is.
     expect(parseProtocolTemplate(JSON.parse(JSON.stringify(t)))).toBeTruthy();

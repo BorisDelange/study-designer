@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { cn } from "@/lib/utils";
 import { fieldsPage, localizedText, templateSection } from "@/lib/study-designer/protocol-template";
-import { addTab, moveField } from "@/lib/study-designer/template-edit";
+import { addTab, moveField, untaggedField } from "@/lib/study-designer/template-edit";
 import { type FieldValue, type TemplateField } from "@/lib/study-designer/template-fields";
 import { TemplateFieldInput } from "../fields/TemplateFieldInput";
 import { FIELD_GRID, fieldSpan } from "../fields/field-width";
@@ -179,6 +179,8 @@ function SortableField({ field, children }: { field: TemplateField; children: Re
   const ws = useWorkspace();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: field.id, disabled: !ws.design });
   const selected = ws.selection?.kind === "field" && ws.selection.id === field.id;
+  // Designing, a field of the template's own with no export tag is outlined in orange: no export writes it.
+  const untagged = ws.design && untaggedField(field);
   return (
     <div
       ref={setNodeRef}
@@ -188,11 +190,18 @@ function SortableField({ field, children }: { field: TemplateField; children: Re
         fieldSpan(field),
         ws.design && cn("-m-2 cursor-pointer p-2", DESIGN_HOVER),
         selected && DESIGN_SELECTED,
+        untagged && "outline-1 outline-offset-0 outline-amber-500 outline-dashed",
         isDragging && "z-10 opacity-80",
       )}
       onClickCapture={() => ws.design && ws.select({ kind: "field", id: field.id })}
       data-testid="template-field"
+      data-untagged={untagged || undefined}
     >
+      {untagged && (
+        <span className="absolute -top-2 right-3 z-10 rounded-full border border-amber-500/50 bg-background px-2 text-[10px] leading-4 text-amber-700 dark:text-amber-400" title={ws.t("sd.ptpl.noTagYet")}>
+          {ws.t("sd.ptpl.noTagChip")}
+        </span>
+      )}
       {ws.design && (
         <span
           {...attributes}
@@ -226,6 +235,9 @@ function AddFieldMenu({ tabId }: { tabId: string | null }) {
 /** Blocks that take their page's height, given one in the editor. */
 const PREVIEW_HEIGHT: Partial<Record<BlockId, string>> = { scripts: "flex h-[36rem] flex-col" };
 
+/** The tallest a block's preview is: past it, it scrolls inside, so that a long block (a data model) keeps the page short. */
+const PREVIEW_MAX = "max-h-[min(36rem,70vh)] overflow-y-auto overscroll-contain";
+
 /**
  * One of the app's blocks in the editor: the block itself as a protocol shows it, read only,
  * drawn with the example study (`StudyDesignerPreviewProvider`, in memory), marked as the app's.
@@ -241,12 +253,15 @@ export function BlockPreview({ field }: { field: TemplateField }) {
       <span className="absolute -top-2 right-3 z-10 rounded-full border border-border bg-background px-2 text-[10px] leading-4 text-muted-foreground">{ws.t("sd.ptpl.appBlockChip")}</span>
       {/* A block that fills its page (the scripts' editor) is given a page's height; one shown
           while editing only (the calculator) is drawn as when editing. */}
-      <div inert className={cn("pointer-events-none select-none", PREVIEW_HEIGHT[field.block!])}>
-        <StudyDesignerPreviewProvider protocol={example} t={ws.t} locale={ws.locale} editMode={"editOnly" in spec && spec.editOnly}>
-          <PageHeaderContext.Provider value="hidden">
-            <BlockView block={field.block!} label={localizedText(field.label, ws.locale)} help={localizedText(field.help, ws.locale)} locale={ws.locale} />
-          </PageHeaderContext.Provider>
-        </StudyDesignerPreviewProvider>
+      {/* The scroll is the frame's, outside the inert block: the wheel reaches it through the block. */}
+      <div className={cn("rounded-lg", !PREVIEW_HEIGHT[field.block!] && PREVIEW_MAX)} data-testid="block-preview-frame">
+        <div inert className={cn("pointer-events-none select-none", PREVIEW_HEIGHT[field.block!])}>
+          <StudyDesignerPreviewProvider protocol={example} t={ws.t} locale={ws.locale} editMode={"editOnly" in spec && spec.editOnly}>
+            <PageHeaderContext.Provider value="hidden">
+              <BlockView block={field.block!} label={localizedText(field.label, ws.locale)} help={localizedText(field.help, ws.locale)} locale={ws.locale} />
+            </PageHeaderContext.Provider>
+          </StudyDesignerPreviewProvider>
+        </div>
       </div>
     </div>
   );

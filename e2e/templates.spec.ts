@@ -186,13 +186,21 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   // Exports: the starter Word document and an HTML document.
   await outline(page).getByRole("button", { name: "Résumé" }).click();
   await page.getByRole("tab", { name: "Exports" }).click();
-  // The placeholders at the right, one column.
-  await expect(page.getByTestId("placeholder-guide")).toContainText("[[acronym]]");
+  // Exports before the Readme; the placeholders in a dialog, from the button beside Add an export.
+  await expect(page.getByRole("tab")).toHaveText(["Vue d'ensemble", "Exports", "Readme", "Licence"]);
+  await page.getByRole("button", { name: "Balises disponibles" }).click();
+  const placeholders = page.getByRole("dialog", { name: "Balises disponibles" });
+  await expect(placeholders.getByTestId("placeholder-guide")).toContainText("[[acronym]]");
+  await placeholders.getByRole("button", { name: "Fermer" }).first().click();
+  await expect(placeholders).toBeHidden();
   await page.getByRole("button", { name: "Ajouter un export" }).click();
   // No document of the app's to add: four formats, each written from the template's pages.
   await expect(page.getByRole("menuitem")).toHaveText([/^HTML/, /^PDF/, /^Word/, /^Markdown/, /^Importer un document Word/]);
   await page.getByRole("menuitem", { name: /^Word/ }).click();
-  await expect(page.getByText(/Balises utilisées \(\d+\)/)).toBeVisible();
+  // A Word export's placeholders: a button on its card, the list in a dialog.
+  await page.getByRole("button", { name: /Balises utilisées \(\d+\)/ }).click();
+  await expect(page.getByRole("dialog", { name: /^Balises utilisées/ })).toContainText("[[acronym]]");
+  await page.keyboard.press("Escape");
   // The app's documents of before are customized into exports to adapt.
   const markdownRow = page.getByRole("listitem").filter({ hasText: /^Markdown/ });
   await markdownRow.getByRole("button", { name: "Personnaliser" }).click();

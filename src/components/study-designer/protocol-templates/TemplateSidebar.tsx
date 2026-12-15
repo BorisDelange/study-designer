@@ -74,11 +74,13 @@ export default function TemplateSidebar() {
         </div>
       )}
 
-      <nav aria-label={t("sd.ptpl.outline")} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2 scrollbar-none">
-        <div className="flex h-8 shrink-0 items-center gap-1 pl-2 text-sm font-semibold text-sidebar-foreground">
+      <nav aria-label={t("sd.ptpl.outline")} className="flex min-h-0 flex-1 flex-col pt-2">
+        {/* The name and its + stay in sight: the pages scroll under them. */}
+        <div className="mx-2 flex h-8 shrink-0 items-center gap-1 pl-2 text-sm font-semibold text-sidebar-foreground">
           <span title={localizedText(template.name, locale)} className="min-w-0 flex-1 truncate">{localizedText(template.name, locale)}</span>
           {design && <AddMenu />}
         </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 scrollbar-none" data-testid="template-outline-scroll">
         <div className="mb-2">
           <SidebarMenuList>
             <li>
@@ -113,6 +115,7 @@ export default function TemplateSidebar() {
                 <GroupLabel id={g.id} label={localizedText(g.label, locale) || g.id} dot="bg-muted-foreground/40" empty />
               </div>
             ))}
+        </div>
       </nav>
     </div>
   );

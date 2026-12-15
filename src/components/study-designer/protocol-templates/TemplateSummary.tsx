@@ -17,7 +17,7 @@ import { EntityLicensePanel } from "../ui/EntityLicensePanel";
 import TemplateExportsPanel from "./TemplateExportsPanel";
 import { useWorkspace } from "./workspace-context";
 
-const TABS = ["overview", "readme", "license", "exports"] as const;
+const TABS = ["overview", "exports", "readme", "license"] as const;
 type Tab = (typeof TABS)[number];
 
 function formatDate(iso: string | undefined, locale: string): string {

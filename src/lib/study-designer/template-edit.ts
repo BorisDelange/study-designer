@@ -366,12 +366,14 @@ export type TemplateProblem =
   | { kind: "page-id"; page: string }
   | { kind: "missing-text"; lang: LabelLanguage; target: "template" | "group" | "page" | "tab" | "field" | "option" | "column"; page?: string; id: string }
   | { kind: "no-options"; page: string; id: string }
-  | { kind: "empty-group"; id: string };
+  | { kind: "empty-group"; id: string }
+  | { kind: "no-tag"; page: string; id: string };
 
 /**
  * What stops the template from being usable, or leaves it half written: the export block
  * (*Backup & export*) and the identity block (the protocol's acronym and title) must be there; every name written in both
- * languages; a choice must offer choices; a group with no page shows nothing.
+ * languages; a choice must offer choices; a group with no page shows nothing; a field of the
+ * template's own with no export tag is in no export (`untaggedField`).
  */
 export function checkTemplate(t: ProtocolTemplate): TemplateProblem[] {
   const problems: TemplateProblem[] = [];
@@ -397,9 +399,15 @@ export function checkTemplate(t: ProtocolTemplate): TemplateProblem[] {
       if ((f.type === "choice" || f.type === "multi-choice") && !f.options?.length) problems.push({ kind: "no-options", page: s.id, id: f.id });
       for (const o of f.options ?? []) missing(o.label, "option", `${f.id}/${o.id}`, s.id);
       for (const c of f.columns ?? []) missing(c.label, "column", `${f.id}/${c.id}`, s.id);
+      if (untaggedField(f)) problems.push({ kind: "no-tag", page: s.id, id: f.id });
     }
   }
   return problems;
+}
+
+/** A field of the template's own (not a block, not tied to the app's data) with no export tag: no export writes it. */
+export function untaggedField(f: Pick<TemplateField, "block" | "target" | "tag" | "type">): boolean {
+  return f.type !== "block" && !f.block && !f.target && !f.tag?.trim();
 }
 
 /** Problems that keep a template from being published (the rest are warnings). */

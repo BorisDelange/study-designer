@@ -340,14 +340,27 @@ Word: `buildTemplateWordStarter`, to download, lay out in Word and put back with
 document is added any more; one of before (`builtin`) is still read and offered, and *Customize*
 replaces it with the export of its format written from the template.
 
-The template's **Exports** tab takes the whole width: the exports at the left, the placeholders at
-the right in one column that scrolls on its own (`PlaceholderPanel`: page after page, the tags of
-what it holds, then the app's tags no page holds; a click copies one). An HTML or Markdown export opens in
+The template's **Exports** tab lists the exports as cards (`CardGrid`, the app's other lists): an
+HTML or Markdown one opens its editor on a click, a Word one is named on its card, its
+*Placeholders used (n)* (and the unknown ones, in orange) a button opening the report in a dialog
+(`PlaceholdersUsedButton`); the "…" menu edits the code, customizes an app document of before,
+replaces or downloads the Word file, removes the export. *Available placeholders*, beside *Add an
+export*, opens them in a dialog (`PlaceholderPanel`: page after page, the tags of what it holds,
+then the app's tags no page holds; a click copies one). An HTML or Markdown export opens in
 `ExportEditor`, over the page but the site's sidebar, as Linkr edits a plugin: its files (an HTML
-export's `index.html` and `style.css`, a Markdown export's `document.md`), the one open in Monaco
-(HTML, CSS and Markdown highlighted, `load-monaco.ts`), and at the right, resizable, the preview
-filled with the example study (sandboxed), the placeholders (a click inserts one at the cursor) and
-its settings (description, outputs); kept on *Save* or Cmd/Ctrl+S, leaving with changes asks.
+export's `index.html` and `style.css`, a Markdown export's `document.md`) in the explorer the
+Scripts page has (`ui/CodeExplorer.tsx`: resized from its edge, its width kept, hidden from its
+header and shown again from the toolbar), the same tabs, the one open in Monaco (HTML, CSS and
+Markdown highlighted, `load-monaco.ts`, the Scripts page's options), and at the right, resizable,
+the preview filled with the example study (sandboxed), the placeholders (a click inserts one at
+the cursor) and its settings (description, outputs as Linkr's checkboxes); kept on *Save* or
+Cmd/Ctrl+S, leaving with changes asks.
+
+Designing, a field of the template's own with no export tag is outlined in orange with a *No tag*
+chip, its page's dot in the sidebar lights up and the header's check lists it (`no-tag`, a warning:
+`untaggedField`, `template-edit.ts`). A block's preview is at most `min(36rem, 70vh)` high and
+scrolls inside past it (the Scripts block keeps its fixed height). The sidebar's name and its *+*
+stay in sight; the pages scroll under them.
 
 A Word export's file is in IndexedDB, database `linkr-sd-templates`, store `templates`
 (`template-store.ts`), under the export's id; a new file is a new id, so a protocol's copy never
@@ -366,7 +379,7 @@ language, the Simple / Advanced option) and Metadata (the version), the tabs eve
 wears (`ui/entity-dialog-tabs.tsx`, after Linkr's; the protocol's dialog wears them too: General with
 the acronym, title, a one-line description and, on create, the template; Metadata with the status,
 badges and version). Duplicate and export are on the list's cards. The Summary has Linkr's entity
-tabs (Overview, Readme, Licence, Exports); the Overview is a Linkr project's: the README, read, the
+tabs (Overview, Exports, Readme, Licence); the Overview is a Linkr project's: the README, read, the
 whole height at the left, the protocols that follow the template at the right, each a link.
 
 A text or Markdown field may have a **default value** (`defaultValue`, in each language): a new

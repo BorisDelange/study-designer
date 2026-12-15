@@ -1,5 +1,8 @@
-import { AlertTriangle, CircleX } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, Braces, CircleX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DialogShell } from "@/components/ui/dialog-shell";
 import { cn } from "@/lib/utils";
 import type { DocxInspection } from "@/lib/study-designer/template-inspect";
 
@@ -65,5 +68,35 @@ export default function PlaceholderReport({ inspection, t, className }: Placehol
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * A Word export's placeholders, on its card: a button with how many it uses (and, in orange, how
+ * many the app does not know), opening the whole report in a dialog. A file that cannot be used
+ * says why in place.
+ */
+export function PlaceholdersUsedButton({ inspection, t, title }: { inspection: DocxInspection; t: (key: string) => string; title: string }) {
+  const [open, setOpen] = useState(false);
+  if (!inspection.ok || invalidTemplateMessage(inspection, t)) return <PlaceholderReport inspection={inspection} t={t} />;
+  const known = inspection.placeholders.filter((p) => !inspection.unknown.includes(p)).length;
+  return (
+    <>
+      <div className="flex flex-wrap gap-1.5">
+        <Button variant="outline" size="xs" className="gap-1" onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
+          <Braces size={12} />
+          {t("sd.templates.placeholdersUsed")} ({known})
+        </Button>
+        {inspection.unknown.length > 0 && (
+          <Button variant="outline" size="xs" className="gap-1 border-warning/40 text-warning-foreground" onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
+            <AlertTriangle size={12} className="text-warning" />
+            {t("sd.templates.unknownPlaceholders")} ({inspection.unknown.length})
+          </Button>
+        )}
+      </div>
+      <DialogShell open={open} onOpenChange={setOpen} kind="settings" title={`${t("sd.templates.placeholdersUsed")} · ${title}`}>
+        <PlaceholderReport inspection={inspection} t={t} />
+      </DialogShell>
+    </>
   );
 }

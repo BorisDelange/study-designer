@@ -58,7 +58,21 @@ export function CodeEditor({ value, onChange, label, readOnly, className, langua
         onChange={(v: string | undefined) => v !== undefined && onChange(v)}
         theme={isDark ? "linkr-dark" : "linkr-light"}
         beforeMount={beforeMount}
-        options={{ readOnly, minimap: { enabled: false }, scrollBeyondLastLine: false, fontSize: 12, wordWrap: "on", tabSize: 2, padding: { top: 8, bottom: 8 } }}
+        // As the Scripts page's editor: line numbers, the current line marked, no overview ruler.
+        options={{
+          readOnly,
+          minimap: { enabled: false },
+          scrollBeyondLastLine: false,
+          fontSize: 12,
+          wordWrap: "on",
+          tabSize: 2,
+          lineNumbers: "on",
+          renderLineHighlight: readOnly ? "none" : "line",
+          overviewRulerLanes: 0,
+          hideCursorInOverviewRuler: true,
+          scrollbar: { vertical: "visible", horizontal: "auto", verticalScrollbarSize: 10 },
+          padding: { top: 8, bottom: 8 },
+        }}
       />
     </div>
   );

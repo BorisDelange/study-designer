@@ -4,7 +4,7 @@ import { Download, FileCode, FilePlus, MoreHorizontal, PanelLeft, Pencil, Refres
 import JSZip from "jszip";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -32,6 +32,7 @@ import {
 } from "@/lib/study-designer/scripts";
 import type { ProtocolScript } from "@/lib/study-designer/types";
 import ConfirmDialog from "../ui/ConfirmDialog";
+import { CodeExplorer, ToolbarIcon, editorTabClass, explorerItemClass } from "../ui/CodeExplorer";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { loadMonacoEditor } from "../sql/load-monaco";
 import { useIsDark } from "@/hooks/use-is-dark";
@@ -223,34 +224,28 @@ export default function ScriptsSection({ locale: _locale }: { locale: string }) 
   const renameError = renaming ? scriptNameError(renaming.name, scripts, renaming.id) : null;
 
   const iconButton = (label: string, icon: React.ReactNode, onClick: () => void, disabled = false) => (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon-xs" aria-label={label} onClick={onClick} disabled={disabled}>
-          {icon}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <ToolbarIcon label={label} icon={icon} onClick={onClick} disabled={disabled} />
   );
 
   return (
     <TooltipProvider delayDuration={300}>
       <div className="flex h-full overflow-hidden">
         {/* Explorer */}
-        {explorerVisible && (
-        <div className="flex w-56 shrink-0 flex-col border-r border-border bg-card">
-          <div className="flex items-center justify-between border-b border-border px-2 py-1.5">
-            <div className="flex items-center gap-0.5">
+        <CodeExplorer
+          visible={explorerVisible}
+          onHide={() => setExplorerVisible(false)}
+          hideLabel={t("sd.scripts.collapseExplorer")}
+          resizeLabel={t("sd.scripts.resizeExplorer")}
+          storageKey="linkr-sd-scripts-explorer-width"
+          actions={
+            <>
               {iconButton(t("sd.scripts.newFile"), <FilePlus size={14} />, createFile)}
               {iconButton(t("sd.scripts.regenerate"), <RefreshCw size={14} />, () => setConfirmRegenerate(true), !scriptsChanged(project) && !anyDraft)}
-            </div>
-            <div className="flex items-center gap-0.5">
-              {iconButton(t("sd.scripts.download"), <Download size={14} />, downloadAll, scripts.length === 0)}
-              {iconButton(t("sd.scripts.collapseExplorer"), <PanelLeft size={14} />, () => setExplorerVisible(false))}
-            </div>
-          </div>
-
-          <ul className="flex-1 overflow-y-auto py-1" aria-label={t("sd.scripts.files")}>
+            </>
+          }
+          trailingActions={iconButton(t("sd.scripts.download"), <Download size={14} />, downloadAll, scripts.length === 0)}
+        >
+          <ul className="py-1" aria-label={t("sd.scripts.files")}>
             {scripts.map((s) => {
               const isActive = activeScript?.id === s.id;
               const edited = isEditedGenerated(s);
@@ -286,19 +281,14 @@ export default function ScriptsSection({ locale: _locale }: { locale: string }) 
                     e.preventDefault();
                     setMenuFor(s.id);
                   }}
-                  className={cn(
-                    "group flex items-center pr-1 text-xs transition-colors",
-                    isActive
-                      ? "bg-accent font-medium text-foreground"
-                      : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
-                  )}
+                  className={cn("group flex items-center pr-1", isActive && "bg-accent")}
                 >
                   <button
                     type="button"
                     onClick={() => openFile(s.id)}
                     onDoubleClick={() => setRenaming({ id: s.id, name: s.name })}
                     title={s.generated ? t(GENERATED_LABEL_KEYS[s.generated]) : undefined}
-                    className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-left"
+                    className={cn(explorerItemClass(isActive), "flex-1 bg-transparent")}
                   >
                     <FileCode className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{s.name}</span>
@@ -340,8 +330,7 @@ export default function ScriptsSection({ locale: _locale }: { locale: string }) 
               );
             })}
           </ul>
-        </div>
-        )}
+        </CodeExplorer>
 
         {/* Editor area */}
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -367,10 +356,7 @@ export default function ScriptsSection({ locale: _locale }: { locale: string }) 
                   <div
                     key={id}
                     onClick={() => setActiveTab(id)}
-                    className={cn(
-                      "group flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-r border-border px-3 py-1.5 text-xs transition-colors",
-                      isActive ? "bg-background text-foreground" : "text-muted-foreground hover:bg-accent/50",
-                    )}
+                    className={editorTabClass(isActive)}
                   >
                     <FileCode className="h-3 w-3 shrink-0" />
                     <span className="max-w-[140px] truncate">{s.name}</span>
