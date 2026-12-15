@@ -1,29 +1,33 @@
-import { useId, useState, type ReactNode } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Check, ListChecks, Pencil, Plus, SquareX, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { generateId } from "@/lib/study-designer/defaults";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { DialogShell } from "@/components/ui/dialog-shell";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TruncatedText } from "@/components/ui/truncated-text";
+import { useColumnVisibility } from "@/hooks/use-column-visibility";
 import {
-  COST_KINDS,
+  COST_NATURES,
+  COST_PERIODS,
+  amountInput,
   formatAmount,
-  sectionInUse,
-  type CostKind,
-  loadedMonthlyCost,
-  monthlyGross,
-  type CostSource,
+  newCostRow,
+  parseAmount,
+  type CostNature,
+  type CostPeriod,
+  type CostRow,
   type CostTable,
-  type EmployerRate,
-  type RateRow,
-  type SalaryGrid,
-  type SalaryRow,
-  type UnitCostRow,
 } from "@/lib/study-designer/cost-references";
 import { localizedText } from "@/lib/study-designer/protocol-template";
+import { withText } from "@/lib/study-designer/template-edit";
 import { cn } from "@/lib/utils";
 import { FieldLabel } from "../ui/FormField";
-import { useConfirmDelete } from "../ui/useConfirmDelete";
-import { AmountInput, IntegerInput, LocalizedInput, RateInput, TextInput } from "./cost-inputs";
-import { COST_KIND_LOOK } from "./cost-kinds";
+import ConfirmDialog from "../ui/ConfirmDialog";
+import { tableLabels } from "../ui/table-labels";
 
 type T = (key: string) => string;
 
@@ -35,420 +39,269 @@ interface EditorProps {
 }
 
 const lang = (locale: string): "fr" | "en" => (locale === "en" ? "en" : "fr");
-const cell = "px-1 py-1 align-middle";
-const head = "px-1 pb-1 text-left text-xs font-medium text-muted-foreground";
+const NONE = "__none";
+
+/** What an amount is per, in words: "month", "patient" (a unit named), "flat (once)". */
+export function perText(row: Pick<CostRow, "per" | "unit">, t: T, locale: string): string {
+  if (row.per === "unit") return localizedText(row.unit, locale) || t("sd.cost.per.unit");
+  return t(`sd.cost.per.${row.per}`);
+}
+
+const NATURE_TINT: Record<CostNature, string> = {
+  personnel: "border-emerald-500/40 text-emerald-700 dark:text-emerald-400",
+  other: "border-sky-500/40 text-sky-700 dark:text-sky-400",
+};
 
 /**
- * The rows of a table, edited in place, one section per kind: the salary grid, unit costs,
- * rates. A section shows once it holds something, or once added here; the kinds not shown yet
- * are offered below (as cards with what each holds, while the table is empty).
+ * A table's rows, as Linkr's tables: one shape for every row (what it is, its nature, its
+ * amount, what the amount is per, its source, a note), sorted and filtered in the header, columns
+ * shown or hidden, several picked to delete at once. A row is added and edited in a dialog.
  */
-export default function CostRowsEditor(props: EditorProps) {
-  const { table, onChange, t } = props;
-  // Added during this visit: kept on screen even once its last row is deleted.
-  const [opened, setOpened] = useState<ReadonlySet<CostKind>>(() => new Set());
-  const shown = COST_KINDS.filter((k) => opened.has(k) || sectionInUse(table, k));
-  const missing = COST_KINDS.filter((k) => !shown.includes(k));
-  const add = (kind: CostKind) => {
-    setOpened((prev) => new Set(prev).add(kind));
-    onChange(withNewRow(table, kind));
-  };
-  return (
-    <div className="space-y-8">
-      {shown.map((kind) => (
-        <Section key={kind} kind={kind} t={t} aside={kind === "unit" ? <VatToggle {...props} /> : undefined}>
-          {kind === "salary" ? <SalaryEditor {...props} /> : kind === "unit" ? <UnitsEditor {...props} /> : <RatesEditor {...props} />}
-        </Section>
-      ))}
-      <AddSections kinds={missing} large={shown.length === 0} onAdd={add} t={t} />
-    </div>
-  );
-}
+export default function CostRowsEditor({ table, onChange, t, locale }: EditorProps) {
+  const [visibility, setVisibility] = useColumnVisibility("linkr-sd-cost-rows-columns", {});
+  const [editing, setEditing] = useState<CostRow | null>(null);
+  const [isNew, setIsNew] = useState(false);
+  const [toDelete, setToDelete] = useState<CostRow[] | null>(null);
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const picking = selected !== null;
+  const sourceTitle = (id: string | undefined) => table.sources.find((s) => s.id === id)?.title ?? "";
 
-/** The table with a new row of a kind: a salary row continues the last one (same profile and grade, the next step). */
-export function withNewRow(table: CostTable, kind: CostKind): CostTable {
-  if (kind === "salary") {
-    const grid = table.salary;
-    const last = grid.rows[grid.rows.length - 1];
-    const step = last?.step && /^\d+$/.test(last.step) ? String(Number(last.step) + 1) : undefined;
-    const row: SalaryRow = { id: generateId(), profile: last ? { ...last.profile } : {}, ...(last?.grade ? { grade: last.grade } : {}), ...(step ? { step } : {}) };
-    return { ...table, salary: { ...grid, rows: [...grid.rows, row] } };
+  function edit(row: CostRow) {
+    setIsNew(false);
+    setEditing(row);
   }
-  if (kind === "unit") {
-    const category = table.units.at(-1)?.category;
-    return { ...table, units: [...table.units, { id: generateId(), item: {}, unit: {}, cost: 0, ...(category ? { category } : {}) }] };
+
+  function add() {
+    setIsNew(true);
+    setEditing(newCostRow(table));
   }
-  return { ...table, rates: [...table.rates, { id: generateId(), label: {}, rate: 0, appliesTo: {} }] };
-}
 
-function Section({ kind, t, aside, children }: { kind: CostKind; t: T; aside?: ReactNode; children: ReactNode }) {
-  const look = COST_KIND_LOOK[kind];
-  const Icon = look.icon;
-  const id = useId();
-  return (
-    <section aria-labelledby={id} className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={id} className="flex items-center gap-2 text-sm font-semibold">
-          <span className={cn("flex size-7 items-center justify-center rounded-md", look.tint)}>
-            <Icon size={15} />
-          </span>
-          {t(look.label)}
-        </h2>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
+  function save(row: CostRow) {
+    onChange({ ...table, rows: isNew ? [...table.rows, row] : table.rows.map((r) => (r.id === row.id ? row : r)) });
+  }
 
-/** The kinds of rows not in the table yet: cards saying what each holds while the table is empty, else small buttons. */
-function AddSections({ kinds, large, onAdd, t }: { kinds: CostKind[]; large: boolean; onAdd: (kind: CostKind) => void; t: T }) {
-  if (!kinds.length) return null;
-  if (large)
-    return (
-      <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">{t("sd.cost.noRows")}</p>
-        <div className="grid gap-2 md:grid-cols-3">
-          {kinds.map((k) => {
-            const look = COST_KIND_LOOK[k];
-            const Icon = look.icon;
-            return (
-              <button key={k} type="button" onClick={() => onAdd(k)} className="flex items-start gap-3 rounded-lg border border-dashed p-3 text-left transition-colors hover:bg-accent">
-                <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-md", look.tint)}>
-                  <Icon size={16} />
-                </span>
-                <span>
-                  <span className="block text-sm font-medium">{t(look.label)}</span>
-                  <span className="block text-xs text-muted-foreground">{t(look.desc)}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    );
-  return (
-    <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-      <span className="text-xs text-muted-foreground">{t("sd.cost.addSection")}</span>
-      {kinds.map((k) => (
-        <Button key={k} variant="outline" size="sm" className="gap-1.5" onClick={() => onAdd(k)}>
-          <Plus size={14} />
-          {t(COST_KIND_LOOK[k].label)}
-        </Button>
-      ))}
-    </div>
-  );
-}
-
-/** Whether the unit costs include VAT. */
-function VatToggle({ table, onChange, t }: EditorProps) {
-  const id = useId();
-  return (
-    <label htmlFor={id} className="flex items-center gap-2 text-sm">
-      <Checkbox id={id} checked={!!table.vatIncluded} onCheckedChange={(v) => onChange({ ...table, vatIncluded: v === true ? true : undefined })} />
-      {t("sd.cost.vatIncluded")}
-    </label>
-  );
-}
-
-/** The source a row cites, among the table's. */
-function SourceSelect({ sources, value, onChange, t }: { sources: CostSource[]; value: string | undefined; onChange: (id: string | undefined) => void; t: T }) {
-  return (
-    <select
-      value={value ?? ""}
-      onChange={(e) => onChange(e.target.value || undefined)}
-      aria-label={t("sd.cost.source")}
-      className="h-8 w-full min-w-24 rounded-md border bg-transparent px-2 text-xs"
-    >
-      <option value="">—</option>
-      {sources.map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.title}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-/** Deletes a row: at once when it is empty, else after asking. */
-function useRowDelete(t: T) {
-  const { confirmDelete, dialog } = useConfirmDelete(t);
-  return {
-    dialog,
-    remove: (name: string, written: boolean, run: () => void) => (written ? confirmDelete(name, run) : run()),
-  };
-}
-
-function RowsTable({ header, children, empty, onAdd, addLabel }: { header: ReactNode; children: ReactNode; empty: boolean; onAdd: () => void; addLabel: string }) {
-  return (
-    <div className="space-y-2">
-      <div className="overflow-x-auto rounded-lg border p-2">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr>{header}</tr>
-          </thead>
-          <tbody>{children}</tbody>
-        </table>
-        {empty && <p className="px-1 py-3 text-sm text-muted-foreground">—</p>}
-      </div>
-      <Button variant="outline" size="sm" className="gap-1.5" onClick={onAdd}>
-        <Plus size={14} />
-        {addLabel}
-      </Button>
-    </div>
-  );
-}
-
-function DeleteButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-destructive" aria-label={label} title={label} onClick={onClick}>
-      <Trash2 size={14} />
-    </Button>
-  );
-}
-
-// ── Salary grid ──
-
-function SalaryEditor({ table, onChange, t, locale }: EditorProps) {
-  const grid = table.salary;
-  const l = lang(locale);
-  const { remove, dialog } = useRowDelete(t);
-  const set = (patch: Partial<SalaryGrid>) => onChange({ ...table, salary: { ...grid, ...patch } });
-  const setRow = (id: string, patch: Partial<SalaryRow>) => set({ rows: grid.rows.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
-  const setRate = (id: string, patch: Partial<EmployerRate>) => set({ rates: grid.rates.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
-  const money = (cents: number) => formatAmount(cents, table.currency, locale);
-
-  const periodId = useId();
-
-  const rowName = (r: SalaryRow) => [localizedText(r.profile, locale), r.grade, r.step].filter(Boolean).join(" · ");
+  const columns = useMemo<DataTableColumn<CostRow>[]>(() => {
+    const name = (r: CostRow) => localizedText(r.label, locale) || "—";
+    const cols: DataTableColumn<CostRow>[] = [
+      { id: "label", header: t("sd.cost.label"), accessor: (r) => localizedText(r.label, locale), filter: true, sortable: true, cell: (r) => <TruncatedText text={name(r)} className="font-medium" /> },
+      {
+        id: "nature",
+        header: t("sd.cost.nature"),
+        accessor: (r) => t(`sd.cost.nature.${r.nature}`),
+        filter: "select",
+        sortable: true,
+        width: 130,
+        cell: (r) => (
+          <Badge variant="outline" className={cn("whitespace-nowrap", NATURE_TINT[r.nature])}>
+            {t(`sd.cost.nature.${r.nature}`)}
+          </Badge>
+        ),
+      },
+      { id: "amount", header: t(table.vatIncluded ? "sd.cost.amountTtc" : "sd.cost.amount"), accessor: (r) => r.amount, sortable: true, align: "right", width: 140, cell: (r) => <span className="tabular-nums">{formatAmount(r.amount, table.currency, locale)}</span> },
+      { id: "per", header: t("sd.cost.per"), accessor: (r) => perText(r, t, locale), filter: "select", sortable: true, width: 140 },
+    ];
+    if (table.sources.length > 0) cols.push({ id: "source", header: t("sd.cost.source"), accessor: (r) => sourceTitle(r.sourceId), filter: "select", width: 180, cell: (r) => <TruncatedText text={sourceTitle(r.sourceId)} className="text-muted-foreground" /> });
+    cols.push({ id: "note", header: t("sd.cost.note"), accessor: (r) => r.note ?? "", filter: true, cell: (r) => <TruncatedText text={r.note ?? ""} className="text-muted-foreground" /> });
+    if (!picking) {
+      cols.push({
+        id: "_actions",
+        header: "",
+        width: 64,
+        align: "right",
+        cell: (r) => (
+          <div className="flex items-center justify-end gap-0.5">
+            <Button variant="ghost" size="icon-xs" aria-label={t("sd.cost.editRowNamed").replace("{name}", name(r))} className="text-muted-foreground hover:text-foreground" onClick={(e) => { e.stopPropagation(); edit(r); }}>
+              <Pencil />
+            </Button>
+            <Button variant="ghost" size="icon-xs" aria-label={t("sd.cost.removeRowNamed").replace("{name}", name(r))} className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); setToDelete([r]); }}>
+              <Trash2 />
+            </Button>
+          </div>
+        ),
+      });
+    }
+    return cols;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table, picking, t, locale]);
 
   return (
-    <div className="space-y-6">
-      {dialog}
-      <section aria-label={t("sd.cost.gridSettings")} className="grid gap-4 rounded-lg border p-4 md:grid-cols-[minmax(0,14rem)_minmax(0,16rem)_1fr]">
-        <div className="space-y-1.5">
-          <FieldLabel label={t("sd.cost.period")} htmlFor={periodId} info={t("sd.cost.periodInfo")} />
-          <select id={periodId} value={grid.period} onChange={(e) => set({ period: e.target.value === "year" ? "year" : "month" })} className="h-9 w-full rounded-md border bg-transparent px-2 text-sm">
-            <option value="month">{t("sd.cost.periodMonth")}</option>
-            <option value="year">{t("sd.cost.periodYear")}</option>
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <FieldLabel label={t("sd.cost.index100")} info={t("sd.cost.index100Info")} />
-          <AmountInput value={grid.index100Value} onChange={(v) => set({ index100Value: v })} locale={locale} ariaLabel={t("sd.cost.index100")} className="h-9" />
-        </div>
-        <div className="space-y-1.5">
-          <FieldLabel label={t("sd.cost.employerRates")} info={t("sd.cost.employerRatesInfo")} />
-          <ul className="space-y-1.5">
-            {grid.rates.map((r, i) => (
-              <li key={r.id} className="flex items-center gap-2">
-                <LocalizedInput value={r.label} onChange={(label) => setRate(r.id, { label })} lang={l} ariaLabel={t("sd.cost.statusN").replace("{n}", String(i + 1))} placeholder={t("sd.cost.statusPlaceholder")} />
-                <RateInput value={r.rate} onChange={(rate) => setRate(r.id, { rate: rate ?? 0 })} locale={locale} ariaLabel={t("sd.cost.statusRateN").replace("{n}", String(i + 1))} className="w-24 shrink-0" />
-                <DeleteButton
-                  label={t("sd.cost.removeStatus")}
-                  onClick={() => remove(localizedText(r.label, locale), !!localizedText(r.label, locale) || r.rate !== 0, () => set({ rates: grid.rates.filter((x) => x.id !== r.id) }))}
-                />
-              </li>
-            ))}
-          </ul>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => set({ rates: [...grid.rates, { id: generateId(), label: {}, rate: 0 }] })}>
-            <Plus size={14} />
-            {t("sd.cost.addStatus")}
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+          <Checkbox checked={!!table.vatIncluded} onCheckedChange={(v) => onChange({ ...table, vatIncluded: v === true || undefined })} />
+          {t("sd.cost.vatIncluded")}
+        </label>
+        {picking && (
+          <>
+            <Button variant="outline" size="sm-tight" className="ml-auto" onClick={() => setSelected(new Set())} disabled={selected.size === 0}>
+              <SquareX size={12} />
+              {t("sd.conceptSets.deselectAll")}
+            </Button>
+            <Button variant="destructive" size="sm-tight" disabled={selected.size === 0} onClick={() => setToDelete(table.rows.filter((r) => selected.has(r.id)))}>
+              <Trash2 size={12} />
+              {t("sd.cost.deleteSelected").replace("{count}", String(selected.size))}
+            </Button>
+          </>
+        )}
+        {table.rows.length > 0 && (
+          <Button variant="outline" size="sm" className={cn(!picking && "ml-auto")} onClick={() => setSelected(picking ? null : new Set())}>
+            {picking ? <Check size={14} /> : <ListChecks size={14} />}
+            {t(picking ? "sd.conceptSets.exitSelection" : "sd.conceptSets.select")}
           </Button>
-        </div>
-      </section>
-
-      <RowsTable
-        empty={grid.rows.length === 0}
-        onAdd={() => onChange(withNewRow(table, "salary"))}
-        addLabel={t("sd.cost.addRow")}
-        header={
-          <>
-            <th className={cn(head, "min-w-44")}>{t("sd.cost.profile")}</th>
-            <th className={cn(head, "min-w-28")}>{t("sd.cost.grade")}</th>
-            <th className={cn(head, "w-20")}>{t("sd.cost.step")}</th>
-            <th className={cn(head, "w-24 text-right")}>{t("sd.cost.index")}</th>
-            <th className={cn(head, "w-32 text-right")}>{t(grid.period === "year" ? "sd.cost.grossYear" : "sd.cost.grossMonth")}</th>
-            {grid.rates.map((r) => (
-              <th key={r.id} className={cn(head, "w-32 text-right")}>
-                {t("sd.cost.loaded").replace("{status}", localizedText(r.label, locale) || "—")}
-              </th>
-            ))}
-            {table.sources.length > 0 && <th className={cn(head, "w-36")}>{t("sd.cost.source")}</th>}
-            <th className="w-9" />
-          </>
+        )}
+      </div>
+      <DataTable
+        data={table.rows}
+        columns={columns}
+        rowKey={(r) => r.id}
+        columnVisibility={visibility}
+        onColumnVisibilityChange={setVisibility}
+        emptyMessage={t("sd.cost.noRows")}
+        labels={tableLabels(t)}
+        onRowClick={picking ? undefined : edit}
+        selection={
+          picking
+            ? {
+                selected,
+                onChange: (next) => setSelected(new Set([...next].map(String))),
+                allLabel: t("sd.conceptSets.selectAll"),
+                rowLabel: (r) => t("sd.cost.selectRow").replace("{name}", localizedText(r.label, locale) || "—"),
+              }
+            : undefined
         }
-      >
-        {grid.rows.map((r, i) => {
-          const gross = monthlyGross(r, grid);
-          const fromIndex = r.index !== undefined && grid.index100Value !== undefined;
-          const n = String(i + 1);
-          return (
-            <tr key={r.id} className="border-t first:border-t-0">
-              <td className={cell}>
-                <LocalizedInput value={r.profile} onChange={(profile) => setRow(r.id, { profile })} lang={l} ariaLabel={t("sd.cost.profileN").replace("{n}", n)} />
-              </td>
-              <td className={cell}>
-                <TextInput value={r.grade} onChange={(grade) => setRow(r.id, { grade })} ariaLabel={t("sd.cost.gradeN").replace("{n}", n)} />
-              </td>
-              <td className={cell}>
-                <TextInput value={r.step} onChange={(step) => setRow(r.id, { step })} ariaLabel={t("sd.cost.stepN").replace("{n}", n)} />
-              </td>
-              <td className={cell}>
-                <IntegerInput value={r.index} onChange={(index) => setRow(r.id, { index })} ariaLabel={t("sd.cost.indexN").replace("{n}", n)} />
-              </td>
-              <td className={cn(cell, "text-right tabular-nums")}>
-                {fromIndex ? (
-                  <span title={t("sd.cost.fromIndex")} data-testid="computed-gross">
-                    {money(grid.period === "year" ? (gross ?? 0) * 12 : (gross ?? 0))}
-                  </span>
-                ) : (
-                  <AmountInput value={r.gross} onChange={(v) => setRow(r.id, { gross: v })} locale={locale} ariaLabel={t("sd.cost.grossN").replace("{n}", n)} />
-                )}
-              </td>
-              {grid.rates.map((rate) => (
-                <td key={rate.id} className={cn(cell, "text-right tabular-nums text-muted-foreground")} data-testid="loaded-cost">
-                  {gross === null ? "—" : money(loadedMonthlyCost(gross, rate.rate))}
-                </td>
-              ))}
-              {table.sources.length > 0 && (
-                <td className={cell}>
-                  <SourceSelect sources={table.sources} value={r.sourceId} onChange={(sourceId) => setRow(r.id, { sourceId })} t={t} />
-                </td>
-              )}
-              <td className={cell}>
-                <DeleteButton
-                  label={t("sd.cost.removeRowN").replace("{n}", n)}
-                  onClick={() => remove(rowName(r), !!rowName(r) || r.index !== undefined || r.gross !== undefined, () => set({ rows: grid.rows.filter((x) => x.id !== r.id) }))}
-                />
-              </td>
-            </tr>
-          );
-        })}
-      </RowsTable>
-      {grid.rates.length > 0 && <p className="text-xs text-muted-foreground">{t("sd.cost.loadedInfo")}</p>}
+        footerAction={
+          picking ? undefined : (
+            <Button variant="outline" size="sm" onClick={add}>
+              <Plus size={14} />
+              {t("sd.cost.addRow")}
+            </Button>
+          )
+        }
+      />
+
+      <CostRowDialog row={editing} isNew={isNew} table={table} onClose={() => setEditing(null)} onSave={save} t={t} locale={locale} />
+      <ConfirmDialog
+        open={toDelete !== null}
+        onClose={() => setToDelete(null)}
+        onConfirm={() => {
+          const ids = new Set(toDelete?.map((r) => r.id));
+          onChange({ ...table, rows: table.rows.filter((r) => !ids.has(r.id)) });
+          if (selected) setSelected(new Set());
+          setToDelete(null);
+        }}
+        title={toDelete && toDelete.length > 1 ? t("sd.cost.deleteRowsTitle").replace("{count}", String(toDelete.length)) : t("sd.cost.deleteRowTitle")}
+        message={toDelete && toDelete.length === 1 && localizedText(toDelete[0].label, locale) ? `« ${localizedText(toDelete[0].label, locale)} »` : t("sd.cost.deleteRowDesc")}
+        confirmLabel={t("sd.dialog.confirmDelete")}
+        cancelLabel={t("sd.dialog.cancel")}
+        variant="destructive"
+      />
     </div>
   );
 }
 
-// ── Unit costs ──
-
-function UnitsEditor({ table, onChange, t, locale }: EditorProps) {
-  const rows = table.units;
+/**
+ * A row, added or edited: what it is and its unit in the page's language (the other language
+ * kept), its nature, its amount and what it is per, its source and a note. Saved on *Save*.
+ */
+function CostRowDialog({ row, isNew, table, onClose, onSave, t, locale }: { row: CostRow | null; isNew: boolean; table: CostTable; onClose: () => void; onSave: (row: CostRow) => void; t: T; locale: string }) {
   const l = lang(locale);
-  const { remove, dialog } = useRowDelete(t);
-  const set = (units: UnitCostRow[]) => onChange({ ...table, units });
-  const setRow = (id: string, patch: Partial<UnitCostRow>) => set(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-  return (
-    <>
-      {dialog}
-      <RowsTable
-        empty={rows.length === 0}
-        onAdd={() => onChange(withNewRow(table, "unit"))}
-        addLabel={t("sd.cost.addRow")}
-        header={
-          <>
-            <th className={cn(head, "min-w-48")}>{t("sd.cost.item")}</th>
-            <th className={cn(head, "min-w-32")}>{t("sd.cost.category")}</th>
-            <th className={cn(head, "min-w-28")}>{t("sd.cost.unit")}</th>
-            <th className={cn(head, "w-32 text-right")}>{t(table.vatIncluded ? "sd.cost.unitCostTtc" : "sd.cost.unitCost")}</th>
-            {table.sources.length > 0 && <th className={cn(head, "w-36")}>{t("sd.cost.source")}</th>}
-            <th className={cn(head, "min-w-32")}>{t("sd.cost.note")}</th>
-            <th className="w-9" />
-          </>
-        }
-      >
-        {rows.map((r, i) => {
-          const n = String(i + 1);
-          const name = localizedText(r.item, locale);
-          return (
-            <tr key={r.id} className="border-t first:border-t-0">
-              <td className={cell}>
-                <LocalizedInput value={r.item} onChange={(item) => setRow(r.id, { item })} lang={l} ariaLabel={t("sd.cost.itemN").replace("{n}", n)} />
-              </td>
-              <td className={cell}>
-                <TextInput value={r.category} onChange={(category) => setRow(r.id, { category })} ariaLabel={t("sd.cost.categoryN").replace("{n}", n)} />
-              </td>
-              <td className={cell}>
-                <LocalizedInput value={r.unit} onChange={(unit) => setRow(r.id, { unit })} lang={l} ariaLabel={t("sd.cost.unitN").replace("{n}", n)} placeholder={t("sd.cost.unitPlaceholder")} />
-              </td>
-              <td className={cell}>
-                <AmountInput value={r.cost} onChange={(cost) => setRow(r.id, { cost: cost ?? 0 })} locale={locale} ariaLabel={t("sd.cost.costN").replace("{n}", n)} />
-              </td>
-              {table.sources.length > 0 && (
-                <td className={cell}>
-                  <SourceSelect sources={table.sources} value={r.sourceId} onChange={(sourceId) => setRow(r.id, { sourceId })} t={t} />
-                </td>
-              )}
-              <td className={cell}>
-                <TextInput value={r.note} onChange={(note) => setRow(r.id, { note })} ariaLabel={t("sd.cost.noteN").replace("{n}", n)} />
-              </td>
-              <td className={cell}>
-                <DeleteButton label={t("sd.cost.removeRowN").replace("{n}", n)} onClick={() => remove(name, !!name || r.cost !== 0, () => set(rows.filter((x) => x.id !== r.id)))} />
-              </td>
-            </tr>
-          );
-        })}
-      </RowsTable>
-    </>
-  );
-}
+  const [draft, setDraft] = useState<CostRow | null>(row);
+  const [amount, setAmount] = useState("");
+  useEffect(() => {
+    setDraft(row);
+    setAmount(row && !(isNew && row.amount === 0) ? amountInput(row.amount, locale) : "");
+  }, [row, isNew, locale]);
 
-// ── Rates ──
+  if (!draft) return null;
+  const set = (patch: Partial<CostRow>) => setDraft((d) => (d ? { ...d, ...patch } : d));
+  const cents = amount.trim() ? parseAmount(amount) : 0;
+  const named = !!localizedText(draft.label, locale).trim();
+  const ok = named && cents !== null && cents >= 0;
 
-function RatesEditor({ table, onChange, t, locale }: EditorProps) {
-  const rows = table.rates;
-  const l = lang(locale);
-  const { remove, dialog } = useRowDelete(t);
-  const set = (rates: RateRow[]) => onChange({ ...table, rates });
-  const setRow = (id: string, patch: Partial<RateRow>) => set(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  function save() {
+    if (!draft || !ok) return;
+    const { unit: _u, ...rest } = draft;
+    const unit = draft.per === "unit" && localizedText(draft.unit, locale).trim() ? { unit: draft.unit } : {};
+    onSave({ ...rest, ...unit, amount: cents ?? 0 });
+    onClose();
+  }
+
+  const otherLabel = localizedText(draft.label, l === "fr" ? "en" : "fr");
   return (
-    <>
-      {dialog}
-      <RowsTable
-        empty={rows.length === 0}
-        onAdd={() => onChange(withNewRow(table, "rate"))}
-        addLabel={t("sd.cost.addRow")}
-        header={
-          <>
-            <th className={cn(head, "min-w-48")}>{t("sd.cost.rule")}</th>
-            <th className={cn(head, "w-28 text-right")}>{t("sd.cost.rate")}</th>
-            <th className={cn(head, "min-w-48")}>{t("sd.cost.appliesTo")}</th>
-            {table.sources.length > 0 && <th className={cn(head, "w-36")}>{t("sd.cost.source")}</th>}
-            <th className={cn(head, "min-w-32")}>{t("sd.cost.note")}</th>
-            <th className="w-9" />
-          </>
-        }
-      >
-        {rows.map((r, i) => {
-          const n = String(i + 1);
-          const name = localizedText(r.label, locale);
-          return (
-            <tr key={r.id} className="border-t first:border-t-0">
-              <td className={cell}>
-                <LocalizedInput value={r.label} onChange={(label) => setRow(r.id, { label })} lang={l} ariaLabel={t("sd.cost.ruleN").replace("{n}", n)} />
-              </td>
-              <td className={cell}>
-                <RateInput value={r.rate} onChange={(rate) => setRow(r.id, { rate: rate ?? 0 })} locale={locale} ariaLabel={t("sd.cost.rateRowN").replace("{n}", n)} />
-              </td>
-              <td className={cell}>
-                <LocalizedInput value={r.appliesTo} onChange={(appliesTo) => setRow(r.id, { appliesTo })} lang={l} ariaLabel={t("sd.cost.appliesToN").replace("{n}", n)} placeholder={t("sd.cost.appliesToPlaceholder")} />
-              </td>
-              {table.sources.length > 0 && (
-                <td className={cell}>
-                  <SourceSelect sources={table.sources} value={r.sourceId} onChange={(sourceId) => setRow(r.id, { sourceId })} t={t} />
-                </td>
-              )}
-              <td className={cell}>
-                <TextInput value={r.note} onChange={(note) => setRow(r.id, { note })} ariaLabel={t("sd.cost.noteN").replace("{n}", n)} />
-              </td>
-              <td className={cell}>
-                <DeleteButton label={t("sd.cost.removeRowN").replace("{n}", n)} onClick={() => remove(name, !!name || r.rate !== 0, () => set(rows.filter((x) => x.id !== r.id)))} />
-              </td>
-            </tr>
-          );
-        })}
-      </RowsTable>
-    </>
+    <DialogShell open onOpenChange={(open) => !open && onClose()} kind="form" title={t(isNew ? "sd.cost.newRow" : "sd.cost.editRow")} onConfirm={save} confirmLabel={isNew ? t("sd.cost.create") : undefined} confirmDisabled={!ok}>
+      <div className="space-y-1.5">
+        <FieldLabel label={t("sd.cost.label")} htmlFor="sd-cost-row-label" required info={t("sd.labels.inPageLanguage")} />
+        <Input id="sd-cost-row-label" data-autofocus value={draft.label[l] ?? ""} placeholder={(draft.label[l] ? "" : otherLabel) || t("sd.cost.labelPlaceholder")} onChange={(e) => set({ label: withText(draft.label, l, e.target.value) })} />
+      </div>
+      <div className="space-y-1.5">
+        <FieldLabel label={t("sd.cost.nature")} info={t("sd.cost.natureInfo")} />
+        <div role="radiogroup" aria-label={t("sd.cost.nature")} className="grid grid-cols-2 gap-2">
+          {COST_NATURES.map((n) => (
+            <button
+              key={n}
+              type="button"
+              role="radio"
+              aria-checked={draft.nature === n}
+              onClick={() => set({ nature: n })}
+              className={cn("cursor-pointer rounded-md border px-3 py-2 text-left text-sm transition-colors", draft.nature === n ? "border-primary bg-primary/5 font-medium" : "hover:bg-accent")}
+            >
+              {t(`sd.cost.nature.${n}`)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="sd-cost-row-amount">
+            {t(table.vatIncluded ? "sd.cost.amountTtc" : "sd.cost.amount")} ({table.currency})
+          </Label>
+          <Input id="sd-cost-row-amount" inputMode="decimal" className="text-right tabular-nums" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={cents === null || undefined} />
+          {cents === null && <p className="text-xs text-destructive">{t("sd.cost.amountInvalid")}</p>}
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="sd-cost-row-per">{t("sd.cost.per")}</Label>
+          <Select value={draft.per} onValueChange={(v) => set({ per: v as CostPeriod })}>
+            <SelectTrigger id="sd-cost-row-per" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {COST_PERIODS.map((p) => (
+                <SelectItem key={p} value={p}>
+                  {t(`sd.cost.per.${p}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      {draft.per === "unit" && (
+        <div className="space-y-1.5">
+          <FieldLabel label={t("sd.cost.unit")} htmlFor="sd-cost-row-unit" info={t("sd.labels.inPageLanguage")} />
+          <Input id="sd-cost-row-unit" value={draft.unit?.[l] ?? ""} placeholder={t("sd.cost.unitPlaceholder")} onChange={(e) => set({ unit: withText(draft.unit ?? {}, l, e.target.value) })} />
+        </div>
+      )}
+      {table.sources.length > 0 && (
+        <div className="space-y-1.5">
+          <Label htmlFor="sd-cost-row-source">{t("sd.cost.source")}</Label>
+          <Select value={draft.sourceId ?? NONE} onValueChange={(v) => set({ sourceId: v === NONE ? undefined : v })}>
+            <SelectTrigger id="sd-cost-row-source" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE}>—</SelectItem>
+              {table.sources.map((s, i) => (
+                <SelectItem key={s.id} value={s.id}>
+                  {s.title || `${t("sd.cost.source")} ${i + 1}`}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+      <div className="space-y-1.5">
+        <Label htmlFor="sd-cost-row-note">{t("sd.cost.note")}</Label>
+        <Input id="sd-cost-row-note" value={draft.note ?? ""} onChange={(e) => set({ note: e.target.value || undefined })} />
+      </div>
+    </DialogShell>
   );
 }

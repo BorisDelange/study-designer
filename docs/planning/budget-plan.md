@@ -22,37 +22,49 @@ fictitious.
 A sidebar page, **Coûts de référence** / **Cost references** (name decided 2026-12-12), listing reference
 tables. Each table is an entity like a data model or a template: lineage, version, licence,
 author, organisation, README, export as a folder, the archive, Linkr's catalogs (a funder's grid
-published once, installed by everyone answering the call). A table has no kind (decided
-2026-12-12): it holds rows of three kinds at once, each in a section, so that one table gathers what
-one document gives.
+published once, installed by everyone answering the call).
 
-| Kind of row | Rows | Columns |
-|---|---|---|
-| **Salary grid** | a profile (research engineer, data manager, clinical research associate, statistician, physician…) and its grades or steps | loaded monthly cost (or gross and an employer rate), currency, year |
-| **Unit costs** | an item (a platform per month, storage per TB and month, a licence per year, an article's fee, a trip) | unit, cost per unit, category |
-| **Rates** | a rule (management fees, overheads, yearly indexation) | percentage, what it applies to |
+**One shape of row** (decided 2026-12-15, replacing the three kinds of 2026-12-12):
+
+| Column | Example |
+|---|---|
+| Label | Research engineer, data storage, a software licence |
+| Nature | *personnel* (a job's loaded cost: gross pay and employer's contributions together) or *other cost* |
+| Amount | 5 668 € |
+| Per | month (default), year, day, hour, a unit named (patient, TB), or once for the project |
+| Source, note | the call's annex, the hospital's grid |
+
+No index and no contribution rate (decided 2026-12-15): calls and hospitals give loaded monthly
+costs (the DAtAE grid: a project manager 5 541 € a month), and a French civil servant's pay from
+an index is rarely what a budget asks. Percentages are no rows: they are rules of a budget.
 
 Each table records its **source** (document, address, date), its **validity** (from, to), the
 employer or funder it is for, and whether amounts are with or without VAT.
 
 ## A protocol's budget
 
-A **Budget block** (a built-in block of the template plan):
+A **Budget field of the app** (decided 2026-12-15), configured in the template:
 
-- **Lines**, each in a category and for a partner (site):
-  - *personnel*: a person (optional, from the protocol's people), a profile and grade from a grid
-    (or a monthly cost typed), share of time, months, start → cost;
-  - *other costs*: an item from a unit-cost table (or typed), quantity → cost.
-- **Totals** per category, per partner, per year; **fees** applied as the rates say; requested
-  funding apart from the partners' own contribution.
-- **Values are copied** from the grid when a line takes them (with the grid's lineage and version),
-  so a grid's update never changes a submitted budget silently; *Update to version x.y.z* shows
-  what would change and asks.
+- **Sections** from the template (decided 2026-12-15): as many as wanted, each with sub-sections,
+  nested freely (DAtAE: Titre I → permanent staff → coordination mission); each section has its
+  total (its sub-sections' included), and the budget its whole total.
+- **Lines**, each in a section:
+  - a label, taken from a cost reference (its values copied, with the table's lineage and
+    version: a table's update never changes a budget silently; *Update* shows what would change)
+    or typed;
+  - *personnel*: amount a month × months × share of time (or person-months typed);
+  - *other cost*: amount × quantity, × duration for an amount per a period; *once*: counted once;
+  - **organisations** (decided 2026-12-15): several, picked from the Organizations page (People
+    and organisations); a line of several is split among them in equal shares, or in shares typed
+    (60 % / 40 %), for the totals per organisation.
+- **Totals**: per section and sub-section, the whole budget, per organisation.
+- **Rules in percent** (proposed 2026-12-15, to confirm): a name (management fees, overheads,
+  yearly indexation), a rate (a default, a cap, editable by the protocol or not) and its base, the
+  sections it applies to (all of them for a global percentage; DAtAE: Titre I only; Horizon
+  Europe: all but subcontracting); its amount a line of the totals.
+- **Limits**, optional: a cap on the total, a share of a section (a warning, as the template's
+  check).
 - **Computed in cents** (integers), in pure functions with their tests: no float drift in totals.
-
-The template sets the **categories** and their order (the funder's headings: personnel,
-operating, equipment, subcontracting…), the grids offered, the rates applied, and the limits
-checked (a cap on the total, on a category's share).
 
 ## Exports
 
@@ -63,14 +75,14 @@ template plan's export formats gain **Excel (`.xlsx`)**, a workbook with placeho
 
 ## Order of work
 
-1. **Cost references** (*built 2026-12-12*: the page, tables holding three kinds of rows, sources, versions, files,
-   import from a ZIP, Git or a catalog, the archive; employer statuses on salary grids. *Left*:
-   DRCI-style profiles, "a grade plus a bonus %", a default table, decided later; see *Official
+1. **Cost references** (*built 2026-12-12; rows of one shape since 2026-12-15*: the page, sources, versions, files,
+   import from a ZIP, Git or a catalog, the archive; a Linkr table of rows, each edited in a dialog.
+   *Left*: a default table, decided later; see *Official
    sources for French grids* below): the model, the page (list, a table's page with its rows edited in a
    table, Overview, More: README, licence, export, versioning), import / export, the archive
    kind. M.
-2. **The Budget block**: lines, computation (pure, tested), totals, copied values. L.
-3. **Template settings**: categories, grids and rates, limits. M.
+2. **The Budget field**: sections, lines, organisations and their shares, computation (pure, tested), totals, copied values. L.
+3. **Template settings**: sections, rules in percent, limits. M.
 4. **Exports**: report, Word, Markdown, the Excel export's sheet; the `.xlsx` export template. M.
 5. **Catalogs**, with the template plan's step 8.
 

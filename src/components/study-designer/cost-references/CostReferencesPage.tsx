@@ -34,8 +34,9 @@ import CostTableDialog from "./CostTableDialog";
 import { costEntryState, useCostImport } from "./use-cost-import";
 
 /**
- * The cost references (plan: `docs/planning/budget-plan.md`): salary grids, unit costs and rates
- * a budget takes its costs from, each citing its sources, versioned like templates. The list
+ * The cost references (plan: `docs/planning/budget-plan.md`): the tables of costs a budget takes
+ * its costs from (a row each: a job or an item, its amount per a period), each citing its
+ * sources, versioned like templates. The list
  * (Import, New, a card each) and, at `?table=`, a table's own page.
  */
 export default function CostReferencesPage({ t, locale }: { t: (key: string) => string; locale: string }) {

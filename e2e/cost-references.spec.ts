@@ -10,66 +10,87 @@ async function openCosts(page: Page, path = "/cost-references"): Promise<void> {
 
 const card = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
-const section = (page: Page, name: string) => page.getByRole("region", { name, exact: true });
-
-/** Types a number into a cell and commits it, as a user leaving the cell. */
-async function typeIn(scope: Page | ReturnType<Page["locator"]>, label: string, value: string) {
-  await scope.getByLabel(label, { exact: true }).fill(value);
-  await scope.getByLabel(label, { exact: true }).press("Enter");
+/** Adds a row from the table's footer, in its dialog. */
+async function addRow(page: Page, row: { label: string; nature?: "Personnel" | "Autre coût"; amount: string; per?: string; unit?: string }) {
+  await page.getByRole("button", { name: "Ajouter une ligne" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouvelle ligne" });
+  await dialog.getByLabel("Intitulé").fill(row.label);
+  if (row.nature) await dialog.getByRole("radio", { name: row.nature }).click();
+  await dialog.getByLabel(/^Montant/).fill(row.amount);
+  if (row.per) {
+    await dialog.getByLabel("Par").click();
+    await page.getByRole("option", { name: row.per, exact: true }).click();
+  }
+  if (row.unit) await dialog.getByLabel("Unité").fill(row.unit);
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  await expect(dialog).toBeHidden();
 }
 
 // Every figure in these journeys is made up: Study Designer ships none.
-test("cost references: a salary grid made in place, its loaded costs computed, sourced, published, exported and imported back", async ({ page }) => {
+test("cost references: a table of rows made in place, sourced, versioned, exported and imported back", async ({ page }) => {
   await openCosts(page);
   await expect(page.getByTestId("app-sidebar").getByRole("link", { name: "Coûts de référence" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByText("Aucune table de coûts")).toBeVisible();
 
-  // New: a name and a currency, no kind; the table opens on its rows, empty, offering what it can hold.
+  // New: a name and a currency; the table opens on its rows, empty.
   await page.getByRole("button", { name: "Nouvelle table" }).click();
   const dialog = page.getByRole("dialog", { name: "Nouvelle table de coûts" });
-  await expect(dialog.getByRole("radio")).toHaveCount(0);
   await dialog.getByLabel("Nom").fill("Grille fictive");
   await dialog.getByRole("button", { name: "Créer" }).click();
   await expect(page).toHaveURL(/\/cost-references\?table=[0-9a-f]+$/);
   await expect(page.getByRole("heading", { name: "Grille fictive", level: 1 })).toBeVisible();
-  await page.getByRole("button", { name: /^Grille salariale/ }).click();
-  const salary = section(page, "Grille salariale");
+  await expect(page.getByText("Aucune ligne pour l'instant.")).toBeVisible();
+  // No index, no employer's contributions, no rate: one shape of row.
+  await expect(page.getByText("Valeur annuelle de l'indice 100")).toHaveCount(0);
 
-  // The point value and a status give each row's gross and loaded cost.
-  await typeIn(salary, "Valeur annuelle de l'indice 100", "6000");
-  await salary.getByRole("button", { name: "Ajouter un statut" }).click();
-  await salary.getByLabel("Statut 1", { exact: true }).fill("Contractuel");
-  await typeIn(salary, "Taux du statut 1", "35");
-  await page.getByLabel("Profil, ligne 1").fill("Ingénieur");
-  await page.getByLabel("Échelon, ligne 1").fill("1");
-  await typeIn(page, "Indice, ligne 1", "400");
-  await expect(page.getByTestId("computed-gross")).toHaveText(/2\s000,00\s€/);
-  await expect(page.getByTestId("loaded-cost")).toHaveText(/2\s700,00\s€/);
-  // A new row continues the last one: same profile, next step; without an index, its gross is typed.
-  await salary.getByRole("button", { name: "Ajouter une ligne" }).click();
-  await expect(page.getByLabel("Profil, ligne 2")).toHaveValue("Ingénieur");
-  await expect(page.getByLabel("Échelon, ligne 2")).toHaveValue("2");
-  await typeIn(page, "Brut, ligne 2", "2100,50");
-  await expect(page.getByTestId("loaded-cost").nth(1)).toHaveText(/2\s835,68\s€/);
+  // A job a month (the default), then another cost per a unit named.
+  await addRow(page, { label: "Ingénieur de recherche", amount: "5 668" });
+  await addRow(page, { label: "Stockage", nature: "Autre coût", amount: "25,50", per: "unité", unit: "To" });
+  const rows = page.getByRole("row");
+  await expect(rows.filter({ hasText: "Ingénieur de recherche" })).toContainText(/Personnel.*5\s668,00\s€.*mois/);
+  await expect(rows.filter({ hasText: "Stockage" })).toContainText(/Autre coût.*25,50\s€.*To/);
+  // A click on a row edits it; an amount that is not one is refused.
+  await rows.filter({ hasText: "Stockage" }).click();
+  const edit = page.getByRole("dialog", { name: "Modifier la ligne" });
+  await edit.getByLabel(/^Montant/).fill("abc");
+  await expect(edit.getByText("Ce n'est pas un montant.")).toBeVisible();
+  await expect(edit.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+  await edit.getByLabel(/^Montant/).fill("30");
+  await edit.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(rows.filter({ hasText: "Stockage" })).toContainText(/30,00\s€/);
+  // The nature column filters from its dropdown.
+  await page.getByRole("button", { name: "Filtrer Nature" }).click();
+  await page.getByRole("option", { name: "Autre coût" }).click();
+  await page.keyboard.press("Escape");
+  await expect(rows.filter({ hasText: "Ingénieur de recherche" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Filtrer Nature" }).click();
+  await page.getByRole("option", { name: "Autre coût" }).click();
+  await page.keyboard.press("Escape");
+  await expect(rows.filter({ hasText: "Ingénieur de recherche" })).toHaveCount(1);
 
   // What it is, edited from its chip in the header, as an open template's: no Information tab.
   await expect(page.getByRole("tab", { name: "Informations" })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "Versions" })).toHaveCount(0);
   await page.getByRole("banner").getByRole("button", { name: "Actions de la table Grille fictive" }).click();
   await page.getByRole("menuitem", { name: "Modifier" }).click();
-  const edit = page.getByRole("dialog", { name: "Modifier la table de coûts" });
+  const meta = page.getByRole("dialog", { name: "Modifier la table de coûts" });
   // Its sources, in their tab; the version, set by hand in Metadata, from 0.1.0 to 1.0.0.
-  await edit.getByRole("tab", { name: "Sources" }).click();
-  await edit.getByRole("button", { name: "Ajouter une source" }).click();
-  await edit.getByLabel("Titre de la source 1").fill("Document fictif");
-  await edit.getByRole("tab", { name: "Métadonnées" }).click();
-  await edit.getByRole("button", { name: /^Majeur/ }).click();
-  await expect(edit.getByLabel("Version", { exact: true })).toHaveValue("1.0.0");
-  await edit.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(edit).toBeHidden();
+  await meta.getByRole("tab", { name: "Sources" }).click();
+  await meta.getByRole("button", { name: "Ajouter une source" }).click();
+  await meta.getByLabel("Titre de la source 1").fill("Document fictif");
+  await meta.getByRole("tab", { name: "Métadonnées" }).click();
+  await meta.getByRole("button", { name: /^Majeur/ }).click();
+  await expect(meta.getByLabel("Version", { exact: true })).toHaveValue("1.0.0");
+  await meta.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(meta).toBeHidden();
   await expect(page.locator("main").getByText("v1.0.0")).toBeVisible();
-  // A row cites the source.
-  await page.getByRole("combobox", { name: "Source" }).first().selectOption({ label: "Document fictif" });
+  // A row cites the source, shown in its column.
+  await rows.filter({ hasText: "Ingénieur de recherche" }).click();
+  const cite = page.getByRole("dialog", { name: "Modifier la ligne" });
+  await cite.getByLabel("Source").click();
+  await page.getByRole("option", { name: "Document fictif" }).click();
+  await cite.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(rows.filter({ hasText: "Ingénieur de recherche" })).toContainText("Document fictif");
 
   // Its README and licence, as Linkr's tabs.
   await page.getByRole("tab", { name: "README" }).click();
@@ -95,7 +116,7 @@ test("cost references: a salary grid made in place, its loaded costs computed, s
   await page.reload();
   await waitForIsland(page, "CostReferencesApp");
   await page.getByRole("tab", { name: "Lignes" }).click();
-  await expect(page.getByTestId("loaded-cost").first()).toHaveText(/2\s700,00\s€/);
+  await expect(rows.filter({ hasText: "Ingénieur de recherche" })).toContainText(/5\s668,00\s€/);
   await page.locator("main").getByRole("link", { name: "Coûts de référence" }).click();
   await expect(card(page, "Grille fictive")).toContainText("2 lignes");
   await expect(card(page, "Grille fictive")).toContainText("v1.0.0");
@@ -125,43 +146,30 @@ test("cost references: a salary grid made in place, its loaded costs computed, s
   await expect(page.getByTestId("cost-table-card")).toHaveCount(1);
 });
 
-test("cost references: one table holds a salary grid, unit costs and rates, each in its section", async ({ page }) => {
+test("cost references: rows picked and deleted at once, after asking", async ({ page }) => {
   await openCosts(page);
   await page.getByRole("button", { name: "Nouvelle table" }).click();
   const dialog = page.getByRole("dialog", { name: "Nouvelle table de coûts" });
   await dialog.getByLabel("Nom").fill("Appel fictif");
   await dialog.getByRole("button", { name: "Créer" }).click();
+  await addRow(page, { label: "Chef de projet", amount: "5541" });
+  await addRow(page, { label: "Licence", nature: "Autre coût", amount: "1200", per: "an" });
+  await addRow(page, { label: "Déplacement", nature: "Autre coût", amount: "300", per: "forfait (une fois)" });
 
-  // Each kind added from the empty table, then from the buttons below the sections.
-  await page.getByRole("button", { name: /^Coûts unitaires/ }).click();
-  const units = section(page, "Coûts unitaires");
-  await units.getByLabel("Poste, ligne 1").fill("Mois de plateforme");
-  await typeIn(units, "Coût unitaire, ligne 1", "1 200");
-  await expect(units.getByLabel("Coût unitaire, ligne 1")).toHaveValue("1200,00");
-  await units.getByText("Coûts unitaires TTC").click();
-  await expect(units.getByRole("columnheader", { name: "Coût unitaire (TTC)" })).toBeVisible();
-
-  await page.getByRole("button", { name: "Taux", exact: true }).click();
-  const rates = section(page, "Taux");
-  await rates.getByLabel("Règle, ligne 1").fill("Frais de gestion");
-  await typeIn(rates, "Taux, ligne 1", "10");
-  await expect(rates.getByLabel("Taux, ligne 1")).toHaveValue("10");
-
-  await page.getByRole("button", { name: "Grille salariale", exact: true }).click();
-  await section(page, "Grille salariale").getByLabel("Profil, ligne 1").fill("Ingénieur");
-  await expect(page.getByRole("button", { name: "Grille salariale", exact: true })).toHaveCount(0);
-
-  // A row with content is deleted after asking; its section stays while on the page.
-  await units.getByRole("button", { name: "Supprimer la ligne 1" }).click();
+  // A row deleted from its button, after asking.
+  await page.getByRole("button", { name: "Supprimer Déplacement" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
-  await expect(units.getByLabel("Poste, ligne 1")).toHaveCount(0);
-  await expect(units).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Déplacement" })).toHaveCount(0);
 
-  // On the list: every row counted, the kinds it holds named.
+  // Several picked, deleted together.
+  await page.getByRole("button", { name: "Sélectionner", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Sélectionner Chef de projet" }).click();
+  await page.getByRole("checkbox", { name: "Sélectionner Licence" }).click();
+  await page.getByRole("button", { name: "Supprimer (2)" }).click();
+  await page.getByRole("alertdialog", { name: "Supprimer 2 lignes" }).getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.getByText("Aucune ligne pour l'instant.")).toBeVisible();
+
+  // On the list: its rows counted.
   await page.locator("main").getByRole("link", { name: "Coûts de référence" }).click();
-  const c = card(page, "Appel fictif");
-  await expect(c).toContainText("2 lignes");
-  await expect(c).toContainText("Grille salariale");
-  await expect(c).toContainText("Taux");
-  await expect(c).not.toContainText("Coûts unitaires");
+  await expect(card(page, "Appel fictif")).toContainText("0 lignes");
 });

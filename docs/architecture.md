@@ -37,7 +37,7 @@ src/
 │       ├── variables/            # Variables, concept set picker, dictionaries
 │       ├── templates/            # Templates page (its own island), edit dialog, export dialog
 │       ├── data-models/          # Data models page (its own island): cards, a model's page, import
-│       ├── cost-references/      # Cost references page (its own island): salary grids, unit costs, rates
+│       ├── cost-references/      # Cost references page (its own island): cost tables, a row a job or an item
 │       ├── catalog/              # Catalog page (its own island), the catalogs' settings, the import dialog (ZIP, Git, catalog)
 │       ├── vocabularies/         # The Vocabularies page (its own island)
 │       ├── authors/              # People directory page (its own island), picker, edit dialog
@@ -1093,9 +1093,11 @@ allows, a link to its official text and its text, with *Change*, *Edit* (any lic
 its own island, sidebar entry after People & organizations, `Coins` in emerald), the budget plan's first step
 (`docs/planning/budget-plan.md`): the tables a budget takes its costs from. A list (Import, New, a
 card each: currency, version, the
-organisation, the validity, how many rows and the kinds they are; its menu edits, duplicates, exports, deletes after asking) and,
-at `?table=` (`cost-reference-routes.ts`, a short id), a table's page with three tabs: **Rows**, edited
-in place, a section per kind of row; **README** and **Licence** (the
+organisation, the validity, how many rows; its menu edits, duplicates, exports, deletes after asking) and,
+at `?table=` (`cost-reference-routes.ts`, a short id), a table's page with three tabs: **Rows**, a
+Linkr table (`CostRowsEditor`: sorted and filtered in its header, the nature, the period and the
+source from dropdowns, columns shown or hidden, *Select* to delete several), a row added and edited
+in its dialog; **README** and **Licence** (the
 shared panels, *README and licence* below). Every change is kept at once. What the table is is edited
 as Linkr's entities are, from its chip in the header (`ui/HeaderEntityChip.tsx`: Edit, Export,
 Delete; a click or a right click) or its card's menu, in `CostTableDialog`, the dialog that also
@@ -1106,23 +1108,20 @@ set by hand, `VersionField`, no history as Linkr; its validity). The new templat
 same tabs (General, Metadata).
 
 **The model** (`lib/study-designer/cost-references.ts`, unit tested). *New table* asks a name (the
-rest optional): a table has no kind, it holds rows of three kinds at once (`salary`, `units`,
-`rates`, always present), so that one table gathers what one document gives (a call's grid: staff,
-platforms, management fees). The Rows tab shows a section per kind in use (`sectionInUse`: rows, or
-for the salary grid its settings) or added during the visit; the kinds not shown are offered below
-them, as cards saying what each holds while the table is empty. A table written when tables had a
-kind is read without it.
+rest optional). A table is a list of rows of **one shape** (decided 2026-12-15): what it is (each
+language), its **nature** (`personnel`: a job's loaded cost, gross pay and the employer's
+contributions together, as calls and hospitals give it, which a budget line counts in months and a
+share of time; `other`: a platform, a licence, a trip, counted in quantity), its **amount** and
+what it is **per** (`month` by default, `year`, `day`, `hour`, `unit` with the unit named, `once`
+for the project), a source, a note; whether its amounts include VAT. No index, no contribution
+rate: a loaded cost is typed. Percentages (management fees, overheads) are no rows: they are rules
+of a budget (`docs/planning/budget-plan.md`). A new row follows the last one's nature and period.
+A table of before (a salary grid, unit costs, rates) is read as rows: a grid's profiles at their
+loaded monthly cost (from an index and the value of index 100 or a gross typed, and the employer's
+rate, a row per status when there were several), unit costs as other costs per their unit (their
+category in the note), rates left out.
 
-- **Salary grid**: rows of profile (each language), grade, step, an index or a gross pay typed
-  (per month or per year, the grid's `period`); the yearly value of index 100 (when pay follows an
-  index, a row's monthly gross is `index × value / 100 / 12`); the employer's statuses, each with
-  its contribution rate, each giving a column of **loaded monthly cost** (`gross × (1 + rate)`). A
-  new row continues the last one (same profile and grade, the next step).
-- **Unit costs**: item, category, unit, cost per unit; whether they include VAT (a box on the
-  section).
-- **Rates**: a rule, its percentage, what it applies to.
-
-Amounts are integers in **cents**, rates in **basis points**, rounded once per computation, so a
+Amounts are integers in **cents** (and a budget's rates in **basis points**), rounded once per computation, so a
 budget's totals never drift; amounts are read as typed in either language ("1 234,56",
 "1,234.56"). Each row may cite a source and hold a note. A table carries its lineage as a template
 does (`{ table }`; a list of versions written before is not kept; a fingerprint ignores dates,

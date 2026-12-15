@@ -10,27 +10,30 @@ import { readAttachmentFiles, readAttachmentList, writeAttachmentFiles, type Ent
 /**
  * Cost references (plan: `docs/planning/budget-plan.md`): the tables a budget takes its costs
  * from, each an entity like a template (lineage, versions, licence, README, a folder to share,
- * Linkr's catalogs). A table has no kind: it holds rows of three kinds, each kind a section of
- * its own, so that one table gathers what one document (a call's grid, a hospital's) gives:
- *
- * - **salary grid**: profiles by grade and step, each with a gross pay (typed, or computed from
- *   an index and the value of the index point), and the employer's contribution rates by status
- *   (permanent, contractual…), which give the loaded monthly cost;
- * - **unit costs**: an item, its unit, its cost;
- * - **rates**: a rule (management fees, overheads) and its percentage.
+ * Linkr's catalogs). A table is a list of rows of one shape (decided 2026-12-15): what it is
+ * (a job, a platform, a licence), its **nature** (personnel or another cost, which decides how a
+ * budget line counts it: months and a share of time, or a quantity), its **amount** and what the
+ * amount is **per** (a month by default, a year, a day, an hour, a unit named, or once for the
+ * project). A personnel row's amount is the loaded cost (gross pay and the employer's
+ * contributions), as calls and hospitals give it: no index, no contribution rate here.
+ * Percentages (management fees, overheads) are no rows: they are rules of a budget.
  *
  * Its version is a number set by hand (major, minor, patch), as Linkr's entities have it: no
  * history of versions here, git keeps that.
  *
- * Every table cites its sources. Amounts are integers in cents and rates in hundredths of a
- * percent (basis points), so totals never drift. Kept in `localStorage`
- * `linkr-sd-cost-references` as `{ version: 1, tables: [{ table }] }`. Study Designer
- * ships no figures: tables come from the documents the user or a funder provides.
+ * Every table cites its sources. Amounts are integers in cents, so totals never drift. Kept in
+ * `localStorage` `linkr-sd-cost-references` as `{ version: 1, tables: [{ table }] }`. Study
+ * Designer ships no figures: tables come from the documents the user or a funder provides. A
+ * table of before (a salary grid, unit costs, rates) is read as rows (`readCostTable`).
  */
 
-/** The kinds of rows a table holds, in the order its sections show them. */
-export const COST_KINDS = ["salary", "unit", "rate"] as const;
-export type CostKind = (typeof COST_KINDS)[number];
+/** What a row costs as: a person's time, or another cost (a platform, a licence, a trip). */
+export const COST_NATURES = ["personnel", "other"] as const;
+export type CostNature = (typeof COST_NATURES)[number];
+
+/** What an amount is per: a month (the default), a year, a day, an hour, a unit named, or once for the project. */
+export const COST_PERIODS = ["month", "year", "day", "hour", "unit", "once"] as const;
+export type CostPeriod = (typeof COST_PERIODS)[number];
 
 export const CURRENCIES = ["EUR", "USD"] as const;
 export type Currency = (typeof CURRENCIES)[number];
@@ -44,54 +47,16 @@ export interface CostSource {
   date?: string;
 }
 
-/** A status and the employer's contribution rate it carries (`rate` in basis points: 3398 = 33.98 %). */
-export interface EmployerRate {
+export interface CostRow {
   id: string;
+  /** What it is: a job (research engineer), an item (data storage). */
   label: LocalizedText;
-  rate: number;
-}
-
-export interface SalaryRow {
-  id: string;
-  /** The job (research engineer, nurse…). */
-  profile: LocalizedText;
-  grade?: string;
-  step?: string;
-  /** The index the pay is computed from (France: indice majoré); with the table's point value. */
-  index?: number;
-  /** The gross pay typed, in cents, per the grid's `period`; unused when `index` and the point value give it. */
-  gross?: number;
-  sourceId?: string;
-  note?: string;
-}
-
-export interface SalaryGrid {
-  /** The period of the amounts typed: a month or a year. */
-  period: "month" | "year";
-  /** The yearly gross pay of index 100, in cents (France: 590 734 since 1 July 2023), when pay follows an index. */
-  index100Value?: number;
-  rates: EmployerRate[];
-  rows: SalaryRow[];
-}
-
-export interface UnitCostRow {
-  id: string;
-  item: LocalizedText;
-  category?: string;
-  unit: LocalizedText;
-  /** Cents per unit. */
-  cost: number;
-  sourceId?: string;
-  note?: string;
-}
-
-export interface RateRow {
-  id: string;
-  label: LocalizedText;
-  /** Basis points: 1000 = 10 %. */
-  rate: number;
-  /** What it applies to, in words (staff costs, all eligible costs…). */
-  appliesTo: LocalizedText;
+  nature: CostNature;
+  /** Cents, per `per`; a personnel row's, loaded. */
+  amount: number;
+  per: CostPeriod;
+  /** The unit an amount `per: "unit"` is for (a patient, a TB). */
+  unit?: LocalizedText;
   sourceId?: string;
   note?: string;
 }
@@ -116,9 +81,7 @@ export interface CostTable extends Authored {
   license?: ProtocolLicense;
   /** The files its README shows or cites (`entity-attachments.ts`); their bytes in IndexedDB. */
   attachments?: ProtocolAttachment[];
-  salary: SalaryGrid;
-  units: UnitCostRow[];
-  rates: RateRow[];
+  rows: CostRow[];
   createdAt: string;
   updatedAt: string;
 }
@@ -184,22 +147,12 @@ export function rateInput(bp: number | undefined, locale: string): string {
   return locale === "en" ? text : text.replace(".", ",");
 }
 
-/** The monthly gross pay of a row, in cents: from its index and the point value, else as typed. Null when neither gives it. */
-export function monthlyGross(row: SalaryRow, grid: SalaryGrid): number | null {
-  if (row.index !== undefined && grid.index100Value !== undefined) return Math.round((row.index * grid.index100Value) / 100 / 12);
-  if (row.gross === undefined) return null;
-  return grid.period === "year" ? Math.round(row.gross / 12) : row.gross;
-}
-
-/** The loaded monthly cost: the gross and the employer's contributions at `rate` (basis points). */
-export function loadedMonthlyCost(gross: number, rate: number): number {
-  return Math.round((gross * (10000 + rate)) / 10000);
-}
-
 // ── Tables ──
 
-export function emptyContents(): Pick<CostTable, "salary" | "units" | "rates"> {
-  return { salary: { period: "month", rates: [], rows: [] }, units: [], rates: [] };
+/** A new row: after the last one, of its nature and period; else a month of personnel. */
+export function newCostRow(table: Pick<CostTable, "rows">): CostRow {
+  const last = table.rows.at(-1);
+  return { id: generateId(), label: {}, nature: last?.nature ?? "personnel", amount: 0, per: last?.per ?? "month", ...(last?.per === "unit" && last.unit ? { unit: { ...last.unit } } : {}) };
 }
 
 export function newCostTable(name: LocalizedText, currency: Currency, options: { now?: Date; authored?: Authored } = {}): LibraryCostTable {
@@ -212,7 +165,7 @@ export function newCostTable(name: LocalizedText, currency: Currency, options: {
       name,
       currency,
       sources: [],
-      ...emptyContents(),
+      rows: [],
       createdAt: now,
       updatedAt: now,
       ...options.authored,
@@ -229,20 +182,9 @@ export function costTableName(table: Pick<CostTable, "name">, locale: string): s
   return localizedText(table.name, locale);
 }
 
-/** How many rows of a kind the table holds. */
-export function sectionRowCount(table: CostTable, kind: CostKind): number {
-  return kind === "salary" ? table.salary.rows.length : kind === "unit" ? table.units.length : table.rates.length;
-}
-
-/** How many rows the table holds, all kinds together. */
-export function rowCount(table: CostTable): number {
-  return COST_KINDS.reduce((n, kind) => n + sectionRowCount(table, kind), 0);
-}
-
-/** Whether a section holds anything: rows, or for the salary grid its settings (statuses, point value). */
-export function sectionInUse(table: CostTable, kind: CostKind): boolean {
-  if (kind === "salary") return table.salary.rows.length > 0 || table.salary.rates.length > 0 || table.salary.index100Value !== undefined;
-  return sectionRowCount(table, kind) > 0;
+/** How many rows the table holds. */
+export function rowCount(table: Pick<CostTable, "rows">): number {
+  return table.rows.length;
 }
 
 /** What a table says, dates, authorship and the local id aside: two equal fingerprints hold the same costs. */
@@ -271,12 +213,12 @@ export function upsertCostTable(list: LibraryCostTable[], entry: LibraryCostTabl
   return list.some((e) => e.table.id === entry.table.id) ? list.map((e) => (e.table.id === entry.table.id ? entry : e)) : [...list, entry];
 }
 
-/** Tables whose names, description, organisation or sources hold every word of `search`. */
+/** Tables whose names, description, organisation, sources or rows hold every word of `search`. */
 export function matchesCostSearch(entry: LibraryCostTable, search: string): boolean {
   const words = search.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").split(/\s+/).filter(Boolean);
   if (!words.length) return true;
   const t = entry.table;
-  const haystack = [t.name.fr, t.name.en, t.description?.fr, t.description?.en, t.organization?.name.fr, t.organization?.name.en, ...t.sources.map((s) => s.title)]
+  const haystack = [t.name.fr, t.name.en, t.description?.fr, t.description?.en, t.organization?.name.fr, t.organization?.name.en, ...t.sources.map((s) => s.title), ...t.rows.flatMap((r) => [r.label.fr, r.label.en])]
     .filter(Boolean)
     .join(" ")
     .toLowerCase()
@@ -308,22 +250,57 @@ function rowExtras(v: Record<string, unknown>) {
   return { ...optional("sourceId", str(v.sourceId)), ...optional("note", str(v.note)) };
 }
 
-function readSalary(v: unknown): SalaryGrid {
-  const g = isObj(v) ? v : {};
+function readRow(r: Record<string, unknown>): CostRow {
+  const per = (COST_PERIODS as readonly string[]).includes(r.per as string) ? (r.per as CostPeriod) : "month";
+  const unit = readText(r.unit);
   return {
-    period: g.period === "year" ? "year" : "month",
-    ...optional("index100Value", int(g.index100Value)),
-    rates: (Array.isArray(g.rates) ? g.rates : []).filter(isObj).map((r) => ({ id: withId(r), label: readText(r.label), rate: int(r.rate) ?? 0 })),
-    rows: (Array.isArray(g.rows) ? g.rows : []).filter(isObj).map((r) => ({
-      id: withId(r),
-      profile: readText(r.profile),
-      ...optional("grade", str(r.grade)),
-      ...optional("step", str(r.step)),
-      ...optional("index", int(r.index)),
-      ...optional("gross", int(r.gross)),
-      ...rowExtras(r),
-    })),
+    id: withId(r),
+    label: readText(r.label),
+    nature: r.nature === "other" ? "other" : "personnel",
+    amount: int(r.amount) ?? 0,
+    per,
+    ...(per === "unit" && Object.keys(unit).length ? { unit } : {}),
+    ...rowExtras(r),
   };
+}
+
+const joinText = (parts: (string | undefined)[], sep: string) => parts.filter((x) => x?.trim()).join(sep);
+
+/**
+ * The rows of a table of before: a salary grid's profiles as personnel rows a month, at their
+ * loaded cost (their gross, from an index and the value of index 100 or as typed, and the
+ * employer's contributions: one row per status when there were several), unit costs as other
+ * costs a unit (their category kept in the note). Rates are no rows any more: left out.
+ */
+function legacyRows(raw: Record<string, unknown>): CostRow[] {
+  const rows: CostRow[] = [];
+  const grid = isObj(raw.salary) ? raw.salary : {};
+  const index100 = int(grid.index100Value);
+  const statuses = (Array.isArray(grid.rates) ? grid.rates : []).filter(isObj).map((r) => ({ label: readText(r.label), rate: int(r.rate) ?? 0 }));
+  for (const r of (Array.isArray(grid.rows) ? grid.rows : []).filter(isObj)) {
+    const index = int(r.index);
+    const gross = int(r.gross);
+    const monthly = index !== undefined && index100 !== undefined ? Math.round((index * index100) / 100 / 12) : gross === undefined ? 0 : grid.period === "year" ? Math.round(gross / 12) : gross;
+    const profile = readText(r.profile);
+    const step = joinText([str(r.grade), str(r.step)], " ");
+    const label = (status?: LocalizedText): LocalizedText => {
+      const out: LocalizedText = {};
+      for (const l of ["fr", "en"] as const) {
+        const text = joinText([profile[l] ?? localizedText(profile, l), step, status ? (status[l] ?? localizedText(status, l)) : undefined], " — ");
+        if (text) out[l] = text;
+      }
+      return out;
+    };
+    const base = { nature: "personnel" as const, per: "month" as const, ...rowExtras(r) };
+    if (statuses.length === 0) rows.push({ id: withId(r), label: label(), amount: monthly, ...base });
+    else statuses.forEach((s, i) => rows.push({ id: i === 0 ? withId(r) : generateId(), label: statuses.length > 1 ? label(s.label) : label(), amount: Math.round((monthly * (10000 + s.rate)) / 10000), ...base }));
+  }
+  for (const r of (Array.isArray(raw.units) ? raw.units : []).filter(isObj)) {
+    const unit = readText(r.unit);
+    const note = joinText([str(r.category), str(r.note)], " · ");
+    rows.push({ id: withId(r), label: readText(r.item), nature: "other", amount: int(r.cost) ?? 0, per: Object.keys(unit).length ? "unit" : "once", ...(Object.keys(unit).length ? { unit } : {}), ...optional("sourceId", str(r.sourceId)), ...optional("note", note) });
+  }
+  return rows;
 }
 
 /** A table read from outside data (storage, a file); null when it is not one. An unknown currency is refused. */
@@ -351,16 +328,7 @@ export function readCostTable(raw: unknown, now = stamp(new Date())): CostTable 
     ...optional("readme", str(raw.readme)),
     ...(license ? { license } : {}),
     ...(attachments ? { attachments } : {}),
-    salary: readSalary(raw.salary),
-    units: (Array.isArray(raw.units) ? raw.units : []).filter(isObj).map((r) => ({
-      id: withId(r),
-      item: readText(r.item),
-      ...optional("category", str(r.category)),
-      unit: readText(r.unit),
-      cost: int(r.cost) ?? 0,
-      ...rowExtras(r),
-    })),
-    rates: (Array.isArray(raw.rates) ? raw.rates : []).filter(isObj).map((r) => ({ id: withId(r), label: readText(r.label), rate: int(r.rate) ?? 0, appliesTo: readText(r.appliesTo), ...rowExtras(r) })),
+    rows: Array.isArray(raw.rows) ? raw.rows.filter(isObj).map(readRow) : legacyRows(raw),
     createdAt: str(raw.createdAt) || now,
     updatedAt: str(raw.updatedAt) || str(raw.createdAt) || now,
     ...optional("createdBy", str(raw.createdBy)),

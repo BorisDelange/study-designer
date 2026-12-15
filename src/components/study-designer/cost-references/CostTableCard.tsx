@@ -5,10 +5,9 @@ import { Card } from "@/components/ui/card";
 import { CardMetaFooter } from "@/components/ui/card-meta-footer";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { TruncatedText } from "@/components/ui/truncated-text";
-import { cardMenuTriggerClass, cn } from "@/lib/utils";
-import { COST_KINDS, costTableName, rowCount, sectionInUse, type LibraryCostTable } from "@/lib/study-designer/cost-references";
+import { cardMenuTriggerClass } from "@/lib/utils";
+import { costTableName, rowCount, type LibraryCostTable } from "@/lib/study-designer/cost-references";
 import { localizedText } from "@/lib/study-designer/protocol-template";
-import { COST_KIND_LOOK } from "./cost-kinds";
 
 /** The validity as a card reads it: "2026-01-01 → 2026-12-31", one side alone, or nothing. */
 export function validityText(from: string | undefined, to: string | undefined, locale: string): string {
@@ -25,7 +24,6 @@ export default function CostTableCard({ entry, t, locale, onOpen, onEdit, onDupl
   const name = costTableName(table, locale) || t("sd.ptpl.unnamed");
   const validity = validityText(table.validFrom, table.validTo, locale);
   const rows = rowCount(table);
-  const sections = COST_KINDS.filter((k) => sectionInUse(table, k));
   return (
     <Card
       data-testid="cost-table-card"
@@ -101,20 +99,6 @@ export default function CostTableCard({ entry, t, locale, onOpen, onEdit, onDupl
             <Rows3 size={12} className="shrink-0" />
             {t(rows === 1 ? "sd.cost.rowsOne" : "sd.cost.rowsMany").replace("{n}", String(rows))}
           </div>
-          {sections.length > 0 && (
-            <div className="flex flex-wrap gap-1 pt-0.5">
-              {sections.map((k) => {
-                const look = COST_KIND_LOOK[k];
-                const Icon = look.icon;
-                return (
-                  <span key={k} className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5", look.tint)}>
-                    <Icon size={11} />
-                    {t(look.label)}
-                  </span>
-                );
-              })}
-            </div>
-          )}
         </div>
         <CardMetaFooter author={table.createdBy} createdAt={table.createdAt} updatedAt={table.updatedAt} locale={locale} labels={{ created: t("sd.common.created"), modified: t("sd.common.modified") }} />
       </div>

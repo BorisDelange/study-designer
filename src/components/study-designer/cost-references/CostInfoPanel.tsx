@@ -39,9 +39,7 @@ export default function CostInfoPanel({ table, onChange, organizations, t, local
     const run = () =>
       set({
         sources: table.sources.filter((x) => x.id !== s.id),
-        ...(table.salary ? { salary: { ...table.salary, rows: unlink(table.salary.rows)! } } : {}),
-        ...(table.units ? { units: unlink(table.units) } : {}),
-        ...(table.rates ? { rates: unlink(table.rates) } : {}),
+        rows: unlink(table.rows)!,
       });
     if (s.title.trim() || s.url) confirmDelete(s.title, run);
     else run();

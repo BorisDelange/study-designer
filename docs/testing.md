@@ -51,10 +51,10 @@ removed after asking with the community one, which is put back; a protocol impor
 mocked git repository. `e2e/authors.spec.ts`, among the People page's journeys: the
 organisations' tab, one created in its dialog, a person linked to it (the affiliation line kept
 as typed), both in *Export all*, the organisation deleted after saying it unlinks the person.
-`e2e/cost-references.spec.ts`: a salary grid made in place (the point value and a status giving
-each row's gross and loaded cost, a new row continuing the last, a gross typed, a source cited),
-published, kept after a reload, exported as an entity tree and imported back as a copy, deleted;
-unit costs and rates with their own columns, a written row deleted after asking (every figure
+`e2e/cost-references.spec.ts`: a table of rows made in place (a job a month, another cost per a
+unit named, in the row dialog; a row edited, an amount refused, the nature filtered from its
+dropdown, a source cited), versioned, kept after a reload, exported as an entity tree and imported
+back as a copy, deleted; rows deleted one by one and several at once, after asking (every figure
 made up). `e2e/data-models.spec.ts`: the Data models page (empty at first, pointing
 to the catalog and to Linkr for editing, no way to create one; a Linkr preset ZIP built in the
 test imported, opened on its own page (`?model=`, no dialog, the mapping only, nothing
