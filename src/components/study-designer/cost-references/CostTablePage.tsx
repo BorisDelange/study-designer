@@ -1,5 +1,5 @@
 import { useEffect, useRef, type MouseEvent } from "react";
-import { ArrowLeft, BookOpen, Coins, Download, Pencil, Rows3, Scale, Trash2 } from "lucide-react";
+import { ArrowLeft, Banknote, BookOpen, Coins, Download, Pencil, Scale, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -125,7 +125,7 @@ export default function CostTablePage({ entry, listHref, onBack, onChange, onExp
           <Tabs value={tab} onValueChange={(v) => setTab(v as CostTab)} className="mt-6">
             <TabsList variant="line" className="self-start!">
               <TabsTrigger value="rows" className="gap-1.5">
-                <Rows3 size={14} />
+                <Banknote size={14} />
                 {t("sd.cost.tabRows")}
               </TabsTrigger>
               <TabsTrigger value="readme" className="gap-1.5">

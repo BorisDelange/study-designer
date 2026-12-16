@@ -429,3 +429,55 @@ test("the default template: edited from its chip, its menu Edit and Reset only, 
   // Nothing was fetched.
   expect(requests).toEqual([]);
 });
+
+test("a template started empty; its groups: a page added from a group's +, a group dragged, deleted with its pages after saying so", async ({ page }) => {
+  await openTemplates(page);
+  await page.getByRole("button", { name: "Nouveau template" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouveau template" });
+  await dialog.getByLabel("Nom").fill("Vide");
+  await dialog.getByLabel("Partir de").selectOption({ label: "Template vide" });
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  await expect(page.getByRole("heading", { name: "Vide", level: 2 })).toBeVisible();
+  // Only what every template needs: the study's identity and Backup & export.
+  const pages = outline(page).getByRole("listitem");
+  await expect(pages).toHaveCount(3); // the Summary, the identity's page, Backup & export
+  await expect(outline(page).getByRole("button", { name: "Sauvegarde et export" })).toBeVisible();
+
+  // A new group, then a page added to it from its own +.
+  await outline(page).getByRole("button", { name: "Ajouter une page ou un groupe" }).click();
+  await page.getByRole("menuitem", { name: "Nouveau groupe…" }).click();
+  const groupDialog = page.getByRole("dialog", { name: "Nouveau groupe" });
+  await groupDialog.getByLabel("Nom du groupe").fill("Budget");
+  await groupDialog.getByRole("button", { name: "Créer" }).click();
+  await outline(page).getByText("Budget", { exact: true }).hover();
+  await outline(page).getByRole("button", { name: "Ajouter une page dans Budget" }).click();
+  const pageDialog = page.getByRole("dialog", { name: "Nouvelle page" });
+  await expect(pageDialog.getByLabel("Groupe")).toHaveValue(await pageDialog.getByLabel("Groupe").locator("option", { hasText: "Budget" }).getAttribute("value") ?? "");
+  await pageDialog.getByLabel("Nom de la page").fill("Dépenses");
+  await pageDialog.getByRole("button", { name: "Créer" }).click();
+  const budget = outline(page).getByRole("group", { name: "Budget" });
+  await expect(budget.getByRole("button", { name: "Dépenses", exact: true })).toBeVisible();
+
+  // Dragged by its handle above the first group.
+  const groups = outline(page).locator('[role="group"]');
+  await expect(groups.last()).toHaveAttribute("aria-label", "Budget");
+  const handle = budget.getByLabel("Déplacer le groupe Budget");
+  await budget.getByText("Budget", { exact: true }).hover();
+  const box = (await handle.boundingBox())!;
+  const top = (await groups.first().boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y - 10, { steps: 5 });
+  await page.mouse.move(box.x + box.width / 2, top.y + 4, { steps: 10 });
+  await page.mouse.up();
+  await expect(groups.first()).toHaveAttribute("aria-label", "Budget");
+
+  // Deleted with its page, the dialog naming it.
+  await budget.getByText("Budget", { exact: true }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Supprimer" }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText("et la page qu'il contient : Dépenses");
+  await confirm.getByRole("button", { name: "Supprimer" }).click();
+  await expect(outline(page).getByRole("group", { name: "Budget" })).toHaveCount(0);
+  await expect(outline(page).getByRole("button", { name: "Dépenses", exact: true })).toHaveCount(0);
+});

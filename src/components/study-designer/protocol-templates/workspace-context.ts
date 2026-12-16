@@ -10,7 +10,7 @@ export type Selection = { kind: "tab"; page: string; id: string } | { kind: "fie
 /** A page or a group, created or edited in a dialog (the sidebar's *+* menu, its right click). */
 export type StructureDialog =
   /** `builtin`: one of the app's pages, copied from the default template. */
-  | { kind: "new-page"; builtin?: string }
+  | { kind: "new-page"; builtin?: string; group?: string }
   | { kind: "edit-page"; id: string }
   | { kind: "new-group" }
   | { kind: "edit-group"; id: string };
@@ -27,7 +27,7 @@ export interface TemplateWorkspace {
   /** Opens the dialog that creates or edits a page or a group. */
   openDialog: (d: StructureDialog) => void;
   /** Asks before deleting what is named; `run` on confirm. */
-  confirmDelete: (name: string | undefined, run: () => void) => void;
+  confirmDelete: (name: string | undefined, run: () => void, message?: string) => void;
   /** Saves the draft as changed. */
   change: (next: ProtocolTemplate) => void;
   /** Saves the entry (a version published). */

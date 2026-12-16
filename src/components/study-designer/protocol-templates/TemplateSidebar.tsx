@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowLeft, ArrowUp, FilePlus, FolderPlus, GripVertical, Lock, Pencil, Plus, Trash2 } from "lucide-react";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { SidebarMenuList, sidebarItemClass } from "@/components/layout/sidebar-parts";
 import { cn } from "@/lib/utils";
 import { DEFAULT_TEMPLATE, localizedText, summaryNav, templateNav, templateSection, type NavSection } from "@/lib/study-designer/protocol-template";
-import { LOCKED_PAGE, moveGroup, movePage, removeGroup, removePage, unusedBuiltinPages, type TemplateProblem } from "@/lib/study-designer/template-edit";
+import { LOCKED_PAGE, canRemoveGroup, moveGroup, movePage, removeGroup, removePage, unusedBuiltinPages, type TemplateProblem } from "@/lib/study-designer/template-edit";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { problemText } from "./problem-text";
 import { LUCIDE_ICONS } from "../icons";
@@ -20,9 +20,9 @@ import { useContextMenuAt } from "../ui/use-context-menu-at";
  * An open template's sidebar: the one its protocols will have, edited in place in design mode
  * (docs/planning/protocol-templates-plan.md, *The template editor*). Back to the templates,
  * the Simple / Advanced switch when the template has it, its name, the Summary, then its groups
- * and pages. Designing, *+* beside the name adds a page or a group (in a dialog), a page is
- * dragged within its group, and a page's or a group's menu (its button, or a right click)
- * edits, moves or deletes it. *Backup & export* is locked. `collapsed`: the icon-only rail the
+ * and pages. Designing, *+* beside the name adds a page or a group (in a dialog), *+* beside a
+ * group's name a page to it, a page is dragged within its group and a group among the groups, and
+ * a page's or a group's menu (a right click) edits, moves or deletes it (a group with its pages). *Backup & export* is locked. `collapsed`: the icon-only rail the
  * site's sidebar becomes when dragged narrow, as a protocol's: its pages' icons (named on hover),
  * its groups apart by a line, and *+* designing; the back link, the switch and the name are in the
  * header then.
@@ -45,8 +45,22 @@ export default function TemplateSidebar({ collapsed = false }: { collapsed?: boo
     ws.change(movePage(template, String(e.active.id), group, before));
   };
 
+  // A group dragged by its handle: placed where it is dropped among the template's groups.
+  const onGroupDragEnd = (e: DragEndEvent) => {
+    if (!e.over || e.active.id === e.over.id) return;
+    const to = template.groups.findIndex((g) => `group:${g.id}` === e.over!.id);
+    if (to >= 0) ws.change(moveGroup(template, String(e.active.id).slice("group:".length), to));
+  };
+
+  // The page open in sight: one just added at the end of a long outline is scrolled to.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="template-outline-scroll"] [aria-current="page"]')?.scrollIntoView({ block: "nearest" }));
+    return () => cancelAnimationFrame(frame);
+  }, [ws.pageId, template.sections.length]);
+
   const summary = summaryNav(t);
   const SummaryIcon = LUCIDE_ICONS[summary.icon];
+  const emptyGroups = design && !collapsed ? template.groups.filter((g) => !groups.some((x) => x.id === g.id)) : [];
 
   const summaryButton = (
     <button type="button" aria-current={ws.pageId === "summary" ? "page" : undefined} aria-label={collapsed ? summary.label : undefined} onClick={() => ws.goToPage("summary")} className={sidebarItemClass(ws.pageId === "summary", collapsed)}>
@@ -118,30 +132,34 @@ export default function TemplateSidebar({ collapsed = false }: { collapsed?: boo
           </SidebarMenuList>
         </div>
 
-        {groups.map((group, gi) => (
-          <div key={group.id} role="group" aria-label={group.label} className={cn(gi > 0 && (collapsed ? "mt-2 border-t border-sidebar-border pt-2" : "mt-2"))}>
-            {!collapsed && <GroupLabel id={group.id} label={group.label} dot={group.hue.dot} />}
-            <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd(group.id)}>
-              <SortableContext items={group.sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-                <SidebarMenuList rail={collapsed}>
-                  {group.sections.map((section) => (
-                    <PageItem key={section.id} section={section} color={group.hue.text} rail={collapsed} />
-                  ))}
-                </SidebarMenuList>
-              </SortableContext>
-            </DndContext>
-          </div>
-        ))}
-        {/* A group with no page is not in the nav: it is listed here, to edit, fill or delete. */}
-        {design &&
-          !collapsed &&
-          template.groups
-            .filter((g) => !groups.some((x) => x.id === g.id))
-            .map((g) => (
-              <div key={g.id} className="mt-2">
-                <GroupLabel id={g.id} label={localizedText(g.label, locale) || g.id} dot="bg-muted-foreground/40" empty />
-              </div>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onGroupDragEnd}>
+          <SortableContext items={[...groups.map((g) => `group:${g.id}`), ...emptyGroups.map((g) => `group:${g.id}`)]} strategy={verticalListSortingStrategy}>
+            {groups.map((group, gi) => (
+              <SortableGroup key={group.id} id={group.id} label={group.label} disabled={!design || collapsed} className={cn(gi > 0 && (collapsed ? "mt-2 border-t border-sidebar-border pt-2" : "mt-2"))}>
+                {(handle) => (
+                  <>
+                    {!collapsed && <GroupLabel id={group.id} label={group.label} dot={group.hue.dot} handle={handle} />}
+                    <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd(group.id)}>
+                      <SortableContext items={group.sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+                        <SidebarMenuList rail={collapsed}>
+                          {group.sections.map((section) => (
+                            <PageItem key={section.id} section={section} color={group.hue.text} rail={collapsed} />
+                          ))}
+                        </SidebarMenuList>
+                      </SortableContext>
+                    </DndContext>
+                  </>
+                )}
+              </SortableGroup>
             ))}
+            {/* A group with no page is not in the nav: it is listed here, to edit, fill or delete. */}
+            {emptyGroups.map((g) => (
+              <SortableGroup key={g.id} id={g.id} label={localizedText(g.label, locale) || g.id} disabled={false} className="mt-2">
+                {(handle) => <GroupLabel id={g.id} label={localizedText(g.label, locale) || g.id} dot="bg-muted-foreground/40" empty handle={handle} />}
+              </SortableGroup>
+            ))}
+          </SortableContext>
+        </DndContext>
         </div>
       </nav>
     </div>
@@ -225,31 +243,76 @@ function PageItem({ section, color, rail = false }: { section: NavSection; color
   );
 }
 
-/** A group's label; designing, its menu (edit, move, delete) opens on its button or a right click. */
-function GroupLabel({ id, label, dot, empty }: { id: string; label: string; dot: string; empty?: boolean }) {
+type DragHandle = { attributes: ReturnType<typeof useSortable>["attributes"]; listeners: ReturnType<typeof useSortable>["listeners"] } | null;
+
+/** A group of the outline, dragged by its label's handle (designing) to another place among the groups. */
+function SortableGroup({ id, label, disabled, className, children }: { id: string; label: string; disabled: boolean; className?: string; children: (handle: DragHandle) => ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: `group:${id}`, disabled });
+  return (
+    <div ref={setNodeRef} role="group" aria-label={label} style={{ transform: CSS.Translate.toString(transform), transition }} className={cn(className, isDragging && "relative z-10 opacity-80")}>
+      {children(disabled ? null : { attributes, listeners })}
+    </div>
+  );
+}
+
+/**
+ * A group's label, lit on hover as a page is; designing, *+* adds a page to it and its handle
+ * drags it, and its menu (a right click) edits, moves or deletes it, with its pages after saying
+ * so.
+ */
+function GroupLabel({ id, label, dot, empty, handle }: { id: string; label: string; dot: string; empty?: boolean; handle?: DragHandle }) {
   const ws = useWorkspace();
   const menu = useContextMenuAt();
-  const { template, t } = ws;
+  const { template, t, locale } = ws;
   const index = template.groups.findIndex((g) => g.id === id);
-  const hasPages = template.sections.some((s) => s.group === id);
+  const pages = template.sections.filter((s) => s.group === id);
   const name = label || t("sd.ptpl.unnamed");
+  const removable = canRemoveGroup(template, id);
+  const pageNames = pages.map((p) => localizedText(p.label, locale) || p.id).join(", ");
+  const deleteMessage = pages.length === 0 ? undefined : t(pages.length === 1 ? "sd.ptpl.deleteGroupPage" : "sd.ptpl.deleteGroupPages").replace("{name}", name).replace("{n}", String(pages.length)).replace("{pages}", pageNames);
   return (
     <div
-      className="group/label relative flex h-8 items-center gap-2 rounded-md px-2 text-xs font-medium text-sidebar-foreground/70"
+      className="group/label relative flex h-8 items-center gap-2 rounded-md px-2 text-[13px] font-medium text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
       tabIndex={ws.design ? 0 : undefined}
       onContextMenu={ws.design ? menu.openAt : undefined}
     >
       <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", dot)} />
-      <span className={cn("truncate", empty && "text-sidebar-foreground/50")}>{label || <em className="text-muted-foreground">{t("sd.ptpl.unnamed")}</em>}</span>
-      {empty && <span className="text-[10px] text-sidebar-foreground/50">{t("sd.ptpl.emptyGroup")}</span>}
+      <span className={cn("min-w-0 flex-1 truncate", empty && "text-sidebar-foreground/50")}>{label || <em className="text-muted-foreground">{t("sd.ptpl.unnamed")}</em>}</span>
+      {empty && <span className="shrink-0 text-[10px] text-sidebar-foreground/50">{t("sd.ptpl.emptyGroup")}</span>}
+      {ws.design && (
+        <span className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/label:opacity-100 focus-within:opacity-100">
+          <button
+            type="button"
+            aria-label={t("sd.ptpl.addPageIn").replace("{name}", name)}
+            title={t("sd.ptpl.addPageIn").replace("{name}", name)}
+            onClick={() => ws.openDialog({ kind: "new-page", group: id })}
+            className="flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
+          >
+            <Plus size={12} />
+          </button>
+          {handle && (
+            <span {...handle.attributes} {...handle.listeners} aria-label={t("sd.ptpl.dragGroup").replace("{name}", name)} className="flex size-5 cursor-grab items-center justify-center rounded text-muted-foreground hover:text-foreground">
+              <GripVertical size={12} />
+            </span>
+          )}
+        </span>
+      )}
       {ws.design && (
         <ItemMenu
           menu={menu}
           onEdit={() => ws.openDialog({ kind: "edit-group", id })}
           onMoveUp={index > 0 ? () => ws.change(moveGroup(template, id, index - 1)) : undefined}
           onMoveDown={index < template.groups.length - 1 ? () => ws.change(moveGroup(template, id, index + 1)) : undefined}
-          onDelete={hasPages || template.groups.length <= 1 ? undefined : () => ws.confirmDelete(name, () => ws.change(removeGroup(template, id)))}
-          deleteHint={hasPages ? t("sd.ptpl.deleteGroupHint") : undefined}
+          onDelete={
+            removable
+              ? () =>
+                  ws.confirmDelete(name, () => {
+                    ws.change(removeGroup(template, id));
+                    if (pages.some((p) => p.id === ws.pageId)) ws.goToPage("summary");
+                  }, deleteMessage)
+              : undefined
+          }
+          deleteHint={removable ? undefined : t(template.groups.length <= 1 ? "sd.ptpl.deleteGroupHint" : "sd.ptpl.deleteGroupLocked")}
         />
       )}
     </div>

@@ -179,7 +179,7 @@ export default function StudyDesignerSidebar({
                     aria-expanded={open}
                     aria-controls={listId}
                     onClick={() => toggleGroup(group.id)}
-                    className="flex h-8 w-full shrink-0 items-center gap-2 rounded-md px-2 text-left text-xs font-medium text-sidebar-foreground/70 outline-hidden ring-sidebar-ring transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2"
+                    className="flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-md px-2 text-left text-[13px] font-medium text-sidebar-foreground/80 outline-hidden ring-sidebar-ring transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2"
                   >
                     <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", group.hue.dot)} />
                     <span className="truncate">{group.label}</span>

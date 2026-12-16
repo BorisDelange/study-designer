@@ -4,7 +4,11 @@ import { asLabelLanguage } from "@/lib/study-designer/localized-labels";
 import { DEFAULT_TEMPLATE_ID, type LocalizedText, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
 import { EntityDialogTabs } from "@/components/ui/entity-dialog-tabs";
 import { VersionField } from "@/components/ui/version-field";
+import { emptyTemplateSource } from "@/lib/study-designer/protocol-template-library";
 import { FieldLabel, FormField, FormSelect } from "../ui/FormField";
+
+/** The choice of starting with nothing (`emptyTemplateSource`). */
+const EMPTY = "__empty";
 
 interface NewTemplateDialogProps {
   open: boolean;
@@ -18,7 +22,8 @@ interface NewTemplateDialogProps {
 
 /**
  * A new template, in the tabs every entity dialog wears: General (its name and a one-line
- * description, in the page's language, and the template it starts from), Metadata (its version).
+ * description, in the page's language, and the template it starts from, or nothing: the one page
+ * every template has), Metadata (its version).
  */
 export default function NewTemplateDialog({ open, onOpenChange, sources, onCreate, t, locale }: NewTemplateDialogProps) {
   const [name, setName] = useState("");
@@ -35,7 +40,7 @@ export default function NewTemplateDialog({ open, onOpenChange, sources, onCreat
     setVersion("1.0.0");
   }, [open]);
 
-  const source = sources.find((s) => s.id === sourceId)?.template;
+  const source = sourceId === EMPTY ? emptyTemplateSource() : sources.find((s) => s.id === sourceId)?.template;
 
   return (
     <DialogShell
@@ -57,7 +62,7 @@ export default function NewTemplateDialog({ open, onOpenChange, sources, onCreat
           <>
             <FormField label={t("sd.ptpl.name")} value={name} onChange={setName} placeholder={t("sd.ptpl.namePlaceholder")} required info={t("sd.labels.inPageLanguage")} />
             <FormField label={t("sd.ptpl.descriptionLabel")} value={description} onChange={setDescription} />
-            <FormSelect label={t("sd.ptpl.startFrom")} value={sourceId} onChange={setSourceId} options={sources.map((s) => ({ value: s.id, label: s.name }))} info={t("sd.ptpl.startFromInfo")} />
+            <FormSelect label={t("sd.ptpl.startFrom")} value={sourceId} onChange={setSourceId} options={[{ value: EMPTY, label: t("sd.ptpl.startEmpty") }, ...sources.map((s) => ({ value: s.id, label: s.name }))]} info={t("sd.ptpl.startFromInfo")} />
           </>
         }
         metadata={

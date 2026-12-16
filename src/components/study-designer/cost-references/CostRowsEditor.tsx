@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, ListChecks, Pencil, Plus, SquareX, Trash2 } from "lucide-react";
+import { Check, ListChecks, Package, Pencil, Plus, SquareX, Trash2, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -149,6 +149,12 @@ export default function CostRowsEditor({ table, onChange, t, locale }: EditorPro
             {t(picking ? "sd.conceptSets.exitSelection" : "sd.conceptSets.select")}
           </Button>
         )}
+        {!picking && (
+          <Button size="sm" className={cn(table.rows.length === 0 && "ml-auto")} onClick={add}>
+            <Plus size={14} />
+            {t("sd.cost.addRow")}
+          </Button>
+        )}
       </div>
       <DataTable
         data={table.rows}
@@ -168,14 +174,6 @@ export default function CostRowsEditor({ table, onChange, t, locale }: EditorPro
                 rowLabel: (r) => t("sd.cost.selectRow").replace("{name}", localizedText(r.label, locale) || "—"),
               }
             : undefined
-        }
-        footerAction={
-          picking ? undefined : (
-            <Button variant="outline" size="sm" onClick={add}>
-              <Plus size={14} />
-              {t("sd.cost.addRow")}
-            </Button>
-          )
         }
       />
 
@@ -235,19 +233,24 @@ function CostRowDialog({ row, isNew, table, onClose, onSave, t, locale }: { row:
       </div>
       <div className="space-y-1.5">
         <FieldLabel label={t("sd.cost.nature")} info={t("sd.cost.natureInfo")} />
-        <div role="radiogroup" aria-label={t("sd.cost.nature")} className="grid grid-cols-2 gap-2">
-          {COST_NATURES.map((n) => (
-            <button
-              key={n}
-              type="button"
-              role="radio"
-              aria-checked={draft.nature === n}
-              onClick={() => set({ nature: n })}
-              className={cn("cursor-pointer rounded-md border px-3 py-2 text-left text-sm transition-colors", draft.nature === n ? "border-primary bg-primary/5 font-medium" : "hover:bg-accent")}
-            >
-              {t(`sd.cost.nature.${n}`)}
-            </button>
-          ))}
+        {/* A segmented switch, as the sidebar's Simple / Advanced: one of two, at a glance. */}
+        <div role="radiogroup" aria-label={t("sd.cost.nature")} className="inline-flex rounded-md bg-muted/60 p-0.5">
+          {COST_NATURES.map((n) => {
+            const Icon = n === "personnel" ? UserRound : Package;
+            return (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={draft.nature === n}
+                onClick={() => set({ nature: n })}
+                className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded px-3 py-1 text-xs font-medium transition-colors", draft.nature === n ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+              >
+                <Icon size={13} />
+                {t(`sd.cost.nature.${n}`)}
+              </button>
+            );
+          })}
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">

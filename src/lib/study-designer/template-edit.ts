@@ -66,11 +66,20 @@ export function updateGroup(t: ProtocolTemplate, id: string, changes: Partial<Om
 }
 
 /** Removes a group that holds no page; one that does stays (its pages go first). */
+/**
+ * Deletes a group and every page in it. Not the last group, nor the one holding the locked page
+ * (*Backup & export*, every template's).
+ */
 export function removeGroup(t: ProtocolTemplate, id: string): ProtocolTemplate {
-  if (t.sections.some((s) => s.group === id) || t.groups.length <= 1) return t;
+  if (!canRemoveGroup(t, id)) return t;
   const next = clone(t);
   next.groups = next.groups.filter((g) => g.id !== id);
+  next.sections = next.sections.filter((s) => s.group !== id);
   return next;
+}
+
+export function canRemoveGroup(t: ProtocolTemplate, id: string): boolean {
+  return t.groups.length > 1 && !t.sections.some((s) => s.group === id && s.id === LOCKED_PAGE);
 }
 
 export function moveGroup(t: ProtocolTemplate, id: string, toIndex: number): ProtocolTemplate {

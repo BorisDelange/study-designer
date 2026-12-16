@@ -183,7 +183,8 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
       {headerSlot && createPortal(header, headerSlot)}
       {/* Positioned: an export's editor covers it all, the site's sidebar and header left. */}
       <div className="relative flex min-h-0 flex-1">
-        <div className={cn("min-h-0 flex-1 overflow-y-auto px-4 py-6 lg:px-8", pageId === "summary" && "flex flex-col")}>
+        {/* The Summary keeps Linkr's margins, as a protocol's: 24px at the sides and on top, 8px above the footer. */}
+        <div className={cn("min-h-0 flex-1 overflow-y-auto", pageId === "summary" ? "flex flex-col px-6 pt-6 pb-2" : "px-4 py-6 lg:px-8")}>
           {pageId === "summary" ? <TemplateSummary /> : <TemplatePageView />}
         </div>
         {ws.design && pageId !== "summary" && <TemplateSettingsPanel />}

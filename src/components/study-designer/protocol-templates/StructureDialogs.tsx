@@ -65,7 +65,8 @@ function PageDialog({ dialog, onClose }: { dialog: Extract<StructureDialog, { ki
     setLabel(source?.label ?? {});
     setHelp(source?.help ?? {});
     setIcon(source?.icon ?? "FileText");
-    setGroup(editing?.group ?? (builtin && template.groups.some((g) => g.id === builtin.group) ? builtin.group : undefined) ?? template.sections.find((s) => s.id === ws.pageId)?.group ?? template.groups[0]?.id ?? "");
+    const asked = dialog?.kind === "new-page" && dialog.group && template.groups.some((g) => g.id === dialog.group) ? dialog.group : undefined;
+    setGroup(editing?.group ?? asked ?? (builtin && template.groups.some((g) => g.id === builtin.group) ? builtin.group : undefined) ?? template.sections.find((s) => s.id === ws.pageId)?.group ?? template.groups[0]?.id ?? "");
     setAdvanced(source?.advanced ?? false);
     // Opened once per dialog: the draft is not reset while it is typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps

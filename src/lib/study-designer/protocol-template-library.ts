@@ -2,10 +2,12 @@ import JSZip from "jszip";
 import { generateId } from "./defaults";
 import { fileSlug } from "./backup";
 import DEFAULT_TEMPLATE_SOURCE_FILE from "./default-template/source.json" with { type: "json" };
-import { BUILTIN_EXPORTS, DEFAULT_TEMPLATE, DEFAULT_TEMPLATE_ID, localizedText, parseProtocolTemplate, type ExportTemplate, type LocalizedText, type ProtocolTemplate } from "./protocol-template";
+import { BUILTIN_EXPORTS, DEFAULT_TEMPLATE, DEFAULT_TEMPLATE_ID, localizedText, pageFields, parseProtocolTemplate, type ExportTemplate, type LocalizedText, type ProtocolTemplate } from "./protocol-template";
 import type { Authored } from "@/lib/user-profile";
 import type { DocxTemplate } from "./template-library";
 import type { StudyProtocol } from "./types";
+import { LOCKED_PAGE } from "./template-edit";
+import { IDENTITY_BLOCK } from "./template-builtins";
 import { readAttachmentFiles, writeAttachmentFiles, type EntityAttachmentBytes } from "./entity-attachments";
 
 /**
@@ -79,6 +81,24 @@ export function saveTemplateLibrary(list: LibraryTemplate[]): void {
 const stamp = (now: Date) => now.toISOString();
 
 /** The template with a new identity, made from `source` (the default, or another): recorded as its parent. */
+/**
+ * What a template started empty is made from: the two pages every template needs, the study's
+ * identity (its acronym and title, `IDENTITY_BLOCK`, alone on its page) and *Backup & export*
+ * (`LOCKED_PAGE`), each in its group; nothing else: no other field, no export, no README. It comes
+ * from no template (no lineage).
+ */
+export function emptyTemplateSource(): ProtocolTemplate {
+  const { readme: _r, attachments: _a, options: _o, ...rest } = structuredClone(DEFAULT_TEMPLATE);
+  const identity = rest.sections.find((s) => pageFields(s).some((f) => f.block === IDENTITY_BLOCK));
+  const locked = rest.sections.find((s) => s.id === LOCKED_PAGE);
+  const sections = [
+    ...(identity ? [{ ...identity, tabs: undefined, fields: pageFields(identity).filter((f) => f.block === IDENTITY_BLOCK) }] : []),
+    ...(locked ? [locked] : []),
+  ];
+  const groups = rest.groups.filter((g) => sections.some((s) => s.group === g.id));
+  return { ...rest, id: "", lineageId: "", description: {}, groups, sections, exports: [] };
+}
+
 export function newLibraryTemplate(
   source: ProtocolTemplate,
   name: LocalizedText,
@@ -94,7 +114,8 @@ export function newLibraryTemplate(
       ...rest,
       id,
       lineageId: generateId(),
-      parentLineageId: source.lineageId,
+      // A template started empty comes from none.
+      ...(source.lineageId ? { parentLineageId: source.lineageId } : { parentLineageId: undefined }),
       version: "1.0.0",
       name,
       description: options.description ?? source.description,

@@ -115,7 +115,7 @@ test("cost references: a table of rows made in place, sourced, versioned, export
   // Kept across a reload; on the list, a card.
   await page.reload();
   await waitForIsland(page, "CostReferencesApp");
-  await page.getByRole("tab", { name: "Lignes" }).click();
+  await page.getByRole("tab", { name: "Coûts" }).click();
   await expect(rows.filter({ hasText: "Ingénieur de recherche" })).toContainText(/5\s668,00\s€/);
   await page.locator("main").getByRole("link", { name: "Coûts de référence" }).click();
   await expect(card(page, "Grille fictive")).toContainText("2 lignes");

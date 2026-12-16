@@ -425,8 +425,13 @@ Its operations are pure functions over the template (`template-edit.ts`, unit te
 screen does, an MCP tool could do the same way. In the sidebar, *+* beside the template's name
 adds a page (an empty one, or one of the default template's not used yet) or a group, each in its dialog
 (`StructureDialogs`: a page's name, help, icon, group and mode; a group's name and colour); a
-page is dragged within its group; a page's or a group's menu (its button, or a right click)
-edits, moves or deletes it. On the page, drawn as the protocol will show it (the fields filled for the preview only, each
+group's name, lit on hover as a page is, has its own *+* (a page in that group) and a handle that
+drags it among the groups; a page is dragged within its group; a page's or a group's menu (a right
+click) edits, moves or deletes it. A group goes with its pages, the dialog naming them
+(`removeGroup`), except the last group and the one holding *Backup & export*. The page open is
+scrolled into sight, a page just added included. *New template* starts from another template or
+empty (`emptyTemplateSource`: the identity's page and *Backup & export*, which every template
+needs, no export). On the page, drawn as the protocol will show it (the fields filled for the preview only, each
 block a card naming what it holds), what can be configured glows under the pointer: a click on the
 title edits the page, on a field, a block or a tab selects it; a handle moves it; *+ Tab* adds a
 tab, and *+ Field* opens a large dialog (`AddFieldDialog`): every kind of field at the left (the
@@ -1094,7 +1099,7 @@ its own island, sidebar entry after People & organizations, `Coins` in emerald),
 (`docs/planning/budget-plan.md`): the tables a budget takes its costs from. A list (Import, New, a
 card each: currency, version, the
 organisation, the validity, how many rows; its menu edits, duplicates, exports, deletes after asking) and,
-at `?table=` (`cost-reference-routes.ts`, a short id), a table's page with three tabs: **Rows**, a
+at `?table=` (`cost-reference-routes.ts`, a short id), a table's page with three tabs: **Costs** (its rows), a
 Linkr table (`CostRowsEditor`: sorted and filtered in its header, the nature, the period and the
 source from dropdowns, columns shown or hidden, *Select* to delete several), a row added and edited
 in its dialog; **README** and **Licence** (the

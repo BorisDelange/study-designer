@@ -15,6 +15,7 @@ import {
   movePage,
   removeField,
   removeGroup,
+  canRemoveGroup,
   removePage,
   removeTab,
   unusedBuiltinPages,
@@ -25,6 +26,7 @@ import {
   bumpVersion,
   compareVersions,
   currentVersion,
+  emptyTemplateSource,
   newerVersion,
   orphanFieldIds,
   templateChange,
@@ -54,7 +56,14 @@ describe("editing a template's structure", () => {
     expect(template.groups.at(-1)).toEqual({ id: "budget", label: { fr: "Budget", en: "Budget" }, hue: "rose" });
     expect(moveGroup(template, "budget", 0).groups[0].id).toBe("budget");
     expect(removeGroup(template, "budget").groups.some((g) => g.id === "budget")).toBe(false);
-    expect(removeGroup(template, "study")).toBe(template);
+    // A group goes with its pages; not the one holding Backup & export, nor the last one.
+    const noStudy = removeGroup(template, "study");
+    expect(noStudy.groups.some((g) => g.id === "study")).toBe(false);
+    expect(noStudy.sections.some((s) => s.group === "study")).toBe(false);
+    expect(noStudy.sections.length).toBeLessThan(template.sections.length);
+    const exportGroup = template.sections.find((s) => s.id === "export")!.group;
+    expect(removeGroup(template, exportGroup)).toBe(template);
+    expect(canRemoveGroup(template, exportGroup)).toBe(false);
     // The template given is never changed.
     expect(DEFAULT_TEMPLATE.groups.some((g) => g.id === "budget")).toBe(false);
   });
@@ -152,6 +161,19 @@ describe("the template check", () => {
 
 describe("the template library", () => {
   const made = () => newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "CHU", en: "University hospital" }, { now: NOW, authored: { createdBy: "Me" } });
+
+  it("makes a template from nothing: the identity alone on its page and Backup & export, no export, no parent", () => {
+    const e = newLibraryTemplate(emptyTemplateSource(), { fr: "Vide" }, { now: NOW });
+    expect(e.template.sections).toHaveLength(2);
+    expect(e.template.sections[1].id).toBe("export");
+    expect(fieldsPage(e.template, e.template.sections[0].id)?.fields?.map((f) => f.block)).toEqual(["identity"]);
+    expect(e.template.groups.map((g) => g.id).sort()).toEqual([...new Set(e.template.sections.map((s) => s.group))].sort());
+    expect(e.template.exports).toEqual([]);
+    expect(e.template.readme).toBeUndefined();
+    expect(e.template.parentLineageId).toBeUndefined();
+    expect(e.template.lineageId).toBeTruthy();
+    expect(blockingProblems(checkTemplate(e.template))).toEqual([]);
+  });
 
   it("makes a template from another: a new identity recording its parent, at version 1.0.0", () => {
     const e = made();
