@@ -15,7 +15,8 @@ import {
 } from "./protocol-template";
 import { BUILTIN_SECTION_IDS, type GroupHue } from "./sections-config";
 import { FIELD_ID, itemKey, type FieldType, type TemplateField, type TemplateTab } from "./template-fields";
-import { EXPORT_BLOCK, IDENTITY_BLOCK, type BlockId, type FieldTarget } from "./template-builtins";
+import { BUDGET_BLOCK, EXPORT_BLOCK, IDENTITY_BLOCK, type BlockId, type FieldTarget } from "./template-builtins";
+import { defaultBudgetConfig } from "./budget";
 import type { SectionId } from "./types";
 
 /**
@@ -109,10 +110,15 @@ export function unusedBuiltinPages(t: ProtocolTemplate): string[] {
     .map((page) => page.id);
 }
 
-/** The app's blocks and tied fields the template does not hold yet, which *+ Field* can add (the default template's, in its order). */
+/** The app's blocks no template starts with, as a template adds them: the budget, with its default settings. */
+function extraAppItems(): TemplateField[] {
+  return [{ id: "budget", type: "block", block: BUDGET_BLOCK, label: { fr: "Budget", en: "Budget" }, budget: defaultBudgetConfig() }];
+}
+
+/** The app's blocks and tied fields the template does not hold yet, which *+ Field* can add (the default template's, in its order, then the budget). */
 export function unusedAppItems(t: ProtocolTemplate): TemplateField[] {
   const used = usedItemKeys(t);
-  return templateFields(DEFAULT_TEMPLATE).filter((f) => {
+  return [...templateFields(DEFAULT_TEMPLATE), ...extraAppItems()].filter((f) => {
     const key = itemKey(f);
     return key !== null && !used.has(key);
   });
@@ -306,7 +312,7 @@ export function addField(
  * id made free); nothing when the template already holds it.
  */
 export function addAppItem(t: ProtocolTemplate, pageId: string, tabId: string | null, item: { block: BlockId } | { target: FieldTarget }, index?: number): { template: ProtocolTemplate; id: string } | null {
-  const source = templateFields(DEFAULT_TEMPLATE).find((f) => ("block" in item ? f.block === item.block : f.target === item.target));
+  const source = [...templateFields(DEFAULT_TEMPLATE), ...extraAppItems()].find((f) => ("block" in item ? f.block === item.block : f.target === item.target));
   if (!source || usedItemKeys(t).has(itemKey(source) ?? "")) return null;
   const fieldIds = templateFields(t).map((f) => f.id);
   const id = fieldIds.includes(source.id) ? freeId(source.id, fieldIds) : source.id;

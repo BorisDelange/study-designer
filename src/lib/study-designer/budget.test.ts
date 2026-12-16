@@ -1,0 +1,165 @@
+import { describe, expect, it } from "vitest";
+import {
+  budgetTotals,
+  defaultBudgetConfig,
+  flatSections,
+  lineFromCostRow,
+  lineTotal,
+  readBudget,
+  readBudgetConfig,
+  ruleRate,
+  sectionIds,
+  sharesComplete,
+  splitAmount,
+  type BudgetConfig,
+  type BudgetLine,
+  type ProtocolBudget,
+} from "./budget";
+
+/** A call's headings, made up: Titre I (two sub-sections), Titre II; management fees on Titre I, capped at 10 %. */
+const CONFIG: BudgetConfig = {
+  currency: "EUR",
+  sections: [
+    {
+      id: "t1",
+      label: { fr: "Titre I" },
+      children: [
+        { id: "t1-perm", label: { fr: "Permanents" } },
+        { id: "t1-temp", label: { fr: "Non permanents" } },
+      ],
+    },
+    { id: "t2", label: { fr: "Titre II" } },
+  ],
+  rules: [
+    { id: "fees", label: { fr: "Frais de gestion" }, rate: 800, max: 1000, editable: true, base: ["t1"] },
+    { id: "overheads", label: { fr: "Frais de structure" }, rate: 500, base: [] },
+  ],
+};
+
+const line = (over: Partial<BudgetLine>): BudgetLine => ({ id: Math.random().toString(36).slice(2), sectionId: "t2", label: { fr: "x" }, nature: "other", amount: 0, per: "once", quantity: 1, organizations: [], ...over });
+
+const CHU = { lineageId: "chu", name: { fr: "CHU" } };
+const UNIV = { lineageId: "univ", name: { fr: "Université" } };
+
+describe("budget lines", () => {
+  it("cost their amount × quantity (or share of time) × periods, in whole cents", () => {
+    // A half-time engineer for 12 months at 5 668,00 € a month.
+    expect(lineTotal({ amount: 566800, quantity: 0.5, duration: 12, per: "month" })).toBe(3400800);
+    // 3 TB at 25,50 € each: no periods for a unit.
+    expect(lineTotal({ amount: 2550, quantity: 3, duration: 99, per: "unit" })).toBe(7650);
+    expect(lineTotal({ amount: 30000, quantity: 1, per: "once" })).toBe(30000);
+    // A period without a duration yet costs nothing.
+    expect(lineTotal({ amount: 120000, quantity: 1, per: "year" })).toBe(0);
+  });
+
+  it("are made from a cost reference row, its values copied with where they come from", () => {
+    const l = lineFromCostRow({ id: "r1", label: { fr: "Ingénieur" }, nature: "personnel", amount: 566800, per: "month" }, { lineageId: "grid", version: "1.2.0" }, "t1-perm");
+    expect(l).toMatchObject({ sectionId: "t1-perm", label: { fr: "Ingénieur" }, nature: "personnel", amount: 566800, per: "month", quantity: 1, duration: 12, source: { tableLineageId: "grid", version: "1.2.0", rowId: "r1" } });
+    const unit = lineFromCostRow({ id: "r2", label: { fr: "Stockage" }, nature: "other", amount: 2550, per: "unit", unit: { fr: "To" } }, { lineageId: "grid", version: "1.2.0" }, "t2");
+    expect(unit).toMatchObject({ unit: { fr: "To" } });
+    expect(unit).not.toHaveProperty("duration");
+  });
+
+  it("are split among organisations in equal shares or shares typed, cent for cent", () => {
+    expect(splitAmount(1000, [{}, {}, {}])).toEqual([334, 333, 333]);
+    expect(splitAmount(1000, [{ share: 6000 }, { share: 4000 }])).toEqual([600, 400]);
+    // One typed, the others share what is left.
+    expect(splitAmount(1000, [{ share: 5000 }, {}, {}])).toEqual([500, 250, 250]);
+    expect(splitAmount(1000, [])).toEqual([]);
+    expect(sharesComplete([{}, {}])).toBe(true);
+    expect(sharesComplete([{ share: 6000 }, { share: 4000 }])).toBe(true);
+    expect(sharesComplete([{ share: 6000 }, { share: 3000 }])).toBe(false);
+    expect(sharesComplete([{ share: 6000 }, {}])).toBe(true);
+    expect(sharesComplete([{ share: 8000 }, { share: 3000 }])).toBe(false);
+  });
+});
+
+describe("budget totals", () => {
+  const budget: ProtocolBudget = {
+    rates: { fees: 1500 },
+    lines: [
+      line({ sectionId: "t1-perm", nature: "personnel", amount: 500000, per: "month", quantity: 0.5, duration: 12, organizations: [CHU] }), // 30 000,00
+      line({ sectionId: "t1-temp", nature: "personnel", amount: 300000, per: "month", quantity: 1, duration: 10, organizations: [CHU, UNIV] }), // 30 000,00
+      line({ sectionId: "t2", amount: 100000, per: "once", quantity: 1, organizations: [UNIV] }), // 1 000,00
+      line({ sectionId: "gone", amount: 5000, per: "once", quantity: 2 }), // 100,00, in a section the template dropped
+    ],
+  };
+
+  it("give each section its total, its sub-sections' included, and every line's", () => {
+    const totals = budgetTotals(CONFIG, budget);
+    expect(totals.sections.get("t1-perm")).toBe(3000000);
+    expect(totals.sections.get("t1-temp")).toBe(3000000);
+    expect(totals.sections.get("t1")).toBe(6000000);
+    expect(totals.sections.get("t2")).toBe(100000);
+    expect(totals.unsorted).toBe(10000);
+    expect(totals.direct).toBe(6110000);
+  });
+
+  it("apply each rule's rate to the sections it names (the protocol's, within the cap), then add them up", () => {
+    const totals = budgetTotals(CONFIG, budget);
+    // Fees: 15 % asked, capped at 10 %, on Titre I only.
+    expect(totals.rules[0]).toMatchObject({ rate: 1000, base: 6000000, amount: 600000 });
+    // Overheads: not editable, 5 % of everything.
+    expect(totals.rules[1]).toMatchObject({ rate: 500, base: 6110000, amount: 305500 });
+    expect(totals.total).toBe(6110000 + 600000 + 305500);
+    expect(ruleRate(CONFIG.rules[0], { rates: {} })).toBe(800);
+    expect(ruleRate(CONFIG.rules[1], { rates: { overheads: 2000 } })).toBe(500);
+  });
+
+  it("give each organisation its share of lines and rules, adding up to the whole", () => {
+    const totals = budgetTotals(CONFIG, budget);
+    const byKey = Object.fromEntries(totals.organizations.map((o) => [o.key, o]));
+    expect(byKey.chu.direct).toBe(3000000 + 1500000);
+    expect(byKey.univ.direct).toBe(1500000 + 100000);
+    // The lines naming no organisation come last.
+    expect(totals.organizations.at(-1)).toMatchObject({ key: "", direct: 10000 });
+    expect(totals.organizations.reduce((n, o) => n + o.total, 0)).toBe(totals.total);
+  });
+
+  it("are empty for an empty budget", () => {
+    const totals = budgetTotals(defaultBudgetConfig(), { lines: [], rates: {} });
+    expect(totals).toMatchObject({ direct: 0, total: 0, unsorted: 0, organizations: [] });
+    expect([...totals.sections.values()]).toEqual([0, 0]);
+  });
+});
+
+describe("budget settings and data from outside", () => {
+  it("read a template's settings safely: unique section ids, rules naming known sections", () => {
+    const read = readBudgetConfig({
+      currency: "GBP",
+      sections: [{ id: "a", label: "A", children: [{ id: "a1", label: { fr: "A1" } }, { id: "a", label: "twice" }] }, { id: "bad id" }, "x"],
+      rules: [{ id: "r", label: "R", rate: 1000.4, max: -1, editable: "yes", base: ["a1", "nowhere"] }, { id: "r" }],
+    });
+    expect(read.currency).toBe("EUR");
+    expect(sectionIds(read.sections)).toEqual(["a", "a1"]);
+    expect(flatSections(read.sections).map((x) => x.depth)).toEqual([0, 1]);
+    expect(read.rules).toEqual([{ id: "r", label: { fr: "R", en: "R" }, rate: 1000, base: ["a1"] }]);
+    expect(readBudgetConfig(undefined)).toEqual(defaultBudgetConfig());
+  });
+
+  it("read a protocol's budget safely, round-tripping what it wrote", () => {
+    const budget: ProtocolBudget = { rates: { fees: 900 }, lines: [line({ sectionId: "t2", amount: 1234, per: "unit", unit: { fr: "To" }, quantity: 2.5, organizations: [{ ...CHU, share: 6000 }], note: "n" })] };
+    expect(readBudget(JSON.parse(JSON.stringify(budget)))).toEqual(budget);
+    const odd = readBudget({ lines: [{ amount: -5, per: "week", quantity: "2", duration: 3, organizations: [{ name: "X", share: -1 }] }], rates: { a: "1", b: 200 } });
+    expect(odd.lines[0]).toMatchObject({ amount: 0, per: "month", quantity: 1, duration: 3, nature: "other", organizations: [{ name: { fr: "X", en: "X" } }] });
+    expect(odd.rates).toEqual({ b: 200 });
+    expect(readBudget(null)).toEqual({ lines: [], rates: {} });
+  });
+});
+
+describe("editing a budget's sections", () => {
+  it("adds, renames, moves and removes sections, nested freely; a rule no longer names a removed one", async () => {
+    const { addBudgetSection, renameBudgetSection, moveBudgetSection, removeBudgetSection } = await import("./budget");
+    const top = addBudgetSection(CONFIG.sections, null, { fr: "Titre III" });
+    expect(top.sections.map((s) => s.id)).toEqual(["t1", "t2", top.id]);
+    const sub = addBudgetSection(top.sections, "t1-perm", { fr: "Coordination" });
+    expect(sectionIds(sub.sections)).toEqual(["t1", "t1-perm", sub.id, "t1-temp", "t2", top.id]);
+    expect(flatSections(sub.sections).find((x) => x.section.id === sub.id)?.depth).toBe(2);
+    expect(renameBudgetSection(sub.sections, "t2", { fr: "Fonctionnement" }).find((s) => s.id === "t2")?.label).toEqual({ fr: "Fonctionnement" });
+    expect(moveBudgetSection(sub.sections, "t1-temp", -1)[0].children?.map((s) => s.id)).toEqual(["t1-temp", "t1-perm"]);
+    expect(moveBudgetSection(sub.sections, "t1", -1).map((s) => s.id)).toEqual(["t1", "t2", top.id]);
+    const removed = removeBudgetSection({ ...CONFIG, rules: [{ ...CONFIG.rules[0], base: ["t1-perm", "t2"] }] }, "t1");
+    expect(sectionIds(removed.sections)).toEqual(["t2"]);
+    expect(removed.rules[0].base).toEqual(["t2"]);
+  });
+});

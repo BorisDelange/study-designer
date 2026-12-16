@@ -58,7 +58,7 @@ A **Budget field of the app** (decided 2026-12-15), configured in the template:
     and organisations); a line of several is split among them in equal shares, or in shares typed
     (60 % / 40 %), for the totals per organisation.
 - **Totals**: per section and sub-section, the whole budget, per organisation.
-- **Rules in percent** (proposed 2026-12-15, to confirm): a name (management fees, overheads,
+- **Rules in percent** (built 2026-12-16): a name (management fees, overheads,
   yearly indexation), a rate (a default, a cap, editable by the protocol or not) and its base, the
   sections it applies to (all of them for a global percentage; DAtAE: Titre I only; Horizon
   Europe: all but subcontracting); its amount a line of the totals.
@@ -81,8 +81,8 @@ template plan's export formats gain **Excel (`.xlsx`)**, a workbook with placeho
    sources for French grids* below): the model, the page (list, a table's page with its rows edited in a
    table, Overview, More: README, licence, export, versioning), import / export, the archive
    kind. M.
-2. **The Budget field**: sections, lines, organisations and their shares, computation (pure, tested), totals, copied values. L.
-3. **Template settings**: sections, rules in percent, limits. M.
+2. **The Budget field** (*built 2026-12-16*; *left*: *Update* to a cost table's newer version, limits): sections, lines, organisations and their shares, computation (pure, tested), totals, copied values. L.
+3. **Template settings** (*built 2026-12-16* but limits): sections, rules in percent, limits. M.
 4. **Exports**: report, Word, Markdown, the Excel export's sheet; the `.xlsx` export template. M.
 5. **Catalogs**, with the template plan's step 8.
 

@@ -37,7 +37,7 @@ export default function FieldsSection({ pageId }: { pageId: string }) {
   if (whole) {
     return (
       <PageHeaderContext.Provider value={{ title, description: help }}>
-        <BlockView block={whole} locale={locale} />
+        <BlockView block={whole} locale={locale} field={pageFields(page)[0]} />
       </PageHeaderContext.Provider>
     );
   }
@@ -100,7 +100,7 @@ export default function FieldsSection({ pageId }: { pageId: string }) {
       ) : (
         // Two blocks side by side share their row's height.
         <div key={run.id} className={cn(width(run), "[&>*]:h-full")}>
-          <BlockView block={run.block!} label={localizedText(run.label, locale)} help={localizedText(run.help, locale)} locale={locale} />
+          <BlockView block={run.block!} label={localizedText(run.label, locale)} help={localizedText(run.help, locale)} locale={locale} field={run} />
         </div>
       ),
     );

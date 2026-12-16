@@ -92,9 +92,10 @@ describe("the default template", () => {
     expect(templateSection(DEFAULT_TEMPLATE, "summary", tEn, "en")).toMatchObject({ label: "Summary", icon: "LayoutDashboard" });
   });
 
-  it("holds every block and tied field the app has, once each", () => {
+  it("holds every block and tied field the app has, once each, but the budget", () => {
     const items = templateFields(DEFAULT_TEMPLATE);
-    expect(items.filter((f) => f.block).map((f) => f.block).sort()).toEqual([...BLOCK_IDS].sort());
+    // The budget is a block a template adds (a call's): the default template has none.
+    expect(items.filter((f) => f.block).map((f) => f.block).sort()).toEqual(BLOCK_IDS.filter((b) => b !== "budget").sort());
     expect(items.filter((f) => f.target).map((f) => f.target).sort()).toEqual([...FIELD_TARGET_IDS].sort());
     // Each app page keeps its id, so that a protocol's links lead there still.
     expect(templateSectionIds(DEFAULT_TEMPLATE).slice(1).sort()).toEqual(BUILTIN_SECTION_IDS.filter((id) => id !== "summary").sort());

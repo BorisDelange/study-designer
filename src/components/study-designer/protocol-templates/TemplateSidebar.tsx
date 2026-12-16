@@ -272,7 +272,7 @@ function GroupLabel({ id, label, dot, empty, handle }: { id: string; label: stri
   const deleteMessage = pages.length === 0 ? undefined : t(pages.length === 1 ? "sd.ptpl.deleteGroupPage" : "sd.ptpl.deleteGroupPages").replace("{name}", name).replace("{n}", String(pages.length)).replace("{pages}", pageNames);
   return (
     <div
-      className="group/label relative flex h-8 items-center gap-2 rounded-md px-2 text-[13px] font-medium text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+      className="group/label relative flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-[13px] font-medium select-none text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
       tabIndex={ws.design ? 0 : undefined}
       onContextMenu={ws.design ? menu.openAt : undefined}
     >

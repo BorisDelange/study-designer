@@ -258,7 +258,7 @@ export function BlockPreview({ field }: { field: TemplateField }) {
         <div inert className={cn("pointer-events-none select-none", PREVIEW_HEIGHT[field.block!])}>
           <StudyDesignerPreviewProvider protocol={example} t={ws.t} locale={ws.locale} editMode={"editOnly" in spec && spec.editOnly}>
             <PageHeaderContext.Provider value="hidden">
-              <BlockView block={field.block!} label={localizedText(field.label, ws.locale)} help={localizedText(field.help, ws.locale)} locale={ws.locale} />
+              <BlockView block={field.block!} label={localizedText(field.label, ws.locale)} help={localizedText(field.help, ws.locale)} locale={ws.locale} field={field} />
             </PageHeaderContext.Provider>
           </StudyDesignerPreviewProvider>
         </div>

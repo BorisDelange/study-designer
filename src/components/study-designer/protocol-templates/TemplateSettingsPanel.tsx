@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Link2, Maximize2, MousePointerClick, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Link2, Maximize2, MousePointerClick, Plus, Trash2, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogShell } from "@/components/ui/dialog-shell";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -8,7 +8,9 @@ import { MarkdownEditor } from "../ui/MarkdownEditor";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { blockSpec, EXPORT_BLOCK } from "@/lib/study-designer/template-builtins";
+import { blockSpec, BUDGET_BLOCK, EXPORT_BLOCK } from "@/lib/study-designer/template-builtins";
+import { defaultBudgetConfig, flatSections } from "@/lib/study-designer/budget";
+import BudgetSettingsDialog from "../budget/BudgetSettingsDialog";
 import { useResizableSidebar, RESIZE_HANDLE_ACTIVE, RESIZE_HANDLE_CLASS } from "@/hooks/use-resizable-sidebar";
 import { fieldsPage, localizedText, TEMPLATE_PAGE_ICONS, type LocalizedText } from "@/lib/study-designer/protocol-template";
 import {
@@ -655,6 +657,7 @@ function BlockSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
           <TextSetting label={t("sd.ptpl.fieldHelp")} text={field.help} onChange={(help) => set({ help })} multiline optional info={t("sd.ptpl.blockLabelInfo")} />
         </>
       )}
+      {block === BUDGET_BLOCK && <BudgetSetting field={field} set={set} />}
       <TagSetting field={field} set={set} />
       {!spec.whole && <WidthSetting field={field} set={set} t={t} />}
       <div className="flex gap-1">
@@ -679,6 +682,25 @@ function BlockSettings({ id, confirmDelete }: { id: string; confirmDelete: Confi
         }
       />
     </>
+  );
+}
+
+/** The Budget field's settings, in short (its sections and rules), set up in their dialog. */
+function BudgetSetting({ field, set }: { field: TemplateField; set: (changes: Partial<TemplateField>) => void }) {
+  const { t, locale } = useWorkspace();
+  const [open, setOpen] = useState(false);
+  const config = field.budget ?? defaultBudgetConfig();
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-muted-foreground" data-testid="budget-settings-summary">
+        {t("sd.budget.settingsSummary").replace("{sections}", String(flatSections(config.sections).length)).replace("{rules}", String(config.rules.length)).replace("{currency}", config.currency)}
+      </p>
+      <Button variant="outline" size="sm" className="gap-1" onClick={() => setOpen(true)}>
+        <Wallet size={14} />
+        {t("sd.budget.configure")}
+      </Button>
+      <BudgetSettingsDialog open={open} onOpenChange={setOpen} config={config} onSave={(budget) => set({ budget })} t={t} locale={locale} />
+    </div>
   );
 }
 

@@ -1,5 +1,6 @@
 import { parseProtocolTemplate } from "./protocol-template";
 import { parseProtocolLicense, parseProtocolTasks } from "./protocol-summary";
+import { readBudget } from "./budget";
 import { migratePerson } from "./person";
 import type { StudyDesignerState, StudyProtocol } from "./types";
 import { createDefaultProtocol, createInitialState } from "./defaults";
@@ -56,6 +57,7 @@ function migrateProject(p: any): void {
   }
   if (isPlainObject(p) && "notes" in p && typeof p.notes !== "string") delete p.notes;
   if (isPlainObject(p) && "tasks" in p) p.tasks = parseProtocolTasks(p.tasks);
+  if (isPlainObject(p) && "budget" in p) p.budget = readBudget(p.budget);
   // The values of the template's own fields: a plain object, else none.
   if (isPlainObject(p) && "fields" in p && !isPlainObject(p.fields)) delete p.fields;
   if (isPlainObject(p) && "license" in p) {

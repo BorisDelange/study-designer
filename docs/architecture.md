@@ -1138,6 +1138,38 @@ catalog's `cost-reference` entries) asks Replace or Keep both when its lineage i
 archive holds them (`cost-references/<slug>/`), *Reset* has a line for them. **Study Designer ships
 no figures**: tables come from the documents the user or a funder provides, each citing them.
 
+### The Budget field
+
+A template adds the protocol's budget as one of the app's blocks (`budget`, `BUDGET_BLOCK`), which
+no template starts with: *+ Field* offers it among the app's items (`unusedAppItems`), with its
+default settings (personnel and operating costs, no rule). It is on no page of the app
+(`BlockSpec.section` unset), and in no document yet (the report, Word and Markdown leave it out).
+
+**Its settings**, on the template's field (`TemplateField.budget`, `BudgetConfig`, read by
+`readBudgetConfig`), set up from the block's settings in a dialog (`BudgetSettingsDialog`): the
+currency; the **sections**, as many as wanted, each with sub-sections nested freely, named in the
+page's language, moved among their siblings, deleted with their sub-sections; the **rules in
+percent** (management fees, overheads, indexation): a name, a rate, an optional cap, whether a
+protocol sets its own rate, and the sections it applies to (none picked: the whole budget).
+
+**The protocol's budget** (`protocol.budget`, `ProtocolBudget`, read by `readBudget` on load and
+import): its lines and the rates it set. The block (`budget/BudgetBlock.tsx`) draws a card per top
+section, its sub-sections nested inside, each with its lines (a table) and its total, its
+sub-sections' included; then the totals (each top section, the direct costs, each rule with its
+base and rate, set here within the cap when the template allows it, the whole) and the split per
+organisation. A line is added and edited in a dialog: its section, a cost reference row to copy
+(its label, nature, amount and period, with the table's lineage and version, `lineFromCostRow`) or
+typed, its quantity (a share of time for personnel) and duration, the organisations it is for
+(the directory's, several: equal shares or shares typed, which must make 100 %), a note; its cost
+shown as it is typed.
+
+**The computation** (`lib/study-designer/budget.ts`, unit tested, pure): a line costs its amount ×
+its quantity × its periods (`lineTotal`; no periods for a unit or a flat amount); a section's total
+holds its sub-sections'; a line in a section the template removed is listed apart; a rule's amount
+is its rate on the lines of the sections it names, computed per organisation (each line split in
+cents by `splitAmount`, the cents left going to the largest remainders) so that the organisations'
+totals add up to the whole, cent for cent.
+
 ### Catalog
 
 **The page** (`/catalog`, `/en/catalog`; `components/study-designer/catalog/`, its own island,

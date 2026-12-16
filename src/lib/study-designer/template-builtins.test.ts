@@ -99,7 +99,8 @@ describe("editing the app's pages and blocks", () => {
 
   it("offers the blocks and tied fields not held, and adds one once", () => {
     const t = removeField(DEFAULT_TEMPLATE, "study-period");
-    expect(unusedAppItems(t).map((f) => f.block ?? f.target)).toEqual(["study-period"]);
+    // The budget, which no template starts with, is always offered last until added.
+    expect(unusedAppItems(t).map((f) => f.block ?? f.target)).toEqual(["study-period", "budget"]);
     const added = addAppItem(t, "context", null, { block: "study-period" })!;
     expect(fieldsPage(added.template, "context")!.fields!.map((f) => f.id)).toEqual(["context", "study-period"]);
     expect(addAppItem(added.template, "context", null, { block: "study-period" })).toBeNull();

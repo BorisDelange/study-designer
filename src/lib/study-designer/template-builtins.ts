@@ -69,7 +69,8 @@ export function targetUpdate(protocol: Pick<StudyProtocol, TargetKey>, target: F
 
 /** A block of the app: the page it comes from, how it lays out, its icon in the editor. */
 export interface BlockSpec {
-  section: SectionId;
+  /** The app's page it comes from; none for a block of no page of the app (the budget). */
+  section?: SectionId;
   icon: string;
   /** A whole page's tool (criteria, variables…): alone on its page, it lays the page out itself. */
   whole?: boolean;
@@ -99,6 +100,8 @@ export const BLOCKS = {
   attachments: { section: "attachments", icon: "Paperclip", whole: true },
   scripts: { section: "scripts", icon: "Code", whole: true },
   export: { section: "export", icon: "Download", whole: true },
+  /** The protocol's budget, set up in the template (`budget.ts`): on no page of the app. */
+  budget: { icon: "Wallet", whole: true },
 } as const satisfies Record<string, BlockSpec>;
 
 export type BlockId = keyof typeof BLOCKS;
@@ -118,6 +121,9 @@ export function isBlockId(v: unknown): v is BlockId {
 export function blockSpec(block: BlockId): BlockSpec {
   return BLOCKS[block];
 }
+
+/** The block of the protocol's budget, set up in the template's field (`TemplateField.budget`). */
+export const BUDGET_BLOCK: BlockId = "budget";
 
 /** The block that names the protocol (its acronym and title): every template has it. */
 export const IDENTITY_BLOCK: BlockId = "identity";

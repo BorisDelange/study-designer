@@ -12,9 +12,11 @@ import ReferencesSection from "../sections/ReferencesSection";
 import AttachmentsSection from "../sections/AttachmentsSection";
 import ScriptsSection from "../sections/ScriptsSection";
 import ExportSection from "../sections/ExportSection";
+import BudgetBlock from "../budget/BudgetBlock";
+import type { TemplateField } from "@/lib/study-designer/template-fields";
 
-/** One of the app's blocks, as a protocol's page holds it (`template-builtins.ts`). */
-export function BlockView({ block, label, help, locale }: { block: BlockId; label?: string; help?: string; locale: string }) {
+/** One of the app's blocks, as a protocol's page holds it (`template-builtins.ts`); `field`, the template's (the budget's settings). */
+export function BlockView({ block, label, help, locale, field }: { block: BlockId; label?: string; help?: string; locale: string; field?: TemplateField }) {
   const props = { label: label || undefined, help: help || undefined, locale };
   switch (block) {
     case "identity":
@@ -55,5 +57,7 @@ export function BlockView({ block, label, help, locale }: { block: BlockId; labe
       return <ScriptsSection locale={locale} />;
     case "export":
       return <ExportSection />;
+    case "budget":
+      return <BudgetBlock field={field} {...props} />;
   }
 }

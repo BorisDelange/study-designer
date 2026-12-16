@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
-import { DEFAULT_TEMPLATE, fieldsPage, parseProtocolTemplate, templateNav, type FieldsTemplateSection } from "./protocol-template";
+import { DEFAULT_TEMPLATE, fieldsPage, parseProtocolTemplate, templateFields, templateNav, type FieldsTemplateSection } from "./protocol-template";
 import {
   addField,
   addGroup,
   addPage,
   addTab,
+  addAppItem,
   blockingProblems,
   checkTemplate,
   findField,
@@ -18,6 +19,7 @@ import {
   canRemoveGroup,
   removePage,
   removeTab,
+  unusedAppItems,
   unusedBuiltinPages,
   updateField,
   updatePage,
@@ -66,6 +68,18 @@ describe("editing a template's structure", () => {
     expect(canRemoveGroup(template, exportGroup)).toBe(false);
     // The template given is never changed.
     expect(DEFAULT_TEMPLATE.groups.some((g) => g.id === "budget")).toBe(false);
+  });
+
+  it("offers the budget, which no template starts with, added with its default settings and read back", () => {
+    expect(unusedAppItems(DEFAULT_TEMPLATE).map((f) => f.block)).toContain("budget");
+    const page = DEFAULT_TEMPLATE.sections.find((s) => s.kind === "fields" && s.id !== "export")!;
+    const added = addAppItem(DEFAULT_TEMPLATE, page.id, page.tabs?.[0]?.id ?? null, { block: "budget" })!;
+    const field = templateFields(added.template).find((f) => f.block === "budget")!;
+    expect(field.budget?.sections.map((s) => s.id)).toEqual(["personnel", "operating"]);
+    expect(unusedAppItems(added.template).map((f) => f.block)).not.toContain("budget");
+    expect(addAppItem(added.template, page.id, null, { block: "budget" })).toBeNull();
+    const back = parseProtocolTemplate(JSON.parse(JSON.stringify(added.template)))!;
+    expect(templateFields(back).find((f) => f.block === "budget")?.budget).toEqual(field.budget);
   });
 
   it("adds a page of its own or a built-in one not used yet, before the locked last page", () => {

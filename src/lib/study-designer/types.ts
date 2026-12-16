@@ -25,6 +25,8 @@ export type SectionId =
   | "data-collection"
   | "export";
 
+import type { ProtocolBudget } from "./budget";
+
 // ── Protocol data types ──
 
 export type StudyType =
@@ -721,6 +723,8 @@ export interface StudyProtocol {
    * written.
    */
   fields?: Record<string, unknown>;
+  /** The budget's lines and rates, when its template has a Budget field (`budget.ts`). */
+  budget?: ProtocolBudget;
 }
 
 /** A task of the protocol's to-do list. */

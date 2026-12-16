@@ -1,7 +1,8 @@
 import { RESERVED_TAGS, TAG_PATTERN } from "./export-tags";
 import { asLabelLanguage, LABEL_LANGUAGES } from "./localized-labels";
 import type { LocalizedText } from "./protocol-template";
-import { blockSpec, isBlockId, isFieldTarget, targetSpec, type BlockId, type FieldTarget } from "./template-builtins";
+import { BUDGET_BLOCK, blockSpec, isBlockId, isFieldTarget, targetSpec, type BlockId, type FieldTarget } from "./template-builtins";
+import { readBudgetConfig, type BudgetConfig } from "./budget";
 
 /**
  * The fields a template can put on a page of its own: their types and options, how a
@@ -80,6 +81,8 @@ export interface TemplateField {
   /** Expected file: the types accepted (`.pdf,.docx`, as a file input takes them) and how many. */
   accept?: string;
   maxFiles?: number;
+  /** The Budget block: its sections, currency and rules in percent (`budget.ts`). */
+  budget?: BudgetConfig;
 }
 
 /** A tab of a template's page, holding fields. */
@@ -389,6 +392,7 @@ export function parseTemplateField(raw: unknown): TemplateField | null {
     const half = !!blockSpec(raw.block).half;
     if (isFieldWidth(raw.width) && (raw.width !== "full" || half)) block.width = raw.width;
     else if (!isFieldWidth(raw.width) && half) block.width = "half";
+    if (raw.block === BUDGET_BLOCK) block.budget = readBudgetConfig(raw.budget);
     return block;
   }
   // A tied field has its target's type, whatever the file says.

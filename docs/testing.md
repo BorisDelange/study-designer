@@ -51,6 +51,10 @@ removed after asking with the community one, which is put back; a protocol impor
 mocked git repository. `e2e/authors.spec.ts`, among the People page's journeys: the
 organisations' tab, one created in its dialog, a person linked to it (the affiliation line kept
 as typed), both in *Export all*, the organisation deleted after saying it unlinks the person.
+`e2e/budget.spec.ts`: a template's Budget field set up (a sub-section, a rule of 10 % on
+personnel capped at 12 %, set by the protocol), two organisations, a protocol's lines (a half-time
+job, a trip shared 60 / 40, shares that do not make 100 % refused), the totals per section, rule,
+whole and organisation, a rate held within its cap, kept after a reload.
 `e2e/cost-references.spec.ts`: a table of rows made in place (a job a month, another cost per a
 unit named, in the row dialog; a row edited, an amount refused, the nature filtered from its
 dropdown, a source cited), versioned, kept after a reload, exported as an entity tree and imported
