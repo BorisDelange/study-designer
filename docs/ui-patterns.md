@@ -111,6 +111,8 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `FieldInfo` (`study-designer/ui/FormField`) | A field's `InfoTip`, beside a label written by hand. `FormField` and its siblings, `MarkdownEditor`, `DateStepField` and `FactTile` take it as an `info` prop. |
 | `DataModelMappingView` (`study-designer/schema/`) | A data model's mapping, read-only, as Linkr shows it (subject tabs, one tinted block per relation, Linkr's column names): a data model's page and a protocol's Data model section. |
 | `ArchiveSelectionList` (`study-designer/versioning/`) | Pick what goes in or out, by kind then by element, as Linkr's workspace export: a row per kind (icon in its hue, name, count, a checkbox that takes or leaves all, indeterminate when some), a muted line on what the kind holds, a checkbox per element; an empty kind is greyed. An optional pill after a name (*already here*). Used by both tabs of Versioning & export. |
+| `SearchSelect` (`ui/search-select.tsx`) | One value among many, found by typing: a select's trigger, a popover with a search field on top, arrows and Enter. A long list (a cost table's rows); a short one stays a `Select`. |
+| `DialogTabs` (`ui/entity-dialog-tabs.tsx`) | A dialog's tabs, every panel in one grid cell so the dialog keeps the tallest's height; a dot on a tab with a required field still empty. `EntityDialogTabs` (General / Metadata) is built on it; the budget line dialog (General / Cost) too. |
 | `DataTable` + `ColumnVisibilityMenu` | A table of records (the protocol's concept sets, a concept set's concepts, the dictionaries' concept sets, paged). Written after Linkr's (not copies, see below). |
 | `ConceptSearchPanel` (`study-designer/vocabularies/`) + `useConceptSearch` | The imported OHDSI concepts as a table whose columns search, as Linkr's concept tables: id, name and code on Enter (a ↵ mark), vocabulary, domain and standard from dropdowns. Read-only on the Vocabularies page; with `onPick`, rows become choices (the concept dialog of a set). |
 
@@ -138,6 +140,10 @@ Linkr's look, rebuilt without TanStack (Linkr's file is AGPL; this one is writte
   a row click picking instead of opening. The page holds the picked keys and its own toolbar
   (*Deselect all*, *Delete the selection (n)*), as the protocol's concept sets.
 - `initialFilters` opens a table already filtered (a dictionary's card opens its sets).
+- `reorder` moves rows by a handle that starts each row, when the order is the caller's (a cost
+  table's rows, a budget section's lines): `onMove(key, overKey)`, the handle's name, and why the
+  handles rest (`sd.table.movePaused`) while a sort or a filter is on, since the order shown is
+  then not the one kept. Not with `selection`.
 - `headerHint` puts a tooltip on a header, for a header that is an identifier (`patient_id`) and
   a label that says what it holds (the Data collection preview).
 - **Example data** (a preview filled with made-up values, as the Data collection page): say so

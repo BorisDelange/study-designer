@@ -32,8 +32,10 @@ export interface BudgetRule {
   max?: number;
   /** Whether a protocol sets its own rate (up to `max`); else the template's applies. */
   editable?: boolean;
-  /** The sections whose totals it applies to (their sub-sections' included); empty: the whole budget. */
+  /** The sections whose totals it applies to (their sub-sections' included); empty: every line. */
   base: string[];
+  /** Applies to the total so far instead (every line and the rules before it): a fee on the whole. */
+  onTotal?: boolean;
 }
 
 export interface BudgetConfig {
@@ -74,18 +76,24 @@ export interface ProtocolBudget {
   lines: BudgetLine[];
   /** The rates the protocol set for the template's editable rules, by rule id (basis points). */
   rates: Record<string, number>;
+  /** The protocol's own sections, once it changed them (added, named, moved, deleted); else the template's. */
+  sections?: BudgetSection[];
+  /** Rules in percent the protocol adds after the template's (a fee on the whole), its rate its own. */
+  rules?: BudgetRule[];
 }
 
-/** The settings a Budget field starts with: personnel and operating costs, no rule. */
+/** The settings a Budget field starts with: no section, no rule (the protocol adds its sections). */
 export function defaultBudgetConfig(): BudgetConfig {
-  return {
-    currency: "EUR",
-    sections: [
-      { id: "personnel", label: { fr: "Personnel", en: "Personnel" } },
-      { id: "operating", label: { fr: "Fonctionnement", en: "Operating costs" } },
-    ],
-    rules: [],
-  };
+  return { currency: "EUR", sections: [], rules: [] };
+}
+
+/**
+ * The budget as a protocol shows it: its own sections when it changed them (the template's
+ * otherwise, its starting layout); the template's rules, then the protocol's own.
+ */
+export function budgetLayout(config: BudgetConfig, budget: Pick<ProtocolBudget, "sections" | "rules">): BudgetConfig {
+  const own = (budget.rules ?? []).filter((r) => !config.rules.some((x) => x.id === r.id)).map(({ editable: _e, max: _m, ...r }) => r);
+  return { currency: config.currency, sections: budget.sections ?? config.sections, rules: [...config.rules, ...own] };
 }
 
 export const emptyBudget = (): ProtocolBudget => ({ lines: [], rates: {} });
@@ -118,24 +126,31 @@ function readSections(raw: unknown, taken: Set<string>): BudgetSection[] {
   return out;
 }
 
-/** A Budget field's settings from a template file, made safe; the defaults when there are none. */
-export function readBudgetConfig(raw: unknown): BudgetConfig {
-  if (!isObj(raw)) return defaultBudgetConfig();
-  const sections = readSections(raw.sections, new Set());
-  const ids = new Set(sectionIds(sections));
+/** Rules in percent, made safe; `ids`, the sections a base may name (any id when not given). */
+function readRules(raw: unknown, ids?: Set<string>): BudgetRule[] {
   const rules: BudgetRule[] = [];
-  for (const r of Array.isArray(raw.rules) ? raw.rules : []) {
+  for (const r of Array.isArray(raw) ? raw : []) {
     if (!isObj(r) || !ID.test(str(r.id)) || rules.some((x) => x.id === r.id)) continue;
     const max = int(r.max);
+    const onTotal = r.onTotal === true;
     rules.push({
       id: str(r.id),
       label: text(r.label),
       rate: Math.max(0, int(r.rate) ?? 0),
       ...(max !== undefined && max >= 0 ? { max } : {}),
       ...(r.editable === true ? { editable: true } : {}),
-      base: (Array.isArray(r.base) ? r.base : []).filter((b): b is string => typeof b === "string" && ids.has(b)),
+      base: onTotal ? [] : (Array.isArray(r.base) ? r.base : []).filter((b): b is string => typeof b === "string" && (ids ? ids.has(b) : ID.test(b))),
+      ...(onTotal ? { onTotal: true } : {}),
     });
   }
+  return rules;
+}
+
+/** A Budget field's settings from a template file, made safe; the defaults when there are none. */
+export function readBudgetConfig(raw: unknown): BudgetConfig {
+  if (!isObj(raw)) return defaultBudgetConfig();
+  const sections = readSections(raw.sections, new Set());
+  const rules = readRules(raw.rules, new Set(sectionIds(sections)));
   return { currency: (CURRENCIES as readonly string[]).includes(str(raw.currency)) ? (raw.currency as Currency) : "EUR", sections, rules };
 }
 
@@ -169,7 +184,13 @@ export function readBudget(raw: unknown): ProtocolBudget {
   }
   const rates: Record<string, number> = {};
   if (isObj(raw.rates)) for (const [k, v] of Object.entries(raw.rates)) if (int(v) !== undefined && (int(v) as number) >= 0) rates[k] = int(v) as number;
-  return { lines, rates };
+  const rules = readRules(raw.rules).map(({ editable: _e, max: _m, ...r }) => r);
+  return {
+    lines,
+    rates,
+    ...(Array.isArray(raw.sections) ? { sections: readSections(raw.sections, new Set()) } : {}),
+    ...(rules.length ? { rules } : {}),
+  };
 }
 
 // ── Sections ──
@@ -273,12 +294,14 @@ export interface BudgetTotals {
 }
 
 /**
- * The budget's totals: each section's, every line's, each rule's (its rate on the lines of the
- * sections it applies to), the whole, and each organisation's (its share of each line, and of
- * each rule on those lines). A rule's amount is the sum of its parts per organisation, so the
- * organisations' totals add up to the whole, cent for cent.
+ * The budget's totals, in its layout (`budgetLayout`): each section's, every line's, each rule's
+ * (its rate on the lines of the sections it applies to, or on the total so far), the whole, and
+ * each organisation's (its share of each line, and of each rule on those lines). A rule's amount
+ * is the sum of its parts per organisation, so the organisations' totals add up to the whole,
+ * cent for cent.
  */
-export function budgetTotals(config: BudgetConfig, budget: ProtocolBudget): BudgetTotals {
+export function budgetTotals(template: BudgetConfig, budget: ProtocolBudget): BudgetTotals {
+  const config = budgetLayout(template, budget);
   const known = new Set(sectionIds(config.sections));
   const own = new Map<string, number>();
   let unsorted = 0;
@@ -313,6 +336,19 @@ export function budgetTotals(config: BudgetConfig, budget: ProtocolBudget): Budg
 
   const rules = config.rules.map((rule) => {
     const rate = ruleRate(rule, budget);
+    if (rule.onTotal) {
+      // Each organisation's total so far: its lines and its parts of the rules before.
+      let amount = 0;
+      let baseTotal = 0;
+      for (const o of orgs.values()) {
+        const b = o.direct + o.rules;
+        const part = Math.round((b * rate) / 10000);
+        baseTotal += b;
+        amount += part;
+        o.rules += part;
+      }
+      return { rule, rate, base: baseTotal, amount };
+    }
     const base = new Set(rule.base.length ? rule.base.flatMap((id) => [...withDescendants(config.sections, id)]) : [...known, ...budget.lines.filter((l) => !known.has(l.sectionId)).map((l) => l.sectionId)]);
     const perOrg = new Map<string, number>();
     budget.lines.forEach((line, i) => {
@@ -366,6 +402,46 @@ export function renameBudgetSection(sections: readonly BudgetSection[], id: stri
 export function removeBudgetSection(config: BudgetConfig, id: string): BudgetConfig {
   const gone = withDescendants(config.sections, id);
   return { ...config, sections: mapTree(config.sections, (s) => (s.id === id ? null : s)), rules: config.rules.map((r) => ({ ...r, base: r.base.filter((b) => !gone.has(b)) })) };
+}
+
+/** A section moved to where `overId`, one of its siblings, is (a drag); unchanged when they are not siblings. */
+export function moveBudgetSectionTo(sections: readonly BudgetSection[], id: string, overId: string): BudgetSection[] {
+  const move = (list: readonly BudgetSection[]): BudgetSection[] => {
+    const i = list.findIndex((s) => s.id === id);
+    const j = list.findIndex((s) => s.id === overId);
+    if (i >= 0 && j >= 0) {
+      const next = [...list];
+      next.splice(j, 0, ...next.splice(i, 1));
+      return next;
+    }
+    return list.map((s) => (s.children ? { ...s, children: move(s.children) } : s));
+  };
+  return move(sections);
+}
+
+/**
+ * A section of a protocol's budget removed, its sub-sections and their lines with it; the
+ * protocol's rules no longer name them. The protocol's sections from then on.
+ */
+export function removeProtocolSection(template: BudgetConfig, budget: ProtocolBudget, id: string): ProtocolBudget {
+  const sections = budget.sections ?? template.sections;
+  const gone = withDescendants(sections, id);
+  return {
+    ...budget,
+    sections: mapTree(sections, (s) => (s.id === id ? null : s)),
+    lines: budget.lines.filter((l) => !gone.has(l.sectionId)),
+    ...(budget.rules ? { rules: budget.rules.map((r) => ({ ...r, base: r.base.filter((b) => !gone.has(b)) })) } : {}),
+  };
+}
+
+/** A line moved to where `overId` is (a drag in its section's table). */
+export function moveBudgetLine(budget: ProtocolBudget, id: string, overId: string): ProtocolBudget {
+  const i = budget.lines.findIndex((l) => l.id === id);
+  const j = budget.lines.findIndex((l) => l.id === overId);
+  if (i < 0 || j < 0 || i === j) return budget;
+  const lines = [...budget.lines];
+  lines.splice(j, 0, ...lines.splice(i, 1));
+  return { ...budget, lines };
 }
 
 /** A section moved one place up (-1) or down (1) among its siblings. */

@@ -60,7 +60,7 @@ export default function TemplatePageView() {
                     key={x.id}
                     value={x.id}
                     onClick={() => ws.design && ws.select({ kind: "tab", page: pageId, id: x.id })}
-                    className={cn("gap-1.5 px-3", ws.design && DESIGN_HOVER, ws.selection?.kind === "tab" && ws.selection.id === x.id && DESIGN_SELECTED)}
+                    className={cn("gap-1.5 px-3", ws.design && DESIGN_HOVER, ws.design && ws.selection?.kind === "tab" && ws.selection.id === x.id && DESIGN_SELECTED)}
                   >
                     {Icon && <Icon size={14} />}
                     {localizedText(x.label, locale) || x.id}
@@ -178,7 +178,8 @@ function FieldList({ tabId, fields, values, setValue }: { tabId: string | null; 
 function SortableField({ field, children }: { field: TemplateField; children: React.ReactNode }) {
   const ws = useWorkspace();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: field.id, disabled: !ws.design });
-  const selected = ws.selection?.kind === "field" && ws.selection.id === field.id;
+  // In the preview, nothing is selected: the page shows as a protocol will.
+  const selected = ws.design && ws.selection?.kind === "field" && ws.selection.id === field.id;
   // Designing, a field of the template's own with no export tag is outlined in orange: no export writes it.
   const untagged = ws.design && untaggedField(field);
   return (
@@ -196,6 +197,7 @@ function SortableField({ field, children }: { field: TemplateField; children: Re
       onClickCapture={() => ws.design && ws.select({ kind: "field", id: field.id })}
       data-testid="template-field"
       data-untagged={untagged || undefined}
+      data-selected={selected || undefined}
     >
       {untagged && (
         <span className="absolute -top-2 right-3 z-10 rounded-full border border-amber-500/50 bg-background px-2 text-[10px] leading-4 text-amber-700 dark:text-amber-400" title={ws.t("sd.ptpl.noTagYet")}>

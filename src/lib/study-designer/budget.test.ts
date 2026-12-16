@@ -74,16 +74,18 @@ describe("budget lines", () => {
   });
 });
 
+/** Lines in Titre I and II, and one in a section gone. */
+const budget: ProtocolBudget = {
+  rates: { fees: 1500 },
+  lines: [
+    line({ sectionId: "t1-perm", nature: "personnel", amount: 500000, per: "month", quantity: 0.5, duration: 12, organizations: [CHU] }), // 30 000,00
+    line({ sectionId: "t1-temp", nature: "personnel", amount: 300000, per: "month", quantity: 1, duration: 10, organizations: [CHU, UNIV] }), // 30 000,00
+    line({ sectionId: "t2", amount: 100000, per: "once", quantity: 1, organizations: [UNIV] }), // 1 000,00
+    line({ sectionId: "gone", amount: 5000, per: "once", quantity: 2 }), // 100,00, in a section the template dropped
+  ],
+};
+
 describe("budget totals", () => {
-  const budget: ProtocolBudget = {
-    rates: { fees: 1500 },
-    lines: [
-      line({ sectionId: "t1-perm", nature: "personnel", amount: 500000, per: "month", quantity: 0.5, duration: 12, organizations: [CHU] }), // 30 000,00
-      line({ sectionId: "t1-temp", nature: "personnel", amount: 300000, per: "month", quantity: 1, duration: 10, organizations: [CHU, UNIV] }), // 30 000,00
-      line({ sectionId: "t2", amount: 100000, per: "once", quantity: 1, organizations: [UNIV] }), // 1 000,00
-      line({ sectionId: "gone", amount: 5000, per: "once", quantity: 2 }), // 100,00, in a section the template dropped
-    ],
-  };
 
   it("give each section its total, its sub-sections' included, and every line's", () => {
     const totals = budgetTotals(CONFIG, budget);
@@ -119,7 +121,52 @@ describe("budget totals", () => {
   it("are empty for an empty budget", () => {
     const totals = budgetTotals(defaultBudgetConfig(), { lines: [], rates: {} });
     expect(totals).toMatchObject({ direct: 0, total: 0, unsorted: 0, organizations: [] });
-    expect([...totals.sections.values()]).toEqual([0, 0]);
+    expect([...totals.sections.values()]).toEqual([]);
+  });
+
+  it("apply a rule on the total so far: every line and the rules before it, per organisation", () => {
+    const withFee: ProtocolBudget = { ...budget, rules: [{ id: "file", label: { fr: "Frais de dossier" }, rate: 200, base: [], onTotal: true }] };
+    const totals = budgetTotals(CONFIG, withFee);
+    const before = 6110000 + 600000 + 305500;
+    expect(totals.rules.map((r) => r.rule.id)).toEqual(["fees", "overheads", "file"]);
+    expect(totals.rules[2].base).toBe(before);
+    // 2 % of each organisation's total so far, rounded per organisation.
+    expect(Math.abs(totals.rules[2].amount - Math.round(before * 0.02))).toBeLessThanOrEqual(totals.organizations.length);
+    expect(totals.total).toBe(before + totals.rules[2].amount);
+    expect(totals.organizations.reduce((n, o) => n + o.total, 0)).toBe(totals.total);
+  });
+});
+
+describe("a protocol's own layout", () => {
+  it("starts from the template's sections, then keeps its own; its rules come after the template's, at their own rate", async () => {
+    const { budgetLayout } = await import("./budget");
+    expect(budgetLayout(CONFIG, {}).sections).toBe(CONFIG.sections);
+    const own = [{ id: "mine", label: { fr: "Missions" } }];
+    expect(budgetLayout(CONFIG, { sections: own }).sections).toBe(own);
+    expect(budgetLayout(CONFIG, { sections: [] }).sections).toEqual([]);
+    const rules = budgetLayout(CONFIG, { rules: [{ id: "file", label: {}, rate: 300, max: 100, editable: true, base: [] }, { id: "fees", label: {}, rate: 1, base: [] }] }).rules;
+    // A protocol's rule has no cap nor switch; one reusing a template rule's id is left out.
+    expect(rules.map((r) => r.id)).toEqual(["fees", "overheads", "file"]);
+    expect(rules[2]).toEqual({ id: "file", label: {}, rate: 300, base: [] });
+    const totals = budgetTotals(CONFIG, { lines: [line({ sectionId: "mine", amount: 1000, per: "once", quantity: 1 })], rates: {}, sections: own });
+    expect(totals.sections.get("mine")).toBe(1000);
+    expect(totals.unsorted).toBe(0);
+  });
+
+  it("moves a section among its siblings, removes one with its lines, moves a line", async () => {
+    const { moveBudgetSectionTo, removeProtocolSection, moveBudgetLine } = await import("./budget");
+    expect(moveBudgetSectionTo(CONFIG.sections, "t2", "t1").map((s) => s.id)).toEqual(["t2", "t1"]);
+    expect(moveBudgetSectionTo(CONFIG.sections, "t1-temp", "t1-perm")[0].children?.map((s) => s.id)).toEqual(["t1-temp", "t1-perm"]);
+    // Not siblings: unchanged.
+    expect(sectionIds(moveBudgetSectionTo(CONFIG.sections, "t1-temp", "t2"))).toEqual(sectionIds(CONFIG.sections));
+    const withRule: ProtocolBudget = { ...budget, rules: [{ id: "x", label: {}, rate: 100, base: ["t1-perm", "t2"] }] };
+    const removed = removeProtocolSection(CONFIG, withRule, "t1");
+    expect(sectionIds(removed.sections!)).toEqual(["t2"]);
+    expect(removed.lines.map((l) => l.sectionId)).toEqual(["t2", "gone"]);
+    expect(removed.rules![0].base).toEqual(["t2"]);
+    const [a, b, c] = budget.lines.map((l) => l.id);
+    expect(moveBudgetLine(budget, c, a).lines.map((l) => l.id).slice(0, 3)).toEqual([c, a, b]);
+    expect(moveBudgetLine(budget, a, "nowhere")).toBe(budget);
   });
 });
 
@@ -144,6 +191,11 @@ describe("budget settings and data from outside", () => {
     expect(odd.lines[0]).toMatchObject({ amount: 0, per: "month", quantity: 1, duration: 3, nature: "other", organizations: [{ name: { fr: "X", en: "X" } }] });
     expect(odd.rates).toEqual({ b: 200 });
     expect(readBudget(null)).toEqual({ lines: [], rates: {} });
+    // Its own sections and rules (a rule on the total names no section).
+    const own = readBudget({ lines: [], rates: {}, sections: [{ id: "m", label: "M" }], rules: [{ id: "f", label: "F", rate: 200, onTotal: true, base: ["m"], editable: true }] });
+    expect(own.sections).toEqual([{ id: "m", label: { fr: "M", en: "M" } }]);
+    expect(own.rules).toEqual([{ id: "f", label: { fr: "F", en: "F" }, rate: 200, base: [], onTotal: true }]);
+    expect(readBudget({ lines: [], rates: {}, sections: [] }).sections).toEqual([]);
   });
 });
 

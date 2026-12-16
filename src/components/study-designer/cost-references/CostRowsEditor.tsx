@@ -47,6 +47,30 @@ export function perText(row: Pick<CostRow, "per" | "unit">, t: T, locale: string
   return t(`sd.cost.per.${row.per}`);
 }
 
+/** A row's nature, a segmented switch the field's width (as the sidebar's Simple / Advanced): one of two, at a glance. */
+export function NatureSwitch({ value, onChange, t }: { value: CostNature; onChange: (n: CostNature) => void; t: T }) {
+  return (
+    <div role="radiogroup" aria-label={t("sd.cost.nature")} className="flex w-full rounded-md bg-muted/60 p-0.5">
+      {COST_NATURES.map((n) => {
+        const Icon = n === "personnel" ? UserRound : Package;
+        return (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={value === n}
+            onClick={() => onChange(n)}
+            className={cn("inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition-colors", value === n ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
+          >
+            <Icon size={13} />
+            {t(`sd.cost.nature.${n}`)}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 const NATURE_TINT: Record<CostNature, string> = {
   personnel: "border-emerald-500/40 text-emerald-700 dark:text-emerald-400",
   other: "border-sky-500/40 text-sky-700 dark:text-sky-400",
@@ -165,6 +189,18 @@ export default function CostRowsEditor({ table, onChange, t, locale }: EditorPro
         emptyMessage={t("sd.cost.noRows")}
         labels={tableLabels(t)}
         onRowClick={picking ? undefined : edit}
+        reorder={{
+          onMove: (id, over) => {
+            const rows = [...table.rows];
+            const i = rows.findIndex((r) => r.id === id);
+            const j = rows.findIndex((r) => r.id === over);
+            if (i < 0 || j < 0) return;
+            rows.splice(j, 0, ...rows.splice(i, 1));
+            onChange({ ...table, rows });
+          },
+          handleLabel: (r) => t("sd.table.moveRow").replace("{name}", localizedText(r.label, locale) || "—"),
+          pausedHint: t("sd.table.movePaused"),
+        }}
         selection={
           picking
             ? {
@@ -233,25 +269,7 @@ function CostRowDialog({ row, isNew, table, onClose, onSave, t, locale }: { row:
       </div>
       <div className="space-y-1.5">
         <FieldLabel label={t("sd.cost.nature")} info={t("sd.cost.natureInfo")} />
-        {/* A segmented switch, as the sidebar's Simple / Advanced: one of two, at a glance. */}
-        <div role="radiogroup" aria-label={t("sd.cost.nature")} className="inline-flex rounded-md bg-muted/60 p-0.5">
-          {COST_NATURES.map((n) => {
-            const Icon = n === "personnel" ? UserRound : Package;
-            return (
-              <button
-                key={n}
-                type="button"
-                role="radio"
-                aria-checked={draft.nature === n}
-                onClick={() => set({ nature: n })}
-                className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded px-3 py-1 text-xs font-medium transition-colors", draft.nature === n ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}
-              >
-                <Icon size={13} />
-                {t(`sd.cost.nature.${n}`)}
-              </button>
-            );
-          })}
-        </div>
+        <NatureSwitch value={draft.nature} onChange={(nature) => set({ nature })} t={t} />
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1.5">

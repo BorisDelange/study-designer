@@ -5,7 +5,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DialogShell } from "@/components/ui/dialog-shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   addBudgetSection,
@@ -22,7 +21,7 @@ import { generateId } from "@/lib/study-designer/defaults";
 import { localizedText } from "@/lib/study-designer/protocol-template";
 import { withText } from "@/lib/study-designer/template-edit";
 import { FieldLabel } from "../ui/FormField";
-import { tableLabels } from "../ui/table-labels";
+import { RuleBaseField } from "./BudgetRules";
 
 type T = (key: string) => string;
 
@@ -30,7 +29,8 @@ type T = (key: string) => string;
  * The template's Budget field set up, in a dialog: its currency, its sections (as many as wanted,
  * each with sub-sections, nested freely, named in the page's language, moved and deleted with
  * their sub-sections) and its rules in percent (a name, a rate, a cap, whether a protocol sets its
- * own, the sections it applies to: none named, the whole budget). Kept on *Save*.
+ * own, what it applies to: the direct costs, the total so far, or sections). Kept on *Save*.
+ * The sections are where a protocol starts: it adds, names, moves and deletes its own.
  */
 export default function BudgetSettingsDialog({ open, onOpenChange, config, onSave, t, locale }: { open: boolean; onOpenChange: (open: boolean) => void; config: BudgetConfig; onSave: (config: BudgetConfig) => void; t: T; locale: string }) {
   const l = locale === "en" ? "en" : "fr";
@@ -40,7 +40,6 @@ export default function BudgetSettingsDialog({ open, onOpenChange, config, onSav
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const flat = flatSections(draft.sections);
-  const sectionOptions = flat.map(({ section, depth }) => ({ value: section.id, label: `${"· ".repeat(depth)}${localizedText(section.label, locale) || section.id}` }));
   const setRule = (id: string, patch: Partial<BudgetRule>) => setDraft((d) => ({ ...d, rules: d.rules.map((r) => (r.id === id ? { ...r, ...patch } : r)) }));
 
   return (
@@ -106,7 +105,7 @@ export default function BudgetSettingsDialog({ open, onOpenChange, config, onSav
           {draft.rules.map((rule) => {
             const name = localizedText(rule.label, locale) || t("sd.budget.ruleName");
             return (
-              <div key={rule.id} className="grid items-end gap-2 rounded-md border p-2 sm:grid-cols-[1fr_6rem_6rem_1fr_auto]" data-testid="budget-rule-setting">
+              <div key={rule.id} className="grid items-start gap-2 rounded-md border p-2 sm:grid-cols-[1fr_6rem_6rem_1.3fr_auto]" data-testid="budget-rule-setting">
                 <div className="space-y-1">
                   <Label className="text-xs">{t("sd.budget.ruleName")}</Label>
                   <Input value={rule.label[l] ?? ""} placeholder={t("sd.budget.ruleNamePlaceholder")} aria-label={t("sd.budget.ruleName")} onChange={(e) => setRule(rule.id, { label: withText(rule.label, l, e.target.value) })} className="h-8" />
@@ -121,16 +120,9 @@ export default function BudgetSettingsDialog({ open, onOpenChange, config, onSav
                 </div>
                 <div className="min-w-0 space-y-1">
                   <Label className="text-xs">{t("sd.budget.base")}</Label>
-                  <MultiSelectFilter
-                    value={rule.base}
-                    options={sectionOptions}
-                    placeholder={t("sd.budget.wholeBudgetCap")}
-                    labels={tableLabels(t).select!}
-                    triggerClass="h-8 w-full rounded-md border border-input bg-transparent px-2 text-xs"
-                    onChange={(base) => setRule(rule.id, { base })}
-                  />
+                  <RuleBaseField rule={rule} sections={draft.sections} onChange={(patch) => setRule(rule.id, patch)} t={t} locale={locale} compact />
                 </div>
-                <div className="flex items-center gap-2 pb-1.5">
+                <div className="flex items-center gap-2 pt-6">
                   <label className="flex cursor-pointer items-center gap-1.5 text-xs whitespace-nowrap">
                     <Checkbox checked={!!rule.editable} onCheckedChange={(v) => setRule(rule.id, { editable: v === true || undefined })} />
                     {t("sd.budget.editableRate")}

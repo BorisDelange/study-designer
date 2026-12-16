@@ -146,7 +146,7 @@ test("cost references: a table of rows made in place, sourced, versioned, export
   await expect(page.getByTestId("cost-table-card")).toHaveCount(1);
 });
 
-test("cost references: rows picked and deleted at once, after asking", async ({ page }) => {
+test("cost references: rows moved by their handle (resting while sorted), picked and deleted at once, after asking", async ({ page }) => {
   await openCosts(page);
   await page.getByRole("button", { name: "Nouvelle table" }).click();
   const dialog = page.getByRole("dialog", { name: "Nouvelle table de coûts" });
@@ -155,6 +155,24 @@ test("cost references: rows picked and deleted at once, after asking", async ({ 
   await addRow(page, { label: "Chef de projet", amount: "5541" });
   await addRow(page, { label: "Licence", nature: "Autre coût", amount: "1200", per: "an" });
   await addRow(page, { label: "Déplacement", nature: "Autre coût", amount: "300", per: "forfait (une fois)" });
+
+  // The last row moved to the top by its handle; the handles rest while a sort is on.
+  const rows = page.locator("[data-slot=data-table] tbody tr");
+  const handle = page.getByRole("button", { name: "Déplacer la ligne Déplacement" });
+  await handle.hover();
+  const from = (await handle.boundingBox())!;
+  const to = (await page.getByRole("button", { name: "Déplacer la ligne Chef de projet" }).boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, from.y - 4, { steps: 4 });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+  await page.mouse.up();
+  await expect(rows.first()).toContainText("Déplacement");
+  await page.reload();
+  await expect(rows.first()).toContainText("Déplacement");
+  await page.getByRole("button", { name: /^Montant/ }).click();
+  await expect(handle).toHaveAttribute("aria-disabled", "true");
+  await expect(handle).toHaveAttribute("title", "Retirez le tri et les filtres pour déplacer les lignes");
 
   // A row deleted from its button, after asking.
   await page.getByRole("button", { name: "Supprimer Déplacement" }).click();

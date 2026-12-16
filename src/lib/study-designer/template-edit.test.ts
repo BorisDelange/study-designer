@@ -75,7 +75,7 @@ describe("editing a template's structure", () => {
     const page = DEFAULT_TEMPLATE.sections.find((s) => s.kind === "fields" && s.id !== "export")!;
     const added = addAppItem(DEFAULT_TEMPLATE, page.id, page.tabs?.[0]?.id ?? null, { block: "budget" })!;
     const field = templateFields(added.template).find((f) => f.block === "budget")!;
-    expect(field.budget?.sections.map((s) => s.id)).toEqual(["personnel", "operating"]);
+    expect(field.budget).toEqual({ currency: "EUR", sections: [], rules: [] });
     expect(unusedAppItems(added.template).map((f) => f.block)).not.toContain("budget");
     expect(addAppItem(added.template, page.id, null, { block: "budget" })).toBeNull();
     const back = parseProtocolTemplate(JSON.parse(JSON.stringify(added.template)))!;

@@ -1,35 +1,54 @@
-import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Package, Pencil, Plus, Trash2, UserRound } from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { AlertTriangle, Banknote, CornerDownRight, FileText, GripVertical, MoreHorizontal, Package, Pencil, Plus, Trash2, UserRound } from "lucide-react";
+import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { DialogShell } from "@/components/ui/dialog-shell";
+import { DialogTabs } from "@/components/ui/entity-dialog-tabs";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
+import { SearchSelect } from "@/components/ui/search-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TruncatedText } from "@/components/ui/truncated-text";
+import { useColumnVisibility } from "@/hooks/use-column-visibility";
 import { useCostReferences } from "@/hooks/use-cost-references";
 import { useOrganizationLibrary } from "@/hooks/use-organization-library";
 import {
+  addBudgetSection,
+  budgetLayout,
   budgetTotals,
   countsPeriods,
   defaultBudgetConfig,
   flatSections,
   lineFromCostRow,
   lineTotal,
+  moveBudgetLine,
+  moveBudgetSectionTo,
   readBudget,
+  removeProtocolSection,
+  renameBudgetSection,
   ruleRate,
+  sectionIds,
   sharesComplete,
   splitAmount,
+  withDescendants,
   type BudgetConfig,
   type BudgetLine,
+  type BudgetRule,
   type BudgetSection,
   type ProtocolBudget,
 } from "@/lib/study-designer/budget";
-import { COST_NATURES, COST_PERIODS, type CostPeriod } from "@/lib/study-designer/cost-kinds";
+import { COST_PERIODS, type CostPeriod } from "@/lib/study-designer/cost-kinds";
 import { amountInput, costTableName, formatAmount, formatRate, parseAmount, parseRate, rateInput } from "@/lib/study-designer/cost-references";
 import { generateId } from "@/lib/study-designer/defaults";
-import { localizedText } from "@/lib/study-designer/protocol-template";
+import { localizedText, type LocalizedText } from "@/lib/study-designer/protocol-template";
 import { organizationName } from "@/lib/study-designer/organization-library";
 import { withText } from "@/lib/study-designer/template-edit";
 import type { TemplateField } from "@/lib/study-designer/template-fields";
@@ -39,7 +58,8 @@ import { SectionHeader } from "../ui/SectionHeader";
 import { FieldLabel } from "../ui/FormField";
 import { tableLabels } from "../ui/table-labels";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
-import { perText } from "../cost-references/CostRowsEditor";
+import { NatureSwitch, perText } from "../cost-references/CostRowsEditor";
+import { BudgetRuleDialog, ruleBaseText } from "./BudgetRules";
 
 type T = (key: string) => string;
 const lang = (locale: string): "fr" | "en" => (locale === "en" ? "en" : "fr");
@@ -52,52 +72,105 @@ export function parseDecimal(text: string): number | null {
 }
 const decimalInput = (n: number | undefined, locale: string) => (n === undefined ? "" : locale === "en" ? String(n) : String(n).replace(".", ","));
 
+type SectionDialog = { kind: "new"; parentId: string | null } | { kind: "rename"; section: BudgetSection };
+
 /**
- * The protocol's budget, as its template's Budget field sets it up (`budget.ts`): a card per
- * section, nested as the template nests them, each with its lines and its total (its
- * sub-sections' included); then the totals: each section's, every line's, each rule in percent
- * (its rate set here when the template lets it, within its cap), the whole, and per organisation.
- * Lines are added and edited in a dialog, while editing.
+ * The protocol's budget (`budget.ts`): a card per section, nested, each with its lines (a table
+ * whose rows move by a handle) and its total (its sub-sections' included); then the totals: each
+ * section's, every line's, each percentage (the template's, its rate set here when the template
+ * lets it; the protocol's own, a fee on the whole), the whole, and per organisation. While
+ * editing, sections are added, named, moved and deleted (the template's are where the protocol
+ * starts), and lines and percentages are added and edited in dialogs.
  */
 export default function BudgetBlock({ field, label, help, locale }: { field?: TemplateField; label?: string; help?: string; locale: string }) {
   const { activeProject, dispatch, state, t } = useStudyDesigner();
   const config = field?.budget ?? defaultBudgetConfig();
   const budget = useMemo(() => readBudget(activeProject?.budget), [activeProject?.budget]);
+  const layout = useMemo(() => budgetLayout(config, budget), [config, budget]);
   const totals = useMemo(() => budgetTotals(config, budget), [config, budget]);
   const [editing, setEditing] = useState<{ line: BudgetLine; isNew: boolean } | null>(null);
+  const [editingRule, setEditingRule] = useState<{ rule: BudgetRule; isNew: boolean } | null>(null);
+  const [sectionDialog, setSectionDialog] = useState<SectionDialog | null>(null);
   const { confirmDelete, dialog } = useConfirmDelete(t);
   if (!activeProject) return null;
   const editable = state.editMode;
   const money = (cents: number) => formatAmount(cents, config.currency, locale);
   const save = (next: ProtocolBudget) => dispatch({ type: "UPDATE_SECTION", projectId: activeProject.id, section: "budget", data: next });
+  const saveSections = (sections: BudgetSection[]) => save({ ...budget, sections });
   const saveLine = (line: BudgetLine, isNew: boolean) => save({ ...budget, lines: isNew ? [...budget.lines, line] : budget.lines.map((l) => (l.id === line.id ? line : l)) });
-  const remove = (line: BudgetLine) => confirmDelete(localizedText(line.label, locale), () => save({ ...budget, lines: budget.lines.filter((l) => l.id !== line.id) }));
-  const add = (sectionId: string) => setEditing({ isNew: true, line: { id: generateId(), sectionId, label: {}, nature: "personnel", amount: 0, per: "month", quantity: 1, duration: 12, organizations: [] } });
-  const known = new Set(flatSections(config.sections).map((x) => x.section.id));
+  const removeLine = (line: BudgetLine) => confirmDelete(localizedText(line.label, locale), () => save({ ...budget, lines: budget.lines.filter((l) => l.id !== line.id) }));
+  const addLine = (sectionId: string) => setEditing({ isNew: true, line: { id: generateId(), sectionId, label: {}, nature: "personnel", amount: 0, per: "month", quantity: 1, duration: 12, organizations: [] } });
+  const sectionName = (s: BudgetSection) => localizedText(s.label, locale) || t("sd.budget.unnamedSection");
+  const known = new Set(sectionIds(layout.sections));
   const unsorted = budget.lines.filter((l) => !known.has(l.sectionId));
+  const ownRules = budget.rules ?? [];
 
-  const sectionCard = (section: BudgetSection, depth: number) => {
+  function removeSection(section: BudgetSection) {
+    const gone = withDescendants(layout.sections, section.id);
+    const count = budget.lines.filter((l) => gone.has(l.sectionId)).length;
+    const message = count ? t(count === 1 ? "sd.budget.deleteSectionLine" : "sd.budget.deleteSectionLines").replace("{name}", sectionName(section)).replace("{count}", String(count)) : undefined;
+    confirmDelete(sectionName(section), () => save(removeProtocolSection(config, budget, section.id)), message);
+  }
+
+  function saveSectionName(label: LocalizedText) {
+    if (!sectionDialog) return;
+    if (sectionDialog.kind === "rename") saveSections(renameBudgetSection(layout.sections, sectionDialog.section.id, label));
+    else saveSections(addBudgetSection(layout.sections, sectionDialog.parentId, label).sections);
+  }
+
+  const sectionCard = (section: BudgetSection, depth: number, handle: ReactNode) => {
     const lines = budget.lines.filter((l) => l.sectionId === section.id);
-    const name = localizedText(section.label, locale) || section.id;
+    const name = sectionName(section);
     return (
-      <section key={section.id} aria-label={name} data-testid="budget-section" className={cn(depth === 0 ? "rounded-xl border bg-card p-4 shadow-sm" : "mt-3 border-l-2 pl-4")}>
+      <section aria-label={name} data-testid="budget-section" className={cn("group/section", depth === 0 ? "rounded-xl border bg-card p-4 shadow-sm" : "mt-3 border-l-2 pl-4")}>
         <div className="flex items-center gap-2">
+          {handle}
           <h3 className={cn("min-w-0 flex-1 truncate font-semibold text-foreground", depth === 0 ? "text-base" : "text-sm")}>{name}</h3>
           <span className="shrink-0 text-sm font-semibold tabular-nums" data-testid="budget-section-total">
             {money(totals.sections.get(section.id) ?? 0)}
           </span>
           {editable && (
-            <Button variant="outline" size="sm-tight" onClick={() => add(section.id)} aria-label={t("sd.budget.addLineIn").replace("{name}", name)}>
-              <Plus size={12} />
-              {t("sd.budget.addLine")}
-            </Button>
+            <>
+              <Button variant="outline" size="sm-tight" onClick={() => addLine(section.id)} aria-label={t("sd.budget.addLineIn").replace("{name}", name)}>
+                <Plus size={12} />
+                {t("sd.budget.addLine")}
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon-sm" aria-label={t("sd.budget.sectionMenu").replace("{name}", name)} className="text-muted-foreground">
+                    <MoreHorizontal size={14} />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => setSectionDialog({ kind: "rename", section })}>
+                    <Pencil size={14} />
+                    {t("sd.budget.renameSection")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setSectionDialog({ kind: "new", parentId: section.id })}>
+                    <CornerDownRight size={14} />
+                    {t("sd.budget.addSubsection")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" onClick={() => removeSection(section)}>
+                    <Trash2 size={14} />
+                    {t("sd.budget.deleteSection")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
           )}
         </div>
-        {lines.length > 0 && <LinesTable lines={lines} config={config} editable={editable} onEdit={(line) => setEditing({ line, isNew: false })} onRemove={remove} t={t} locale={locale} />}
-        {(section.children ?? []).map((c) => sectionCard(c, depth + 1))}
+        {lines.length > 0 && (
+          <LinesTable lines={lines} config={layout} editable={editable} onEdit={(line) => setEditing({ line, isNew: false })} onRemove={removeLine} onMove={(id, over) => save(moveBudgetLine(budget, id, over))} t={t} locale={locale} />
+        )}
+        {section.children && section.children.length > 0 && sectionList(section.children, depth + 1)}
       </section>
     );
   };
+
+  const sectionList = (sections: BudgetSection[], depth: number) => (
+    <SectionList sections={sections} depth={depth} editable={editable} dragLabel={(s) => t("sd.budget.dragSection").replace("{name}", sectionName(s))} onMove={(id, over) => saveSections(moveBudgetSectionTo(layout.sections, id, over))} render={sectionCard} />
+  );
 
   return (
     <div className="space-y-4">
@@ -107,111 +180,232 @@ export default function BudgetBlock({ field, label, help, locale }: { field?: Te
           {t("sd.budget.total")} : <strong className="text-base text-foreground tabular-nums" data-testid="budget-total">{money(totals.total)}</strong>
         </span>
       </div>
-      {config.sections.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{t("sd.budget.noSection")}</p>}
-      {config.sections.map((s) => sectionCard(s, 0))}
+      {layout.sections.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{t(editable ? "sd.budget.noSectionEdit" : "sd.budget.noSection")}</p>}
+      {layout.sections.length > 0 && sectionList(layout.sections, 0)}
+      {editable && (
+        <Button variant="outline" size="sm" onClick={() => setSectionDialog({ kind: "new", parentId: null })}>
+          <Plus size={14} />
+          {t("sd.budget.addSection")}
+        </Button>
+      )}
       {unsorted.length > 0 && (
         <section className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
           <p className="flex items-center gap-1.5 text-sm font-medium text-amber-800 dark:text-amber-300">
             <AlertTriangle size={14} />
             {t("sd.budget.unsorted")}
           </p>
-          <LinesTable lines={unsorted} config={config} editable={editable} onEdit={(line) => setEditing({ line, isNew: false })} onRemove={remove} t={t} locale={locale} />
+          <LinesTable lines={unsorted} config={layout} editable={editable} onEdit={(line) => setEditing({ line, isNew: false })} onRemove={removeLine} onMove={(id, over) => save(moveBudgetLine(budget, id, over))} t={t} locale={locale} />
         </section>
       )}
 
-      <TotalsCard config={config} budget={budget} totals={totals} editable={editable} onRates={(rates) => save({ ...budget, rates })} t={t} locale={locale} />
+      <TotalsCard
+        layout={layout}
+        ownRules={new Set(ownRules.map((r) => r.id))}
+        budget={budget}
+        totals={totals}
+        editable={editable}
+        onRates={(rates) => save({ ...budget, rates })}
+        onAddRule={() => setEditingRule({ isNew: true, rule: { id: `p-${generateId().slice(0, 6)}`, label: {}, rate: 0, base: [], onTotal: true } })}
+        onEditRule={(rule) => setEditingRule({ isNew: false, rule })}
+        onRemoveRule={(rule) => confirmDelete(localizedText(rule.label, locale), () => save({ ...budget, rules: ownRules.filter((r) => r.id !== rule.id) }))}
+        t={t}
+        locale={locale}
+      />
 
-      {editing && <BudgetLineDialog key={editing.line.id} line={editing.line} isNew={editing.isNew} config={config} onClose={() => setEditing(null)} onSave={(l) => saveLine(l, editing.isNew)} t={t} locale={locale} />}
+      {editing && <BudgetLineDialog key={editing.line.id} line={editing.line} isNew={editing.isNew} config={layout} onClose={() => setEditing(null)} onSave={(l) => saveLine(l, editing.isNew)} t={t} locale={locale} />}
+      {editingRule && (
+        <BudgetRuleDialog
+          key={editingRule.rule.id}
+          rule={editingRule.rule}
+          isNew={editingRule.isNew}
+          sections={layout.sections}
+          onClose={() => setEditingRule(null)}
+          onSave={(rule) => save({ ...budget, rules: editingRule.isNew ? [...ownRules, rule] : ownRules.map((r) => (r.id === rule.id ? rule : r)) })}
+          t={t}
+          locale={locale}
+        />
+      )}
+      {sectionDialog && <SectionNameDialog dialog={sectionDialog} onClose={() => setSectionDialog(null)} onSave={saveSectionName} t={t} locale={locale} />}
       {dialog}
     </div>
   );
 }
 
-function LinesTable({ lines, config, editable, onEdit, onRemove, t, locale }: { lines: BudgetLine[]; config: BudgetConfig; editable: boolean; onEdit: (l: BudgetLine) => void; onRemove: (l: BudgetLine) => void; t: T; locale: string }) {
-  const money = (cents: number) => formatAmount(cents, config.currency, locale);
-  const head = "px-2 py-1.5 text-left text-xs font-medium text-muted-foreground";
+/** Sibling sections, moved among themselves by their handle while editing. */
+function SectionList({ sections, depth, editable, dragLabel, onMove, render }: { sections: BudgetSection[]; depth: number; editable: boolean; dragLabel: (s: BudgetSection) => string; onMove: (id: string, overId: string) => void; render: (s: BudgetSection, depth: number, handle: ReactNode) => ReactNode }) {
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const onDragEnd = (e: DragEndEvent) => {
+    if (e.over && e.active.id !== e.over.id) onMove(String(e.active.id), String(e.over.id));
+  };
   return (
-    <div className="mt-3 overflow-x-auto rounded-lg border">
-      <table className="w-full text-sm">
-        <thead className="bg-muted/40">
-          <tr>
-            <th className={head}>{t("sd.cost.label")}</th>
-            <th className={head}>{t("sd.budget.organizations")}</th>
-            <th className={cn(head, "text-right")}>{t("sd.cost.amount")}</th>
-            <th className={cn(head, "text-right")}>{t("sd.budget.quantity")}</th>
-            <th className={cn(head, "text-right")}>{t("sd.budget.duration")}</th>
-            <th className={cn(head, "text-right")}>{t("sd.budget.lineTotal")}</th>
-            {editable && <th className="w-16" />}
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((l) => {
-            const name = localizedText(l.label, locale) || "—";
-            const Icon = l.nature === "personnel" ? UserRound : Package;
-            return (
-              <tr key={l.id} data-testid="budget-line" className={cn("border-t", editable && "cursor-pointer hover:bg-accent/50")} onClick={editable ? () => onEdit(l) : undefined}>
-                <td className="px-2 py-1.5">
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <Icon size={13} className="shrink-0 text-muted-foreground" aria-label={t(`sd.cost.nature.${l.nature}`)} />
-                    <span className="truncate font-medium">{name}</span>
-                  </span>
-                  {l.note && <span className="block truncate text-xs text-muted-foreground">{l.note}</span>}
-                </td>
-                <td className="px-2 py-1.5">
-                  <span className="flex flex-wrap gap-1">
-                    {l.organizations.map((o, i) => (
-                      <Badge key={i} variant="outline" className="font-normal">
-                        {localizedText(o.name, locale)}
-                        {o.share !== undefined && ` · ${formatRate(o.share, locale)}`}
-                      </Badge>
-                    ))}
-                    {!sharesComplete(l.organizations) && (
-                      <span title={t("sd.budget.sharesIncomplete")}>
-                        <AlertTriangle size={13} className="text-amber-600" />
-                      </span>
-                    )}
-                  </span>
-                </td>
-                <td className="px-2 py-1.5 text-right whitespace-nowrap tabular-nums">
-                  {money(l.amount)} <span className="text-xs text-muted-foreground">/ {perText(l, t, locale)}</span>
-                </td>
-                <td className="px-2 py-1.5 text-right tabular-nums">{decimalInput(l.quantity, locale)}</td>
-                <td className="px-2 py-1.5 text-right tabular-nums">{countsPeriods(l.per) ? decimalInput(l.duration ?? 0, locale) : "—"}</td>
-                <td className="px-2 py-1.5 text-right font-medium whitespace-nowrap tabular-nums">{money(lineTotal(l))}</td>
-                {editable && (
-                  <td className="px-1 py-1 text-right">
-                    <span className="flex justify-end gap-0.5">
-                      <Button variant="ghost" size="icon-xs" aria-label={t("sd.cost.editRowNamed").replace("{name}", name)} className="text-muted-foreground hover:text-foreground" onClick={(e) => { e.stopPropagation(); onEdit(l); }}>
-                        <Pencil />
-                      </Button>
-                      <Button variant="ghost" size="icon-xs" aria-label={t("sd.cost.removeRowNamed").replace("{name}", name)} className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); onRemove(l); }}>
-                        <Trash2 />
-                      </Button>
-                    </span>
-                  </td>
-                )}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd}>
+      <SortableContext items={sections.map((s) => s.id)} strategy={verticalListSortingStrategy} disabled={!editable}>
+        <div className={cn(depth === 0 && "space-y-4")}>
+          {sections.map((s) => (
+            <SortableSection key={s.id} id={s.id} disabled={!editable} label={dragLabel(s)}>
+              {(handle) => render(s, depth, handle)}
+            </SortableSection>
+          ))}
+        </div>
+      </SortableContext>
+    </DndContext>
+  );
+}
+
+/** A section, sortable among its siblings: its handle given to what draws it. */
+function SortableSection({ id, disabled, label, children }: { id: string; disabled: boolean; label: string; children: (handle: ReactNode) => ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled });
+  const handle = disabled ? null : (
+    <button type="button" {...attributes} {...listeners} aria-label={label} title={label} className="-ml-1 flex size-5 shrink-0 cursor-grab items-center justify-center rounded text-muted-foreground opacity-40 hover:bg-accent hover:text-foreground hover:opacity-100 focus-visible:opacity-100">
+      <GripVertical size={13} />
+    </button>
+  );
+  return (
+    <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={cn(isDragging && "relative z-10 opacity-90")}>
+      {children(handle)}
     </div>
   );
 }
 
-/** The totals: each top section, every line, each rule (its rate set here when the template lets it), the whole; then per organisation. */
-function TotalsCard({ config, budget, totals, editable, onRates, t, locale }: { config: BudgetConfig; budget: ProtocolBudget; totals: ReturnType<typeof budgetTotals>; editable: boolean; onRates: (rates: Record<string, number>) => void; t: T; locale: string }) {
+/** A section named, new (at the top or under another) or renamed, in the page's language. */
+function SectionNameDialog({ dialog, onClose, onSave, t, locale }: { dialog: SectionDialog; onClose: () => void; onSave: (label: LocalizedText) => void; t: T; locale: string }) {
+  const l = lang(locale);
+  const [label, setLabel] = useState<LocalizedText>(dialog.kind === "rename" ? dialog.section.label : {});
+  const ok = !!(label[l] ?? "").trim();
+  const title = dialog.kind === "rename" ? t("sd.budget.editSection") : t(dialog.parentId ? "sd.budget.newSubsection" : "sd.budget.newSection");
+  const save = () => {
+    if (!ok) return;
+    onSave(label);
+    onClose();
+  };
+  return (
+    <DialogShell open onOpenChange={(open) => !open && onClose()} kind="form" title={title} onConfirm={save} confirmLabel={dialog.kind === "new" ? t("sd.cost.create") : undefined} confirmDisabled={!ok}>
+      <div className="space-y-1.5">
+        <FieldLabel label={t("sd.budget.sectionName")} htmlFor="sd-budget-section-name" required info={t("sd.labels.inPageLanguage")} />
+        <Input id="sd-budget-section-name" data-autofocus value={label[l] ?? ""} placeholder={localizedText(label, l === "fr" ? "en" : "fr") || t("sd.budget.sectionPlaceholder")} onChange={(e) => setLabel(withText(label, l, e.target.value))} />
+      </div>
+    </DialogShell>
+  );
+}
+
+/** A section's lines, in a Linkr table: sorted in the header, moved by their handle while editing. */
+function LinesTable({ lines, config, editable, onEdit, onRemove, onMove, t, locale }: { lines: BudgetLine[]; config: BudgetConfig; editable: boolean; onEdit: (l: BudgetLine) => void; onRemove: (l: BudgetLine) => void; onMove: (id: string, overId: string) => void; t: T; locale: string }) {
+  const [visibility, setVisibility] = useColumnVisibility("linkr-sd-budget-lines-columns", {});
   const money = (cents: number) => formatAmount(cents, config.currency, locale);
-  const names = new Map(flatSections(config.sections).map((x) => [x.section.id, localizedText(x.section.label, locale) || x.section.id]));
+  const name = (l: BudgetLine) => localizedText(l.label, locale) || "—";
+  const columns: DataTableColumn<BudgetLine>[] = [
+    {
+      id: "label",
+      header: t("sd.cost.label"),
+      accessor: (l) => localizedText(l.label, locale),
+      cell: (l) => {
+        const Icon = l.nature === "personnel" ? UserRound : Package;
+        return (
+          <span className="flex min-w-0 items-center gap-1.5">
+            <Icon size={13} className="shrink-0 text-muted-foreground" aria-label={t(`sd.cost.nature.${l.nature}`)} />
+            <span className="min-w-0">
+              <TruncatedText text={name(l)} className="font-medium" />
+              {l.note && <TruncatedText text={l.note} className="block text-[10px] text-muted-foreground" />}
+            </span>
+          </span>
+        );
+      },
+    },
+    {
+      id: "organizations",
+      header: t("sd.budget.organizations"),
+      accessor: (l) => l.organizations.map((o) => localizedText(o.name, locale)).join(", "),
+      width: 170,
+      cell: (l) => (
+        <span className="flex min-w-0 items-center gap-1 overflow-hidden">
+          {l.organizations.map((o, i) => (
+            <Badge key={i} variant="outline" className="shrink-0 font-normal">
+              {localizedText(o.name, locale)}
+              {o.share !== undefined && ` · ${formatRate(o.share, locale)}`}
+            </Badge>
+          ))}
+          {!sharesComplete(l.organizations) && (
+            <span title={t("sd.budget.sharesIncomplete")}>
+              <AlertTriangle size={13} className="text-amber-600" />
+            </span>
+          )}
+        </span>
+      ),
+    },
+    {
+      id: "amount",
+      header: t("sd.cost.amount"),
+      accessor: (l) => l.amount,
+      align: "right",
+      width: 190,
+      cell: (l) => (
+        <span className="tabular-nums">
+          {money(l.amount)} <span className="text-muted-foreground">/ {perText(l, t, locale)}</span>
+        </span>
+      ),
+    },
+    { id: "quantity", header: t("sd.budget.quantity"), accessor: (l) => l.quantity, align: "right", width: 90, cell: (l) => <span className="tabular-nums">{decimalInput(l.quantity, locale)}</span> },
+    { id: "duration", header: t("sd.budget.duration"), accessor: (l) => (countsPeriods(l.per) ? (l.duration ?? 0) : null), align: "right", width: 70, cell: (l) => <span className="tabular-nums">{countsPeriods(l.per) ? decimalInput(l.duration ?? 0, locale) : "—"}</span> },
+    { id: "total", header: t("sd.budget.lineTotal"), accessor: (l) => lineTotal(l), align: "right", width: 110, cell: (l) => <span className="font-medium tabular-nums">{money(lineTotal(l))}</span> },
+  ];
+  if (editable)
+    columns.push({
+      id: "_actions",
+      header: "",
+      width: 64,
+      align: "right",
+      cell: (l) => (
+        <div className="flex items-center justify-end gap-0.5">
+          <Button variant="ghost" size="icon-xs" aria-label={t("sd.cost.editRowNamed").replace("{name}", name(l))} className="text-muted-foreground hover:text-foreground" onClick={(e) => { e.stopPropagation(); onEdit(l); }}>
+            <Pencil />
+          </Button>
+          <Button variant="ghost" size="icon-xs" aria-label={t("sd.cost.removeRowNamed").replace("{name}", name(l))} className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); onRemove(l); }}>
+            <Trash2 />
+          </Button>
+        </div>
+      ),
+    });
+  return (
+    <div className="mt-3" data-testid="budget-lines">
+      <DataTable
+        data={lines}
+        columns={columns}
+        rowKey={(l) => l.id}
+        columnVisibility={visibility}
+        onColumnVisibilityChange={setVisibility}
+        emptyMessage=""
+        labels={tableLabels(t)}
+        rowClassName={() => "budget-line"}
+        onRowClick={editable ? onEdit : undefined}
+        reorder={editable ? { onMove: (id, over) => onMove(String(id), String(over)), handleLabel: (l) => t("sd.table.moveRow").replace("{name}", name(l)), pausedHint: t("sd.table.movePaused") } : undefined}
+      />
+    </div>
+  );
+}
+
+/**
+ * The totals: each top section, every line, each percentage (a template's rate set here when it
+ * lets the protocol; the protocol's own edited and removed here), the whole; then per organisation.
+ */
+function TotalsCard({ layout, ownRules, budget, totals, editable, onRates, onAddRule, onEditRule, onRemoveRule, t, locale }: { layout: BudgetConfig; ownRules: Set<string>; budget: ProtocolBudget; totals: ReturnType<typeof budgetTotals>; editable: boolean; onRates: (rates: Record<string, number>) => void; onAddRule: () => void; onEditRule: (r: BudgetRule) => void; onRemoveRule: (r: BudgetRule) => void; t: T; locale: string }) {
+  const money = (cents: number) => formatAmount(cents, layout.currency, locale);
   const row = "flex items-center gap-3 border-t py-1.5 text-sm first:border-t-0";
   const showOrgs = totals.organizations.some((o) => o.key !== "");
   return (
     <section aria-label={t("sd.budget.totals")} className="rounded-xl border bg-card p-4 shadow-sm" data-testid="budget-totals">
-      <h3 className="mb-2 text-base font-semibold text-foreground">{t("sd.budget.totals")}</h3>
+      <div className="mb-2 flex items-center gap-2">
+        <h3 className="flex-1 text-base font-semibold text-foreground">{t("sd.budget.totals")}</h3>
+        {editable && (
+          <Button variant="outline" size="sm-tight" onClick={onAddRule}>
+            <Plus size={12} />
+            {t("sd.budget.addPercentage")}
+          </Button>
+        )}
+      </div>
       <div>
-        {config.sections.map((s) => (
+        {layout.sections.map((s) => (
           <div key={s.id} className={row}>
-            <span className="min-w-0 flex-1 truncate">{names.get(s.id)}</span>
+            <span className="min-w-0 flex-1 truncate">{localizedText(s.label, locale) || t("sd.budget.unnamedSection")}</span>
             <span className="tabular-nums">{money(totals.sections.get(s.id) ?? 0)}</span>
           </div>
         ))}
@@ -228,25 +422,41 @@ function TotalsCard({ config, budget, totals, editable, onRates, t, locale }: { 
           </div>
         )}
         {totals.rules.map(({ rule, rate, amount }) => {
-          const base = rule.base.length ? rule.base.map((id) => names.get(id) ?? id).join(", ") : t("sd.budget.wholeBudget");
+          const name = localizedText(rule.label, locale) || rule.id;
+          const own = ownRules.has(rule.id);
           return (
             <div key={rule.id} className={row} data-testid="budget-rule">
               <span className="min-w-0 flex-1">
-                <span className="block truncate">{localizedText(rule.label, locale) || rule.id}</span>
-                <span className="block truncate text-xs text-muted-foreground">{t("sd.budget.ruleBase").replace("{base}", base)}</span>
+                <span className="block truncate">{name}</span>
+                <span className="block truncate text-xs text-muted-foreground">{t("sd.budget.ruleBase").replace("{base}", ruleBaseText(rule, layout.sections, t, locale))}</span>
               </span>
-              {editable && rule.editable ? (
-                <RateField value={ruleRate(rule, budget)} max={rule.max} onChange={(bp) => onRates({ ...budget.rates, [rule.id]: bp })} label={t("sd.budget.rateOf").replace("{name}", localizedText(rule.label, locale) || rule.id)} locale={locale} />
+              {editable && rule.editable && !own ? (
+                <RateField value={ruleRate(rule, budget)} max={rule.max} onChange={(bp) => onRates({ ...budget.rates, [rule.id]: bp })} label={t("sd.budget.rateOf").replace("{name}", name)} locale={locale} />
               ) : (
                 <span className="text-xs text-muted-foreground tabular-nums">{formatRate(rate, locale)}</span>
               )}
               <span className="w-32 text-right tabular-nums">{money(amount)}</span>
+              {editable && (
+                <span className="flex w-14 justify-end gap-0.5">
+                  {own && (
+                    <>
+                      <Button variant="ghost" size="icon-xs" aria-label={t("sd.budget.editRuleNamed").replace("{name}", name)} className="text-muted-foreground hover:text-foreground" onClick={() => onEditRule(rule)}>
+                        <Pencil />
+                      </Button>
+                      <Button variant="ghost" size="icon-xs" aria-label={t("sd.budget.removeRule").replace("{name}", name)} className="text-muted-foreground hover:text-destructive" onClick={() => onRemoveRule(rule)}>
+                        <Trash2 />
+                      </Button>
+                    </>
+                  )}
+                </span>
+              )}
             </div>
           );
         })}
         <div className="flex items-center gap-3 border-t-2 pt-2 text-base font-semibold">
           <span className="min-w-0 flex-1">{t("sd.budget.total")}</span>
           <span className="tabular-nums">{money(totals.total)}</span>
+          {editable && <span className="w-14" />}
         </div>
       </div>
       {showOrgs && (
@@ -299,9 +509,11 @@ function RateField({ value, max, onChange, label, locale }: { value: number; max
 }
 
 /**
- * A line, added or edited: its section, a cost reference row to copy (or typed), what it is,
- * its nature, amount and period, its quantity (a share of time for personnel) and duration, the
- * organisations it is for (equal shares, or shares typed), a note; its cost shown as it is typed.
+ * A line, added or edited, in two tabs. General: its section (the one it was added from), what
+ * it is, the organisations it is for (equal shares, or shares typed), a note. Cost: a cost
+ * reference row to copy (its table, then the row found by typing), its nature, amount and
+ * period, its quantity (a share of time for personnel) and duration, its unit. Its cost shows
+ * under both, as it is typed.
  */
 function BudgetLineDialog({ line, isNew, config, onClose, onSave, t, locale }: { line: BudgetLine; isNew: boolean; config: BudgetConfig; onClose: () => void; onSave: (l: BudgetLine) => void; t: T; locale: string }) {
   const l = lang(locale);
@@ -311,15 +523,16 @@ function BudgetLineDialog({ line, isNew, config, onClose, onSave, t, locale }: {
   const [amount, setAmount] = useState(isNew && line.amount === 0 ? "" : amountInput(line.amount, locale));
   const [quantity, setQuantity] = useState(decimalInput(line.quantity, locale));
   const [duration, setDuration] = useState(decimalInput(line.duration, locale));
-  const [tableId, setTableId] = useState("");
+  const [tableId, setTableId] = useState(() => tables.find((x) => x.table.lineageId === line.source?.tableLineageId)?.table.id ?? (tables.length === 1 ? tables[0].table.id : ""));
   const [customShares, setCustomShares] = useState(line.organizations.some((o) => o.share !== undefined));
   const set = (patch: Partial<BudgetLine>) => setDraft((d) => ({ ...d, ...patch }));
   const cents = amount.trim() ? parseAmount(amount) : 0;
   const qty = quantity.trim() ? parseDecimal(quantity) : null;
   const periods = countsPeriods(draft.per) ? (duration.trim() ? parseDecimal(duration) : 0) : 1;
   const named = !!localizedText(draft.label, locale).trim();
-  const ok = named && cents !== null && cents >= 0 && qty !== null && periods !== null && sharesComplete(customShares ? draft.organizations : []);
-  const preview = ok ? lineTotal({ amount: cents ?? 0, quantity: qty ?? 0, duration: periods ?? 0, per: draft.per }) : null;
+  const costOk = cents !== null && cents >= 0 && qty !== null && periods !== null;
+  const ok = named && costOk && sharesComplete(customShares ? draft.organizations : []);
+  const preview = costOk ? lineTotal({ amount: cents ?? 0, quantity: qty ?? 0, duration: periods ?? 0, per: draft.per }) : null;
   const table = tables.find((x) => x.table.id === tableId)?.table;
 
   function pickRow(rowId: string) {
@@ -349,119 +562,27 @@ function BudgetLineDialog({ line, isNew, config, onClose, onSave, t, locale }: {
   const pickedOrgs = draft.organizations.map((o) => o.lineageId ?? "").filter(Boolean);
   const split = splitAmount(preview ?? 0, customShares ? draft.organizations : draft.organizations.map(() => ({})));
 
-  return (
-    <DialogShell open onOpenChange={(open) => !open && onClose()} kind="settings" className="sm:max-w-2xl" title={t(isNew ? "sd.budget.newLine" : "sd.budget.editLine")} onConfirm={save} confirmLabel={isNew ? t("sd.cost.create") : undefined} confirmDisabled={!ok}>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="sd-budget-section">{t("sd.budget.section")}</Label>
-          <Select value={draft.sectionId} onValueChange={(v) => set({ sectionId: v })}>
-            <SelectTrigger id="sd-budget-section" className="w-full">
-              <SelectValue placeholder="—" />
-            </SelectTrigger>
-            <SelectContent>
-              {flatSections(config.sections).map(({ section, depth }) => (
-                <SelectItem key={section.id} value={section.id}>
-                  {"  ".repeat(depth * 2)}
-                  {localizedText(section.label, locale) || section.id}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        {tables.length > 0 && (
-          <div className="space-y-1.5">
-            <FieldLabel label={t("sd.budget.fromCostTable")} info={t("sd.budget.fromCostTableInfo")} />
-            <div className="flex gap-2">
-              <Select value={tableId} onValueChange={setTableId}>
-                <SelectTrigger aria-label={t("sd.budget.costTable")} className="w-1/2 min-w-0">
-                  <SelectValue placeholder={t("sd.budget.costTable")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {tables.map((x) => (
-                    <SelectItem key={x.table.id} value={x.table.id}>
-                      {costTableName(x.table, locale)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value="" onValueChange={pickRow} disabled={!table}>
-                <SelectTrigger aria-label={t("sd.budget.costRow")} className="w-1/2 min-w-0">
-                  <SelectValue placeholder={t("sd.budget.costRow")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {(table?.rows ?? []).map((r) => (
-                    <SelectItem key={r.id} value={r.id}>
-                      {localizedText(r.label, locale)} · {formatAmount(r.amount, table!.currency, locale)} / {perText(r, t, locale)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        )}
+  const general = (
+    <>
+      <div className="space-y-1.5">
+        <FieldLabel label={t("sd.budget.section")} htmlFor="sd-budget-section" info={t("sd.budget.sectionInfo")} />
+        <Select value={draft.sectionId} onValueChange={(v) => set({ sectionId: v })}>
+          <SelectTrigger id="sd-budget-section" className="w-full">
+            <SelectValue placeholder="—" />
+          </SelectTrigger>
+          <SelectContent>
+            {flatSections(config.sections).map(({ section, depth }) => (
+              <SelectItem key={section.id} value={section.id}>
+                <span style={{ paddingLeft: depth * 14 }}>{localizedText(section.label, locale) || t("sd.budget.unnamedSection")}</span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="space-y-1.5">
         <FieldLabel label={t("sd.cost.label")} htmlFor="sd-budget-label" required info={t("sd.labels.inPageLanguage")} />
         <Input id="sd-budget-label" data-autofocus value={draft.label[l] ?? ""} placeholder={localizedText(draft.label, l === "fr" ? "en" : "fr") || t("sd.cost.labelPlaceholder")} onChange={(e) => set({ label: withText(draft.label, l, e.target.value) })} />
       </div>
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="space-y-1.5">
-          <FieldLabel label={t("sd.cost.nature")} info={t("sd.cost.natureInfo")} />
-          <div role="radiogroup" aria-label={t("sd.cost.nature")} className="inline-flex rounded-md bg-muted/60 p-0.5">
-            {COST_NATURES.map((n) => {
-              const Icon = n === "personnel" ? UserRound : Package;
-              return (
-                <button key={n} type="button" role="radio" aria-checked={draft.nature === n} onClick={() => set({ nature: n })} className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded px-3 py-1 text-xs font-medium transition-colors", draft.nature === n ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-                  <Icon size={13} />
-                  {t(`sd.cost.nature.${n}`)}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="space-y-1.5">
-          <Label htmlFor="sd-budget-amount">
-            {t("sd.cost.amount")} ({config.currency})
-          </Label>
-          <Input id="sd-budget-amount" inputMode="decimal" className="text-right tabular-nums" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={cents === null || undefined} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="sd-budget-per">{t("sd.cost.per")}</Label>
-          <Select value={draft.per} onValueChange={(v) => set({ per: v as CostPeriod })}>
-            <SelectTrigger id="sd-budget-per" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {COST_PERIODS.map((p) => (
-                <SelectItem key={p} value={p}>
-                  {t(`sd.cost.per.${p}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="sd-budget-quantity">{t(draft.nature === "personnel" ? "sd.budget.fte" : "sd.budget.quantity")}</Label>
-          <Input id="sd-budget-quantity" inputMode="decimal" className="text-right tabular-nums" value={quantity} onChange={(e) => setQuantity(e.target.value)} aria-invalid={qty === null || undefined} />
-        </div>
-        {countsPeriods(draft.per) && (
-          <div className="space-y-1.5">
-            <Label htmlFor="sd-budget-duration">{t("sd.budget.durationIn").replace("{per}", t(`sd.cost.per.${draft.per}`))}</Label>
-            <Input id="sd-budget-duration" inputMode="decimal" className="text-right tabular-nums" value={duration} onChange={(e) => setDuration(e.target.value)} aria-invalid={periods === null || undefined} />
-          </div>
-        )}
-      </div>
-      {draft.per === "unit" && (
-        <div className="space-y-1.5">
-          <Label htmlFor="sd-budget-unit">{t("sd.cost.unit")}</Label>
-          <Input id="sd-budget-unit" value={draft.unit?.[l] ?? ""} placeholder={t("sd.cost.unitPlaceholder")} onChange={(e) => set({ unit: withText(draft.unit ?? {}, l, e.target.value) })} />
-        </div>
-      )}
-      <p className="text-sm text-muted-foreground" data-testid="budget-line-preview">
-        {t("sd.budget.lineTotal")} : <strong className="text-foreground tabular-nums">{preview === null ? "—" : formatAmount(preview, config.currency, locale)}</strong>
-      </p>
       <div className="space-y-1.5">
         <FieldLabel label={t("sd.budget.organizations")} info={t("sd.budget.organizationsInfo")} />
         {organizations.length === 0 ? (
@@ -509,6 +630,96 @@ function BudgetLineDialog({ line, isNew, config, onClose, onSave, t, locale }: {
         <Label htmlFor="sd-budget-note">{t("sd.cost.note")}</Label>
         <Input id="sd-budget-note" value={draft.note ?? ""} onChange={(e) => set({ note: e.target.value || undefined })} />
       </div>
+    </>
+  );
+
+  const cost = (
+    <>
+      {tables.length > 0 && (
+        <div className="space-y-1.5">
+          <FieldLabel label={t("sd.budget.fromCostTable")} info={t("sd.budget.fromCostTableInfo")} />
+          <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
+            <Select value={tableId} onValueChange={setTableId}>
+              <SelectTrigger aria-label={t("sd.budget.costTable")} className="w-full min-w-0">
+                <SelectValue placeholder={t("sd.budget.costTable")} />
+              </SelectTrigger>
+              <SelectContent>
+                {tables.map((x) => (
+                  <SelectItem key={x.table.id} value={x.table.id}>
+                    {costTableName(x.table, locale)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <SearchSelect
+              value={draft.source && draft.source.tableLineageId === table?.lineageId ? draft.source.rowId : ""}
+              options={(table?.rows ?? []).map((r) => ({ value: r.id, label: localizedText(r.label, locale) || "—", hint: `${formatAmount(r.amount, table!.currency, locale)} / ${perText(r, t, locale)}` }))}
+              onChange={pickRow}
+              disabled={!table}
+              placeholder={t("sd.budget.costRow")}
+              searchLabel={t("sd.budget.searchRow")}
+              noMatch={t("sd.budget.noRowMatch")}
+            />
+          </div>
+        </div>
+      )}
+      <div className="space-y-1.5">
+        <FieldLabel label={t("sd.cost.nature")} info={t("sd.cost.natureInfo")} />
+        <NatureSwitch value={draft.nature} onChange={(nature) => set({ nature })} t={t} />
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="min-w-0 space-y-1.5">
+          <Label htmlFor="sd-budget-amount" className="whitespace-nowrap">
+            {t("sd.cost.amount")} ({config.currency})
+          </Label>
+          <Input id="sd-budget-amount" inputMode="decimal" className="text-right tabular-nums" value={amount} onChange={(e) => setAmount(e.target.value)} aria-invalid={cents === null || undefined} />
+        </div>
+        <div className="min-w-0 space-y-1.5">
+          <Label htmlFor="sd-budget-per" className="whitespace-nowrap">{t("sd.cost.per")}</Label>
+          <Select value={draft.per} onValueChange={(v) => set({ per: v as CostPeriod })}>
+            <SelectTrigger id="sd-budget-per" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {COST_PERIODS.map((p) => (
+                <SelectItem key={p} value={p}>
+                  {t(`sd.cost.per.${p}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="min-w-0 space-y-1.5">
+          <Label htmlFor="sd-budget-quantity" className="whitespace-nowrap">{t(draft.nature === "personnel" ? "sd.budget.fte" : "sd.budget.quantity")}</Label>
+          <Input id="sd-budget-quantity" inputMode="decimal" className="text-right tabular-nums" value={quantity} onChange={(e) => setQuantity(e.target.value)} aria-invalid={qty === null || undefined} />
+        </div>
+        {countsPeriods(draft.per) && (
+          <div className="min-w-0 space-y-1.5">
+            <Label htmlFor="sd-budget-duration" className="whitespace-nowrap">{t(`sd.budget.durationIn.${draft.per}`)}</Label>
+            <Input id="sd-budget-duration" inputMode="decimal" className="text-right tabular-nums" value={duration} onChange={(e) => setDuration(e.target.value)} aria-invalid={periods === null || undefined} />
+          </div>
+        )}
+      </div>
+      {draft.per === "unit" && (
+        <div className="space-y-1.5">
+          <Label htmlFor="sd-budget-unit">{t("sd.cost.unit")}</Label>
+          <Input id="sd-budget-unit" value={draft.unit?.[l] ?? ""} placeholder={t("sd.cost.unitPlaceholder")} onChange={(e) => set({ unit: withText(draft.unit ?? {}, l, e.target.value) })} />
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    <DialogShell open onOpenChange={(open) => !open && onClose()} kind="settings" className="sm:max-w-3xl" title={t(isNew ? "sd.budget.newLine" : "sd.budget.editLine")} onConfirm={save} confirmLabel={isNew ? t("sd.cost.create") : undefined} confirmDisabled={!ok}>
+      <DialogTabs
+        tabs={[
+          { value: "general", label: t("sd.budget.tabGeneral"), icon: <FileText size={14} />, content: general, incomplete: !named },
+          { value: "cost", label: t("sd.budget.tabCost"), icon: <Banknote size={14} />, content: cost, incomplete: !costOk },
+        ]}
+      />
+      <p className="border-t pt-3 text-sm text-muted-foreground" data-testid="budget-line-preview">
+        {t("sd.budget.lineTotal")} : <strong className="text-foreground tabular-nums">{preview === null ? "—" : formatAmount(preview, config.currency, locale)}</strong>
+      </p>
     </DialogShell>
   );
 }

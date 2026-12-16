@@ -3,12 +3,17 @@
  * (apps/web/src/components/ui/data-table.tsx): same look (muted header row,
  * sort arrows, dashed filter fields under the headers, compact rows, a footer
  * with the row count and the column menu), not a copy. Reduced to what these
- * tables need: no TanStack, no resizing, reordering, paging or server mode.
+ * tables need: no TanStack, no column resizing or reordering, no server mode. Rows
+ * are moved by a handle when the caller keeps their order.
  * Column visibility is held by the caller, so it can be kept between visits
  * (`useColumnVisibility`). Labels come in as props.
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react"
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from "lucide-react"
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, GripVertical } from "lucide-react"
+import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core"
+import { restrictToVerticalAxis } from "@dnd-kit/modifiers"
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ColumnVisibilityMenu, type ColumnVisibilityMenuLabels } from "@/components/ui/column-visibility-menu"
@@ -113,7 +118,21 @@ interface DataTableProps<T> {
     /** A row checkbox's name. */
     rowLabel: (row: T) => string
   }
+  /**
+   * Rows moved by a handle that starts each row (the order is the caller's, kept in `data`).
+   * The handles rest while a sort or a filter is on: the order shown is not the one kept.
+   */
+  reorder?: {
+    onMove: (key: string | number, overKey: string | number) => void
+    /** A handle's name ("Move {row}"). */
+    handleLabel: (row: T) => string
+    /** Why the handles rest, on them while a sort or a filter is on. */
+    pausedHint: string
+  }
 }
+
+/** The handle column of a table whose rows move. */
+const HANDLE_COLUMN_WIDTH = 28
 
 /** The checkbox column of a table whose rows are being picked. */
 const SELECT_COLUMN_WIDTH = 36
@@ -135,7 +154,9 @@ export function DataTable<T>({
   pageSize,
   initialFilters,
   selection,
+  reorder,
 }: DataTableProps<T>) {
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
   const [sorting, setSorting] = useState<TableSorting>(null)
   // A text filter's words, or a select filter's values; a single value given for a select column picks it.
   const [filters, setFilters] = useState<Record<string, string | string[]>>(() =>
@@ -185,8 +206,14 @@ export function DataTable<T>({
   const safePage = clampPage(page, shown.length, pageSize)
   const pageOfRows = useMemo(() => pageRows(shown, safePage, pageSize), [shown, safePage, pageSize])
 
-  const minWidth = visible.reduce((sum, c) => sum + (c.width ?? FLEX_COLUMN_MIN_WIDTH), 0) + (selection ? SELECT_COLUMN_WIDTH : 0)
-  const colSpan = visible.length + (selection ? 1 : 0)
+  const handles = !!reorder && !selection
+  const filtered = Object.entries(filters).some(([id, q]) => q.length > 0 && columnVisibility[id] !== false)
+  const movable = handles && !sorting && !filtered
+  const minWidth = visible.reduce((sum, c) => sum + (c.width ?? FLEX_COLUMN_MIN_WIDTH), 0) + (selection ? SELECT_COLUMN_WIDTH : 0) + (handles ? HANDLE_COLUMN_WIDTH : 0)
+  const colSpan = visible.length + (selection ? 1 : 0) + (handles ? 1 : 0)
+  const onDragEnd = (e: DragEndEvent) => {
+    if (reorder && e.over && e.active.id !== e.over.id) reorder.onMove(e.active.id, e.over.id)
+  }
 
   const pickedShown = selection ? shown.filter((r) => selection.selected.has(rowKey(r))).length : 0
   const toggleRow = (row: T) => {
@@ -220,6 +247,7 @@ export function DataTable<T>({
         <div className="overflow-x-auto pb-3">
           <table className="w-full table-fixed text-xs" style={{ minWidth }}>
             <colgroup>
+              {handles && <col style={{ width: HANDLE_COLUMN_WIDTH }} />}
               {selection && <col style={{ width: SELECT_COLUMN_WIDTH }} />}
               {visible.map((c) => (
                 <col key={c.id} style={c.width ? { width: c.width } : undefined} />
@@ -227,6 +255,7 @@ export function DataTable<T>({
             </colgroup>
             <thead className="bg-muted/50">
               <tr className="border-b border-border">
+                {handles && <th scope="col" aria-hidden />}
                 {selection && (
                   <th scope="col" className="h-9 px-2 align-middle">
                     <Checkbox
@@ -285,6 +314,7 @@ export function DataTable<T>({
               </tr>
               {hasFilterRow && (
                 <tr className="border-b border-border">
+                  {handles && <th />}
                   {selection && <th />}
                   {visible.map((c) => (
                     <th key={c.id} className="px-1 py-1 font-normal">
@@ -312,44 +342,51 @@ export function DataTable<T>({
                 </tr>
               )}
             </thead>
-            <tbody>
-              {shown.length === 0 ? (
-                <tr>
-                  <td colSpan={colSpan} className="h-16 px-2 text-center text-xs text-muted-foreground">
-                    {data.length === 0 ? emptyMessage : labels.noResults}
-                  </td>
-                </tr>
-              ) : (
-                pageOfRows.map((row) => (
-                  <tr
-                    key={rowKey(row)}
-                    onClick={selection ? () => toggleRow(row) : onRowClick ? () => onRowClick(row) : undefined}
-                    className={cn(
-                      "border-b border-border transition-colors last:border-b-0 hover:bg-muted/50",
-                      (selection || onRowClick) && "cursor-pointer",
-                      selection?.selected.has(rowKey(row)) && "bg-primary/5",
-                      rowClassName?.(row),
-                    )}
-                  >
-                    {selection && (
-                      <td className="px-2 py-1 align-middle" onClick={(e) => e.stopPropagation()}>
-                        <Checkbox
-                          checked={selection.selected.has(rowKey(row))}
-                          onCheckedChange={() => toggleRow(row)}
-                          aria-label={selection.rowLabel(row)}
-                          className="align-middle"
-                        />
+            <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onDragEnd}>
+              <SortableContext items={pageOfRows.map(rowKey)} strategy={verticalListSortingStrategy} disabled={!movable}>
+                <tbody>
+                  {shown.length === 0 ? (
+                    <tr>
+                      <td colSpan={colSpan} className="h-16 px-2 text-center text-xs text-muted-foreground">
+                        {data.length === 0 ? emptyMessage : labels.noResults}
                       </td>
-                    )}
-                    {visible.map((c) => (
-                      <td key={c.id} className={cn("overflow-hidden px-2 py-1 align-middle whitespace-nowrap", alignClass(c), c.cellClassName)}>
-                        {c.cell ? c.cell(row) : <TruncatedText text={String(c.accessor?.(row) ?? "")} className="text-xs" />}
-                      </td>
-                    ))}
-                  </tr>
-                ))
-              )}
-            </tbody>
+                    </tr>
+                  ) : (
+                    pageOfRows.map((row) => (
+                      <TableRow
+                        key={rowKey(row)}
+                        id={rowKey(row)}
+                        sortable={handles}
+                        handle={reorder ? { label: reorder.handleLabel(row), paused: !movable, pausedHint: reorder.pausedHint } : undefined}
+                        onClick={selection ? () => toggleRow(row) : onRowClick ? () => onRowClick(row) : undefined}
+                        className={cn(
+                          "border-b border-border transition-colors last:border-b-0 hover:bg-muted/50",
+                          (selection || onRowClick) && "cursor-pointer",
+                          selection?.selected.has(rowKey(row)) && "bg-primary/5",
+                          rowClassName?.(row),
+                        )}
+                      >
+                        {selection && (
+                          <td className="px-2 py-1 align-middle" onClick={(e) => e.stopPropagation()}>
+                            <Checkbox
+                              checked={selection.selected.has(rowKey(row))}
+                              onCheckedChange={() => toggleRow(row)}
+                              aria-label={selection.rowLabel(row)}
+                              className="align-middle"
+                            />
+                          </td>
+                        )}
+                        {visible.map((c) => (
+                          <td key={c.id} className={cn("overflow-hidden px-2 py-1 align-middle whitespace-nowrap", alignClass(c), c.cellClassName)}>
+                            {c.cell ? c.cell(row) : <TruncatedText text={String(c.accessor?.(row) ?? "")} className="text-xs" />}
+                          </td>
+                        ))}
+                      </TableRow>
+                    ))
+                  )}
+                </tbody>
+              </SortableContext>
+            </DndContext>
           </table>
         </div>
 
@@ -391,6 +428,42 @@ export function DataTable<T>({
         </div>
       </div>
     </TooltipProvider>
+  )
+}
+
+/**
+ * A row; in a table whose rows move, sortable, its handle first (resting, with why, while a
+ * sort or a filter is on).
+ */
+function TableRow({ id, sortable, handle, onClick, className, children }: { id: string | number; sortable: boolean; handle?: { label: string; paused: boolean; pausedHint: string }; onClick?: () => void; className: string; children: ReactNode }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !sortable || handle?.paused })
+  return (
+    <tr
+      ref={sortable ? setNodeRef : undefined}
+      style={sortable ? { transform: CSS.Translate.toString(transform), transition } : undefined}
+      onClick={onClick}
+      className={cn(className, "group/row", isDragging && "relative z-10 bg-card shadow-md")}
+    >
+      {sortable && handle && (
+        <td className="px-1 py-1 align-middle" onClick={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            {...attributes}
+            {...listeners}
+            aria-label={handle.label}
+            title={handle.paused ? handle.pausedHint : handle.label}
+            aria-disabled={handle.paused || undefined}
+            className={cn(
+              "flex size-5 items-center justify-center rounded text-muted-foreground",
+              handle.paused ? "cursor-not-allowed opacity-30" : "cursor-grab opacity-50 group-hover/row:opacity-100 hover:bg-accent hover:text-foreground focus-visible:opacity-100",
+            )}
+          >
+            <GripVertical size={12} />
+          </button>
+        </td>
+      )}
+      {children}
+    </tr>
   )
 }
 

@@ -47,8 +47,10 @@ A **Budget field of the app** (decided 2026-12-15), configured in the template:
 
 - **Sections** from the template (decided 2026-12-15): as many as wanted, each with sub-sections,
   nested freely (DAtAE: Titre I → permanent staff → coordination mission); each section has its
-  total (its sub-sections' included), and the budget its whole total.
-- **Lines**, each in a section:
+  total (its sub-sections' included), and the budget its whole total. A template starts with
+  none; its sections are where a protocol starts, and the protocol adds, names, moves and deletes
+  its own (decided 2026-12-16).
+- **Lines**, each in a section, moved by a handle in their section's table:
   - a label, taken from a cost reference (its values copied, with the table's lineage and
     version: a table's update never changes a budget silently; *Update* shows what would change)
     or typed;
@@ -61,7 +63,9 @@ A **Budget field of the app** (decided 2026-12-15), configured in the template:
 - **Rules in percent** (built 2026-12-16): a name (management fees, overheads,
   yearly indexation), a rate (a default, a cap, editable by the protocol or not) and its base, the
   sections it applies to (all of them for a global percentage; DAtAE: Titre I only; Horizon
-  Europe: all but subcontracting); its amount a line of the totals.
+  Europe: all but subcontracting), or the total so far (the lines and the percentages above: a
+  fee on the whole, decided 2026-12-16); its amount a line of the totals. A protocol adds
+  percentages of its own after the template's.
 - **Limits**, optional: a cap on the total, a share of a section (a warning, as the template's
   check).
 - **Computed in cents** (integers), in pure functions with their tests: no float drift in totals.

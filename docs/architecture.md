@@ -1142,33 +1142,42 @@ no figures**: tables come from the documents the user or a funder provides, each
 
 A template adds the protocol's budget as one of the app's blocks (`budget`, `BUDGET_BLOCK`), which
 no template starts with: *+ Field* offers it among the app's items (`unusedAppItems`), with its
-default settings (personnel and operating costs, no rule). It is on no page of the app
-(`BlockSpec.section` unset), and in no document yet (the report, Word and Markdown leave it out).
+default settings (no section, no rule). It is on no page of the app (`BlockSpec.section` unset),
+and in no document yet (the report, Word and Markdown leave it out).
 
 **Its settings**, on the template's field (`TemplateField.budget`, `BudgetConfig`, read by
 `readBudgetConfig`), set up from the block's settings in a dialog (`BudgetSettingsDialog`): the
-currency; the **sections**, as many as wanted, each with sub-sections nested freely, named in the
-page's language, moved among their siblings, deleted with their sub-sections; the **rules in
-percent** (management fees, overheads, indexation): a name, a rate, an optional cap, whether a
-protocol sets its own rate, and the sections it applies to (none picked: the whole budget).
+currency; the **sections** a protocol starts with, as many as wanted, each with sub-sections
+nested freely, named in the page's language, moved among their siblings, deleted with their
+sub-sections; the **rules in percent** (management fees, overheads, file fees): a name, a rate, an
+optional cap, whether a protocol sets its own rate, and what it applies to (`RuleBaseField`): the
+direct costs (every line), the total so far (`onTotal`: the lines and the rules before it, a fee
+on the whole), or the sections picked.
 
 **The protocol's budget** (`protocol.budget`, `ProtocolBudget`, read by `readBudget` on load and
-import): its lines and the rates it set. The block (`budget/BudgetBlock.tsx`) draws a card per top
-section, its sub-sections nested inside, each with its lines (a table) and its total, its
+import): its lines, the rates it set, and, once it changed them, **its own sections** (`sections`:
+added, renamed, moved by a handle among their siblings, deleted with their sub-sections and their
+lines; the template's are only where it starts) and **its own percentages** (`rules`, after the
+template's, no cap). `budgetLayout` gives the sections and rules the protocol shows. The block
+(`budget/BudgetBlock.tsx`) draws a card per top section, its sub-sections nested inside, each with
+its lines (a `DataTable` whose rows move by a handle while editing) and its total, its
 sub-sections' included; then the totals (each top section, the direct costs, each rule with its
-base and rate, set here within the cap when the template allows it, the whole) and the split per
-organisation. A line is added and edited in a dialog: its section, a cost reference row to copy
-(its label, nature, amount and period, with the table's lineage and version, `lineFromCostRow`) or
-typed, its quantity (a share of time for personnel) and duration, the organisations it is for
-(the directory's, several: equal shares or shares typed, which must make 100 %), a note; its cost
-shown as it is typed.
+base and rate, a template's set here within the cap when it allows it, the protocol's own edited
+or removed here, the whole) and the split per organisation. A line is added and edited in a
+dialog with two tabs: General (its section, the one it was added from; what it is; the
+organisations it is for, the directory's, several: equal shares or shares typed, which must make
+100 %; a note) and Cost (a cost reference row to copy, its table then the row found by typing in a
+`SearchSelect`: its label, nature, amount and period, with the table's lineage and version,
+`lineFromCostRow`; or typed: its nature, amount, period, quantity, a share of time for personnel,
+and duration); its cost shown under both.
 
 **The computation** (`lib/study-designer/budget.ts`, unit tested, pure): a line costs its amount ×
 its quantity × its periods (`lineTotal`; no periods for a unit or a flat amount); a section's total
-holds its sub-sections'; a line in a section the template removed is listed apart; a rule's amount
-is its rate on the lines of the sections it names, computed per organisation (each line split in
-cents by `splitAmount`, the cents left going to the largest remainders) so that the organisations'
-totals add up to the whole, cent for cent.
+holds its sub-sections'; a line in no section the protocol has is listed apart; a rule's amount is
+its rate on the lines of the sections it names, or on each organisation's total so far for a rule
+on the total, computed per organisation (each line split in cents by `splitAmount`, the cents left
+going to the largest remainders) so that the organisations' totals add up to the whole, cent for
+cent.
 
 ### Catalog
 

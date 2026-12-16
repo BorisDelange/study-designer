@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, openApp, test, waitForIsland } from "./fixtures";
 
 /** Every figure here is made up. */
@@ -11,7 +11,7 @@ async function newOrganization(page: Page, name: string) {
   await expect(dialog).toBeHidden();
 }
 
-test("a budget: set up in a template (sections nested, a rule in percent), filled in a protocol, its totals per section, rule and organisation", async ({ page }) => {
+test("a budget: set up in a template (sections nested, a rule in percent), filled in a protocol (its own sections, lines moved, a fee on the whole), its totals per section, rule and organisation", async ({ page }) => {
   // Two organisations of the directory.
   await page.goto("/people");
   await waitForIsland(page, "AuthorLibraryApp");
@@ -37,20 +37,27 @@ test("a budget: set up in a template (sections nested, a rule in percent), fille
   await add.getByRole("option", { name: /^Budget/ }).click();
   await add.getByRole("button", { name: "Ajouter", exact: true }).click();
 
-  // Its settings: a sub-section under Personnel, a rule of 10 % on Personnel, capped at 12 %, set by the protocol.
+  // Its settings: no section to start with; Personnel (with Permanents under it) and Operating costs, a rule of 10 % on Personnel, capped at 12 %, set by the protocol.
   const settings = page.getByRole("complementary", { name: "Réglages" });
-  await expect(settings.getByTestId("budget-settings-summary")).toContainText("2 sections · 0 règles");
+  await expect(settings.getByTestId("budget-settings-summary")).toContainText("0 sections · 0 règles");
   await settings.getByRole("button", { name: "Configurer le budget…" }).click();
   const setup = page.getByRole("dialog", { name: "Réglages du budget" });
+  const sectionRows = setup.getByTestId("budget-section-setting");
+  await setup.getByRole("button", { name: "Ajouter une section" }).click();
+  await sectionRows.nth(0).getByRole("textbox").fill("Personnel");
+  await setup.getByRole("button", { name: "Ajouter une section" }).click();
+  await sectionRows.nth(1).getByRole("textbox").fill("Fonctionnement");
   await setup.getByRole("button", { name: "Ajouter une sous-section à Personnel" }).click();
-  await setup.getByTestId("budget-section-setting").nth(1).getByRole("textbox").fill("Permanents");
+  await sectionRows.nth(1).getByRole("textbox").fill("Permanents");
   await setup.getByRole("button", { name: "Ajouter une règle" }).click();
   const rule = setup.getByTestId("budget-rule-setting");
   await rule.getByRole("textbox", { name: "Nom de la règle", exact: true }).fill("Frais de gestion");
   await rule.getByLabel(/^Taux de/).fill("10");
   await rule.getByLabel(/^Plafond de/).fill("12");
-  await rule.getByRole("button", { name: "Tout le budget" }).click();
-  await page.getByRole("option", { name: "Personnel" }).click();
+  await rule.getByRole("combobox", { name: "S'applique à" }).click();
+  await page.getByRole("option", { name: "Des sections" }).click();
+  await rule.getByRole("button", { name: "Sections" }).click();
+  await page.getByRole("option", { name: "Personnel", exact: true }).click();
   await page.keyboard.press("Escape");
   await rule.getByText("Taux réglable par le protocole").click();
   await setup.getByRole("button", { name: "Enregistrer" }).click();
@@ -69,11 +76,15 @@ test("a budget: set up in a template (sections nested, a rule in percent), fille
   // A half-time engineer for 12 months, in Permanents, for the CHU.
   await page.getByRole("button", { name: "Ajouter une ligne dans Permanents" }).click();
   let line = page.getByRole("dialog", { name: "Nouvelle ligne de budget" });
+  // The section it was added from, picked already.
+  await expect(line.getByRole("combobox", { name: "Section" })).toHaveText(/Permanents/);
   await line.getByLabel("Intitulé").fill("Ingénieur");
+  await line.getByRole("tab", { name: "Coût" }).click();
   await line.getByLabel(/^Montant/).fill("5000");
   await line.getByLabel("Part de temps (ETP)").fill("0,5");
-  await line.getByLabel(/^Nombre de périodes/).fill("12");
+  await line.getByLabel("Durée (mois)").fill("12");
   await expect(line.getByTestId("budget-line-preview")).toContainText(/30\s000,00\s€/);
+  await line.getByRole("tab", { name: "Général" }).click();
   await line.getByRole("button", { name: "Organisations" }).click();
   await page.getByRole("option", { name: "CHU fictif" }).click();
   await page.keyboard.press("Escape");
@@ -84,11 +95,13 @@ test("a budget: set up in a template (sections nested, a rule in percent), fille
   await page.getByRole("button", { name: "Ajouter une ligne dans Fonctionnement" }).click();
   line = page.getByRole("dialog", { name: "Nouvelle ligne de budget" });
   await line.getByLabel("Intitulé").fill("Congrès");
+  await line.getByRole("tab", { name: "Coût" }).click();
   await line.getByRole("radio", { name: "Autre coût" }).click();
   await line.getByLabel(/^Montant/).fill("1000");
   await line.getByLabel("Par", { exact: true }).click();
   await page.getByRole("option", { name: "forfait (une fois)" }).click();
   await line.getByLabel("Quantité").fill("2");
+  await line.getByRole("tab", { name: "Général" }).click();
   await line.getByRole("button", { name: "Organisations" }).click();
   await page.getByRole("option", { name: "CHU fictif" }).click();
   await page.getByRole("option", { name: "Université fictive" }).click();
@@ -118,7 +131,66 @@ test("a budget: set up in a template (sections nested, a rule in percent), fille
   await expect(byOrg.getByRole("row", { name: /CHU fictif/ })).toContainText(/31\s200,00\s€.*3\s600,00\s€.*34\s800,00\s€/);
   await expect(byOrg.getByRole("row", { name: /Université fictive/ })).toContainText(/800,00\s€/);
 
+  // A percentage of the protocol's own on the whole: 2 % of each organisation's total so far.
+  await totals.getByRole("button", { name: "Ajouter un pourcentage" }).click();
+  const fee = page.getByRole("dialog", { name: "Nouveau pourcentage" });
+  await fee.getByLabel("Nom de la règle").fill("Frais de dossier");
+  await fee.getByLabel("Taux").fill("2");
+  await expect(fee.getByRole("combobox", { name: "S'applique à" })).toHaveText("Total, pourcentages au-dessus compris");
+  await fee.getByRole("button", { name: "Créer" }).click();
+  await expect(totals.getByTestId("budget-rule").nth(1)).toContainText(/Frais de dossier.*712,00\s€/);
+  await expect(page.getByTestId("budget-total")).toHaveText(/36\s312,00\s€/);
+  await expect(byOrg.getByRole("row", { name: /CHU fictif/ })).toContainText(/35\s496,00\s€/);
+
+  // The protocol's own sections: one added, renamed, moved above Operating costs, deleted.
+  await page.getByRole("button", { name: "Ajouter une section" }).click();
+  const named = page.getByRole("dialog", { name: "Nouvelle section" });
+  await named.getByLabel("Nom de la section").fill("Missions");
+  await named.getByRole("button", { name: "Créer" }).click();
+  await page.getByRole("button", { name: "Actions de la section Missions" }).click();
+  await page.getByRole("menuitem", { name: "Renommer" }).click();
+  const rename = page.getByRole("dialog", { name: "Renommer la section" });
+  await rename.getByLabel("Nom de la section").fill("Déplacements");
+  await rename.getByRole("button", { name: "Enregistrer" }).click();
+  const titles = page.getByTestId("budget-section").locator("h3");
+  await expect(titles).toHaveText(["Personnel", "Permanents", "Fonctionnement", "Déplacements"]);
+  await drag(page, page.getByRole("button", { name: "Déplacer la section Déplacements" }), page.getByRole("button", { name: "Déplacer la section Fonctionnement" }));
+  await expect(titles).toHaveText(["Personnel", "Permanents", "Déplacements", "Fonctionnement"]);
+  await page.getByRole("button", { name: "Actions de la section Déplacements" }).click();
+  await page.getByRole("menuitem", { name: "Supprimer" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(titles).toHaveText(["Personnel", "Permanents", "Fonctionnement"]);
+
+  // A second line in Operating costs, moved above the first by its handle.
+  await page.getByRole("button", { name: "Ajouter une ligne dans Fonctionnement" }).click();
+  line = page.getByRole("dialog", { name: "Nouvelle ligne de budget" });
+  await line.getByLabel("Intitulé").fill("Ordinateur");
+  await line.getByRole("tab", { name: "Coût" }).click();
+  await line.getByRole("radio", { name: "Autre coût" }).click();
+  await line.getByLabel(/^Montant/).fill("1500");
+  await line.getByLabel("Par", { exact: true }).click();
+  await page.getByRole("option", { name: "forfait (une fois)" }).click();
+  await line.getByRole("button", { name: "Créer" }).click();
+  const operating = sections.filter({ has: page.getByRole("heading", { name: "Fonctionnement" }) }).locator("tr.budget-line");
+  await expect(operating.first()).toContainText("Congrès");
+  await drag(page, page.getByRole("button", { name: "Déplacer la ligne Ordinateur" }), page.getByRole("button", { name: "Déplacer la ligne Congrès" }));
+  await expect(operating.first()).toContainText("Ordinateur");
+
   // Kept across a reload.
   await page.reload();
-  await expect(page.getByTestId("budget-total")).toHaveText(/35\s600,00\s€/);
+  await expect(page.getByTestId("budget-total")).toHaveText(/37\s842,00\s€/);
+  await expect(operating.first()).toContainText("Ordinateur");
+  await expect(titles).toHaveText(["Personnel", "Permanents", "Fonctionnement"]);
 });
+
+/** A handle dragged with the mouse onto another's place. */
+async function drag(page: Page, handle: Locator, target: Locator) {
+  await handle.hover();
+  const from = (await handle.boundingBox())!;
+  const to = (await target.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 - 8, { steps: 4 });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+  await page.mouse.up();
+}

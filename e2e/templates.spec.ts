@@ -138,6 +138,13 @@ test("templates: the default one installed, edited from its card, changed then r
   await addDialog.getByRole("option", { name: /^Choix unique/ }).click();
   await addDialog.getByLabel("Libellé", { exact: true }).fill("Appel");
   await addDialog.getByRole("button", { name: "Ajouter", exact: true }).click();
+  // In the preview, the field selected is not outlined: the page shows as a protocol will.
+  const selectedField = page.locator("[data-testid=template-field][data-selected]");
+  await expect(selectedField).toHaveCount(1);
+  await page.getByRole("button", { name: "Aperçu", exact: true }).click();
+  await expect(selectedField).toHaveCount(0);
+  await page.getByRole("button", { name: "Conception", exact: true }).click();
+  await expect(selectedField).toHaveCount(1);
   // The preview is the protocol's: the counter shows under the text.
   await page.getByRole("textbox", { name: "Titre court" }).fill("ESSAI");
   await expect(page.getByText("5 / 20 caractères")).toBeVisible();
