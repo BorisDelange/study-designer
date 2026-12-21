@@ -36,7 +36,7 @@ test("settings and about: at the bottom of the sidebar, badge categories, reset 
   await page.getByRole("banner").getByRole("button", { name: "Menu utilisateur" }).click();
   await expect(page.getByRole("menuitem", { name: "Profil" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Paramètres" })).toHaveCount(0);
-  await expect(page.getByRole("menuitem", { name: "Réinitialisation" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Réinitialiser" })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Sauvegarder tous les protocoles" })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
@@ -77,11 +77,11 @@ test("settings and about: at the bottom of the sidebar, badge categories, reset 
   await expect(protocols).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Préférences" })).toBeChecked();
   await page.getByRole("button", { name: "Aucun" }).click();
-  await expect(page.getByRole("button", { name: "Réinitialisation" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Réinitialiser" })).toBeDisabled();
   await page.getByRole("checkbox", { name: "Personnes et organisations" }).click();
-  await page.getByRole("button", { name: "Réinitialisation" }).click();
+  await page.getByRole("button", { name: "Réinitialiser" }).click();
   await expect(page.getByRole("alertdialog")).toContainText("Effacer de ce navigateur : Personnes et organisations.");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialisation" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
   await expect(page.getByRole("status")).toContainText("Les données choisies ont été effacées de ce navigateur.");
   await expect(page).toHaveURL(/\/settings\?tab=reset$/);
   await page.goto("/");
@@ -91,8 +91,8 @@ test("settings and about: at the bottom of the sidebar, badge categories, reset 
   await page.goto("/settings?tab=reset");
   await page.getByRole("button", { name: "Aucun" }).click();
   await protocols.click();
-  await page.getByRole("button", { name: "Réinitialisation" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialisation" }).click();
+  await page.getByRole("button", { name: "Réinitialiser" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
   await expect(page.getByRole("status")).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("button", { name: "ESSAI", exact: true })).toHaveCount(0);

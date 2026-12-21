@@ -1482,7 +1482,7 @@ so the client's drops the table with the branch that reads it. The islands take 
 from their page and read their labels themselves, so the server render and the hydration read
 the same; `uiLabel` (the primitives) reads them too. The browser holds the other language's
 labels only for `BOTH_LANGUAGES_KEYS`, names written into data in both languages at once (the
-Word templates moved into a protocol template); any other key asked in the other language reads
+Word templates moved into a protocol template, a template's copy); any other key asked in the other language reads
 in the page's. A new client-side need for the other language's label adds its key there.
 
 ## Network calls

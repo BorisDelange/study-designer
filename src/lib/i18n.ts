@@ -4907,7 +4907,7 @@ export function getLocalizedPath(path: string, locale: Locale): string {
  * Keys the browser reads in both languages, whatever the page's: names written into data
  * in French and English at once. Every other label is read in the page's language only.
  */
-export const BOTH_LANGUAGES_KEYS = ["sd.ptpl.importedWord", "sd.ptpl.myExports"] as const;
+export const BOTH_LANGUAGES_KEYS: readonly string[] = ["sd.ptpl.copy", "sd.ptpl.importedWord", "sd.ptpl.myExports"];
 
 /** The id of the page's labels (`BaseLayout.astro`), which the browser reads. */
 export const PAGE_LABELS_ID = "sd-labels";
@@ -4929,7 +4929,7 @@ export function pageLabels(locale: string): PageLabels {
   return {
     locale: own,
     labels: ui[own],
-    other: Object.fromEntries(BOTH_LANGUAGES_KEYS.map((k) => [k, otherTable[k]])),
+    other: Object.fromEntries(BOTH_LANGUAGES_KEYS.filter((k) => k in otherTable).map((k) => [k, otherTable[k]])),
   };
 }
 
