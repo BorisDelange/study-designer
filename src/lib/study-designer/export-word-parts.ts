@@ -202,6 +202,6 @@ export function writeTitlePage(gi: GeneralInfo, heading: string, children: WordC
     children.push(new Paragraph({ children: [new TextRun({ text: names, font: FONT, size: FONT_SIZE, italics: true, color: "6B7280" })], alignment: AlignmentType.CENTER, spacing: { after: 200 } }));
   }
   children.push(new Paragraph({ children: [new PageBreak()] }));
-  children.push(new TableOfContents(t("sd.export.toc"), { hyperlink: true, headingStyleRange: "1-2" }));
+  children.push(new TableOfContents(t("sd.export.toc"), { hyperlink: true, headingStyleRange: "1-2", beginDirty: false }));
   children.push(new Paragraph({ children: [new PageBreak()] }));
 }

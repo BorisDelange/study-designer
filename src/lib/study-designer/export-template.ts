@@ -7,6 +7,7 @@ import { buildTemplateData } from "./export-data";
 import { wordFragments, wordTitleTags } from "./export-word";
 import { exportLabelTags } from "./report/render-html";
 import { protocolTemplate } from "./protocol-template";
+import { settleWordFields } from "./word-fields";
 
 export { TEMPLATE_PLACEHOLDERS } from "./template-placeholders";
 
@@ -40,6 +41,8 @@ export async function exportFromTemplate(
     ...(await wordFragments(protocol, t, locale, new Set(doc.getFullText().match(/report\.page\.[A-Za-z0-9_-]+/g) ?? []))),
   };
   doc.render(data);
+  // Opened without Word asking to update its fields, its contents written from its headings.
+  settleWordFields(doc.getZip());
 
   return doc.getZip().generate({
     type: "blob",

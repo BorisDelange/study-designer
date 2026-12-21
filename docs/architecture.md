@@ -487,6 +487,10 @@ page's language) and its format: **HTML, PDF, Word, Markdown**, or a Word file o
   (`wordContent`, the protocol in the export's language, `protocolView`) and each section's OOXML written there
   (`wordFragments`, docxtemplater's raw XML); each is packed by the same frame, so its lists
   (numbering 1) and styles are the starter's. A missing value writes nothing (`nullGetter`).
+  Once filled, the file is settled so that Word opens it without asking to update its fields
+  (`settleWordFields`, `word-fields.ts`): no `<w:updateFields/>`, no dirty field, and the
+  contents written from the filled headings (each linked to a bookmark on its heading). The page
+  numbers are Word's layout, so they come when the reader updates the table.
 - **Markdown starts as the app's Markdown** (`starterMarkdown`): its title, description and facts
   (`[[report.description]]`, `[[report.badges]]`), a contents list (`[[report.toc]]`, the `##`
   headings written after it), then a heading per section (`reportSlots`, the appendix aside) above

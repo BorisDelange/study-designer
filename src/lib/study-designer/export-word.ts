@@ -41,7 +41,10 @@ interface WordContent {
   sections: { key: string; start: number }[];
 }
 
-/** The Word document's frame: its font and size, its fields updated when opened (the contents). */
+/**
+ * The Word document's frame: its font and size. No field is updated on opening, which would make
+ * Word ask; the contents are written when the document is filled (`word-fields.ts`).
+ */
 function wordDocument(description: string, children: WordChild[]): Document {
   return new Document({
     creator: "Linkr Study Designer",
@@ -52,9 +55,6 @@ function wordDocument(description: string, children: WordChild[]): Document {
           run: { font: FONT, size: FONT_SIZE },
         },
       },
-    },
-    features: {
-      updateFields: true,
     },
     sections: [{
       properties: {},
@@ -171,7 +171,7 @@ export function buildWordStarter(template: ProtocolTemplate, appT: (key: string)
     new Paragraph({ children: [run("[[report.authors_line]]", { italics: true, color: "6B7280" })], alignment: AlignmentType.CENTER, spacing: { after: 200 } }),
     new Paragraph({ children: [new PageBreak()] }),
     // Its alias is no text of the page: the same in every language.
-    new TableOfContents("TOC", { hyperlink: true, headingStyleRange: "1-2" }),
+    new TableOfContents("TOC", { hyperlink: true, headingStyleRange: "1-2", beginDirty: false }),
     new Paragraph({ children: [new PageBreak()] }),
     ...wordSlots(template, appT, locale).flatMap((slot) => [tagParagraph(`[[#${slot.tag}]]`), heading1(`[[${slot.tag}.title]]`), tagParagraph(`[[@${slot.tag}]]`), tagParagraph(`[[/${slot.tag}]]`)]),
     // The pages the template gets later, at the end.
