@@ -11,7 +11,7 @@ import { LOCKED_PAGE } from "./template-edit";
 import { defaultLibraryTemplates } from "./default-content";
 import { IDENTITY_BLOCK } from "./template-builtins";
 import { readAttachmentFiles, writeAttachmentFiles, type EntityAttachmentBytes } from "./entity-attachments";
-import { writeReadmeFiles } from "./readme";
+import { readmeWithFiles, writeReadmeFiles } from "./readme";
 
 /**
  * The user's protocol templates, kept in this browser (`localStorage`
@@ -353,6 +353,8 @@ export async function readTemplateFolder(zip: JSZip, root: string): Promise<Read
     const f = zip.file(`${root}exports/${id}.docx`);
     if (f) files.set(id, (await f.async("uint8array")).slice().buffer);
   }
+  const readme = await readmeWithFiles(zip, root, entry.template.readme);
+  if (readme) entry.template.readme = readme;
   const { kept, files: attachmentFiles } = await readAttachmentFiles(zip, root, entry.template.attachments);
   if (entry.template.attachments) {
     if (kept.length) entry.template.attachments = kept;

@@ -5,7 +5,7 @@ import { fileSlug } from "./backup";
 import { generateId } from "./defaults";
 import { localizedText, type LocalizedText } from "./protocol-template";
 import { parseProtocolLicense } from "./protocol-summary";
-import { readReadme, writeReadmeFiles, type Readme } from "./readme";
+import { readmeWithFiles, readReadme, writeReadmeFiles, type Readme } from "./readme";
 import type { ProtocolAttachment, ProtocolLicense } from "./types";
 import { readAttachmentFiles, readAttachmentList, writeAttachmentFiles, type EntityAttachmentBytes } from "./entity-attachments";
 
@@ -446,6 +446,8 @@ export async function readCostTableFolder(zip: JSZip, root: string): Promise<Rea
   }
   if (!entry) return null;
   const table: CostTable = { ...entry.table, id: generateId() };
+  const readme = await readmeWithFiles(zip, root, table.readme);
+  if (readme) table.readme = readme;
   const { kept, files } = await readAttachmentFiles(zip, root, table.attachments);
   if (kept.length) table.attachments = kept;
   else delete table.attachments;
