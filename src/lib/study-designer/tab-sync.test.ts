@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeStoredProtocols } from "./tab-sync";
+import { mergeProtocolSections, mergeStoredProtocols } from "./tab-sync";
 import type { StudyProtocol } from "./types";
 
 const p = (id: string, name: string, updatedAt = "2026-12-01T00:00:00.000Z") => ({ id, name, updatedAt }) as StudyProtocol;
@@ -42,5 +42,46 @@ describe("mergeStoredProtocols", () => {
     // The other tab saved what this one had (read back from storage: equal, not the same objects).
     expect(mergeStoredProtocols(mine, base, JSON.parse(JSON.stringify(base)))).toBe(mine);
     expect(mergeStoredProtocols(mine, mine, JSON.parse(JSON.stringify(mine)))).toBe(mine);
+  });
+});
+
+describe("mergeProtocolSections", () => {
+  const at = (day: number) => `2026-12-0${day}T00:00:00.000Z`;
+  const base = { id: "a", name: "A", updatedAt: at(1), context: { content: "c" }, objectives: { primary: "o" }, texts: { en: { "context.content": "c" } }, fields: { aims: "x", funds: 1 } } as unknown as StudyProtocol;
+
+  it("takes each side's sections, and keeps both authors' edits of different sections", () => {
+    const mine = { ...base, updatedAt: at(2), context: { content: "mine" } } as StudyProtocol;
+    const theirs = { ...base, updatedAt: at(3), objectives: { primary: "theirs" } } as unknown as StudyProtocol;
+    const { merged, conflicts } = mergeProtocolSections(base, mine, theirs);
+    expect(merged.context).toEqual({ content: "mine" });
+    expect(merged.objectives).toEqual({ primary: "theirs" });
+    expect(merged.updatedAt).toBe(at(3));
+    expect(conflicts).toEqual([]);
+  });
+
+  it("gives a section both changed to the one changed last, and names it", () => {
+    const mine = { ...base, updatedAt: at(4), context: { content: "mine" } } as StudyProtocol;
+    const theirs = { ...base, updatedAt: at(3), context: { content: "theirs" } } as StudyProtocol;
+    const { merged, conflicts } = mergeProtocolSections(base, mine, theirs);
+    expect(merged.context).toEqual({ content: "mine" });
+    expect(conflicts).toEqual(["context"]);
+    expect(mergeProtocolSections(base, { ...mine, updatedAt: at(2) }, theirs).merged.context).toEqual({ content: "theirs" });
+  });
+
+  it("merges the texts in each language text by text, and the template's values value by value", () => {
+    const mine = { ...base, updatedAt: at(2), texts: { en: { "context.content": "c" }, fr: { "context.content": "le mien" } }, fields: { aims: "mine", funds: 1 } } as unknown as StudyProtocol;
+    const theirs = { ...base, updatedAt: at(3), texts: { en: { "context.content": "theirs" } }, fields: { aims: "x", funds: 2 } } as unknown as StudyProtocol;
+    const { merged, conflicts } = mergeProtocolSections(base, mine, theirs);
+    expect(merged.texts).toEqual({ en: { "context.content": "theirs" }, fr: { "context.content": "le mien" } });
+    expect(merged.fields).toEqual({ aims: "mine", funds: 2 });
+    expect(conflicts).toEqual([]);
+  });
+
+  it("serves the tabs' merge: a protocol both tabs changed keeps both", () => {
+    const mine = [{ ...base, updatedAt: at(2), context: { content: "mine" } } as StudyProtocol];
+    const theirs = [{ ...base, updatedAt: at(3), objectives: { primary: "theirs" } } as unknown as StudyProtocol];
+    const [merged] = mergeStoredProtocols(mine, [base], theirs);
+    expect(merged.context).toEqual({ content: "mine" });
+    expect(merged.objectives).toEqual({ primary: "theirs" });
   });
 });
