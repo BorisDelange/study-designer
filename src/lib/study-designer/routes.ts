@@ -79,7 +79,7 @@ export function applyRoute(state: StudyDesignerState, route: Route): StudyDesign
     activeProjectId: project.id,
     // A section the protocol's template does not have opens its first one.
     activeSectionId:
-      route.sectionId && templateSectionIds(protocolTemplate(project)).includes(route.sectionId) ? route.sectionId : firstSection(protocolTemplate(project)),
+      route.sectionId && templateSectionIds(protocolTemplate(project)).includes(route.sectionId) ? route.sectionId : firstSection(),
   };
 }
 
@@ -87,5 +87,5 @@ export function applyRoute(state: StudyDesignerState, route: Route): StudyDesign
 export function pathForState(state: StudyDesignerState, base: string): string {
   const project = state.view === "editor" ? state.projects.find((p) => p.id === state.activeProjectId) : undefined;
   if (!project) return dashboardPath(base);
-  return protocolPath(base, project, state.projects, state.activeSectionId || firstSection(protocolTemplate(project)));
+  return protocolPath(base, project, state.projects, state.activeSectionId || firstSection());
 }

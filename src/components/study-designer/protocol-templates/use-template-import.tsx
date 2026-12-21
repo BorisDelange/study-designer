@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import { ImportConflictDialog } from "@/components/ui/import-conflict-dialog";
+import { getStudyDesignerLabels } from "@/lib/i18n";
 import { localizedText } from "@/lib/study-designer/protocol-template";
 import {
   compareVersions,
@@ -18,9 +19,9 @@ import type { EntryInstallState } from "../catalog/CatalogBrowser";
 import { storeExportFiles } from "./template-files";
 import { releaseEntityAttachments, storeEntityAttachmentBytes } from "@/lib/study-designer/archive-store";
 
-/** The "copy" word in both languages, for the names of copies. */
+/** The "copy" word in both languages, for the names of copies (a copy is named in each). */
 export function copyLabels(): { fr: string; en: string } {
-  return { fr: "copie", en: "copy" };
+  return { fr: getStudyDesignerLabels("fr")["sd.ptpl.copy"], en: getStudyDesignerLabels("en")["sd.ptpl.copy"] };
 }
 
 /** A catalog entry against the library: here (same lineage) at its version, at an older one, or not here. */

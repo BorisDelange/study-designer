@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Download, Eye, FileText, FileType, Globe, Printer, Upload, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogShell } from "@/components/ui/dialog-shell";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { localizedText, type ExportTemplate } from "@/lib/study-designer/protocol-template";
 import { formatFileSize } from "@/lib/study-designer/template-library";
@@ -126,10 +127,20 @@ export function WordExportDialog({ exp, onOpenChange, inspection, onDownload, on
               <Download size={14} />
               {t("sd.ptpl.download")}
             </Button>
-            <Button variant="outline" size="sm" className="gap-1" onClick={onDownloadPreview} disabled={!inspection} title={t("sd.ptpl.downloadPreviewHint")}>
-              <Eye size={14} />
-              {t("sd.ptpl.downloadPreview")}
-            </Button>
+            <TooltipProvider delayDuration={300}>
+              <Tooltip>
+                {/* A disabled button gets no pointer events: its wrapper takes the hover. */}
+                <TooltipTrigger asChild>
+                  <span tabIndex={inspection ? undefined : 0}>
+                    <Button variant="outline" size="sm" className="gap-1" onClick={onDownloadPreview} disabled={!inspection}>
+                      <Eye size={14} />
+                      {t("sd.ptpl.downloadPreview")}
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-64 text-pretty">{t("sd.ptpl.downloadPreviewHint")}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
             <Button variant="outline" size="sm" className="gap-1" onClick={onReplace}>
               <Upload size={14} />
               {t("sd.ptpl.replaceFile")}

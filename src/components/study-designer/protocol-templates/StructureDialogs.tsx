@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { DialogShell } from "@/components/ui/dialog-shell";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ColorButton } from "@/components/ui/color-button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { TEXTAREA_CLASS } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { DEFAULT_TEMPLATE, fieldsPage, localizedText, type LocalizedText } from "@/lib/study-designer/protocol-template";
@@ -114,11 +116,13 @@ function PageDialog({ dialog, onClose }: { dialog: Extract<StructureDialog, { ki
         />
       )}
       {(template.options?.modes ?? false) && (
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={advanced} onChange={(e) => setAdvanced(e.target.checked)} />
-          <span className="text-foreground">{t("sd.ptpl.pageAdvanced")}</span>
+        <div className="flex items-center gap-2">
+          <Checkbox id="page-dialog-advanced" checked={advanced} onCheckedChange={(v) => setAdvanced(v === true)} />
+          <Label htmlFor="page-dialog-advanced" className="font-normal text-foreground">
+            {t("sd.ptpl.pageAdvanced")}
+          </Label>
           <InfoTip label={t("sd.ptpl.optionInfo")}>{t("sd.ptpl.pageAdvancedHint")}</InfoTip>
-        </label>
+        </div>
       )}
       {locked && <p className="text-xs text-muted-foreground">{t("sd.ptpl.lockedHint")}</p>}
       {editing && <p className="text-xs text-muted-foreground">{t("sd.ptpl.pageId").replace("{id}", editing.id)}</p>}

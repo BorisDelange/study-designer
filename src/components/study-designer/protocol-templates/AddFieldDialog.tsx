@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { AlignLeft, Calendar, CalendarRange, CircleDot, Hash, Link2, List, ListChecks, Paperclip, Table, ToggleLeft, Type, Users, type LucideIcon } from "lucide-react";
 import { DialogShell } from "@/components/ui/dialog-shell";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { localizedText } from "@/lib/study-designer/protocol-template";
 import { blockSpec } from "@/lib/study-designer/template-builtins";
@@ -9,7 +10,7 @@ import { FIELD_TYPES, itemKey, type FieldType, type FieldValue, type TemplateFie
 import { TemplateFieldInput } from "../fields/TemplateFieldInput";
 import { FIELD_GRID, fieldSpan } from "../fields/field-width";
 import { LUCIDE_ICONS } from "../icons";
-import { FieldForm } from "./TemplateSettingsPanel";
+import { FieldForm } from "./FieldForm";
 import { suggestTag } from "@/lib/study-designer/export-tags";
 import { BlockPreview } from "./TemplatePageView";
 import { useWorkspace } from "./workspace-context";
@@ -47,6 +48,7 @@ export default function AddFieldDialog({ open, onOpenChange, tabId }: { open: bo
   const [choice, setChoice] = useState<Choice>({ kind: "type", type: "text" });
   const [draft, setDraft] = useState<TemplateField | null>(null);
   const [value, setValue] = useState<FieldValue | undefined>(undefined);
+  const listId = useId();
   const app = open ? unusedAppItems(ws.template) : [];
   const defaults = { option: { [lang]: t("sd.ptpl.option") }, column: { [lang]: t("sd.ptpl.column") } };
 
@@ -81,13 +83,11 @@ export default function AddFieldDialog({ open, onOpenChange, tabId }: { open: bo
   const option = (c: Choice, icon: LucideIcon | undefined, label: string, description?: string) => {
     const Icon = icon;
     const selected = choiceKey(c) === choiceKey(choice);
-    return (
+    const button = (
       <button
         key={choiceKey(c)}
         type="button"
-        role="option"
-        aria-selected={selected}
-        title={description}
+        aria-pressed={selected}
         onClick={() => pick(c)}
         className={cn("flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] transition-colors", selected ? "bg-accent font-medium text-accent-foreground" : "text-foreground/90 hover:bg-accent/50")}
       >
@@ -95,7 +95,25 @@ export default function AddFieldDialog({ open, onOpenChange, tabId }: { open: bo
         <span className="truncate">{label}</span>
       </button>
     );
+    if (!description) return button;
+    return (
+      <Tooltip key={choiceKey(c)}>
+        <TooltipTrigger asChild>{button}</TooltipTrigger>
+        <TooltipContent side="right" className="max-w-64 text-pretty">
+          {description}
+        </TooltipContent>
+      </Tooltip>
+    );
   };
+  // A list of kinds under its heading.
+  const kinds = (id: string, title: string, children: React.ReactNode) => (
+    <div role="group" aria-labelledby={id} className="space-y-0.5">
+      <h3 id={id} className="px-2.5 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+        {title}
+      </h3>
+      {children}
+    </div>
+  );
 
   const description = choice.kind === "type" ? t(`sd.ptpl.fieldTypeDesc.${choice.type}`) : choice.item.block ? t(`sd.block.${choice.item.block}.desc`) : t("sd.ptpl.tiedFieldShort");
   const tied = app.filter((f) => f.target);
@@ -104,23 +122,10 @@ export default function AddFieldDialog({ open, onOpenChange, tabId }: { open: bo
   return (
     <DialogShell open={open} onOpenChange={onOpenChange} kind="workbench" className="sm:max-w-6xl" title={t("sd.ptpl.addFieldTitle")} confirmLabel={t("sd.ptpl.add")} confirmDisabled={!draft} onConfirm={add}>
       <div className="flex h-full min-h-0 gap-4">
-        <div role="listbox" aria-label={t("sd.ptpl.fieldKinds")} className="w-52 shrink-0 space-y-3 overflow-y-auto border-r border-border pr-3">
-          <div className="space-y-0.5">
-            <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("sd.ptpl.fieldTypes")}</p>
-            {FIELD_TYPES.map((type) => option({ kind: "type", type }, TYPE_ICONS[type], t(`sd.ptpl.fieldType.${type}`), t(`sd.ptpl.fieldTypeDesc.${type}`)))}
-          </div>
-          {tied.length > 0 && (
-            <div className="space-y-0.5">
-              <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("sd.ptpl.appFields")}</p>
-              {tied.map((item) => option({ kind: "app", item }, Link2, localizedText(item.label, locale)))}
-            </div>
-          )}
-          {blocks.length > 0 && (
-            <div className="space-y-0.5">
-              <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("sd.ptpl.appBlocks")}</p>
-              {blocks.map((item) => option({ kind: "app", item }, LUCIDE_ICONS[blockSpec(item.block!).icon], t(`sd.block.${item.block}`)))}
-            </div>
-          )}
+        <div role="group" aria-label={t("sd.ptpl.fieldKinds")} className="w-52 shrink-0 space-y-3 overflow-y-auto border-r border-border pr-3">
+          {kinds(`${listId}-types`, t("sd.ptpl.fieldTypes"), FIELD_TYPES.map((type) => option({ kind: "type", type }, TYPE_ICONS[type], t(`sd.ptpl.fieldType.${type}`), t(`sd.ptpl.fieldTypeDesc.${type}`))))}
+          {tied.length > 0 && kinds(`${listId}-tied`, t("sd.ptpl.appFields"), tied.map((item) => option({ kind: "app", item }, Link2, localizedText(item.label, locale))))}
+          {blocks.length > 0 && kinds(`${listId}-blocks`, t("sd.ptpl.appBlocks"), blocks.map((item) => option({ kind: "app", item }, LUCIDE_ICONS[blockSpec(item.block!).icon], t(`sd.block.${item.block}`))))}
         </div>
 
         {/* Padded so that a focused or selected control's ring is not cut by the scrolling edge. */}

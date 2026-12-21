@@ -17,6 +17,8 @@ import {
   removeField,
   removeGroup,
   canRemoveGroup,
+  canRemovePage,
+  canRemoveTab,
   removePage,
   removeTab,
   unusedAppItems,
@@ -140,6 +142,40 @@ describe("editing a template's structure", () => {
     const context = t.sections.find((s) => s.id === "context")!;
     expect(context).toMatchObject({ kind: "fields", id: "context", group: "analysis", label: { fr: "État de l'art" }, icon: "Euro" });
     expect(context.fields).toEqual(fieldsPage(DEFAULT_TEMPLATE, "context")!.fields);
+  });
+
+  it("keeps the export block when a file placed it on a page, a tab or a group of its own", () => {
+    const placed = parseProtocolTemplate({
+      groups: [
+        { id: "a", label: { fr: "A", en: "A" }, hue: "violet" },
+        { id: "b", label: { fr: "B", en: "B" }, hue: "rose" },
+      ],
+      sections: [
+        { kind: "fields", id: "about", group: "a", label: { fr: "À propos" }, fields: [{ id: "id", type: "block", block: "identity", label: {} }] },
+        {
+          kind: "fields",
+          id: "out",
+          group: "b",
+          label: { fr: "Sortie" },
+          tabs: [
+            { id: "notes", label: { fr: "Notes" }, fields: [{ id: "n", type: "text", label: { fr: "N" } }] },
+            { id: "send", label: { fr: "Envoi" }, fields: [{ id: "x", type: "block", block: "export", label: {} }] },
+          ],
+        },
+      ],
+    })!;
+    expect(canRemovePage(placed, "out")).toBe(false);
+    expect(removePage(placed, "out")).toBe(placed);
+    expect(canRemoveTab(placed, "out", "send")).toBe(false);
+    expect(removeTab(placed, "out", "send")).toBe(placed);
+    expect(canRemoveGroup(placed, "b")).toBe(false);
+    expect(removeGroup(placed, "b")).toBe(placed);
+    // What does not hold it still goes.
+    expect(canRemoveTab(placed, "out", "notes")).toBe(true);
+    expect(fieldsPage(removeTab(placed, "out", "notes"), "out")!.fields?.map((f) => f.id)).toEqual(["x"]);
+    expect(canRemovePage(placed, "about")).toBe(true);
+    expect(removeGroup(placed, "a").groups.map((g) => g.id)).toEqual(["b"]);
+    expect(canRemovePage(placed, "nowhere")).toBe(false);
   });
 
   it("makes free ids from names", () => {

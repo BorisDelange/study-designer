@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { SectionHeader } from "../ui/SectionHeader";
 import { FieldInfo } from "../ui/FormField";
@@ -27,6 +27,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import {
   DndContext,
@@ -91,21 +92,26 @@ function SortableRefCard({
         {citation || reference.text || <span className="italic text-muted-foreground/50">—</span>}
       </p>
       {!readOnly && (
-        <div className="flex shrink-0 items-center gap-0.5">
-          <Button variant="ghost" size="icon-sm-tight" onClick={onEdit} aria-label={t("sd.references.edit")} title={t("sd.references.edit")}>
-            <Pencil />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm-tight"
-            onClick={onRemove}
-            aria-label={t("sd.references.delete")}
-            title={t("sd.references.delete")}
-            className="text-muted-foreground hover:text-destructive"
-          >
-            <Trash2 />
-          </Button>
-        </div>
+        <TooltipProvider delayDuration={300}>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon-sm-tight" onClick={onEdit} aria-label={t("sd.references.edit")}>
+                  <Pencil />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t("sd.references.edit")}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon-sm-tight" onClick={onRemove} aria-label={t("sd.references.delete")} className="text-muted-foreground hover:text-destructive">
+                  <Trash2 />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t("sd.references.delete")}</TooltipContent>
+            </Tooltip>
+          </div>
+        </TooltipProvider>
       )}
     </div>
   );
@@ -212,6 +218,14 @@ export default function ReferencesSection() {
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor),
   );
+  // The protocol as it is now, for what is added once a lookup answers: references may have
+  // been added or removed while it ran.
+  const latest = useRef(activeProject);
+  useEffect(() => {
+    latest.current = activeProject;
+  }, [activeProject]);
+  const messageTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(messageTimer.current), []);
   if (!activeProject) return null;
 
   const readOnly = !state.editMode;
@@ -259,12 +273,16 @@ export default function ReferencesSection() {
     setDoiLoading(true);
     setDoiError("");
     try {
+      const projectId = activeProject!.id;
       const partial = await fetchDoi(doiInput.trim());
-      const newRef = createReferenceFromPartial(partial, refs.length);
-      updateRefs([...activeProject!.references, newRef]);
+      const now = latest.current;
+      // Another protocol opened meanwhile: the reference was asked for this one only.
+      if (!now || now.id !== projectId) return;
+      updateRefs([...now.references, createReferenceFromPartial(partial, now.references.length)]);
       setDoiInput("");
-    } catch (e: any) {
-      setDoiError(e.message || "DOI lookup failed");
+    } catch (e: unknown) {
+      console.warn("DOI lookup failed:", e);
+      setDoiError(t("sd.references.doiError"));
     } finally {
       setDoiLoading(false);
     }
@@ -284,7 +302,8 @@ export default function ReferencesSection() {
     updateRefs([...currentRefs, ...newRefs]);
     setImportMessage(`${newRefs.length} ${t("sd.references.importedCount")}`);
     setImportText("");
-    setTimeout(() => setImportMessage(""), 3000);
+    clearTimeout(messageTimer.current);
+    messageTimer.current = setTimeout(() => setImportMessage(""), 3000);
   }
 
   const citationStyle = activeProject.citationStyle || "vancouver";

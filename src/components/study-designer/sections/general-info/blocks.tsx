@@ -190,7 +190,7 @@ export function StudyObjectiveBlock({ label, help }: BlockProps) {
       ) : (
         <div className="space-y-2">
           <ChipChoice
-            label={t("sd.generalInfo.studyObjective")}
+            label={label || t("sd.generalInfo.studyObjective")}
             options={STUDY_OBJECTIVES.map((v) => ({ value: v, label: t(`sd.studyObjective.${v}`) }))}
             value={info.studyObjective}
             onChange={(v) => update({ studyObjective: v })}
@@ -219,7 +219,7 @@ export function StatusBlock({ label, help }: BlockProps) {
         info.status ? <StatusPill status={info.status} label={t(`sd.status.${info.status}`)} /> : <EmptyValue />
       ) : (
         <ChipChoice
-          label={t("sd.generalInfo.status")}
+          label={label || t("sd.generalInfo.status")}
           options={STATUSES.map((v) => ({ value: v, label: t(`sd.status.${v}`) }))}
           value={info.status}
           onChange={(v) => update({ status: v })}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, CornerDownLeft } from "lucide-react";
 import { SearchInput } from "@/components/ui/search-input";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { localizedText, pageFields, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
 import { itemTags, LOOP_TAGS, type LoopTag } from "@/lib/study-designer/export-tags";
@@ -107,44 +108,50 @@ export default function PlaceholderPanel({ template, t, locale, onInsert, format
   }
 
   return (
-    <section aria-label={t("sd.export.templatePlaceholders")} className={cn("flex min-h-0 flex-col", className)} data-testid="placeholder-guide">
-      <div className="shrink-0 space-y-2 p-3 pb-2">
-        <p className="text-xs text-muted-foreground">{onInsert ? t("sd.ptpl.ph.introInsert") : t("sd.ptpl.ph.introCopy")}</p>
-        <SearchInput value={query} onChange={setQuery} placeholder={t("sd.ptpl.ph.search")} clearLabel={t("sd.common.clear")} size="dense" />
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-        {untagged > 0 && <p className="mb-2 rounded-md bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">{t(untagged === 1 ? "sd.ptpl.ph.untaggedOne" : "sd.ptpl.ph.untagged").replace("{n}", String(untagged))}</p>}
-        {shown.map((g) => (
-          <div key={g.id} className="mt-2 first:mt-0">
-            <p className="sticky top-0 bg-card py-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{g.title}</p>
-            <ul>
-              {g.entries.map((e) => (
-                <li key={e.tag}>
-                  <button
-                    type="button"
-                    onClick={() => void use(e)}
-                    title={onInsert ? t("sd.ptpl.ph.insert") : t("sd.templates.copyPlaceholder").replace("{tag}", written(e.tag))}
-                    className="group flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <span className="flex w-full items-center gap-1 font-mono text-xs text-violet-600 dark:text-violet-400">
-                      <span className="min-w-0 truncate">{written(e.tag)}</span>
-                      {copied === e.tag ? (
-                        <Check size={12} className="shrink-0 text-emerald-600" aria-hidden />
-                      ) : onInsert ? (
-                        <CornerDownLeft size={12} className="shrink-0 opacity-0 transition-opacity group-hover:opacity-60" aria-hidden />
-                      ) : (
-                        <Copy size={12} className="shrink-0 opacity-0 transition-opacity group-hover:opacity-60" aria-hidden />
-                      )}
-                    </span>
-                    <span className="text-[11px] leading-4 text-muted-foreground">{e.description}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-      <p className="sr-only" aria-live="polite">{copied ? t("sd.templates.placeholderCopied").replace("{tag}", written(copied)) : ""}</p>
-    </section>
+    <TooltipProvider delayDuration={300}>
+      <section aria-label={t("sd.export.templatePlaceholders")} className={cn("flex min-h-0 flex-col", className)} data-testid="placeholder-guide">
+        <div className="shrink-0 space-y-2 p-3 pb-2">
+          <p className="text-xs text-muted-foreground">{onInsert ? t("sd.ptpl.ph.introInsert") : t("sd.ptpl.ph.introCopy")}</p>
+          <SearchInput value={query} onChange={setQuery} placeholder={t("sd.ptpl.ph.search")} clearLabel={t("sd.common.clear")} size="dense" />
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+          {untagged > 0 && <p className="mb-2 rounded-md bg-amber-500/10 px-2 py-1.5 text-[11px] text-amber-800 dark:text-amber-300">{t(untagged === 1 ? "sd.ptpl.ph.untaggedOne" : "sd.ptpl.ph.untagged").replace("{n}", String(untagged))}</p>}
+          {shown.map((g) => (
+            <div key={g.id} className="mt-2 first:mt-0">
+              <p className="sticky top-0 bg-card py-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{g.title}</p>
+              <ul>
+                {g.entries.map((e) => (
+                  <li key={e.tag}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={() => void use(e)}
+                          className="group flex w-full flex-col items-start gap-0.5 rounded-md px-2 py-1.5 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <span className="flex w-full items-center gap-1 font-mono text-xs text-violet-600 dark:text-violet-400">
+                            <span className="min-w-0 truncate">{written(e.tag)}</span>
+                            {copied === e.tag ? (
+                              <Check size={12} className="shrink-0 text-emerald-600" aria-hidden />
+                            ) : onInsert ? (
+                              <CornerDownLeft size={12} className="shrink-0 opacity-0 transition-opacity group-hover:opacity-60" aria-hidden />
+                            ) : (
+                              <Copy size={12} className="shrink-0 opacity-0 transition-opacity group-hover:opacity-60" aria-hidden />
+                            )}
+                          </span>
+                          <span className="text-[11px] leading-4 text-muted-foreground">{e.description}</span>
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="left">{onInsert ? t("sd.ptpl.ph.insert") : t("sd.templates.copyPlaceholder").replace("{tag}", written(e.tag))}</TooltipContent>
+                    </Tooltip>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <p className="sr-only" aria-live="polite">{copied ? t("sd.templates.placeholderCopied").replace("{tag}", written(copied)) : ""}</p>
+      </section>
+    </TooltipProvider>
   );
 }

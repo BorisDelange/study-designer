@@ -17,7 +17,7 @@ import { stampAuthored } from "@/lib/user-profile";
 import { APP_VERSION } from "@/lib/version";
 import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
 import { downloadBlob, readStoredProtocols } from "@/lib/study-designer/persistence";
-import { DEFAULT_TEMPLATE, DEFAULT_TEMPLATE_ID, localizedText, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
+import { DEFAULT_TEMPLATE_ID, localizedText, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
 import {
   currentVersion,
   defaultTemplateEntry,
@@ -179,7 +179,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
                             </DropdownMenuItem>
                             {entry && (
                               <>
-                                <DropdownMenuItem onClick={() => void exportZip(entry)}>
+                                <DropdownMenuItem onClick={() => guard(() => exportZip(entry))}>
                                   <Download size={14} />
                                   {t("sd.ptpl.export")}
                                 </DropdownMenuItem>

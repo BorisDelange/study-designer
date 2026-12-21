@@ -20,6 +20,7 @@ import { exportToMarkdown } from "./export-markdown";
 import { renderProtocolHtml } from "./report/render-html";
 import { attachmentUsage } from "./attachments";
 import { importProjectsJson } from "./persistence";
+import { fallbackTexts, protocolView, writtenIn } from "./protocol-texts";
 
 const fr = getStudyDesignerLabels("fr");
 const t = (key: string) => fr[key] ?? key;
@@ -247,5 +248,50 @@ describe("a field's default value", () => {
     expect(filled.regulatory.regulatoryProcedures).toBe("Avis du CESREES.");
     const typed = { ...createDefaultProtocol(), fields: { cnil: "MR-001" } };
     expect(withFieldDefaults(typed, template, "fr").fields?.cnil).toBe("MR-001");
+  });
+
+  it("is written in each language it has, so that a protocol made in one shows the other's in the other", () => {
+    const bilingual = parseProtocolTemplate({
+      groups: [{ id: "g", label: { fr: "G" }, hue: "violet" }],
+      sections: [
+        {
+          kind: "fields",
+          id: "regulation",
+          group: "g",
+          label: { fr: "Réglementation" },
+          fields: [
+            { id: "greeting", type: "text", label: { fr: "Accueil" }, defaultValue: { fr: "Bonjour", en: "Hello" } },
+            { id: "proc", type: "markdown", target: "regulatory.regulatoryProcedures", label: { fr: "Procédures" }, defaultValue: { fr: "Avis du CESREES.", en: "CESREES opinion." } },
+            { id: "only", type: "text", label: { fr: "Seul" }, defaultValue: { fr: "En français" } },
+          ],
+        },
+      ],
+    })!;
+    // As the app creates it: the defaults, then the texts typed on the page (`writtenIn`).
+    const blank = { ...createDefaultProtocol(), template: bilingual };
+    const created = writtenIn(withFieldDefaults(blank, bilingual, "fr"), "fr");
+    expect(created.texts?.fr).toMatchObject({ "fields.greeting": "Bonjour", "regulatory.regulatoryProcedures": "Avis du CESREES.", "fields.only": "En français" });
+    expect(created.texts?.en).toMatchObject({ "fields.greeting": "Hello", "regulatory.regulatoryProcedures": "CESREES opinion." });
+    expect(created.texts?.en).not.toHaveProperty("fields.only");
+
+    expect(protocolView(created, "fr").fields?.greeting).toBe("Bonjour");
+    const english = protocolView(created, "en");
+    expect(english.fields?.greeting).toBe("Hello");
+    expect(english.regulatory.regulatoryProcedures).toBe("CESREES opinion.");
+    // A default in one language only shows it in the other, and the page says so.
+    expect(english.fields?.only).toBe("En français");
+    expect(fallbackTexts(created, "en")).toEqual([{ holder: "field:only" }]);
+    // Made on the English page: the same texts.
+    const inEnglish = writtenIn(withFieldDefaults(blank, bilingual, "en"), "en");
+    expect(inEnglish.texts).toEqual(created.texts);
+    expect(inEnglish.fields?.greeting).toBe("Hello");
+  });
+
+  it("leaves a field alone when a language already holds its text", () => {
+    const typed = { ...createDefaultProtocol(), texts: { en: { "fields.cnil": "MR-003" } } };
+    const filled = withFieldDefaults(typed, template, "fr");
+    expect(filled.fields?.cnil).toBeUndefined();
+    expect(filled.texts?.en).toEqual({ "fields.cnil": "MR-003" });
+    expect(filled.texts?.fr).not.toHaveProperty("fields.cnil");
   });
 });

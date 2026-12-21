@@ -5,6 +5,7 @@ import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalList
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { cn } from "@/lib/utils";
 import { fieldsPage, localizedText, templateSection } from "@/lib/study-designer/protocol-template";
@@ -37,9 +38,7 @@ export default function TemplatePageView() {
   const [tab, setTab] = useUrlTab({ key: `template-page:${template.id}:${pageId}`, tabs: tabIds, defaultTab: tabIds[0] ?? "" });
   const [values, setValues] = useState<Record<string, FieldValue>>({});
 
-  if (!nav) return <p className="text-sm text-muted-foreground">{t("sd.ptpl.pageNotFound")}</p>;
-
-  if (!page) return <p className="text-sm text-muted-foreground">{t("sd.ptpl.pageNotFound")}</p>;
+  if (!nav || !page) return <p className="text-sm text-muted-foreground">{t("sd.ptpl.pageNotFound")}</p>;
 
   const lists: { tabId: string | null; fields: TemplateField[] }[] = page.tabs ? page.tabs.map((x) => ({ tabId: x.id, fields: x.fields })) : [{ tabId: null, fields: page.fields ?? [] }];
   const fieldsOf = (tabId: string | null) => lists.find((l) => l.tabId === tabId)?.fields ?? [];
@@ -68,7 +67,7 @@ export default function TemplatePageView() {
                 );
               })}
             </TabsList>
-            {ws.design && <AddTabButton />}
+            {ws.design && <AddTabButton onAdded={setTab} />}
           </div>
           {page.tabs.map((x) => (
             <TabsContent key={x.id} value={x.id}>
@@ -80,7 +79,7 @@ export default function TemplatePageView() {
         <>
           {ws.design && (
             <div className="flex justify-center">
-              <AddTabButton />
+              <AddTabButton onAdded={setTab} />
             </div>
           )}
           {body(null)}
@@ -88,25 +87,28 @@ export default function TemplatePageView() {
       )}
     </div>
   );
+}
 
-  function AddTabButton() {
-    return (
-      <Button
-        variant="ghost"
-        size="sm"
-        className="gap-1 text-xs text-muted-foreground"
-        onClick={() => {
-          const { template: next, id } = addTab(template, pageId, { [ws.lang]: t("sd.ptpl.newTab") }, { [ws.lang]: t("sd.ptpl.firstTab") });
-          ws.change(next);
-          setTab(id);
-          ws.select({ kind: "tab", page: pageId, id });
-        }}
-      >
-        <Plus size={14} />
-        {t("sd.ptpl.addTab")}
-      </Button>
-    );
-  }
+/** *+ Tab*: a tab added to the page (a page without tabs gets two), opened and selected. */
+function AddTabButton({ onAdded }: { onAdded: (id: string) => void }) {
+  const ws = useWorkspace();
+  const { template, pageId, t } = ws;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="gap-1 text-xs text-muted-foreground"
+      onClick={() => {
+        const { template: next, id } = addTab(template, pageId, { [ws.lang]: t("sd.ptpl.newTab") }, { [ws.lang]: t("sd.ptpl.firstTab") });
+        ws.change(next);
+        onAdded(id);
+        ws.select({ kind: "tab", page: pageId, id });
+      }}
+    >
+      <Plus size={14} />
+      {t("sd.ptpl.addTab")}
+    </Button>
+  );
 }
 
 /** Designing, what can be configured glows under the pointer; a click opens its settings at the right. */
@@ -127,16 +129,20 @@ function PageHeader({ title, help }: { title: string; help?: string }) {
       className={cn("group/header relative -mx-2 cursor-pointer px-2 py-1.5", DESIGN_HOVER)}
     >
       {header}
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={ws.t("sd.ptpl.editPageNamed").replace("{name}", title)}
-        title={ws.t("sd.ptpl.editPageTitle")}
-        onClick={edit}
-        className="absolute top-2 right-2 text-muted-foreground opacity-0 group-hover/header:opacity-100 focus-visible:opacity-100"
-      >
-        <Pencil size={14} />
-      </Button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={ws.t("sd.ptpl.editPageNamed").replace("{name}", title)}
+            onClick={edit}
+            className="absolute top-2 right-2 text-muted-foreground opacity-0 group-hover/header:opacity-100 focus-visible:opacity-100"
+          >
+            <Pencil size={14} />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{ws.t("sd.ptpl.editPageTitle")}</TooltipContent>
+      </Tooltip>
     </div>
   );
 }
@@ -194,7 +200,9 @@ function SortableField({ field, children }: { field: TemplateField; children: Re
         untagged && "outline-1 outline-offset-0 outline-amber-500 outline-dashed",
         isDragging && "z-10 opacity-80",
       )}
+      // Selected by a click, or by the keyboard when focus enters it (its handle, its control).
       onClickCapture={() => ws.design && ws.select({ kind: "field", id: field.id })}
+      onFocusCapture={() => ws.design && !selected && ws.select({ kind: "field", id: field.id })}
       data-testid="template-field"
       data-untagged={untagged || undefined}
       data-selected={selected || undefined}

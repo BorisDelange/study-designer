@@ -8,7 +8,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import { attachmentMarkdown, attachmentUsage, formatFileSize, opensInBrowser } from "@/lib/study-designer/attachments";
 import { asLabelLanguage, labelInLanguage, localizedLabel, withLabel } from "@/lib/study-designer/localized-labels";
-import { protocolTemplate, templateSection } from "@/lib/study-designer/protocol-template";
+import { fieldsPage, pageHolding, protocolTemplate, templateSection } from "@/lib/study-designer/protocol-template";
+import { isBuiltinSectionId } from "@/lib/study-designer/sections-config";
 import type { ProtocolAttachment } from "@/lib/study-designer/types";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { useAttachments } from "../context/AttachmentsContext";
@@ -54,7 +55,9 @@ export default function AttachmentsSection() {
     });
   }
 
-  const sectionName = (id: string) => templateSection(protocolTemplate(activeProject), id, t, locale)?.label ?? id;
+  const template = protocolTemplate(activeProject);
+  // The page of the protocol's template that shows a use (an app section's text, or one of its own pages), if any.
+  const usagePage = (id: string) => (isBuiltinSectionId(id) && pageHolding(template, { section: id })) || fieldsPage(template, id)?.id;
 
   const iconButton = (label: string, icon: React.ReactNode, onClick: () => void, className?: string) => (
     <Tooltip>
@@ -118,16 +121,19 @@ export default function AttachmentsSection() {
                       {usage.length > 0 && (
                         <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
                           {t("sd.attachments.usedIn")}
-                          {usage.map((id) => (
-                            <button
-                              key={id}
-                              type="button"
-                              onClick={() => dispatch({ type: "SET_ACTIVE_SECTION", sectionId: id })}
-                              className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-foreground hover:bg-accent"
-                            >
-                              {sectionName(id)}
-                            </button>
-                          ))}
+                          {[...new Set(usage.map(usagePage))].map((page) => {
+                            const label = page && templateSection(template, page, t, locale)?.label;
+                            return label ? (
+                              <button
+                                key={page}
+                                type="button"
+                                onClick={() => dispatch({ type: "SET_ACTIVE_SECTION", sectionId: page })}
+                                className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-foreground hover:bg-accent"
+                              >
+                                {label}
+                              </button>
+                            ) : null;
+                          })}
                         </p>
                       )}
                       {editable ? (

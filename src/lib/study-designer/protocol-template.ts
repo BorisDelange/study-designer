@@ -1,12 +1,16 @@
-import { getStudyDesignerLabels } from "@/lib/i18n";
-import { LABEL_LANGUAGES, type LabelLanguage } from "./localized-labels";
+import type { AuthorDetails } from "@/lib/user-profile";
+import DEFAULT_TEMPLATE_FILE from "./default-template/template.json" with { type: "json" };
+import { readAttachmentList } from "./entity-attachments";
+import type { LabelLanguage } from "./localized-labels";
+import { parseProtocolLicense } from "./protocol-summary";
+import type { ProtocolTexts } from "./protocol-texts";
 import { readReadme, type Readme } from "./readme";
 import { BUILTIN_SECTIONS, GROUP_HUES, isBuiltinSectionId, isGroupHue, type GroupHue } from "./sections-config";
-import { FIELD_ID, fieldsCompletion, fieldText, hasLocalizedText, isOwnField, parseTemplateFields, readLocalizedText, type Completion, type TemplateField, type TemplateTab } from "./template-fields";
 import { BUDGET_BLOCK, blockSpec, RETIRED_BLOCKS, targetSpec, targetUpdate, targetValue, type BlockId, type FieldTarget } from "./template-builtins";
+import { FIELD_ID, fieldsCompletion, fieldText, hasLocalizedText, isOwnField, parseTemplateFields, readLocalizedText, type Completion, type TemplateField, type TemplateTab } from "./template-fields";
+import type { ProtocolAttachment, ProtocolLicense, SectionId, StudyProtocol } from "./types";
 
 const targetSection = (target: FieldTarget): SectionId => targetSpec(target).section;
-import DEFAULT_TEMPLATE_FILE from "./default-template/template.json" with { type: "json" };
 
 /**
  * The default template as its repository writes it (`template.json`: the template and its
@@ -14,10 +18,6 @@ import DEFAULT_TEMPLATE_FILE from "./default-template/template.json" with { type
  * named in `default-content.config.json`.
  */
 const DEFAULT_TEMPLATE_JSON: { sections: unknown[] } = (DEFAULT_TEMPLATE_FILE as { template: { sections: unknown[] } }).template;
-import type { ProtocolAttachment, ProtocolLicense, SectionId, StudyProtocol } from "./types";
-import { readAttachmentList } from "./entity-attachments";
-import type { AuthorDetails } from "@/lib/user-profile";
-import { parseProtocolLicense } from "./protocol-summary";
 
 /**
  * A protocol template: which pages a protocol has, in which groups and order, under which
@@ -253,26 +253,36 @@ export function protocolFieldValues(template: ProtocolTemplate, protocol: StudyP
 
 /**
  * The protocol with its template's default values written in: each text or Markdown field
- * with one, still empty, takes it in `locale` (else in the other language). A field's own value
- * goes into `protocol.fields`; a tied field's, where the app keeps it. Run when a protocol is
- * created and when it changes template: what is typed is never overwritten.
+ * with one, still empty, takes it in each language the default is written in (`texts`, under
+ * the key `protocol-texts.ts` gives it: `fields.<id>`, or the tied field's target), and as its
+ * value the text in `locale` (else in the other language), as a page in `locale` would write it.
+ * A field's own value goes into `protocol.fields`; a tied field's, where the app keeps it. Run
+ * when a protocol is created and when it changes template: what is typed is never overwritten.
  */
 export function withFieldDefaults(protocol: StudyProtocol, template: ProtocolTemplate, locale: string): StudyProtocol {
   let next = protocol;
+  const written = (v: unknown) => typeof v === "string" && v.trim() !== "";
   for (const field of templateFields(template)) {
     if ((field.type !== "text" && field.type !== "markdown") || !field.defaultValue) continue;
     const text = fieldText(field.defaultValue, locale);
     if (!text.trim()) continue;
+    const key = field.target ?? `fields.${field.id}`;
+    const current = field.target ? targetValue(next, field.target) : next.fields?.[field.id];
+    if (written(current) || written(next.texts?.fr?.[key]) || written(next.texts?.en?.[key])) continue;
     if (field.target) {
-      const current = targetValue(next, field.target);
-      if (typeof current === "string" && current.trim()) continue;
       const { section, data } = targetUpdate(next, field.target, text);
       next = { ...next, [section]: data };
     } else {
-      const current = next.fields?.[field.id];
-      if (typeof current === "string" && current.trim()) continue;
       next = { ...next, fields: { ...(next.fields ?? {}), [field.id]: text } };
     }
+    // The software's names (`analysis.software`) are no language's text (`protocol-texts.ts`).
+    if (field.target === "analysis.software") continue;
+    const texts: ProtocolTexts = { ...next.texts };
+    for (const lang of ["fr", "en"] as const satisfies readonly LabelLanguage[]) {
+      const own = field.defaultValue[lang];
+      if (own?.trim()) texts[lang] = { ...texts[lang], [key]: own };
+    }
+    next = { ...next, texts };
   }
   return next;
 }
@@ -280,6 +290,25 @@ export function withFieldDefaults(protocol: StudyProtocol, template: ProtocolTem
 /** The field tied to that piece of the protocol's data, if the template has one. */
 export function targetField(template: ProtocolTemplate, target: FieldTarget): TemplateField | undefined {
   return templateFields(template).find((f) => f.target === target);
+}
+
+/**
+ * The id of the page of the template that holds a block, a tied field, or (`section`) any block
+ * or tied field of one of the app's pages, the first in sidebar order; the Summary for its own
+ * section. Undefined when the template has none: a link to it is then left out. A link between
+ * pages goes through it, since a template places the app's blocks on pages of its own.
+ */
+export function pageHolding(template: ProtocolTemplate, holds: { block: BlockId } | { target: FieldTarget } | { section: SectionId }): string | undefined {
+  if ("section" in holds && holds.section === SUMMARY_SECTION) return SUMMARY_SECTION;
+  const match = (f: TemplateField): boolean => {
+    if ("block" in holds) return f.block === holds.block;
+    if ("target" in holds) return f.target === holds.target;
+    return f.block ? blockSpec(f.block).section === holds.section : f.target ? targetSection(f.target) === holds.section : false;
+  };
+  return templateSectionIds(template).find((id) => {
+    const page = fieldsPage(template, id);
+    return !!page && pageFields(page).some(match);
+  });
 }
 
 /**
@@ -360,7 +389,7 @@ export function templateSectionIds(template: ProtocolTemplate): string[] {
 }
 
 /** The page a protocol opens on: its Summary, as a Linkr project opens on its own. */
-export function firstSection(_template?: ProtocolTemplate): SectionId {
+export function firstSection(): SectionId {
   return SUMMARY_SECTION;
 }
 

@@ -30,8 +30,6 @@ export interface TemplateWorkspace {
   confirmDelete: (name: string | undefined, run: () => void, message?: string) => void;
   /** Saves the draft as changed. */
   change: (next: ProtocolTemplate) => void;
-  /** Saves the entry (a version published). */
-  changeEntry: (next: LibraryTemplate) => void;
   goToPage: (pageId: string) => void;
   /** Opens an HTML or Markdown export in its editor over the page; null closes it. */
   editExport: (id: string | null) => void;

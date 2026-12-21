@@ -94,16 +94,22 @@ function SortablePhase({ phase, readOnly, locale, lang, t, refs, onUpdate, onRem
           )}
         </div>
         {!readOnly && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => onRemove(phase.id)}
-            aria-label={t("sd.timeline.deletePhase")}
-            title={t("sd.timeline.deletePhase")}
-            className="mt-8 text-muted-foreground hover:text-destructive"
-          >
-            <Trash2 size={14} />
-          </Button>
+          <TooltipProvider delayDuration={300}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => onRemove(phase.id)}
+                  aria-label={t("sd.timeline.deletePhase")}
+                  className="mt-8 text-muted-foreground hover:text-destructive"
+                >
+                  <Trash2 size={14} />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t("sd.timeline.deletePhase")}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         )}
       </div>
       <MarkdownEditor

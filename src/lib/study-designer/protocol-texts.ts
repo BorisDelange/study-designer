@@ -225,7 +225,7 @@ export function commitView(stored: StudyProtocol, view: StudyProtocol, next: Stu
 
 /**
  * A protocol made on a page in `locale` (a new one, its title and description typed there): its
- * texts are that language's.
+ * texts are that language's, but for those it already holds in a language (a template's default).
  */
 export function writtenIn(protocol: StudyProtocol, locale: string): StudyProtocol {
   const lang = asLabelLanguage(locale);
@@ -233,7 +233,7 @@ export function writtenIn(protocol: StudyProtocol, locale: string): StudyProtoco
   const entries = textEntries(protocol);
   for (const entry of entries) {
     const value = getIn(protocol, entry.path);
-    if (isText(value) && written(value) && texts[lang]![entry.key] === undefined) texts[lang]![entry.key] = value;
+    if (isText(value) && written(value) && LABEL_LANGUAGES.every((l) => texts[l]![entry.key] === undefined)) texts[lang]![entry.key] = value;
   }
   return withTexts(protocol, texts, entries);
 }

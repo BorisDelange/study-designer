@@ -6,6 +6,7 @@ import {
   DEFAULT_TEMPLATE,
   firstSection,
   htmlOutputs,
+  pageHolding,
   parseProtocolTemplate,
   protocolTemplate,
   sectionHex,
@@ -22,7 +23,7 @@ import { FIELDS_TEMPLATE_JSON } from "./testing/fields-template";
 import { LUCIDE_ICONS } from "@/components/study-designer/icons";
 import { applyRoute, parseRoute } from "./routes";
 import { BUILTIN_SECTION_IDS, GROUP_HUES } from "./sections-config";
-import { BLOCK_IDS, FIELD_TARGET_IDS } from "./template-builtins";
+import { BLOCK_IDS, BLOCKS, FIELD_TARGET_IDS } from "./template-builtins";
 import { createInitialState } from "./defaults";
 
 const fr = getStudyDesignerLabels("fr");
@@ -86,7 +87,7 @@ describe("the default template", () => {
     expect(protocolTemplate(createExampleProtocol())).toBe(DEFAULT_TEMPLATE);
     expect(protocolTemplate(null)).toBe(DEFAULT_TEMPLATE);
     // A protocol opens on its Summary, which every protocol has, above its template's groups.
-    expect(firstSection(DEFAULT_TEMPLATE)).toBe("summary");
+    expect(firstSection()).toBe("summary");
     expect(templateSectionIds(DEFAULT_TEMPLATE)[0]).toBe("summary");
     expect(templateNav(DEFAULT_TEMPLATE, tFr, "fr").flatMap((g) => g.sections.map((s) => s.id))).not.toContain("summary");
     expect(templateSection(DEFAULT_TEMPLATE, "summary", tEn, "en")).toMatchObject({ label: "Summary", icon: "LayoutDashboard" });
@@ -130,6 +131,48 @@ describe("another template", () => {
     const [back] = importProjectsJson(exportProjectsJson([p]));
     expect(back.template).toEqual(CALL);
     expect(templateSectionIds(protocolTemplate(back))).toEqual(["summary", "context", "objectives", "timeline", "export"]);
+  });
+});
+
+describe("the page that holds a block or a tied field", () => {
+  const MOVED = parseProtocolTemplate({
+    groups: [{ id: "g", label: { fr: "G" }, hue: "violet" }],
+    sections: [
+      { kind: "fields", id: "intro", group: "g", label: { fr: "Intro" }, fields: [{ id: "ctx", type: "markdown", target: "context.content", label: { fr: "Contexte" } }] },
+      {
+        kind: "fields",
+        id: "data",
+        group: "g",
+        label: { fr: "Données" },
+        tabs: [
+          { id: "vars", label: { fr: "Variables" }, fields: [{ id: "v", type: "block", block: "variables", label: {} }] },
+          { id: "dc", label: { fr: "Recueil" }, fields: [{ id: "d", type: "block", block: "data-collection", label: {} }] },
+        ],
+      },
+      { kind: "fields", id: "out", group: "g", label: { fr: "Sortie" }, fields: [{ id: "x", type: "block", block: "export", label: {} }] },
+    ],
+  })!;
+
+  it("is the template's page that places it, whatever its id", () => {
+    expect(pageHolding(MOVED, { block: "variables" })).toBe("data");
+    expect(pageHolding(MOVED, { block: "data-collection" })).toBe("data");
+    expect(pageHolding(MOVED, { block: "export" })).toBe("out");
+    expect(pageHolding(MOVED, { target: "context.content" })).toBe("intro");
+    expect(pageHolding(MOVED, { section: "context" })).toBe("intro");
+    expect(pageHolding(MOVED, { section: "variables" })).toBe("data");
+    expect(pageHolding(MOVED, { section: "summary" })).toBe("summary");
+  });
+
+  it("is none when the template does not place it", () => {
+    expect(pageHolding(MOVED, { block: "criteria" })).toBeUndefined();
+    expect(pageHolding(MOVED, { target: "missingData.content" })).toBeUndefined();
+    expect(pageHolding(MOVED, { section: "timeline" })).toBeUndefined();
+  });
+
+  it("is the app's page of the same name in the default template", () => {
+    expect(pageHolding(DEFAULT_TEMPLATE, { block: "variables" })).toBe("variables");
+    expect(pageHolding(DEFAULT_TEMPLATE, { block: "export" })).toBe("export");
+    expect(pageHolding(DEFAULT_TEMPLATE, { section: "general-info" })).toBe("general-info");
   });
 });
 
@@ -247,6 +290,8 @@ describe("a template's own pages, made of fields", () => {
 
   it("wear icons the app has", () => {
     for (const name of TEMPLATE_PAGE_ICONS) expect(LUCIDE_ICONS[name], name).toBeTruthy();
+    // And every block of the app shows its own (the *Add a field* list, the editor).
+    for (const block of BLOCK_IDS) expect(LUCIDE_ICONS[BLOCKS[block].icon], block).toBeTruthy();
   });
 });
 

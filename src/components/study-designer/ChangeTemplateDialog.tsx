@@ -79,7 +79,7 @@ export default function ChangeTemplateDialog({ project, open, onOpenChange }: { 
                 <span className="font-medium">{t("sd.summary.changeRemoved")}</span> {change.removed.map((id) => pageName(current, id)).join(", ")}
               </p>
             )}
-            {change.orphaned.length > 0 && <p className="text-amber-700 dark:text-amber-400">{t("sd.summary.changeOrphaned").replace("{n}", String(change.orphaned.length))}</p>}
+            {change.orphaned.length > 0 && <p className="text-warning">{t("sd.summary.changeOrphaned").replace("{n}", String(change.orphaned.length))}</p>}
           </div>
         )}
       </div>

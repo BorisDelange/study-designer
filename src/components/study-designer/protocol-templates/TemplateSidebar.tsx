@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { SidebarMenuList, sidebarItemClass } from "@/components/layout/sidebar-parts";
 import { cn } from "@/lib/utils";
 import { DEFAULT_TEMPLATE, localizedText, summaryNav, templateNav, templateSection, type NavSection } from "@/lib/study-designer/protocol-template";
-import { LOCKED_PAGE, canRemoveGroup, moveGroup, movePage, removeGroup, removePage, unusedBuiltinPages, type TemplateProblem } from "@/lib/study-designer/template-edit";
+import { LOCKED_PAGE, canRemoveGroup, canRemovePage, moveGroup, movePage, removeGroup, removePage, unusedBuiltinPages, type TemplateProblem } from "@/lib/study-designer/template-edit";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { problemText } from "./problem-text";
 import { LUCIDE_ICONS } from "../icons";
@@ -171,6 +171,8 @@ function PageItem({ section, color, rail = false }: { section: NavSection; color
   const ws = useWorkspace();
   const menu = useContextMenuAt();
   const locked = section.id === LOCKED_PAGE;
+  // The page holding the export block stays, wherever the template placed it.
+  const removable = canRemovePage(ws.template, section.id);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: section.id, disabled: !ws.design || locked || rail });
   const Icon = LUCIDE_ICONS[section.icon];
   const active = ws.pageId === section.id;
@@ -228,15 +230,16 @@ function PageItem({ section, color, rail = false }: { section: NavSection; color
           menu={menu}
           onEdit={() => ws.openDialog({ kind: "edit-page", id: section.id })}
           onDelete={
-            locked
-              ? undefined
-              : () =>
+            removable
+              ? () =>
                   ws.confirmDelete(section.label, () => {
                     ws.change(removePage(ws.template, section.id));
                     ws.select(null);
                     if (ws.pageId === section.id) ws.goToPage("summary");
                   })
+              : undefined
           }
+          deleteHint={removable ? undefined : ws.t("sd.ptpl.lockedHint")}
         />
       )}
     </li>
@@ -281,15 +284,19 @@ function GroupLabel({ id, label, dot, empty, handle }: { id: string; label: stri
       {empty && <span className="shrink-0 text-[10px] text-sidebar-foreground/50">{t("sd.ptpl.emptyGroup")}</span>}
       {ws.design && (
         <span className="flex shrink-0 items-center opacity-0 transition-opacity group-hover/label:opacity-100 focus-within:opacity-100">
-          <button
-            type="button"
-            aria-label={t("sd.ptpl.addPageIn").replace("{name}", name)}
-            title={t("sd.ptpl.addPageIn").replace("{name}", name)}
-            onClick={() => ws.openDialog({ kind: "new-page", group: id })}
-            className="flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
-          >
-            <Plus size={12} />
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                aria-label={t("sd.ptpl.addPageIn").replace("{name}", name)}
+                onClick={() => ws.openDialog({ kind: "new-page", group: id })}
+                className="flex size-5 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-foreground"
+              >
+                <Plus size={12} />
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{t("sd.ptpl.addPageIn").replace("{name}", name)}</TooltipContent>
+          </Tooltip>
           {handle && (
             <span {...handle.attributes} {...handle.listeners} aria-label={t("sd.ptpl.dragGroup").replace("{name}", name)} className="flex size-5 cursor-grab items-center justify-center rounded text-muted-foreground hover:text-foreground">
               <GripVertical size={12} />
@@ -360,7 +367,7 @@ function ItemMenu({
           </>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={!onDelete} onClick={onDelete} className="text-destructive focus:text-destructive" title={deleteHint}>
+        <DropdownMenuItem disabled={!onDelete} onClick={onDelete} className="text-destructive focus:text-destructive">
           <Trash2 size={14} className="text-destructive" />
           {t("sd.ptpl.delete")}
         </DropdownMenuItem>
@@ -376,16 +383,20 @@ function AddMenu() {
   const unused = unusedBuiltinPages(ws.template);
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          aria-label={ws.t("sd.ptpl.addMenu")}
-          title={ws.t("sd.ptpl.addMenu")}
-          className="flex size-6 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
-        >
-          <Plus size={14} />
-        </button>
-      </DropdownMenuTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label={ws.t("sd.ptpl.addMenu")}
+              className="flex size-6 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
+            >
+              <Plus size={14} />
+            </button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{ws.t("sd.ptpl.addMenu")}</TooltipContent>
+      </Tooltip>
       <DropdownMenuContent align="end" className="max-h-96 min-w-56 overflow-y-auto" onCloseAutoFocus={(e) => e.preventDefault()}>
         <DropdownMenuItem onClick={() => ws.openDialog({ kind: "new-page" })}>
           <FilePlus size={14} />
