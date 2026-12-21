@@ -21,8 +21,7 @@ const linkClass = "rounded px-1 py-0.5 transition-colors hover:bg-accent/50 hove
 /**
  * The app's footer, modelled on Linkr's `StatusBar` (apps/web/src/components/layout/StatusBar.tsx):
  * same height, type size and layout. Product and version (a link to the commit the
- * build came from), the deployment mode, the source code links. App-wide actions
- * live in the header's settings menu.
+ * build came from), the deployment mode, the source code links.
  */
 export default function StatusBar({ labels }: { labels: StatusBarLabels }) {
   const server = isServerMode();
