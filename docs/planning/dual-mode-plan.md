@@ -88,7 +88,7 @@ does not interpret what it stores:
 | Catalogs `linkr-sd-catalogs` | instance settings, with the tokens of private catalogs on the server | instance, admin |
 | Profile `linkr-sd-profile` | the account (`users`: name, email, affiliation, profession, ORCID) | the user |
 | Theme, widths, columns, Simple / Advanced, folded groups, last template, report options | **stay in `localStorage`**: these are preferences of this browser | the browser |
-| Vocabularies, IndexedDB `linkr-study-designer-vocabularies` | **stay in the browser** in the first version (§5, question 9) | the browser |
+| Vocabularies and data dictionaries, IndexedDB `linkr-study-designer-vocabularies` | **on the server, as in Linkr**: imported once for the instance, rewritten as Parquet by DuckDB under `vocabularies/<table>/` of the data folder, searched through the API (§3.9) | instance |
 
 The libraries share one table, because they share their behaviour: an envelope (`id`,
 `lineage_id`, `revision`, authoring) and a JSON body. Each kind keeps its own parser on the
@@ -179,6 +179,30 @@ The **activity log** is a table: who created, changed, shared or deleted what, a
 is read by the admin, and its retention is configurable. Linkr's hash-chained JSONL is kept for
 reads of patient data, which Study Designer does not do.
 
+### 3.9 Vocabularies
+
+Client-only, a user imports an ATHENA release into IndexedDB (`vocabularies/`), each browser
+its own copy. In server mode they move to the server, as Linkr does (`services/vocabulary_library.py`,
+*Workspace vocabularies* in its architecture): one library for the instance, one version per
+vocabulary, imported once by someone allowed to, read by everyone.
+
+- **Not in the app's database.** A full ATHENA release is several GB: `CONCEPT` alone is
+  millions of rows. In SQLite it would swell the file that holds the protocols and their backups.
+  Linkr rewrites each imported vocabulary as Parquet with DuckDB
+  (`<data folder>/vocabularies/<table>/vocab-<id>.parquet`), and queries them with DuckDB. The
+  same here: DuckDB is a Python package (MIT), with no server to run beside the API.
+- **The import is a job:** the ZIP is uploaded in chunks, then inspected (per vocabulary: new,
+  same version, other version), then the vocabularies ticked are written. The page polls the
+  job. Size bounds apply to the extraction, as in Linkr's `core/safe_zip.py`.
+- **Reading:** `GET /vocabularies` (the inventory), `GET /concepts?q=…&vocabulary=…&domain=…`
+  (search, paged), `GET /concepts/{id}` (details, relationships, ancestors once imported). The
+  concept pickers and the Vocabularies page call these instead of IndexedDB, behind the same
+  interface as the rest (step 1 puts the vocabulary store behind one too).
+- **Data dictionaries** (GitHub repositories today) are installed on the server the same way.
+  In an SPE with no internet, they arrive as a ZIP.
+- **What it brings:** the relationships, ancestors and synonyms that client-only mode leaves out
+  for size (see the planner) become possible on the server.
+
 ### 3.8 Layout of the repository
 
 Lean (§5, question 2): the site stays at the root (`src/`, `package.json`, the docs' paths
@@ -213,7 +237,8 @@ Each step leaves both modes working, and is merged into `dev` once its tests pas
 | 6 | **Concurrent edits:** the merge by section (pure, unit tested), `409` handled, polling the open protocol, the badge naming who else has it open. | 5 | M |
 | 7 | **Packaging:** the images, nginx, compose (hub variant with pinned tags), the base path, default content in the image, the wizard's step that installs it; images published by CI on a tag. | 5 | M |
 | 8 | **Journeys per mode:** Playwright projects `client` (today's) and `server` (a stack started by the config: uvicorn on a temporary data folder, plus the site built with `PUBLIC_API_URL`), first run, two accounts on one protocol, a journey under a base path. | 5, 7 | M |
-| 9 | **Docs:** `architecture.md` (the server, the API, the mode switch), `testing.md`, `conventions.md` (Python), AGENTS.md (commands, the network rule), the tutorials on `linkr-website` (installing, accounts, sharing a protocol). | each step | M |
+| 9 | **Vocabularies on the server** (§3.9): the import as a job (inspect, then write the ticked vocabularies), DuckDB over Parquet, the search and concept endpoints, the data dictionaries installed on the server; the Vocabularies page and the concept pickers read them through the API. | 4, 5 | L |
+| 10 | **Docs:** `architecture.md` (the server, the API, the mode switch), `testing.md`, `conventions.md` (Python), AGENTS.md (commands, the network rule), the tutorials on `linkr-website` (installing, accounts, sharing a protocol). | each step | M |
 
 Once the server exists (already in the [planner](README.md), *Phase 3*):
 
@@ -225,7 +250,6 @@ Once the server exists (already in the [planner](README.md), *Phase 3*):
 - **Private catalogs and repositories,** the token kept on the server (`catalog-sources.ts`).
 - **Linkr link:** push a protocol to a Linkr instance as a project through Linkr's API (with the
   user's `lnk_…` key), rather than through the ZIP of `export-linkr.ts`.
-- **Vocabularies on the server** (§5, question 9).
 - **OIDC,** an **MCP** on the API (Linkr's `linkr-mcp`), an **export of everything** on the server
   side.
 
@@ -241,6 +265,6 @@ Once the server exists (already in the [planner](README.md), *Phase 3*):
 | 6 | Libraries (people, templates, data models, costs) | **shared by the instance**, edited by `editor` and above · per user · both (personal and shared) | shared: they are the instance's reference, as in a Linkr workspace |
 | 7 | Concurrent edits | **revision + merge by section + polling** (§3.4) · locking a protocol while it is edited · last writer wins, as Linkr | revision and merge |
 | 8 | Session tokens | **Bearer in `localStorage`**, as Linkr (no CSRF; exposed to an XSS) · httpOnly cookie + CSRF token | as Linkr, for one model across both apps; the content is shown without raw HTML and sanitized |
-| 9 | Vocabularies in server mode | **in the browser** for now (each user imports, as today) · on the server (PostgreSQL, search endpoint), imported once for everyone | browser first; the server once the rest is built, since an ATHENA release is several GB |
+| 9 | Vocabularies in server mode | ~~in the browser~~ · **on the server**, as Linkr | decided 2026-12-21: on the server (§3.9) |
 | 10 | Relation to Linkr | **a standalone server**, with Linkr's patterns, pushing to Linkr later · a module of Linkr's server, reusing its accounts | standalone: the two apps already exchange through files, and a hospital may want one without the other |
 | 11 | Image names | `interhop/study-designer:web-X.Y.Z` / `api-X.Y.Z` · something else | to settle at the first release |
