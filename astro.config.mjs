@@ -1,5 +1,6 @@
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "astro/config";
 import react from "@astrojs/react";
 import sitemap from "@astrojs/sitemap";
@@ -34,12 +35,18 @@ export default defineConfig({
     optimizeDeps: {
       include: [
         "@monaco-editor/react",
-        "monaco-editor/esm/vs/editor/edcore.main.js",
-        "monaco-editor/esm/vs/basic-languages/sql/sql.contribution.js",
-        "monaco-editor/esm/vs/basic-languages/html/html.contribution.js",
-        "monaco-editor/esm/vs/basic-languages/css/css.contribution.js",
-        "monaco-editor/esm/vs/basic-languages/markdown/markdown.contribution.js",
+        "monaco-editor/editor",
+        "monaco-editor/features/register.all",
+        "monaco-editor/languages/definitions/sql/register",
+        "monaco-editor/languages/definitions/html/register",
+        "monaco-editor/languages/definitions/css/register",
+        "monaco-editor/languages/definitions/markdown/register",
       ],
+    },
+    // Monaco's package exports its ESM modules only; its prebuilt stylesheet
+    // (`sql/load-monaco.ts`) is reached by its path.
+    resolve: {
+      alias: [{ find: /^monaco-editor\/min\/(.*)$/, replacement: fileURLToPath(new URL("./node_modules/monaco-editor/min/$1", import.meta.url)) }],
     },
     define: {
       __APP_VERSION__: JSON.stringify(version),

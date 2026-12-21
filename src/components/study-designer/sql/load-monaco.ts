@@ -22,12 +22,13 @@ export function loadMonacoEditor(): Promise<MonacoEditorComponent> {
   editorPromise ??= (async () => {
     const [react, monaco, worker] = await Promise.all([
       import("@monaco-editor/react"),
-      import("monaco-editor/esm/vs/editor/edcore.main.js"),
-      import("monaco-editor/esm/vs/editor/editor.worker.js?worker"),
-      import("monaco-editor/esm/vs/basic-languages/sql/sql.contribution.js"),
-      import("monaco-editor/esm/vs/basic-languages/html/html.contribution.js"),
-      import("monaco-editor/esm/vs/basic-languages/css/css.contribution.js"),
-      import("monaco-editor/esm/vs/basic-languages/markdown/markdown.contribution.js"),
+      import("monaco-editor/editor"),
+      import("monaco-editor/editor/editor.worker.js?worker"),
+      import("monaco-editor/features/register.all"),
+      import("monaco-editor/languages/definitions/sql/register"),
+      import("monaco-editor/languages/definitions/html/register"),
+      import("monaco-editor/languages/definitions/css/register"),
+      import("monaco-editor/languages/definitions/markdown/register"),
       // The ESM modules' own CSS imports do not reach the built site: the prebuilt
       // stylesheet (codicon font inlined) instead, linked here so that only the pages
       // that open an editor load it.
