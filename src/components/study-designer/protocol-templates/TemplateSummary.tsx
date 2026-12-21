@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { readStoredProtocols } from "@/lib/study-designer/persistence";
-import { localizedText, pageFields, templateNav, DEFAULT_TEMPLATE_ID } from "@/lib/study-designer/protocol-template";
+import { localizedText, pageFields, templateNav } from "@/lib/study-designer/protocol-template";
 import { protocolsUsing } from "@/lib/study-designer/protocol-template-library";
 import { localeBase, protocolPath } from "@/lib/study-designer/routes";
 import { releaseEntityAttachments } from "@/lib/study-designer/archive-store";

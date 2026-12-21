@@ -17,7 +17,7 @@ import { stampAuthored } from "@/lib/user-profile";
 import { APP_VERSION } from "@/lib/version";
 import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
 import { downloadBlob, readStoredProtocols } from "@/lib/study-designer/persistence";
-import { DEFAULT_TEMPLATE, DEFAULT_TEMPLATE_ID, localizedText, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
+import { DEFAULT_TEMPLATE_ID, localizedText, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
 import {
   currentVersion,
   defaultTemplateEntry,

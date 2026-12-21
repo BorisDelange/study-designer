@@ -1,4 +1,3 @@
-import { generateId } from "./defaults";
 import { LABEL_LANGUAGES, type LabelLanguage } from "./localized-labels";
 import {
   DEFAULT_TEMPLATE,
