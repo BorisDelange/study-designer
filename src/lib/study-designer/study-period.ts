@@ -18,7 +18,10 @@ export interface StudyPeriod {
 function parseDay(iso: string): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return null;
-  return Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  const t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  // Date.UTC rolls an impossible day over (31 February is 3 March): only a day that exists reads back the same.
+  const d = new Date(t);
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3] ? t : null;
 }
 
 const DAY = 86_400_000;

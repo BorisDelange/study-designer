@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import type { AnalysisType, AnalysisItem, VariableDefinition } from "@/lib/study-designer/types";
 import { generateId } from "@/lib/study-designer/defaults";
-import { X } from "lucide-react";
+import { DialogShell } from "@/components/ui/dialog-shell";
 import { FieldInfo } from "../ui/FormField";
 import { INPUT_CLASS } from "@/components/ui/input";
 import { TEXTAREA_CLASS } from "@/components/ui/textarea";
@@ -101,7 +101,8 @@ export default function AnalysisDialog({
   const [variable1Id, setVariable1Id] = useState(existingItem?.variable1Id || "");
   const [variable2Id, setVariable2Id] = useState(existingItem?.variable2Id || "");
 
-  if (!open) return null;
+  const fieldId = useId();
+  const idOf = (field: string) => `${fieldId}-${field}`;
 
   const fields = FIELDS_BY_TYPE[type];
 
@@ -137,17 +138,18 @@ export default function AnalysisDialog({
   }
 
   /** Render a single-select dropdown for a variable */
-  function renderSingleSelect(label: string, value: string, onChange: (v: string) => void, info?: string) {
+  function renderSingleSelect(field: string, label: string, value: string, onChange: (v: string) => void, info?: string) {
     return (
       <div className="space-y-1.5">
         <div className="flex items-center gap-1">
-          <label className="text-sm font-medium text-foreground/80">{label}</label>
+          <label htmlFor={idOf(field)} className="text-sm font-medium text-foreground/80">{label}</label>
           {info && <FieldInfo text={info} />}
         </div>
         {variables.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">{t("sd.analysis.noVariables")}</p>
         ) : (
           <select
+            id={idOf(field)}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             className={INPUT_CLASS}
@@ -163,17 +165,18 @@ export default function AnalysisDialog({
   }
 
   /** Render a multi-select chip list for variables with select/deselect all */
-  function renderMultiSelect(label: string, selected: string[], setSelected: (v: string[]) => void, info?: string) {
+  function renderMultiSelect(field: string, label: string, selected: string[], setSelected: (v: string[]) => void, info?: string) {
     const allSelected = variables.length > 0 && variables.every((v) => selected.includes(v.id));
     return (
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1">
-            <label className="text-sm font-medium text-foreground/80">{label}</label>
+            <span id={idOf(field)} className="text-sm font-medium text-foreground/80">{label}</span>
             {info && <FieldInfo text={info} />}
           </div>
           {variables.length > 0 && (
             <button
+              type="button"
               onClick={() => {
                 if (allSelected) setSelected([]);
                 else setSelected(variables.map((v) => v.id));
@@ -187,10 +190,12 @@ export default function AnalysisDialog({
         {variables.length === 0 ? (
           <p className="text-xs text-muted-foreground italic">{t("sd.analysis.noVariables")}</p>
         ) : (
-          <div className="flex flex-wrap gap-1.5">
+          <div role="group" aria-labelledby={idOf(field)} className="flex flex-wrap gap-1.5">
             {variables.map((v) => (
               <button
                 key={v.id}
+                type="button"
+                aria-pressed={selected.includes(v.id)}
                 onClick={() => toggleVariable(selected, setSelected, v.id)}
                 className={`rounded-full px-2.5 py-0.5 text-xs border transition-colors ${
                   selected.includes(v.id)
@@ -208,104 +213,86 @@ export default function AnalysisDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-      <div className="relative w-full max-w-3xl mx-4 max-h-[85vh] flex flex-col rounded-lg border border-border bg-card shadow-xl">
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border shrink-0">
-          <h3 className="text-sm font-semibold text-foreground">
-            {existingItem ? t("sd.analysis.analysisType") : t("sd.analysis.addAnalysis")}
-          </h3>
-          <button onClick={onClose} className="rounded p-1 text-muted-foreground hover:text-foreground">
-            <X className="h-4 w-4" />
-          </button>
+    <DialogShell
+      open={open}
+      onOpenChange={(next) => { if (!next) onClose(); }}
+      kind="settings"
+      className="sm:max-w-3xl"
+      contentClassName="max-h-[65vh] overflow-y-auto pr-1"
+      title={existingItem ? t("sd.analysis.analysisType") : t("sd.analysis.addAnalysis")}
+      onConfirm={handleSave}
+      confirmLabel={existingItem ? t("sd.save") : t("sd.analysis.addAnalysis")}
+      cancelLabel={t("sd.cancel")}
+    >
+      {/* Type */}
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-1">
+          <label htmlFor={idOf("type")} className="text-sm font-medium text-foreground/80">{t("sd.analysis.analysisType")}</label>
+          <FieldInfo text={t("sd.analysis.analysisTypeInfo")} />
         </div>
-
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
-          {/* Type */}
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-1">
-              <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.analysisType")}</label>
-              <FieldInfo text={t("sd.analysis.analysisTypeInfo")} />
-            </div>
-            <select
-              value={type}
-              onChange={(e) => setType(e.target.value as AnalysisType)}
-              className={INPUT_CLASS}
-            >
-              {ANALYSIS_TYPES.map((at) => (
-                <option key={at} value={at}>{t(`sd.analysis.type.${at}`)}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Name, in the page's language */}
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.analysisName")}</label>
-            <input
-              value={labelInLanguage(labels, "name", lang)}
-              onChange={(e) => setLabel("name", e.target.value)}
-              placeholder={localizedLabel(labels, "name", lang) || t(`sd.analysis.type.${type}`)}
-              className={INPUT_CLASS}
-            />
-          </div>
-
-          {/* Endpoint type */}
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-1">
-              <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.endpointType")}</label>
-              <FieldInfo text={t("sd.analysis.endpointTypeInfo")} />
-            </div>
-            <select
-              value={endpointType}
-              onChange={(e) => setEndpointType(e.target.value as typeof endpointType)}
-              className={INPUT_CLASS}
-            >
-              <option value="">—</option>
-              <option value="primary">{t("sd.analysis.endpointType.primary")}</option>
-              <option value="secondary">{t("sd.analysis.endpointType.secondary")}</option>
-              <option value="other">{t("sd.analysis.endpointType.other")}</option>
-            </select>
-          </div>
-
-          {/* Description */}
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium text-foreground/80">{t("sd.analysis.analysisDescription")}</label>
-            <textarea
-              value={labelInLanguage(labels, "description", lang)}
-              onChange={(e) => setLabel("description", e.target.value)}
-              rows={2}
-              className={TEXTAREA_CLASS}
-            />
-          </div>
-
-          {/* Dynamic variable fields based on analysis type */}
-          {fields.includes("outcome") && renderSingleSelect(t("sd.analysis.outcome"), outcomeVariableId, setOutcomeVariableId, t("sd.analysis.outcomeInfo"))}
-          {fields.includes("covariates") && renderMultiSelect(t("sd.analysis.covariates"), covariateVariableIds, setCovariateVariableIds, t("sd.analysis.covariatesInfo"))}
-          {fields.includes("groupVariable") && renderSingleSelect(t("sd.analysis.groupVariable"), groupVariableId, setGroupVariableId, t("sd.analysis.groupVariableInfo"))}
-          {fields.includes("timeVariable") && renderSingleSelect(t("sd.analysis.timeVariable"), timeVariableId, setTimeVariableId, t("sd.analysis.timeVariableInfo"))}
-          {fields.includes("variableIds") && renderMultiSelect(t("sd.analysis.variablesToShow"), variableIds, setVariableIds)}
-          {fields.includes("variable1") && renderSingleSelect(t("sd.analysis.variable1"), variable1Id, setVariable1Id)}
-          {fields.includes("variable2") && renderSingleSelect(t("sd.analysis.variable2"), variable2Id, setVariable2Id)}
-        </div>
-
-        {/* Footer */}
-        <div className="flex justify-end gap-2 px-4 py-3 border-t border-border shrink-0">
-          <button
-            onClick={onClose}
-            className="rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-          >
-            {t("sd.cancel")}
-          </button>
-          <button
-            onClick={handleSave}
-            className="rounded-md bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 px-4 py-1.5 text-xs font-medium hover:opacity-90 transition-opacity"
-          >
-            {existingItem ? t("sd.save") : t("sd.analysis.addAnalysis")}
-          </button>
-        </div>
+        <select
+          id={idOf("type")}
+          value={type}
+          onChange={(e) => setType(e.target.value as AnalysisType)}
+          className={INPUT_CLASS}
+        >
+          {ANALYSIS_TYPES.map((at) => (
+            <option key={at} value={at}>{t(`sd.analysis.type.${at}`)}</option>
+          ))}
+        </select>
       </div>
-    </div>
+
+      {/* Name, in the page's language */}
+      <div className="space-y-1.5">
+        <label htmlFor={idOf("name")} className="text-sm font-medium text-foreground/80">{t("sd.analysis.analysisName")}</label>
+        <input
+          id={idOf("name")}
+          value={labelInLanguage(labels, "name", lang)}
+          onChange={(e) => setLabel("name", e.target.value)}
+          placeholder={localizedLabel(labels, "name", lang) || t(`sd.analysis.type.${type}`)}
+          className={INPUT_CLASS}
+        />
+      </div>
+
+      {/* Endpoint type */}
+      <div className="space-y-1.5">
+        <div className="flex items-center gap-1">
+          <label htmlFor={idOf("endpoint")} className="text-sm font-medium text-foreground/80">{t("sd.analysis.endpointType")}</label>
+          <FieldInfo text={t("sd.analysis.endpointTypeInfo")} />
+        </div>
+        <select
+          id={idOf("endpoint")}
+          value={endpointType}
+          onChange={(e) => setEndpointType(e.target.value as typeof endpointType)}
+          className={INPUT_CLASS}
+        >
+          <option value="">—</option>
+          <option value="primary">{t("sd.analysis.endpointType.primary")}</option>
+          <option value="secondary">{t("sd.analysis.endpointType.secondary")}</option>
+          <option value="other">{t("sd.analysis.endpointType.other")}</option>
+        </select>
+      </div>
+
+      {/* Description */}
+      <div className="space-y-1.5">
+        <label htmlFor={idOf("description")} className="text-sm font-medium text-foreground/80">{t("sd.analysis.analysisDescription")}</label>
+        <textarea
+          id={idOf("description")}
+          value={labelInLanguage(labels, "description", lang)}
+          onChange={(e) => setLabel("description", e.target.value)}
+          rows={2}
+          className={TEXTAREA_CLASS}
+        />
+      </div>
+
+      {/* Dynamic variable fields based on analysis type */}
+      {fields.includes("outcome") && renderSingleSelect("outcome", t("sd.analysis.outcome"), outcomeVariableId, setOutcomeVariableId, t("sd.analysis.outcomeInfo"))}
+      {fields.includes("covariates") && renderMultiSelect("covariates", t("sd.analysis.covariates"), covariateVariableIds, setCovariateVariableIds, t("sd.analysis.covariatesInfo"))}
+      {fields.includes("groupVariable") && renderSingleSelect("group", t("sd.analysis.groupVariable"), groupVariableId, setGroupVariableId, t("sd.analysis.groupVariableInfo"))}
+      {fields.includes("timeVariable") && renderSingleSelect("time", t("sd.analysis.timeVariable"), timeVariableId, setTimeVariableId, t("sd.analysis.timeVariableInfo"))}
+      {fields.includes("variableIds") && renderMultiSelect("variables", t("sd.analysis.variablesToShow"), variableIds, setVariableIds)}
+      {fields.includes("variable1") && renderSingleSelect("variable1", t("sd.analysis.variable1"), variable1Id, setVariable1Id)}
+      {fields.includes("variable2") && renderSingleSelect("variable2", t("sd.analysis.variable2"), variable2Id, setVariable2Id)}
+    </DialogShell>
   );
 }

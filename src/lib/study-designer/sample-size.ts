@@ -75,9 +75,14 @@ function studentTwoSided(t: number, df: number): number {
   return (2 / Math.PI) * (theta + s * sum);
 }
 
-/** Upper quantile of Student's t: the t such that P(T ≤ t) = p, for p > 0.5 and integer df ≥ 1. */
+/**
+ * Upper quantile of Student's t: the t such that P(T ≤ t) = p, for p > 0.5 and integer df ≥ 1.
+ * Above 1,000 degrees of freedom the normal quantile is taken (it differs by less than 0.2 %),
+ * as the closed forms cost O(df).
+ */
 export function studentQuantile(p: number, df: number): number {
   if (!(p > 0.5 && p < 1) || !Number.isInteger(df) || df < 1) return NaN;
+  if (df > 1000) return normalQuantile(p);
   const target = 2 * p - 1;
   let lo = 0;
   let hi = 1;
@@ -119,11 +124,23 @@ export function twoProportions(p1: number, p2: number, alpha: number, power: num
   return { perGroup: n, total: 2 * n };
 }
 
-/** Two independent means, standardized difference d (Cohen), normal approximation: n = 2 (z₁₋α/₂ + z₁₋β)² / d² per group. */
+/**
+ * Two independent means, standardized difference d (Cohen), two-sided t test, equal groups:
+ * n = 2 (t₁₋α/₂,ν + t₁₋β,ν)² / d² per group with ν = 2n − 2, iterated from the normal
+ * approximation until n no longer moves. 64 per group for d = 0.5, α 0.05, power 80 %, as
+ * G*Power and R's pwr.t.test (63.77), where the normal approximation gives 63.
+ */
 export function twoMeans(d: number, alpha: number, power: number): GroupSampleSize | null {
   const z = zAlphaBeta(alpha, power);
   if (!z || !Number.isFinite(d) || d === 0) return null;
-  const n = Math.ceil((2 * (z[0] + z[1]) ** 2) / d ** 2);
+  const t = (p: number, df: number) => (p > 0.5 ? studentQuantile(p, df) : p < 0.5 ? -studentQuantile(1 - p, df) : 0);
+  let n = Math.max(2, Math.ceil((2 * (z[0] + z[1]) ** 2) / d ** 2));
+  for (let i = 0; i < 50; i++) {
+    const df = 2 * n - 2;
+    const next = Math.max(2, Math.ceil((2 * (t(1 - alpha / 2, df) + t(power, df)) ** 2) / d ** 2));
+    if (next === n) break;
+    n = next;
+  }
   return { perGroup: n, total: 2 * n };
 }
 
@@ -193,6 +210,10 @@ export function optimismShrinkage(r2cs: number, maxR2cs: number, optimism: numbe
  * Figure 2 (van Smeden et al., Stat Methods Med Res 2019): participants for a mean absolute
  * prediction error, n = exp((−0.508 + 0.259 ln φ + 0.504 ln P − ln MAPE) / 0.544), with φ the
  * outcome proportion if ≤ 0.5 (else 1 − φ). Derived for P ≤ 30.
+ *
+ * A deliberate departure from pmsampsize, which puts φ in as given: the formula was derived for
+ * φ ≤ 0.5, and the mean absolute error of predicted probabilities does not change when the
+ * outcome's two values are swapped, so φ = 0.7 needs what φ = 0.3 needs.
  */
 export function mapeSampleSize(parameters: number, prevalence: number, mape: number): number {
   const phi = Math.min(prevalence, 1 - prevalence);

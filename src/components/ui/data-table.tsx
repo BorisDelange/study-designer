@@ -8,7 +8,7 @@
  * Column visibility is held by the caller, so it can be kept between visits
  * (`useColumnVisibility`). Labels come in as props.
  */
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react"
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, GripVertical } from "lucide-react"
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core"
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers"
@@ -432,6 +432,16 @@ export function DataTable<T>({
 }
 
 /**
+ * Whether a click on a row was meant for a control inside it (a button, a link, a field): the
+ * row then does not open. Cells need not stop the click, which would keep an open popover (a
+ * column filter) from closing: Radix takes a click whose propagation was stopped as handled.
+ */
+function isControlClick(e: ReactMouseEvent<HTMLElement>): boolean {
+  const control = (e.target as Element).closest("button, a, input, select, textarea, label, [role=button], [role=checkbox]")
+  return !!control && control !== e.currentTarget && e.currentTarget.contains(control)
+}
+
+/**
  * A row; in a table whose rows move, sortable, its handle first (resting, with why, while a
  * sort or a filter is on).
  */
@@ -441,7 +451,7 @@ function TableRow({ id, sortable, handle, onClick, className, children }: { id: 
     <tr
       ref={sortable ? setNodeRef : undefined}
       style={sortable ? { transform: CSS.Translate.toString(transform), transition } : undefined}
-      onClick={onClick}
+      onClick={onClick ? (e) => { if (!isControlClick(e)) onClick() } : undefined}
       className={cn(className, "group/row", isDragging && "relative z-10 bg-card shadow-md")}
     >
       {sortable && handle && (

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CONCEPT_SET_COLUMN_IDS,
   DEFAULT_CONCEPT_SET_COLUMNS,
@@ -15,6 +15,7 @@ import {
   getConceptSetLabel,
   isBlankConceptSet,
   isConceptSetNameTaken,
+  fetchResolvedConcepts,
 } from "./concept-sets";
 import type { ConceptSet } from "./types";
 
@@ -195,5 +196,44 @@ describe("conceptSetDictionary", () => {
   it("falls back on the repository's name for a set added before the name was kept", () => {
     expect(conceptSetDictionary({ ...base, metadata: { sourceRepo: "https://github.com/indicate-eu/data-dictionary.git" } })).toBe("data-dictionary");
     expect(conceptSetDictionary({ ...base, metadata: { sourceRepo: "https://example.org/dicts/icu/" } })).toBe("icu");
+  });
+});
+
+describe("fetchResolvedConcepts", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const answer = (body: unknown, ok = true) =>
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok, status: ok ? 200 : 404, json: async () => body })));
+  const flat = { conceptId: 3027018, conceptName: "Heart rate", domainId: "Measurement", vocabularyId: "LOINC" };
+
+  it("reads a list, INDICATE's resolvedConcepts and a list of items", async () => {
+    answer([]);
+    expect(await fetchResolvedConcepts("a", "https://x.test/1")).toEqual([]);
+    answer({ conceptSetId: 1, resolvedConcepts: [flat] });
+    const [item] = await fetchResolvedConcepts("b", "https://x.test/1");
+    expect(item).toEqual({
+      concept: { conceptId: "3027018", conceptName: "Heart rate", domainId: "Measurement", vocabularyId: "LOINC", conceptClassId: undefined, standardConcept: undefined, conceptCode: undefined },
+      isExcluded: false,
+      includeDescendants: false,
+      includeMapped: false,
+    });
+    answer({ items: [{ concept: { ...flat }, includeDescendants: true }] });
+    const [wrapped] = await fetchResolvedConcepts("c", "https://x.test/1");
+    expect(wrapped.concept.conceptId).toBe("3027018");
+    expect(wrapped.includeDescendants).toBe(true);
+    answer({ something: "else" });
+    expect(await fetchResolvedConcepts("d", "https://x.test/1")).toEqual([]);
+  });
+
+  it("fails when the file cannot be read, so the picker can say so", async () => {
+    answer(null, false);
+    await expect(fetchResolvedConcepts("e", "https://x.test/1")).rejects.toThrow("404");
+  });
+
+  it("asks once per set and dictionary", async () => {
+    answer([flat]);
+    await fetchResolvedConcepts("f", "https://x.test/2");
+    await fetchResolvedConcepts("f", "https://x.test/2");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith("https://x.test/2/concept_sets_resolved/f.json");
   });
 });

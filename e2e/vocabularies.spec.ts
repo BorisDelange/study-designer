@@ -163,13 +163,16 @@ test("a data dictionary from a ZIP: preview, add, browse, pick in a protocol, de
   // A status column and filter; deprecated sets are hidden until their status is ticked.
   await expect(page.getByText("Analyse 29", { exact: true })).toBeVisible();
   await expect(page.getByText("Analyse 30", { exact: true })).toHaveCount(0);
-  await page.getByTestId("status-filter").getByRole("button").first().click();
+  await page.getByRole("dialog").getByRole("button", { name: "Filtrer Statut" }).click();
   await page.getByRole("checkbox", { name: "Déprécié" }).check();
   await expect(page.getByText("Analyse 30", { exact: true })).toBeVisible();
 
   // Added to the protocol, the set keeps its dictionary's name.
   await page.getByRole("row", { name: /Analyse 29/ }).getByRole("button", { name: "Ajouter" }).click();
+  // The click outside closed the status filter (a popover, a dialog of its own); Escape closes the picker.
+  await expect(page.getByRole("dialog")).toHaveCount(1);
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("row", { name: /Analyse 29/ }).getByTestId("concept-set-source")).toHaveText("Test dictionary");
 
   await openVocabularies(page, "/vocabularies?section=dictionaries&tab=manage");

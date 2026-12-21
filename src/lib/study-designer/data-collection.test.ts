@@ -135,6 +135,15 @@ describe("validateColumnName", () => {
     expect(validateColumnName("2nd_visit", [])).toBe("invalid");
   });
 
+  it("refuses a reserved word of SQL, the cohort view's name, and more than 63 characters", () => {
+    expect(validateColumnName("group", [])).toBe("reserved");
+    expect(validateColumnName("ORDER", [])).toBe("reserved");
+    expect(validateColumnName("Cohort", [])).toBe("reserved");
+    expect(validateColumnName("value", [])).toBeNull();
+    expect(validateColumnName("a".repeat(63), [])).toBeNull();
+    expect(validateColumnName("a".repeat(64), [])).toBe("tooLong");
+  });
+
   it("refuses a name already taken, whatever its case", () => {
     expect(validateColumnName("Patient_ID", ["patient_id"])).toBe("duplicate");
     expect(validateColumnName(" patient_id ", ["patient_id"])).toBe("duplicate");

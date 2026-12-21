@@ -49,4 +49,10 @@ describe("remapEventLabels", () => {
     expect(out).toBe(original);
     expect(matchEventLabel("Unknown", createDefaultSchema(), linkrOmop)).toBeUndefined();
   });
+
+  it("finds no event table in a label an object inherits", () => {
+    const to = emptyMapping();
+    expect(matchEventLabel("constructor", createDefaultSchema(), to)).toBeUndefined();
+    expect(matchEventLabel("toString", createDefaultSchema(), to)).toBeUndefined();
+  });
 });

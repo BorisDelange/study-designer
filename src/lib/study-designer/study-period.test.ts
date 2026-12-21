@@ -8,6 +8,11 @@ describe("studyPeriod", () => {
   it("needs both dates", () => {
     expect(studyPeriod("2026-01-01", "", today).state).toBe("empty");
   });
+  it("reads a day that does not exist as no date", () => {
+    expect(studyPeriod("2026-02-31", "2026-03-10", today).state).toBe("empty");
+    expect(studyPeriod("2026-01-01", "2026-13-01", today).state).toBe("empty");
+    expect(studyPeriod("2028-02-29", "2028-03-01", today)).toEqual({ state: "upcoming", days: 2 });
+  });
   it("rejects an end before the start", () => {
     expect(studyPeriod("2026-03-01", "2026-02-01", today).state).toBe("invalid");
   });

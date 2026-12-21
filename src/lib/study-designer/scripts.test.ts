@@ -104,6 +104,19 @@ describe("protocol scripts", () => {
     ]);
   });
 
+  it("read back names that stay one file each in the ZIP", () => {
+    const names = normalizeScripts([
+      { id: "a", name: "../../x.sql", sql: "" },
+      { id: "b", name: "dir\\y.sql", sql: "" },
+      { id: "c", name: "Y.SQL", sql: "" },
+      { id: "d", name: "..", sql: "" },
+      { id: "e", name: "dir_y.sql", sql: "" },
+    ])!.map((s) => s.name);
+    expect(names).toEqual([".._.._x.sql", "dir_y.sql", "Y.SQL", "script.sql", "dir_y_2.sql"]);
+    expect(names.filter((n) => /[/\\]/.test(n))).toEqual([]);
+    expect(new Set(names.map((n) => n.toLowerCase())).size).toBe(names.length);
+  });
+
   it("are what the Linkr export writes, an empty file left out", () => {
     const protocol: StudyProtocol = {
       ...createExampleProtocol(),
