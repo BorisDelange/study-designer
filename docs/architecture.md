@@ -14,6 +14,7 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 | Drag and drop | `@dnd-kit` |
 | Exports | `docx`, `docxtemplater` + `pizzip` (Word templates), ExcelJS, JSZip |
 | Tests | Vitest (unit), Playwright (end-to-end), see [testing.md](testing.md) |
+| Server (server mode) | `api/`: Python 3.12, FastAPI, SQLAlchemy 2, Alembic, SQLite or PostgreSQL, DuckDB over Parquet for the vocabularies; see [Server mode](#server-mode) |
 
 ## Layout of `src/`
 
@@ -272,8 +273,12 @@ be, so that server mode swaps the implementation and nothing else.
 Left in `localStorage` on purpose: the preferences of this browser (theme, widths, columns,
 Simple / Advanced, folded groups, report options, the template last used), the catalogs' last loads
 (a cache of public data), and the moves of data an older version kept (`adoptLegacyDataModels`,
-`moveWordTemplates`). *Reset* (`reset.ts`) clears this browser's keys and databases itself: it is
-client-only. The vocabularies (IndexedDB) are not behind an interface yet: they move with step 10.
+`moveWordTemplates`). *Reset* (`reset.ts`) clears this browser's keys and databases client-only,
+and calls each kind's `DELETE` in server mode (`resetServerData`). The vocabularies and data
+dictionaries have a store of their own (`vocabularies/vocabulary-store.ts`, below).
+
+In server mode each store has an API implementation, chosen once by `isServerMode()`: see
+[Server mode](#server-mode).
 
 `lib/study-designer/persistence.ts` stores the whole state as JSON under `localStorage`
 `linkr-study-designer`, stamped `version: 2`. Saving is debounced by 300 ms and flushed on
@@ -1055,10 +1060,15 @@ updates or deletes it. The page is its own island
 (`components/study-designer/vocabularies/VocabulariesApp.tsx`); its labels are the same `sd.*`
 table (`getStudyDesignerLabels`). An error reads in the page's language: a label key as such,
 any other (the browser's, IndexedDB's) as a generic message with its own text as the detail
-(`describeError`, `VocabErrorLine`, `labels.tsx`). It is client-only like the rest. The logic is ours: Linkr's app is
-AGPL, so only its Apache-2.0 format package (`dictionary-files.ts`) is copied.
+(`describeError`, `VocabErrorLine`, `labels.tsx`); a server's refusal by its code. The logic is
+ours: Linkr's app is AGPL, so only its Apache-2.0 format package (`dictionary-files.ts`) is copied.
 
-**Storage**: one IndexedDB database, `linkr-study-designer-vocabularies`
+**One store, two places** (`vocabularies/vocabulary-store.ts`): the pages and pickers read and
+write the vocabularies and dictionaries through it. Client-only it is this browser's IndexedDB and
+the import worker, below; in server mode, the instance's, on the server (*On the server*, at the
+end of this section).
+
+**Storage** (client-only): one IndexedDB database, `linkr-study-designer-vocabularies`
 (`lib/study-designer/vocabularies/vocab-db.ts`), version 1:
 
 | Store | Key | Indexes | Holds |
@@ -1131,6 +1141,37 @@ results at most. Measured in Chromium: ~35,000 concepts imported per second; sea
 tens of milliseconds on 300,000 concepts. The search (debounce, filters, late answers dropped) is
 `hooks/use-concept-search.ts`, its table `ConceptSearchPanel.tsx`; the
 protocol's concept dialog uses both to add an imported concept to a set (*Concept sets* above).
+
+**On the server** (server mode; `server-vocabularies.ts` on the site's side, `app/vocabularies.py`
+on the server's), as Linkr keeps its workspace vocabularies: one library for the instance,
+imported once by the admin (`vocabulary:import`), read by every account. The import and remove
+buttons, and the dictionaries' *Add*, *Update* and *Delete*, show only to the admin.
+
+- **Concepts as Parquet, not in the database:** each vocabulary is one file,
+  `vocabularies/concept/v-<hash of its id>.parquet` in the data folder, written by DuckDB with a
+  normalised name column for the search; its summary (`LibraryVocabulary`) is a row of
+  `vocabularies`. A file is written beside its place and moved in whole: a search never reads half
+  of one.
+- **The import is an upload, then two jobs:** the files picked are uploaded once, in chunks
+  (`/vocabularies/uploads`, each chunk at the offset the last one ended), at the inspection; the
+  import that follows reuses the upload, which goes once it is imported (or a day after it was
+  left). *Inspect* takes CONCEPT and VOCABULARY out of a ZIP (only those two, each counted as it
+  is written, within `SD_MAX_VOCABULARY_GB`), counts the concepts per vocabulary and reads the
+  release; *import* reads CONCEPT once into a staging file ordered by vocabulary, then writes
+  each ticked vocabulary from it. The page polls the job (`/vocabularies/jobs/<id>`); cancelling
+  stops it between two vocabularies, the one being written left *Incomplete*. One import at a
+  time per instance. The jobs live in the server's memory, so it runs as one process.
+- **Reading as the browser reads:** a tab-separated CSV with no quoting (ATHENA's), a
+  comma-separated one with quotes, or Parquet; a row with no whole-number id or no vocabulary is
+  skipped; a name's words are its runs of letters and digits, lowercase, and a query matches when
+  each of its words starts one of them. `GET /concepts?q&vocabulary&domain&standard&limit`
+  answers `{concepts, more}`, ranked as the browser ranks (the id, the code, the exact name, then
+  standard ones and shorter names); `GET /concepts/<id>`; `GET /vocabularies/<id>/concepts` (UCUM's
+  units, for the unit picker).
+- **Data dictionaries** (`routes/dictionaries.py`): the site still reads a dictionary's repository
+  or ZIP itself and works out what changed (`planDictionarySync`); it then sends the dictionary
+  whole (`syncedDictionary`, `syncedConceptSets`): its summary, every concept set it keeps, its
+  units. Rows `dictionaries` and `dictionary_concept_sets`.
 
 ## Criteria
 
@@ -1748,6 +1789,121 @@ an English file of the previous version from a French one; any other key asked i
 language reads in the page's. A new client-side need for the other language's label adds its key
 there.
 
+## Server mode
+
+The same site, built with `PUBLIC_API_URL`, talks to an API instead of keeping everything in the
+browser: one instance, accounts with roles, protocols shared between co-authors, the libraries
+and vocabularies kept once for everyone. The plan and its reasoning are in
+[planning/dual-mode-plan.md](planning/dual-mode-plan.md). Linkr's server is the model, but its code
+is AGPL, so none of it is copied: the patterns are followed and the code written anew.
+
+### The switch
+
+- **At build time, not at run time.** `isServerMode()` (`lib/deployment.ts`) is
+  `!!import.meta.env.PUBLIC_API_URL`. Client-only, nothing below loads: each server
+  implementation is imported dynamically, and `BaseLayout` mounts the `AuthGate` island only in
+  server mode. The footer shows *Server* or *Client*.
+- **`PUBLIC_API_URL=/`** means the API is on the site's own origin, under its base: the images
+  build it so, and no address is baked into the bundle. `apiRoot()` (`lib/api/client.ts`) gives
+  `<base>/api/v1`.
+- **Base path** (`BASE_PATH` at build time, Astro's `base`): an SPE serves the site under
+  `/docker-<id>/`. `SITE_BASE`, `withBase` and `withoutBase` (`lib/base-path.ts`) build every
+  link, `localeBase` and `getLocalizedPath` include it, the 404 page's handoff and the redirects
+  add it. The API serves under the same base when it serves the site (`SD_BASE_PATH`).
+
+### The API (`api/`)
+
+Python 3.12 managed with uv: FastAPI, SQLAlchemy 2, Alembic (the migrations run when the server
+starts), SQLite in the data folder by default or PostgreSQL (`SD_DATABASE_URL`, the `postgres`
+extra), PyJWT, bcrypt, DuckDB. `app/main.py` builds the app (`create_app(settings)`); the routes
+are in `app/routes/`, under `/api/v1`.
+
+- **Settings** (`app/config.py`): environment variables with the `SD_` prefix, or `api/.env`.
+  `SD_DATA_DIR` holds the database, `secret.key` (made on first start, mode 0600, unless
+  `SD_SECRET_KEY` is set), the files (`_files/`), the uploads in progress (`_uploads/`) and the
+  vocabularies (`vocabularies/`). The server refuses to start with the example secret, a secret
+  under 32 characters or CORS `*`. Bounds: the body (`SD_MAX_BODY_MB`), the sign-in and setup
+  bodies, a file, a chunk of a vocabulary upload, a vocabulary import (`SD_MAX_VOCABULARY_GB`),
+  checked before the body is read (`app/body_limit.py`, 413 `body_too_large`).
+- **Every refusal** is `{"detail": {"code", "message", …}}`. The site shows it by its code
+  (`sd.server.error.<code>`, `lib/api/errors.ts`), else its message.
+- **Accounts** (`routes/setup.py`, `auth.py`, `users.py`): the first-run wizard creates the admin
+  (with `SD_SETUP_TOKEN` when set); sign-in gives a Bearer JWT pair, the access token short
+  (`SD_ACCESS_TOKEN_MINUTES`), the refresh token long, both stamped with the password's date so a
+  password change signs out everywhere; an unknown account is checked against a decoy hash, so
+  timing tells nothing. A password needs `SD_PASSWORD_MIN_LENGTH` characters, is not the username
+  nor a common one. The admin creates, edits and deactivates accounts and keeps one active admin.
+  `sdk_…` API keys sign a script in, stored as their SHA-256. A trusted header
+  (`SD_TRUSTED_HEADER`, only from `SD_TRUSTED_PROXIES` and with `SD_TRUSTED_PROXY_SECRET`) signs
+  in an account a proxy authenticated. The activity log (`app/activity.py`) keeps
+  `SD_ACTIVITY_RETENTION_DAYS`.
+- **Roles in code** (`app/permissions.py`): `admin` has every permission; `editor` creates
+  protocols, edits the libraries and sends files; `viewer` reads. The *Roles* tab lists them
+  (`GET /roles`).
+- **Protocols** (`routes/protocols.py`): each is one document, the JSON the browser stores, with
+  its envelope (owner, revision, `format_version`, who changed it and when). A write carries the
+  revision it was based on; a stale one gets 409 `revision_conflict` with the current document.
+  The server does not read the format: the migrations stay in TypeScript, and a protocol a later
+  Study Designer wrote is never written over by an older one. Its members (`owner`, `editor`,
+  `viewer`) and its visibility (`members`, or `instance`: every account reads it) are set in the
+  *Members* tab of its edit dialog; `protocol:any` (the admin) counts as owner everywhere.
+  `GET /protocols/revisions?open=<id>` gives every revision at once and records who has a protocol
+  open (`Presence`).
+- **Libraries** (`routes/libraries.py`): one document per kind, the text the browser stores
+  client-only for it, with a revision: `people`, `organizations`, `data-models`, `cost-tables`,
+  `protocol-templates`, `badge-categories` (`library:edit`), and the instance's settings
+  `instance-info`, `instance-organization`, `catalogs` (`instance:edit`). A kind never written
+  answers `body: null`, which the site reads as a first visit does: its default content.
+- **Files** (`routes/files.py`): attachments and the Word files of templates, kept by their
+  SHA-256 under `_files/`, written to a temporary file then moved. Any account reads a file it
+  knows the id of (the documents that name it hold the rights), served as
+  `application/octet-stream` with `Content-Security-Policy: sandbox` and its type in
+  `X-SD-Content-Type`. A file no document names a day after its upload is an orphan, removed by
+  `POST /files/gc` (the admin's; no screen calls it yet).
+- **Vocabularies and data dictionaries** (`app/vocabularies.py`, `routes/vocabularies.py`,
+  `routes/dictionaries.py`): see [Vocabularies](#vocabularies) below.
+- **Reset** (`instance:reset`, the admin): each kind's `DELETE`, from the *Reset* tab, after the
+  instance's name is typed.
+- **The built site** (`SD_STATIC_DIR`): the API serves it too, as nginx would (a folder's
+  `index.html`, the 404 page), for a single process in development and in the journeys.
+
+### The site's side
+
+- **Session** (`lib/api/client.ts`): the pair in `localStorage` `linkr-sd-session`. `apiFetch`
+  waits for the session read at load (`sessionReady`), adds the Bearer header, renews once on a
+  401, and turns a network failure into `ApiError` `unreachable`. `useSession` and `useCan`
+  (`hooks/use-session.ts`) give the account and what its role allows; client-only, everything is
+  allowed.
+- **`AuthGate`** (`components/server/AuthGate.tsx`) covers the page until there is a session: the
+  first-run wizard (which can install the example protocols), the sign-in, or *Server
+  unreachable* with a retry.
+- **The stores' API implementations** (step 1's interfaces): `apiValue` (`storage/api-value.ts`)
+  for each `StoredValue` kind, by its `kind` (`/libraries/<kind>`, the profile at `/auth/me`): a
+  write shows at once and is sent after 400 ms, the writes made meanwhile as one; on 409 a list of
+  items with ids is merged item by item (`storage/merge.ts`). `apiProtocolStore`
+  (`storage/api-protocol-store.ts`) sends only the protocols changed since the server's copy, one
+  by one; on 409 it merges by section and sends again; a merge always reaches the page
+  (`watch`), or its next save would send its own copy back. `api-files.ts` backs the attachments
+  and the Word files. The role of each protocol, its last author, who else has it open and the
+  merge notes are in `storage/server-protocols.ts`, read through `useServerProtocols`.
+- **Concurrent edits** (`mergeProtocolSections`, `tab-sync.ts`): each top-level key of a protocol
+  is a section; `texts` is merged per language and per text, `fields` per field; a section changed
+  on one side takes that side, one changed on both takes the later `updatedAt`, and the page names
+  the section and the co-author (`merge-labels.ts`). The open protocol is polled every 10 s and on
+  focus; the header shows who else has it open, and *Read only* for a viewer.
+- **Notices** are worded for a server (`sd.storage.server.*`): an unreadable protocol stays
+  intact on the server, a refused save stays in the page and is tried again.
+
+### Packaging (`docker/`)
+
+`Dockerfile.web` builds the site with `PUBLIC_API_URL=/` and `BASE_PATH` (the default content is
+fetched then, so the image needs no internet once built) and serves it with nginx, which passes
+`<base>/api/` to the API container and sets the security headers. `Dockerfile.api` runs uvicorn as
+an unprivileged user, the data folder a volume, with a health check. One process: the vocabulary
+jobs live in its memory. `docker-compose.yml` builds both; `docker-compose.hub.yml` runs published
+images (`SD_WEB_IMAGE`, `SD_API_IMAGE`); `.env.example` lists the settings. CI publishes both images
+to the project's registry on a tag (`images` in `.gitlab-ci.yml`).
+
 ## Network calls
 
 None at load. Only on a user's action:
@@ -1771,6 +1927,12 @@ None at load. Only on a user's action:
 
 An image a text names by its web address is never fetched: the editor, a concept set's description
 and the exports show it as a link (an HTML export's policy fetches nothing either).
+
+**In server mode**, the page also calls its own server, at the site's origin (`apiRoot()`): the
+session, the protocols, the libraries, the files, the vocabularies; and every 10 s, while a page is
+open, the protocols' revisions (who else has one open comes with them). The calls above stay the
+browser's, made on the same actions. The server itself calls nothing outside: no telemetry, no
+update check, nothing at start.
 
 **At build time**, not in the browser: `npm run build` first runs
 `scripts/fetch-default-content.mjs` (`npm run content:fetch`), as Linkr's `data:fetch` bakes its
@@ -1802,8 +1964,11 @@ where `@monaco-editor/react` would otherwise fetch it from `cdn.jsdelivr.net`.
 
 ## Deployment
 
-GitLab Pages from Framagit (`.gitlab-ci.yml`, every job on `node:22-alpine`, the Node version
-`engines` requires): the `test` stage runs typecheck and unit tests;
-branches build `dist/`; the default branch builds and publishes it as `public/`. The site URL is
+GitLab Pages from Framagit (`.gitlab-ci.yml`, the site's jobs on `node:22-alpine`, the Node
+version `engines` requires): the `test` stage runs typecheck and unit tests, and `test-api` the
+server's lint and tests when `api/` changed; branches build `dist/`; the default branch builds and
+publishes it as `public/`, the client-only site. On a tag, `images` builds the two images of server
+mode (kaniko) and pushes them to the project's registry (*Packaging*, under
+[Server mode](#server-mode)). The site URL is
 `site` in `astro.config.mjs`. `public/` in the repo holds Astro's static assets (favicon); CI
 replaces it with the build.

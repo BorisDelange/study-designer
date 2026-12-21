@@ -54,3 +54,19 @@ pages:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   environment: production
+
+# Server mode's images, on a tag, to this project's container registry
+# ($CI_REGISTRY_IMAGE/web:<tag> and /api:<tag>; docker/docker-compose.hub.yml runs them). The
+# names for a public registry are settled at the first release (dual-mode-plan.md, §5, question 11).
+images:
+  stage: deploy
+  image:
+    name: gcr.io/kaniko-project/executor:v1.23.2-debug
+    entrypoint: [""]
+  script:
+    - mkdir -p /kaniko/.docker
+    - printf '{"auths":{"%s":{"auth":"%s"}}}' "$CI_REGISTRY" "$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')" > /kaniko/.docker/config.json
+    - /kaniko/executor --context "$CI_PROJECT_DIR" --dockerfile docker/Dockerfile.web --build-arg "CI_COMMIT_SHORT_SHA=$CI_COMMIT_SHORT_SHA" --destination "$CI_REGISTRY_IMAGE/web:$CI_COMMIT_TAG"
+    - /kaniko/executor --context "$CI_PROJECT_DIR" --dockerfile docker/Dockerfile.api --destination "$CI_REGISTRY_IMAGE/api:$CI_COMMIT_TAG"
+  rules:
+    - if: $CI_COMMIT_TAG

@@ -1,15 +1,17 @@
 # AGENTS.md
 
 Study Designer is a free, open-source web tool to design clinical research protocols aligned
-with OMOP-CDM. Astro 5 + React 19, a static site in French (`/`) and English (`/en/`). Today it
-runs client-only (projects in `localStorage`); a server mode is planned. Maintained by
-InterHop.org, licensed CeCILL v2.1.
+with OMOP-CDM. Astro 5 + React 19, a static site in French (`/`) and English (`/en/`). It runs in
+two modes, chosen at build time: client-only (everything in the browser: `localStorage`,
+IndexedDB), and server mode (`PUBLIC_API_URL` set: accounts, shared protocols, the instance's
+libraries and vocabularies, through the FastAPI server in `api/`). Maintained by InterHop.org,
+licensed CeCILL v2.1.
 
 - **Map of the docs** → `docs/README.md`
 - **Code conventions (read before writing code)** → `docs/conventions.md`
 - **UI: shared components and Linkr's rules (read before writing a screen)** → `docs/ui-patterns.md`
-- **How the app works** (state, persistence, sections, SQL, exports, i18n) → `docs/architecture.md`
-- **Tests** (unit, end-to-end, pre-push, CI) → `docs/testing.md`
+- **How the app works** (state, persistence, sections, SQL, exports, i18n, server mode) → `docs/architecture.md`
+- **Tests** (unit, server, end-to-end in both modes, pre-push, CI) → `docs/testing.md`
 - **Open work and plans** → start at `docs/planning/README.md`
 
 ## Commands
@@ -22,9 +24,16 @@ npm run content:fetch   # the default content (templates, cost tables, protocols
 npm run typecheck
 npm test             # unit tests (Vitest)
 npm run test:e2e     # user journeys in Chromium (Playwright), on the production build
+npm run test:e2e:server   # server mode's journeys: the API and the site built for it (needs uv)
+
+# Server mode (api/, Python 3.12 with uv)
+cd api && uv sync && uv run pytest && uv run ruff check .
+SD_CORS_ORIGINS=http://localhost:4321 uv run uvicorn app.main:app_factory --factory --reload --port 8000
+PUBLIC_API_URL=http://localhost:8000/ npm run dev    # the site against it
+docker compose -f docker/docker-compose.yml up -d --build   # both, as deployed (docker/.env)
 ```
 
-Node 22+.
+Node 22+; uv for `api/`.
 
 ## Rules (apply to every task)
 
@@ -36,10 +45,17 @@ migrations, exports, parsers) comes with its unit test in the same change; a cha
 journey updates `e2e/`. Update a snapshot (`npx vitest run -u`) only when the change is intended,
 and read its diff. Details → `docs/testing.md`.
 
-**Typecheck and unit tests pass before a push**: the pre-push hook runs both, and CI runs them again.
+**Typecheck and unit tests pass before a push**: the pre-push hook runs both (and the server's tests
+when `api/` changed), and CI runs them again.
 
-**No backend, no telemetry**: the only network calls are the ones a user triggers (concept-set
-catalogs, DOI lookup; list in `docs/architecture.md`). Do not add analytics or remote calls.
+**No telemetry, no remote calls of our own**: client-only, the only network calls are the ones a
+user triggers (concept-set catalogs, DOI lookup; list in `docs/architecture.md`). In server mode
+the page also calls its own server, and the server calls nothing outside. Do not add analytics or
+remote calls, in the site or in the server.
+
+**Both modes keep working**: a screen reads and writes through its kind's store, never asking which
+mode it runs in; a change to a store comes with its API implementation and the server's route. A
+change to the server comes with its pytest test and, for a model, its Alembic migration.
 
 **Never change the version number unless asked**: `package.json` `version` is shown in the footer.
 If a change seems to warrant a bump, say so.

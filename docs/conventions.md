@@ -27,13 +27,21 @@ more than any single rule.
 | Shared primitives | `src/components/ui/` | as shadcn names them |
 | Site chrome | `src/components/layout/` | PascalCase |
 | Unit tests | next to the code, `*.test.ts` | |
-| End-to-end journeys | `e2e/*.spec.ts` | |
+| End-to-end journeys | `e2e/*.spec.ts`, server mode's in `e2e/server/` | |
+| A store's API implementation (server mode) | beside its local one in `src/lib/study-designer/storage/` (or its feature's folder), imported dynamically when `isServerMode()` | `api-<kind>.ts`, `server-<feature>.ts` |
+| Server components (sign-in, members, account) | `src/components/server/` | PascalCase |
+| The API | `api/app/` (routes in `api/app/routes/`), tests in `api/tests/` | snake_case modules |
 
 Keep logic out of components when it can be tested alone: a builder, a parser, a migration, a
 format conversion belongs in `lib/`, where a unit test can reach it.
 
 **File size**: aim under ~600 lines; when changing a large file substantially, extract the part
 you touch rather than growing it.
+
+**Both modes**: a screen never asks which mode it runs in to read or write data; it goes through
+its kind's store, and the store picks (`stored-value.ts`, `protocol-store.ts`,
+`vocabulary-store.ts`). What only a role may do is hidden with `useCan()` (always allowed
+client-only); the server refuses it anyway.
 
 ## Components
 
@@ -54,6 +62,22 @@ you touch rather than growing it.
   needs a migration in `persistence.ts` (`migrateProject`), a bump of `CURRENT_VERSION`, and a test.
 - Defaults for new fields go in `defaults.ts`, and the example study (`example-study.ts`) is kept
   representative.
+
+## Python (`api/`)
+
+- **Python 3.12, managed with uv**: `uv sync`, `uv run …`; dependencies in `pyproject.toml`, locked
+  in `uv.lock` (committed). `uv run ruff check .` must pass (its rules in `pyproject.toml`).
+- **Type hints** on every function signature.
+- **FastAPI**: a route's rights through its dependencies (`current_user`, `require("<permission>")`,
+  `app/deps.py`), never checked by hand in its body; a refusal through `refusal(status, code,
+  message)`, its `code` translated by the site (`sd.server.error.<code>`, both locales).
+- **The database**: SQLAlchemy 2 models in `app/models.py`, each with a docstring saying what it
+  holds; a model change comes with its Alembic migration (`api/alembic/versions/`, numbered),
+  which `test_migrations.py` checks. SQLite and PostgreSQL both: nothing specific to one.
+- **The server does not read the protocol format**: protocols and libraries are documents the site
+  reads and migrates. What the server needs of one goes in its envelope.
+- **Settings** in `app/config.py`, `SD_` prefixed, with a safe default or a refusal to start.
+- **Docstrings** say what a module or route is for and its contract, as comments do in TypeScript.
 
 ## Comments
 

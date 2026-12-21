@@ -4,7 +4,9 @@
 |---|---|---|---|
 | Typecheck | the code is type-correct (`.ts`, `.tsx`; not `.astro` yet). It runs `astro sync` first: Astro's generated types (`.astro/`, git-ignored) declare `import.meta.env` and the `?url` / `?worker` imports, and a fresh checkout (CI) has none | `npm run typecheck` | every push (hook), CI |
 | Unit | pure logic of `src/lib/`: SQL builder, persistence and migrations, exports, parsers, label parity | `npm test` | every push (hook), CI |
+| Server | the API (`api/`): accounts, documents, files, vocabularies, the migrations against the models | `cd api && uv run pytest` | every push touching `api/` (hook), CI (`test-api`) |
 | End-to-end | a user's journeys in Chromium, on the production build | `npm run test:e2e` | on demand, before merging into `main`, layout changes |
+| End-to-end, server mode | the journeys of server mode, on the API and the site built for it under a base path | `npm run test:e2e:server` | on demand, before merging into `main`, a change to server mode |
 
 ## Unit (Vitest)
 
@@ -32,8 +34,15 @@ migrations, exports. React components are not unit-tested; their behaviour is co
   `report/render-html.test.ts`) opts in with `// @vitest-environment jsdom` on its first line.
 - **Storage**: `storage/stored-value.test.ts` and `storage/protocol-store.test.ts` pin the contract
   of the stores every kind goes through (a first visit's value, a write seen at once, a refused
-  write, another tab followed, `pagehide` saves landing): the API's implementation of server mode
-  must pass them too.
+  write, another tab followed, `pagehide` saves landing); the API's implementations keep that
+  contract, tested in their own files (below).
+- **Server mode's side of the site**: the API implementations are tested on a server faked in the
+  test (`lib/api/testing/fake-server.ts`, or a `fetch` stub answering by method and path):
+  `storage/api-value.test.ts` (a write coalesced, a 409 merged), `storage/api-protocol-store.test.ts`
+  (only the changed protocols sent, a co-author's save merged by section, the merge handed to the
+  page, the poll), `vocabularies/server-vocabularies.test.ts` (the search's address, the upload in
+  chunks reused by the import, the jobs polled and cancelled, a dictionary sent whole);
+  `tab-sync.test.ts` holds `mergeProtocolSections`.
 - **Labels**: `src/lib/i18n.test.ts` fails when a key exists in one locale only or a label is empty.
 - **Old files**: `persistence.test.ts` imports full backups written at version 1 (`ethics`) and 2,
   so a migration change cannot break them. It also holds the checks every protocol goes through
@@ -49,6 +58,20 @@ migrations, exports. React components are not unit-tested; their behaviour is co
   of fixtures; write a new synthetic case instead.
 
 `npm run test:watch` reruns on save.
+
+## Server (pytest)
+
+`api/tests/`, run from `api/` with `uv run pytest` (uv installs Python 3.12 and the dependencies
+from `uv.lock`). Each test gets a server of its own on a data folder of its own, SQLite in it
+(`conftest.py`: `client`, `admin` from the first-run wizard, `make_user(name, role)` signed in). They
+call the routes as the site does, through FastAPI's test client: the accounts and their bounds
+(`test_accounts.py`), the protocols, libraries and files with their revisions and rights
+(`test_documents.py`), the vocabularies (`test_vocabularies.py`: an ATHENA ZIP built in the test,
+uploaded in chunks, inspected, imported, searched; CSV with commas or CRLF, Parquet; the bounds of
+a ZIP; the dictionaries), the health route, the settings refused and the site served under a base
+path (`test_health.py`). `test_migrations.py` fails when the models and the Alembic migrations
+differ: a model change comes with its migration (`uv run alembic revision --autogenerate`, on a
+database brought to head). `uv run ruff check .` is the lint, as CI runs it.
 
 ## End-to-end (Playwright)
 
@@ -188,15 +211,30 @@ Writing a journey:
   the call for projects among the templates, the demo cost grid among the cost references. A
   journey about the libraries themselves starts them empty with `withEmptyLibraries(page)`.
 
+**Two projects** (`playwright.config.ts`): `client`, every journey above, on the client-only
+build; `server`, the journeys of `e2e/server/`, only when `E2E_SERVER` is set (`npm run
+test:e2e:server` sets it to `only`: the server's alone, no client build). The server's stack is
+`scripts/e2e-server.mjs`: the site built with `PUBLIC_API_URL=/` and `BASE_PATH=/sd` into
+`dist-server/` (git-ignored; `E2E_SKIP_BUILD=1` reuses it), then the API on a new temporary data
+folder, serving that site too (`SD_STATIC_DIR`, `SD_BASE_PATH`), on port 4328
+(`E2E_SERVER_PORT`). It needs uv. The journeys run in order on that one instance, the first one
+setting it up: the first-run wizard with the example protocols, an account added in *Users*, a
+wrong password; a protocol shared through *Members*, two co-authors editing two sections at once
+and each seeing the other's change and presence (the poll: up to 10 s), a protocol's address
+reloaded under the base path through the 404 page; a viewer reading without editing; the admin
+importing an ATHENA download, an editor searching it without the import buttons. Their paths have
+no leading slash (`./`, `settings?tab=users`), so they resolve under the base.
+
 A failure keeps a trace in `test-results/` (`npx playwright show-trace <file>`) and an HTML report
 in `playwright-report/`.
 
 ## Pre-push hook and CI
 
 `npm install` points git at `scripts/git-hooks/` (`scripts/install-git-hooks.mjs`, from
-`prepare`). `pre-push` runs typecheck and unit tests, blocking; `SD_PREPUSH_E2E=1 git push` adds
-the journeys. `git push --no-verify` bypasses it, which is what the CI `test` stage
-(`.gitlab-ci.yml`) is there to catch.
+`prepare`). `pre-push` runs typecheck and unit tests, blocking, and the server's tests when a
+pushed commit touches `api/` (or for a new branch); it fails when they should run and uv is not
+installed. `SD_PREPUSH_E2E=1 git push` adds the journeys. `git push --no-verify` bypasses it,
+which is what the CI `test` and `test-api` jobs (`.gitlab-ci.yml`) are there to catch.
 
 ## Flaky tests
 

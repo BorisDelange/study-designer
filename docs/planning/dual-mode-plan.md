@@ -1,8 +1,44 @@
 # Dual mode: client-only and server
 
-Status: plan for phase 3. Step 1 built 2026-12-21 (see *Persistence* in architecture.md); the rest is not. The questions of §5 were
-decided on 2026-12-21, each as its leaning. Linkr 2.4.7 (`../linkr`) was read for this on
+Status: steps 1 to 10 built 2026-12-21, on `dev`; what is built is described in architecture.md
+(*Persistence*, *Vocabularies*, *Server mode*) and testing.md. What differs from the design below
+is listed in §0; what stays open is in §4 (after the steps) and §5 (question 11). The questions of
+§5 were decided on 2026-12-21, each as its leaning. Linkr 2.4.7 (`../linkr`) was read for this on
 2026-12-21.
+
+## 0. As built: where it differs from the design
+
+- **Libraries:** one document per kind (table `libraries`, keyed by kind, with a revision), the
+  text the browser stores client-only, rather than one `entries` row per item (§3.2). On a
+  conflict, a list of items with ids is merged item by item, rather than the entry reloaded (§3.4).
+- **The instance's settings** (summary, organisation, catalogs) are library kinds written with
+  `instance:edit`, not a table `instance_settings`. Private catalogs and their tokens are not built.
+- **Default content:** bundled in the site at build time, as client-only; a kind never written
+  reads as its default content. The first-run wizard offers to install the example protocols on
+  the server; it installs nothing else (§3.3).
+- **Files** are read by any signed-in account that has their id; the rights are those of the
+  documents that name them. Orphans are removed by `POST /files/gc` (the admin), which no screen
+  calls yet.
+- **Polling:** one request for every protocol, `GET /protocols/revisions?open=<id>`, which also
+  records the presence, rather than one per protocol (§3.4). `GET /protocols` returns the
+  documents whole, not summaries (§3.5).
+- **Layout of `api/app/`:** flat modules (`models.py`, `deps.py`, `security.py`,
+  `permissions.py`, `vocabularies.py`…) and `routes/`, not the subpackages of §3.8.
+- **One process:** the vocabulary import jobs, and the uploads they read, are kept in the server's
+  memory, so the API runs as one process (§2's last lesson does not hold for them). The rest keeps
+  no state in memory.
+- **Vocabularies:** CONCEPT and VOCABULARY only, as client-only; relationships, ancestors and
+  synonyms are not imported yet, and `GET /concepts/{id}` gives the concept alone (§3.9). Each
+  vocabulary is `vocabularies/concept/v-<hash of its id>.parquet`. Data dictionaries: the site
+  still reads the repository or ZIP and sends the dictionary whole.
+- **The server calls nothing outside** yet: git and private catalogs are not built, so there is no
+  `SD_GIT_ALLOWED_HOSTS` (§3.6).
+- **Security:** the ZIP guard on the server is the vocabulary import's; an archive is still read
+  in the browser and its protocols sent one by one, so there is no archive upload (§3.1, §3.7).
+- **Images:** published by CI on a tag to the project's registry (`$CI_REGISTRY_IMAGE/web:<tag>`,
+  `/api:<tag>`); their public names wait for question 11.
+- **Not tested here:** the Docker images were not built on the machine they were written on (no
+  Docker there); the compose files and nginx's configuration are untested.
 
 ## 1. Goal
 
@@ -230,15 +266,15 @@ Each step leaves both modes working, and is merged into `dev` once its tests pas
 | # | Step | Needs | Effort |
 |---|---|---|---|
 | 1 | **Storage behind interfaces, client-only.** *Built 2026-12-21.* `StoredValue<T>` for each kind kept as one value, `ProtocolStore` for the protocols, `FileStore` and `WordFileStore` for the bytes; asynchronous, a snapshot for `useSyncExternalStore`, a write seen at once (a field keeps its caret). The local implementation writes the same keys as before, with the same fallbacks. Contract tests in `storage/*.test.ts`. As built, `ProtocolStore.save` takes the whole state: the API's implementation sends the protocols that changed since its last save, one by one. | nothing | L |
-| 2 | **API skeleton:** `api/`, config, SQLite or PostgreSQL, Alembic and its test against the models, `/health`, pytest, the pre-push hook (pytest when `api/` changes), the CI `test` stage. | §5 questions 1 and 2 | M |
-| 3 | **Accounts:** setup, login, refresh, logout, change password, users, roles in code, trusted header, API keys; the account's profile. | 2 | L |
-| 4 | **Documents:** `protocols` (summaries, document, revision, `409`), `protocol_members`, `entries` per kind, `files` (upload, hash, read, garbage collection of orphans), `instance_settings`, the activity log. | 3 | L |
-| 5 | **The site in server mode:** the API implementation of step 1's interfaces, the auth gate, `/setup` and login, the *Users*, *Roles* and *Members* tabs, the author and `updatedBy` on cards, *Reset* for the admin, the error boundary and the notices worded for a server (an unreadable protocol, a refused save, *Server unreachable*). | 1, 4 | L |
-| 6 | **Concurrent edits:** the merge by section (pure, unit tested), `409` handled, polling the open protocol, the badge naming who else has it open. | 5 | M |
-| 7 | **Packaging:** the images, nginx, compose (hub variant with pinned tags), the base path, default content in the image, the wizard's step that installs it; images published by CI on a tag. | 5 | M |
-| 8 | **Journeys per mode:** Playwright projects `client` (today's) and `server` (a stack started by the config: uvicorn on a temporary data folder, plus the site built with `PUBLIC_API_URL`), first run, two accounts on one protocol, a journey under a base path. | 5, 7 | M |
-| 9 | **Vocabularies on the server** (§3.9): the import as a job (inspect, then write the ticked vocabularies), DuckDB over Parquet, the search and concept endpoints, the data dictionaries installed on the server; the Vocabularies page and the concept pickers read them through the API. | 4, 5 | L |
-| 10 | **Docs:** `architecture.md` (the server, the API, the mode switch), `testing.md`, `conventions.md` (Python), AGENTS.md (commands, the network rule), the tutorials on `linkr-website` (installing, accounts, sharing a protocol). | each step | M |
+| 2 | *Built 2026-12-21.* **API skeleton:** `api/`, config, SQLite or PostgreSQL, Alembic and its test against the models, `/health`, pytest, the pre-push hook (pytest when `api/` changes), the CI `test` stage. | §5 questions 1 and 2 | M |
+| 3 | *Built 2026-12-21.* **Accounts:** setup, login, refresh, logout, change password, users, roles in code, trusted header, API keys; the account's profile. | 2 | L |
+| 4 | *Built 2026-12-21* (libraries one document per kind, §0). **Documents:** `protocols` (summaries, document, revision, `409`), `protocol_members`, `entries` per kind, `files` (upload, hash, read, garbage collection of orphans), `instance_settings`, the activity log. | 3 | L |
+| 5 | *Built 2026-12-21.* **The site in server mode:** the API implementation of step 1's interfaces, the auth gate, `/setup` and login, the *Users*, *Roles* and *Members* tabs, the author and `updatedBy` on cards, *Reset* for the admin, the error boundary and the notices worded for a server (an unreadable protocol, a refused save, *Server unreachable*). | 1, 4 | L |
+| 6 | *Built 2026-12-21.* **Concurrent edits:** the merge by section (pure, unit tested), `409` handled, polling the open protocol, the badge naming who else has it open. | 5 | M |
+| 7 | *Built 2026-12-21; the images not built here (§0).* **Packaging:** the images, nginx, compose (hub variant with pinned tags), the base path, default content in the image, the wizard's step that installs it; images published by CI on a tag. | 5 | M |
+| 8 | *Built 2026-12-21.* **Journeys per mode:** Playwright projects `client` (today's) and `server` (a stack started by the config: uvicorn on a temporary data folder, plus the site built with `PUBLIC_API_URL`), first run, two accounts on one protocol, a journey under a base path. | 5, 7 | M |
+| 9 | *Built 2026-12-21* (CONCEPT and VOCABULARY only, §0). **Vocabularies on the server** (§3.9): the import as a job (inspect, then write the ticked vocabularies), DuckDB over Parquet, the search and concept endpoints, the data dictionaries installed on the server; the Vocabularies page and the concept pickers read them through the API. | 4, 5 | L |
+| 10 | *Built 2026-12-21, but the tutorials on `linkr-website`.* **Docs:** `architecture.md` (the server, the API, the mode switch), `testing.md`, `conventions.md` (Python), AGENTS.md (commands, the network rule), the tutorials on `linkr-website` (installing, accounts, sharing a protocol). | each step | M |
 
 Once the server exists (already in the [planner](README.md), *Phase 3*):
 

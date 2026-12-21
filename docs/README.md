@@ -14,7 +14,7 @@ For people and agents working on Study Designer. End-user tutorials live in `../
 
 | Document | Content |
 |---|---|
-| [architecture.md](architecture.md) | As-built reference: page shell, state, persistence, sections, criteria, SQL, exports, i18n, version, network calls, deployment |
+| [architecture.md](architecture.md) | As-built reference: page shell, state, persistence, sections, criteria, SQL, exports, i18n, version, server mode (the API, accounts, sharing, concurrent edits, vocabularies on the server, packaging), network calls, deployment |
 
 ## Folders
 

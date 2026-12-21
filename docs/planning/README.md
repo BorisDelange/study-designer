@@ -56,9 +56,8 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 
 | Item | Effort |
 |---|---|
-| Steps 2 to 4: the API (`api/`, FastAPI, Alembic, pytest in the hook and CI), accounts, the documents (protocols with a revision, members, library entries, files) | L |
-| Steps 5 and 6: the site in server mode (the API implementation, the auth gate, Users / Roles / Members), concurrent edits merged by section | L |
-| Steps 7 to 10: Docker images and compose, a base path, journeys per mode, the vocabularies on the server (DuckDB over Parquet, as Linkr), the docs and the tutorials | L |
+| Steps 1 to 10 of [dual-mode-plan.md](dual-mode-plan.md) built 2026-12-21 on `dev` (what differs from the plan: its §0). Left: build and run the Docker images (not built yet), name them (question 11), the tutorials on `linkr-website` (installing, accounts, sharing a protocol) once server mode is released | M |
+| Server mode: a screen for the orphan files (`POST /files/gc`), and the vocabularies' relationships, ancestors and synonyms on the server (§3.9) | M |
 | Versioning & export: a **Git** tab, Linkr's first (`GitRepositoryTab`): link a repository, push the archive's tree (it is already one folder per element), pull it back through the import's conflict queue. Server mode only: from the browser it would be a remote call carrying a token | M |
 | Protocol versions as git commits instead of IndexedDB snapshots, history and diff from the repository, as in Linkr | L |
 

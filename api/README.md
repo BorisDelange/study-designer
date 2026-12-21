@@ -1,8 +1,10 @@
 # Study Designer API
 
-The server of Study Designer's server mode (docs/planning/dual-mode-plan.md): protocols, libraries
-and files stored with accounts, rights and revisions. FastAPI, SQLAlchemy 2 and Alembic; SQLite in
-the data folder by default, PostgreSQL with `SD_DATABASE_URL` (install the `postgres` extra).
+The server of Study Designer's server mode (*Server mode* in docs/architecture.md): protocols,
+libraries and files stored with accounts, rights and revisions; the instance's vocabularies as
+Parquet, searched with DuckDB, and its data dictionaries. FastAPI, SQLAlchemy 2 and Alembic; SQLite
+in the data folder by default, PostgreSQL with `SD_DATABASE_URL` (install the `postgres` extra).
+It runs as one process (the vocabulary import jobs live in its memory).
 
 ```bash
 uv sync                                        # Python 3.12, the dependencies
