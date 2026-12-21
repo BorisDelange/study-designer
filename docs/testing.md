@@ -40,7 +40,7 @@ migrations, exports. React components are not unit-tested; their behaviour is co
 The first run on a machine needs `npx playwright install chromium`.
 
 Covered today (`e2e/app.spec.ts`): the dashboard and its example study, the footer's version and
-source link, the editor filling the window with the sidebar down to the footer (Linkr's 32 px rows under *Menu*, or the protocol's acronym inside one, with the Simple / Advanced switch halfway), the open protocol's header chip menu (edit, backup, duplicate, delete back to the dashboard), a new protocol named in its dialog (acronym required and unique, cancel creates nothing)
+source link, the editor filling the window with the sidebar down to the footer (Linkr's 32 px rows under *Menu*, or the protocol's acronym inside one, with the Simple / Advanced switch halfway), the open protocol's header chip menu (edit, duplicate, delete back to the dashboard; the backup from its *Backup & export* page), a tab's focus ring from the keyboard and none after a click, a new protocol named in its dialog (acronym required and unique, cancel creates nothing)
 kept across a reload, the English site, a file of the previous Study Designer imported from the
 dashboard (the synthetic fixture above). `e2e/catalog.spec.ts`: the Catalog page (before *Versioning* in the sidebar, nothing
 fetched until asked, a Linkr project left out, the type filter and `?type=`, a template installed
@@ -76,7 +76,7 @@ export page (cards of one height, the Linkr format badge at the right) filling a
 the placeholder list copied from the templates page. `e2e/vocabularies.spec.ts`: the Vocabularies page's
 sections and tabs in the URL, a data dictionary from a ZIP (preview, add, browse, picked in a
 protocol, delete) and an ATHENA download (import in the worker, search, remove), all from files
-built in the test, with no network. `e2e/data-collection.spec.ts`: the Data collection page (add
+built in the test, with no network; a vocabulary VOCABULARY.csv lists but the download lacks, shown as not in it and left unticked. `e2e/data-collection.spec.ts`: the Data collection page (add
 a column, a taken name refused, drag to reorder, example ids in the preview, the column menu,
 delete after confirming, read mode), the Excel export's data collection header read back with
 ExcelJS, and the columns kept after a reload. `e2e/report.spec.ts`: the protocol report's pagination on the fixtures of `testing/report-fixtures.ts` (empty, short, the example study, a long protocol), each in three layouts (sections flowing, each section on a new page, every wide element in landscape): rendered and paginated in Chromium, nothing cut or lost, no heading alone at the foot of a page, no table starting with fewer than three rows, no description row parted from its variable, the appendix on its own page, page numbers in order, sheets at A4 in their orientation with landscape blocks only on landscape sheets; the PDF (`page.pdf`) with a landscape page for each landscape sheet; the anchor timeline's tooltip on hover, hidden in print. `e2e/report-export.spec.ts`: the export options dialog (PDF and HTML cards), its choices in the downloaded report and its dated file name (clock frozen), kept after a reload, and taken by a new protocol. `e2e/versioning.spec.ts`: the Versioning & export page, reached from the sidebar: an archive exported with one kind unticked (its ZIP's manifest and folders checked), imported in a fresh browser context and its elements found on their pages; an archive imported back where it came from (conflicts across kinds, one kept as a copy, one cancelled, the summary), a file it does not read, a protocol backup recognized; the English page.
@@ -120,9 +120,10 @@ Writing a journey:
 
 - import `test`, `expect` and `openApp` from `e2e/fixtures.ts`. The fixture fails any journey on an
   uncaught page exception;
-- open a page with `openApp(page, path)`: it waits until React has hydrated the island. The
-  dashboard is server-rendered, so it is visible before its buttons work, and a click before
-  hydration is silently lost;
+- open a page with `openApp(page, path)`: it waits until React has hydrated the app's island
+  (`waitForIsland(page, "SettingsApp")` for another page's). The app renders nothing until it has
+  read the stored protocols, but the shell around it (the sidebar, the header) is server-rendered
+  and shows before its islands work: a click before hydration is silently lost;
 - select by role, label and visible text, never by CSS class; assert what a user would check;
 - each journey starts from an empty `localStorage` (a fresh browser context), so it sees the
   content installed by default (`default-content.ts`): IMPACT and READMIT among the protocols,
