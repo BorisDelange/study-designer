@@ -1152,7 +1152,8 @@ in bold and its `numeric` columns at the right in the report, Word and Markdown.
 `readBudgetConfig`), set up from the block's settings in a dialog (`BudgetSettingsDialog`): the
 currency; the **sections** a protocol starts with, as many as wanted, each with sub-sections
 nested freely, named in the page's language, moved among their siblings, deleted with their
-sub-sections; the **rules in percent** (management fees, overheads, file fees): a name, a rate, an
+sub-sections, each with an optional **cap** (`BudgetCap`, set in a popover: an amount, a share of
+the direct costs or of the total, or both); the **rules in percent** (management fees, overheads, file fees): a name, a rate, an
 optional cap, whether a protocol sets its own rate, and what it applies to (`RuleBaseField`): the
 direct costs (every line), the total so far (`onTotal`: the lines and the rules before it, a fee
 on the whole), or the sections picked.
@@ -1173,6 +1174,20 @@ organisations it is for, the directory's, several: equal shares or shares typed,
 `SearchSelect`: its label, nature, amount and period, with the table's lineage and version,
 `lineFromCostRow`; or typed: its nature, amount, period, quantity, a share of time for personnel,
 and duration); its cost shown under both.
+
+**Caps** (`budgetCapChecks`): each capped section of the template the protocol still has (by id:
+one it renamed or moved keeps its cap, one it added has none; a protocol's sections never carry
+caps of their own) shows its cap beside its name, amber once its total goes over, and the block
+lists the caps exceeded at its top. A warning, never a block.
+
+**Updates from the cost references** (`budgetUpdates`, `applyBudgetUpdates`): a line copied from
+a cost row keeps the table's lineage, version and row; when the library holds a newer version of
+that table (`compareVersions`), the block says so above the sections (and the line shows a mark)
+and *See the updates…* opens a dialog (`BudgetUpdatesDialog`) listing each line side by side: its
+table and versions, its amount and its cost before and after. The lines picked take the newer
+row's amount, period and nature (`updateLineFromRow`; their label, quantity, duration and
+organisations kept, the source's version moved on); a line the newer version no longer has is
+shown, not updated. Nothing changes until the user applies it.
 
 **The computation** (`lib/study-designer/budget.ts`, unit tested, pure): a line costs its amount ×
 its quantity × its periods (`lineTotal`; no periods for a unit or a flat amount); a section's total

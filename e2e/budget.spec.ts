@@ -212,3 +212,104 @@ async function drag(page: Page, handle: Locator, target: Locator) {
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
   await page.mouse.up();
 }
+
+test("a budget: a section's cap set in the template, warned in the protocol; its lines updated from a newer version of their cost table", async ({ page }) => {
+  // A cost table, its row a month.
+  await page.goto("/cost-references");
+  await waitForIsland(page, "CostReferencesApp");
+  await page.getByRole("button", { name: "Nouvelle table" }).click();
+  const newTable = page.getByRole("dialog", { name: "Nouvelle table de coûts" });
+  await newTable.getByLabel("Nom").fill("Grille fictive");
+  await newTable.getByRole("button", { name: "Créer" }).click();
+  await page.getByRole("button", { name: "Ajouter une ligne" }).click();
+  const newRow = page.getByRole("dialog", { name: "Nouvelle ligne" });
+  await newRow.getByLabel("Intitulé").fill("Ingénieur de recherche");
+  await newRow.getByLabel(/^Montant/).fill("5000");
+  await newRow.getByRole("button", { name: "Créer" }).click();
+  await expect(newRow).toBeHidden();
+
+  // A template with a Budget field: one section, capped at 50 000 €.
+  await page.goto("/templates");
+  await waitForIsland(page, "ProtocolTemplatesApp");
+  await page.getByRole("button", { name: "Nouveau template" }).click();
+  const create = page.getByRole("dialog", { name: "Nouveau template" });
+  await create.getByLabel("Nom").fill("Appel plafonné");
+  await create.getByRole("button", { name: "Créer" }).click();
+  await page.getByRole("navigation", { name: "Structure du template" }).getByRole("button", { name: "Ajouter une page ou un groupe" }).click();
+  await page.getByRole("menuitem", { name: "Nouvelle page…" }).click();
+  const pageDialog = page.getByRole("dialog", { name: "Nouvelle page" });
+  await pageDialog.getByLabel("Nom de la page").fill("Financement");
+  await pageDialog.getByRole("button", { name: "Créer" }).click();
+  await page.getByRole("button", { name: "Ajouter un champ" }).click();
+  const add = page.getByRole("dialog", { name: "Ajouter un champ" });
+  await add.getByRole("option", { name: /^Budget/ }).click();
+  await add.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await page.getByRole("complementary", { name: "Réglages" }).getByRole("button", { name: "Configurer le budget…" }).click();
+  const setup = page.getByRole("dialog", { name: "Réglages du budget" });
+  await setup.getByRole("button", { name: "Ajouter une section" }).click();
+  await setup.getByTestId("budget-section-setting").getByRole("textbox").fill("Personnel");
+  await setup.getByRole("button", { name: "Plafond de Personnel" }).click();
+  // The amount has the focus; a share typed then emptied caps nothing more.
+  await expect(page.getByLabel(/^Montant maximal/)).toBeFocused();
+  await page.getByLabel(/^Montant maximal/).fill("50000");
+  await page.getByLabel("Part maximale").fill("80");
+  await expect(setup.getByRole("button", { name: "Plafond de Personnel" })).toHaveText(/≤\s80\s%\sdu total/);
+  await page.getByLabel("Part maximale").fill("");
+  await page.keyboard.press("Escape");
+  await expect(setup.getByRole("button", { name: "Plafond de Personnel" })).toHaveText(/^≤\s50\s000,00\s€$/);
+  await setup.getByRole("button", { name: "Enregistrer" }).click();
+
+  // A protocol on it: a full-time engineer for a year, from the cost table, over the cap.
+  await openApp(page);
+  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouveau protocole" });
+  await dialog.getByLabel("Sigle").fill("PLAF");
+  await dialog.getByRole("combobox", { name: "Template" }).click();
+  await page.getByRole("option", { name: /^Appel plafonné/ }).click();
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Financement" }).click();
+  const cap = page.getByTestId("budget-cap");
+  await expect(cap).toHaveText(/≤\s50\s000,00\s€/);
+  await expect(cap).not.toHaveAttribute("data-over");
+  await page.getByRole("button", { name: "Ajouter une ligne dans Personnel" }).click();
+  const line = page.getByRole("dialog", { name: "Nouvelle ligne de budget" });
+  await line.getByRole("tab", { name: "Coût" }).click();
+  await expect(line.getByRole("combobox", { name: "Table" })).toHaveText("Grille fictive");
+  await line.getByRole("button", { name: "Ligne", exact: true }).click();
+  await page.getByRole("option", { name: /Ingénieur de recherche/ }).click();
+  await expect(line.getByTestId("budget-line-preview")).toContainText(/60\s000,00\s€/);
+  await line.getByRole("button", { name: "Créer" }).click();
+  await expect(cap).toHaveAttribute("data-over", "true");
+  await expect(page.getByTestId("budget-cap-warnings")).toContainText(/Personnel : 60\s000,00\s€, au-delà de 50\s000,00\s€/);
+  await expect(page.getByTestId("budget-updates")).toHaveCount(0);
+
+  // The table's next version: the engineer at 5 250 € a month.
+  await page.goto("/cost-references");
+  await waitForIsland(page, "CostReferencesApp");
+  await page.getByRole("button", { name: "Grille fictive", exact: true }).click();
+  await page.getByRole("row").filter({ hasText: "Ingénieur de recherche" }).click();
+  const edit = page.getByRole("dialog", { name: "Modifier la ligne" });
+  await edit.getByLabel(/^Montant/).fill("5250");
+  await edit.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Actions de la table Grille fictive" }).click();
+  await page.getByRole("menuitem", { name: "Modifier" }).click();
+  const meta = page.getByRole("dialog", { name: "Modifier la table de coûts" });
+  await meta.getByRole("tab", { name: "Métadonnées" }).click();
+  await meta.getByRole("button", { name: /^Mineur/ }).click();
+  await meta.getByRole("button", { name: "Enregistrer" }).click();
+
+  // Back in the protocol: the update offered, shown side by side, applied.
+  await openApp(page);
+  await page.getByRole("button", { name: "PLAF", exact: true }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Financement" }).click();
+  await expect(page.getByTestId("budget-updates")).toContainText("Une ligne vient d'une table de coûts qui a une version plus récente.");
+  await page.getByRole("button", { name: "Voir les mises à jour…" }).click();
+  const review = page.getByRole("dialog", { name: "Mettre à jour depuis les coûts de référence" });
+  const row = review.getByTestId("budget-updates-table").getByRole("row").filter({ hasText: "Ingénieur de recherche" });
+  await expect(row).toContainText(/0\.1\.0.*0\.2\.0/);
+  await expect(row).toContainText(/60\s000,00\s€.*63\s000,00\s€.*\(\+3\s000,00\s€\)/);
+  await review.getByRole("button", { name: "Mettre à jour (1)" }).click();
+  await expect(review).toBeHidden();
+  await expect(page.getByTestId("budget-section-total")).toHaveText(/63\s000,00\s€/);
+  await expect(page.getByTestId("budget-updates")).toHaveCount(0);
+});

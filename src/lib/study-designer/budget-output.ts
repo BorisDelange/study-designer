@@ -94,3 +94,11 @@ export function budgetTables(fieldId: string, template: BudgetConfig | undefined
   }
   return tables;
 }
+
+/** A cap in words: "≤ 50 000,00 €", "≤ 15 % du total", or both. */
+export function capText(cap: import("./budget").BudgetCap, currency: BudgetConfig["currency"], t: T, locale: string): string {
+  const parts: string[] = [];
+  if (cap.amount !== undefined) parts.push(`≤ ${formatAmount(cap.amount, currency, locale)}`);
+  if (cap.share !== undefined) parts.push(`≤ ${formatRate(cap.share, locale)} ${t(cap.of === "direct" ? "sd.budget.capOfDirect" : "sd.budget.capOfTotal")}`);
+  return parts.join(" · ");
+}

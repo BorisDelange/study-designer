@@ -8,6 +8,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   addBudgetSection,
+  capBudgetSection,
+  type BudgetCap,
   flatSections,
   moveBudgetSection,
   removeBudgetSection,
@@ -16,7 +18,11 @@ import {
   type BudgetRule,
 } from "@/lib/study-designer/budget";
 import { CURRENCIES, type Currency } from "@/lib/study-designer/cost-kinds";
-import { parseRate, rateInput } from "@/lib/study-designer/cost-references";
+import { amountInput, parseAmount, parseRate, rateInput } from "@/lib/study-designer/cost-references";
+import { capText } from "@/lib/study-designer/budget-output";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Gauge } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { generateId } from "@/lib/study-designer/defaults";
 import { localizedText } from "@/lib/study-designer/protocol-template";
 import { withText } from "@/lib/study-designer/template-edit";
@@ -77,6 +83,7 @@ export default function BudgetSettingsDialog({ open, onOpenChange, config, onSav
                     onChange={(e) => setDraft((d) => ({ ...d, sections: renameBudgetSection(d.sections, section.id, withText(section.label, l, e.target.value)) }))}
                     className="h-8 min-w-0 flex-1"
                   />
+                  <CapButton cap={section.cap} name={name} currency={draft.currency} onChange={(cap) => setDraft((d) => ({ ...d, sections: capBudgetSection(d.sections, section.id, cap) }))} t={t} locale={locale} />
                   <Button variant="ghost" size="icon-sm" title={t("sd.budget.addSubsection")} aria-label={t("sd.budget.addSubsectionTo").replace("{name}", name)} onClick={() => setDraft((d) => ({ ...d, sections: addBudgetSection(d.sections, section.id, {}).sections }))}>
                     <Plus size={14} />
                   </Button>
@@ -158,5 +165,110 @@ function PercentInput({ value, onChange, label, locale }: { value: number | unde
       <Input value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} aria-label={label} inputMode="decimal" className="h-8 text-right tabular-nums" />
       <span className="text-xs text-muted-foreground">%</span>
     </span>
+  );
+}
+
+/**
+ * A section's cap, set in a popover: an amount, a share of the total or of the direct costs, or
+ * both; shown on its button once set. A protocol over it is warned.
+ */
+function CapButton({ cap, name, currency, onChange, t, locale }: { cap: BudgetCap | undefined; name: string; currency: Currency; onChange: (cap: BudgetCap | undefined) => void; t: T; locale: string }) {
+  const [amount, setAmount] = useState(amountInput(cap?.amount, locale));
+  const [share, setShare] = useState(rateInput(cap?.share, locale));
+  const [of, setOf] = useState<"direct" | "total">(cap?.of ?? "total");
+  const cents = amount.trim() ? parseAmount(amount) : undefined;
+  const bp = share.trim() ? parseRate(share) : undefined;
+  const commit = (next: { cents?: number | null; bp?: number | null; of?: "direct" | "total" }) => {
+    // A field emptied takes its part of the cap away: "given as undefined" is not "not given".
+    const a = "cents" in next ? next.cents : cents;
+    const b = "bp" in next ? next.bp : bp;
+    if (a === null || b === null) return;
+    onChange({ ...(a !== undefined ? { amount: a } : {}), ...(b !== undefined ? { share: b, of: next.of ?? of } : {}) });
+  };
+  const label = cap ? capText(cap, currency, t, locale) : "";
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="ghost" size="sm" aria-label={t("sd.budget.capOf").replace("{name}", name)} title={t("sd.budget.cap")} className={cn("h-8 max-w-56 shrink-0 gap-1 px-2 text-xs", cap ? "text-foreground" : "text-muted-foreground")} data-testid="budget-cap-button">
+          <Gauge size={14} />
+          <span className="truncate">{label || t("sd.budget.cap")}</span>
+        </Button>
+      </PopoverTrigger>
+      {/* The amount takes the focus, not the info button: its tooltip would open by itself. */}
+      <PopoverContent
+        align="end"
+        className="w-80 space-y-3"
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).querySelector<HTMLInputElement>("input")?.focus();
+        }}
+      >
+        <FieldLabel label={t("sd.budget.capOf").replace("{name}", name)} info={t("sd.budget.capInfo")} />
+        <div className="space-y-1.5">
+          <Label htmlFor={`cap-amount-${name}`} className="text-xs">
+            {t("sd.budget.capAmount")} ({currency})
+          </Label>
+          <Input
+            id={`cap-amount-${name}`}
+            inputMode="decimal"
+            className="h-8 text-right tabular-nums"
+            value={amount}
+            aria-invalid={cents === null || undefined}
+            onChange={(e) => {
+              setAmount(e.target.value);
+              commit({ cents: e.target.value.trim() ? parseAmount(e.target.value) : undefined });
+            }}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor={`cap-share-${name}`} className="text-xs">
+            {t("sd.budget.capShare")}
+          </Label>
+          <div className="flex items-center gap-2">
+            <Input
+              id={`cap-share-${name}`}
+              inputMode="decimal"
+              className="h-8 w-20 text-right tabular-nums"
+              value={share}
+              aria-invalid={bp === null || undefined}
+              onChange={(e) => {
+                setShare(e.target.value);
+                commit({ bp: e.target.value.trim() ? parseRate(e.target.value) : undefined });
+              }}
+            />
+            <span className="text-xs text-muted-foreground">%</span>
+            <Select
+              value={of}
+              onValueChange={(v) => {
+                setOf(v as "direct" | "total");
+                commit({ of: v as "direct" | "total" });
+              }}
+            >
+              <SelectTrigger aria-label={t("sd.budget.capShareOf")} className="h-8 min-w-0 flex-1 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="total">{t("sd.budget.capOfTotal")}</SelectItem>
+                <SelectItem value="direct">{t("sd.budget.capOfDirect")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        {cap && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 px-2 text-xs text-muted-foreground"
+            onClick={() => {
+              setAmount("");
+              setShare("");
+              onChange(undefined);
+            }}
+          >
+            {t("sd.budget.capClear")}
+          </Button>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }

@@ -88,8 +88,8 @@ template plan's export formats gain **Excel (`.xlsx`)**, a workbook with placeho
    sources for French grids* below): the model, the page (list, a table's page with its rows edited in a
    table, Overview, More: README, licence, export, versioning), import / export, the archive
    kind. M.
-2. **The Budget field** (*built 2026-12-16*; *left*: *Update* to a cost table's newer version, limits): sections, lines, organisations and their shares, computation (pure, tested), totals, copied values. L.
-3. **Template settings** (*built 2026-12-16* but limits): sections, rules in percent, limits. M.
+2. **The Budget field** (*built 2026-12-16*; *Update* to a cost table's newer version and caps per section *built 2026-12-21*; *left*: a cap on the total): sections, lines, organisations and their shares, computation (pure, tested), totals, copied values. L.
+3. **Template settings** (*built 2026-12-16*; caps per section 2026-12-21): sections, rules in percent, limits. M.
 4. **Exports** (*built 2026-12-21*: report, Word, Markdown, the Excel fields sheet; *left*: a Budget sheet of its own, placeholders per category, the `.xlsx` export template). M.
 5. **Catalogs**, with the template plan's step 8.
 

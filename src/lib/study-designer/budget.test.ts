@@ -215,3 +215,55 @@ describe("editing a budget's sections", () => {
     expect(removed.rules[0].base).toEqual(["t2"]);
   });
 });
+
+describe("caps on the template's sections", () => {
+  it("are read from a template only, an amount, a share of the total or of the direct costs", () => {
+    const read = readBudgetConfig({ sections: [{ id: "eq", label: "Équipement", cap: { amount: 5000000, share: 1500, of: "weird" } }, { id: "x", cap: { amount: -1 } }] });
+    expect(read.sections[0].cap).toEqual({ amount: 5000000, share: 1500, of: "total" });
+    expect(read.sections[1]).not.toHaveProperty("cap");
+    expect(readBudget({ lines: [], rates: {}, sections: [{ id: "eq", cap: { amount: 1 } }] }).sections?.[0]).not.toHaveProperty("cap");
+  });
+
+  it("say how much each capped section takes, and whether it goes over", async () => {
+    const { budgetCapChecks } = await import("./budget");
+    const capped: BudgetConfig = { ...CONFIG, sections: [{ ...CONFIG.sections[0], cap: { share: 9000, of: "direct" } }, { ...CONFIG.sections[1], cap: { amount: 50000, share: 1000 } }] };
+    const checks = budgetCapChecks(capped, budget);
+    // Titre I: 60 000 of 61 100 direct (98,2 %), over 90 %.
+    expect(checks[0]).toMatchObject({ sectionId: "t1", total: 6000000, share: 9820, overShare: true, overAmount: false });
+    // Titre II: 1 000 over 500; 1 000 of the total, under 10 %.
+    expect(checks[1]).toMatchObject({ sectionId: "t2", total: 100000, overAmount: true, overShare: false });
+    // A section the protocol deleted is not checked.
+    expect(budgetCapChecks(capped, { ...budget, sections: [CONFIG.sections[0]] }).map((c) => c.sectionId)).toEqual(["t1"]);
+  });
+});
+
+describe("updates from the cost references", () => {
+  const row = { id: "r1", label: { fr: "Ingénieur" }, nature: "personnel" as const, amount: 500000, per: "month" as const };
+  const taken = { ...lineFromCostRow(row, { lineageId: "grid", version: "1.2.0" }, "t1-perm"), quantity: 0.5, label: { fr: "Ingénieur de recherche" }, organizations: [CHU] };
+
+  it("list the lines whose table has a newer version, what changes, the rest kept", async () => {
+    const { budgetUpdates, applyBudgetUpdates } = await import("./budget");
+    const b: ProtocolBudget = { rates: {}, lines: [taken, line({})] };
+    expect(budgetUpdates(b, [{ lineageId: "grid", version: "1.2.0", rows: [row] }])).toEqual([]);
+    expect(budgetUpdates(b, [{ lineageId: "other", version: "9.0.0", rows: [row] }])).toEqual([]);
+    const [u] = budgetUpdates(b, [{ lineageId: "grid", version: "1.10.0", rows: [{ ...row, amount: 525000 }] }]);
+    expect(u.changes).toEqual(["amount"]);
+    expect(u.next).toMatchObject({ amount: 525000, label: { fr: "Ingénieur de recherche" }, quantity: 0.5, duration: 12, organizations: [CHU], source: { version: "1.10.0" } });
+    const applied = applyBudgetUpdates(b, [u]);
+    expect(applied.lines[0].amount).toBe(525000);
+    expect(applied.lines[1]).toBe(b.lines[1]);
+    // The same values: only the version moves on.
+    expect(budgetUpdates(b, [{ lineageId: "grid", version: "2.0.0", rows: [row] }])[0].changes).toEqual([]);
+  });
+
+  it("follow a new period, and say when the newer version no longer has the row", async () => {
+    const { budgetUpdates, applyBudgetUpdates } = await import("./budget");
+    const b: ProtocolBudget = { rates: {}, lines: [taken] };
+    const [once] = budgetUpdates(b, [{ lineageId: "grid", version: "2.0.0", rows: [{ ...row, nature: "other", per: "once" }] }]);
+    expect(once.changes).toEqual(["per", "nature"]);
+    expect(once.next).not.toHaveProperty("duration");
+    const [gone] = budgetUpdates(b, [{ lineageId: "grid", version: "2.0.0", rows: [] }]);
+    expect(gone.row).toBeNull();
+    expect(applyBudgetUpdates(b, [gone])).toEqual(b);
+  });
+});

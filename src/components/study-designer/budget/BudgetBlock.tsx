@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, Banknote, CornerDownRight, FileText, GripVertical, MoreHorizontal, Package, Pencil, Plus, Trash2, UserRound } from "lucide-react";
+import { AlertTriangle, Banknote, CornerDownRight, FileText, Gauge, GripVertical, MoreHorizontal, Package, Pencil, Plus, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -22,7 +22,11 @@ import { useCostReferences } from "@/hooks/use-cost-references";
 import { useOrganizationLibrary } from "@/hooks/use-organization-library";
 import {
   addBudgetSection,
+  applyBudgetUpdates,
+  budgetCapChecks,
   budgetLayout,
+  budgetUpdates,
+  type BudgetCapCheck,
   budgetTotals,
   countsPeriods,
   defaultBudgetConfig,
@@ -60,6 +64,8 @@ import { tableLabels } from "../ui/table-labels";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { NatureSwitch, perText } from "../cost-references/CostRowsEditor";
 import { BudgetRuleDialog, ruleBaseText } from "./BudgetRules";
+import BudgetUpdatesDialog from "./BudgetUpdatesDialog";
+import { capText } from "@/lib/study-designer/budget-output";
 
 type T = (key: string) => string;
 const lang = (locale: string): "fr" | "en" => (locale === "en" ? "en" : "fr");
@@ -88,6 +94,10 @@ export default function BudgetBlock({ field, label, help, locale }: { field?: Te
   const budget = useMemo(() => readBudget(activeProject?.budget), [activeProject?.budget]);
   const layout = useMemo(() => budgetLayout(config, budget), [config, budget]);
   const totals = useMemo(() => budgetTotals(config, budget), [config, budget]);
+  const caps = useMemo(() => new Map(budgetCapChecks(config, budget, totals).map((c) => [c.sectionId, c])), [config, budget, totals]);
+  const { tables: costTables } = useCostReferences(locale);
+  const updates = useMemo(() => budgetUpdates(budget, costTables.map((x) => x.table)), [budget, costTables]);
+  const [reviewing, setReviewing] = useState(false);
   const [editing, setEditing] = useState<{ line: BudgetLine; isNew: boolean } | null>(null);
   const [editingRule, setEditingRule] = useState<{ rule: BudgetRule; isNew: boolean } | null>(null);
   const [sectionDialog, setSectionDialog] = useState<SectionDialog | null>(null);
@@ -104,6 +114,9 @@ export default function BudgetBlock({ field, label, help, locale }: { field?: Te
   const known = new Set(sectionIds(layout.sections));
   const unsorted = budget.lines.filter((l) => !known.has(l.sectionId));
   const ownRules = budget.rules ?? [];
+  const updatable = new Set(updates.map((u) => u.line.id));
+  const exceeded = [...caps.values()].filter((c) => c.overAmount || c.overShare);
+  const sectionNames = new Map(flatSections(layout.sections).map((x) => [x.section.id, sectionName(x.section)]));
 
   function removeSection(section: BudgetSection) {
     const gone = withDescendants(layout.sections, section.id);
@@ -125,7 +138,10 @@ export default function BudgetBlock({ field, label, help, locale }: { field?: Te
       <section aria-label={name} data-testid="budget-section" className={cn("group/section", depth === 0 ? "rounded-xl border bg-card p-4 shadow-sm" : "mt-3 border-l-2 pl-4")}>
         <div className="flex items-center gap-2">
           {handle}
-          <h3 className={cn("min-w-0 flex-1 truncate font-semibold text-foreground", depth === 0 ? "text-base" : "text-sm")}>{name}</h3>
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <h3 className={cn("min-w-0 truncate font-semibold text-foreground", depth === 0 ? "text-base" : "text-sm")}>{name}</h3>
+            {caps.has(section.id) && <CapChip check={caps.get(section.id)!} currency={config.currency} t={t} locale={locale} />}
+          </div>
           <span className="shrink-0 text-sm font-semibold tabular-nums" data-testid="budget-section-total">
             {money(totals.sections.get(section.id) ?? 0)}
           </span>
@@ -161,7 +177,7 @@ export default function BudgetBlock({ field, label, help, locale }: { field?: Te
           )}
         </div>
         {lines.length > 0 && (
-          <LinesTable lines={lines} config={layout} editable={editable} onEdit={(line) => setEditing({ line, isNew: false })} onRemove={removeLine} onMove={(id, over) => save(moveBudgetLine(budget, id, over))} t={t} locale={locale} />
+          <LinesTable lines={lines} config={layout} editable={editable} updatable={updatable} onEdit={(line) => setEditing({ line, isNew: false })} onRemove={removeLine} onMove={(id, over) => save(moveBudgetLine(budget, id, over))} t={t} locale={locale} />
         )}
         {section.children && section.children.length > 0 && sectionList(section.children, depth + 1)}
       </section>
@@ -180,6 +196,30 @@ export default function BudgetBlock({ field, label, help, locale }: { field?: Te
           {t("sd.budget.total")} : <strong className="text-base text-foreground tabular-nums" data-testid="budget-total">{money(totals.total)}</strong>
         </span>
       </div>
+      {editable && updates.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-sky-500/40 bg-sky-500/5 px-4 py-2.5 text-sm" data-testid="budget-updates">
+          <RefreshCw size={14} className="shrink-0 text-sky-700 dark:text-sky-400" />
+          <span className="min-w-0 flex-1">{t(updates.length === 1 ? "sd.budget.updateAvailable" : "sd.budget.updatesAvailable").replace("{count}", String(updates.length))}</span>
+          <Button variant="outline" size="sm-tight" onClick={() => setReviewing(true)}>
+            {t("sd.budget.reviewUpdates")}
+          </Button>
+        </div>
+      )}
+      {exceeded.length > 0 && (
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-4 py-2.5 text-sm" data-testid="budget-cap-warnings">
+          <p className="flex items-center gap-1.5 font-medium text-amber-800 dark:text-amber-300">
+            <AlertTriangle size={14} />
+            {t("sd.budget.capWarnings")}
+          </p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-6 text-amber-900 dark:text-amber-200">
+            {exceeded.map((c) => (
+              <li key={c.sectionId}>
+                <strong className="font-medium">{sectionNames.get(c.sectionId) ?? c.sectionId}</strong> : {capOverText(c, config.currency, t, locale)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {layout.sections.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{t(editable ? "sd.budget.noSectionEdit" : "sd.budget.noSection")}</p>}
       {layout.sections.length > 0 && sectionList(layout.sections, 0)}
       {editable && (
@@ -194,7 +234,7 @@ export default function BudgetBlock({ field, label, help, locale }: { field?: Te
             <AlertTriangle size={14} />
             {t("sd.budget.unsorted")}
           </p>
-          <LinesTable lines={unsorted} config={layout} editable={editable} onEdit={(line) => setEditing({ line, isNew: false })} onRemove={removeLine} onMove={(id, over) => save(moveBudgetLine(budget, id, over))} t={t} locale={locale} />
+          <LinesTable lines={unsorted} config={layout} editable={editable} updatable={updatable} onEdit={(line) => setEditing({ line, isNew: false })} onRemove={removeLine} onMove={(id, over) => save(moveBudgetLine(budget, id, over))} t={t} locale={locale} />
         </section>
       )}
 
@@ -225,6 +265,7 @@ export default function BudgetBlock({ field, label, help, locale }: { field?: Te
           locale={locale}
         />
       )}
+      {reviewing && <BudgetUpdatesDialog updates={updates} tables={costTables.map((x) => x.table)} currency={config.currency} onClose={() => setReviewing(false)} onApply={(picked) => save(applyBudgetUpdates(budget, picked))} t={t} locale={locale} />}
       {sectionDialog && <SectionNameDialog dialog={sectionDialog} onClose={() => setSectionDialog(null)} onSave={saveSectionName} t={t} locale={locale} />}
       {dialog}
     </div>
@@ -249,6 +290,36 @@ function SectionList({ sections, depth, editable, dragLabel, onMove, render }: {
         </div>
       </SortableContext>
     </DndContext>
+  );
+}
+
+/** What a section over its cap takes, in words: "18 % of the total, over 15 %". */
+function capOverText(c: BudgetCapCheck, currency: BudgetConfig["currency"], t: T, locale: string): string {
+  const parts: string[] = [];
+  if (c.overAmount) parts.push(t("sd.budget.capOverAmount").replace("{total}", formatAmount(c.total, currency, locale)).replace("{cap}", formatAmount(c.cap.amount!, currency, locale)));
+  if (c.overShare)
+    parts.push(
+      t("sd.budget.capOverShare")
+        .replace("{share}", formatRate(c.share ?? 0, locale))
+        .replace("{of}", t(c.cap.of === "direct" ? "sd.budget.capOfDirect" : "sd.budget.capOfTotal"))
+        .replace("{cap}", formatRate(c.cap.share!, locale)),
+    );
+  return parts.join(" ; ");
+}
+
+/** A section's cap beside its name: muted, amber once it goes over (what it takes in its title). */
+function CapChip({ check, currency, t, locale }: { check: BudgetCapCheck; currency: BudgetConfig["currency"]; t: T; locale: string }) {
+  const over = check.overAmount || check.overShare;
+  return (
+    <span
+      data-testid="budget-cap"
+      data-over={over || undefined}
+      title={over ? `${t("sd.budget.capExceeded")} : ${capOverText(check, currency, t, locale)}` : t("sd.budget.cap")}
+      className={cn("inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-normal", over ? "border-amber-500/50 bg-amber-500/10 text-amber-800 dark:text-amber-300" : "text-muted-foreground")}
+    >
+      {over ? <AlertTriangle size={11} /> : <Gauge size={11} />}
+      {capText(check.cap, currency, t, locale)}
+    </span>
   );
 }
 
@@ -289,7 +360,7 @@ function SectionNameDialog({ dialog, onClose, onSave, t, locale }: { dialog: Sec
 }
 
 /** A section's lines, in a Linkr table: sorted in the header, moved by their handle while editing. */
-function LinesTable({ lines, config, editable, onEdit, onRemove, onMove, t, locale }: { lines: BudgetLine[]; config: BudgetConfig; editable: boolean; onEdit: (l: BudgetLine) => void; onRemove: (l: BudgetLine) => void; onMove: (id: string, overId: string) => void; t: T; locale: string }) {
+function LinesTable({ lines, config, editable, updatable, onEdit, onRemove, onMove, t, locale }: { lines: BudgetLine[]; config: BudgetConfig; editable: boolean; updatable: Set<string>; onEdit: (l: BudgetLine) => void; onRemove: (l: BudgetLine) => void; onMove: (id: string, overId: string) => void; t: T; locale: string }) {
   const [visibility, setVisibility] = useColumnVisibility("linkr-sd-budget-lines-columns", {});
   const money = (cents: number) => formatAmount(cents, config.currency, locale);
   const name = (l: BudgetLine) => localizedText(l.label, locale) || "—";
@@ -304,7 +375,14 @@ function LinesTable({ lines, config, editable, onEdit, onRemove, onMove, t, loca
           <span className="flex min-w-0 items-center gap-1.5">
             <Icon size={13} className="shrink-0 text-muted-foreground" aria-label={t(`sd.cost.nature.${l.nature}`)} />
             <span className="min-w-0">
-              <TruncatedText text={name(l)} className="font-medium" />
+              <span className="flex min-w-0 items-center gap-1">
+                <TruncatedText text={name(l)} className="font-medium" />
+                {updatable.has(l.id) && (
+                  <span title={t("sd.budget.updateAvailableLine")} className="shrink-0">
+                    <RefreshCw size={11} className="text-sky-600" aria-label={t("sd.budget.updateAvailableLine")} />
+                  </span>
+                )}
+              </span>
               {l.note && <TruncatedText text={l.note} className="block text-[10px] text-muted-foreground" />}
             </span>
           </span>

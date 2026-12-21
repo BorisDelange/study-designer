@@ -1,6 +1,7 @@
 import { generateId } from "./defaults";
 import { COST_NATURES, COST_PERIODS, CURRENCIES, type CostNature, type CostPeriod, type Currency } from "./cost-kinds";
 import type { CostRow } from "./cost-references";
+import { compareVersions } from "./linkr-format";
 import type { LocalizedText } from "./protocol-template";
 
 /**
@@ -21,6 +22,16 @@ export interface BudgetSection {
   id: string;
   label: LocalizedText;
   children?: BudgetSection[];
+  /** The funder's cap on it (a template's section only): a protocol over it is warned, not stopped. */
+  cap?: BudgetCap;
+}
+
+/** A section's cap: an amount (cents), a share (basis points) of the direct costs or of the total, or both. */
+export interface BudgetCap {
+  amount?: number;
+  share?: number;
+  /** What the share is of; the total when not said. */
+  of?: "direct" | "total";
 }
 
 export interface BudgetRule {
@@ -115,13 +126,27 @@ function text(v: unknown): LocalizedText {
   return out;
 }
 
-function readSections(raw: unknown, taken: Set<string>): BudgetSection[] {
+/** A cap made safe; none when it caps nothing. */
+function readCap(raw: unknown): BudgetCap | undefined {
+  if (!isObj(raw)) return undefined;
+  const amount = int(raw.amount);
+  const share = int(raw.share);
+  const cap: BudgetCap = {
+    ...(amount !== undefined && amount >= 0 ? { amount } : {}),
+    ...(share !== undefined && share >= 0 ? { share, of: raw.of === "direct" ? ("direct" as const) : ("total" as const) } : {}),
+  };
+  return cap.amount !== undefined || cap.share !== undefined ? cap : undefined;
+}
+
+/** Sections made safe, their ids unique; `caps`, a template's (a protocol's sections hold none: the template's apply). */
+function readSections(raw: unknown, taken: Set<string>, caps = false): BudgetSection[] {
   const out: BudgetSection[] = [];
   for (const s of Array.isArray(raw) ? raw : []) {
     if (!isObj(s) || !ID.test(str(s.id)) || taken.has(str(s.id))) continue;
     taken.add(str(s.id));
-    const children = readSections(s.children, taken);
-    out.push({ id: str(s.id), label: text(s.label), ...(children.length ? { children } : {}) });
+    const children = readSections(s.children, taken, caps);
+    const cap = caps ? readCap(s.cap) : undefined;
+    out.push({ id: str(s.id), label: text(s.label), ...(children.length ? { children } : {}), ...(cap ? { cap } : {}) });
   }
   return out;
 }
@@ -149,7 +174,7 @@ function readRules(raw: unknown, ids?: Set<string>): BudgetRule[] {
 /** A Budget field's settings from a template file, made safe; the defaults when there are none. */
 export function readBudgetConfig(raw: unknown): BudgetConfig {
   if (!isObj(raw)) return defaultBudgetConfig();
-  const sections = readSections(raw.sections, new Set());
+  const sections = readSections(raw.sections, new Set(), true);
   const rules = readRules(raw.rules, new Set(sectionIds(sections)));
   return { currency: (CURRENCIES as readonly string[]).includes(str(raw.currency)) ? (raw.currency as Currency) : "EUR", sections, rules };
 }
@@ -394,6 +419,15 @@ export function addBudgetSection(sections: readonly BudgetSection[], parentId: s
   return { sections: mapTree(sections, (s) => (s.id === parentId ? { ...s, children: [...(s.children ?? []), section] } : s)), id };
 }
 
+/** A section's cap set, or taken away (none given). */
+export function capBudgetSection(sections: readonly BudgetSection[], id: string, cap: BudgetCap | undefined): BudgetSection[] {
+  return mapTree(sections, (s) => {
+    if (s.id !== id) return s;
+    const { cap: _c, ...rest } = s;
+    return cap && (cap.amount !== undefined || cap.share !== undefined) ? { ...rest, cap } : rest;
+  });
+}
+
 export function renameBudgetSection(sections: readonly BudgetSection[], id: string, label: LocalizedText): BudgetSection[] {
   return mapTree(sections, (s) => (s.id === id ? { ...s, label } : s));
 }
@@ -458,4 +492,97 @@ export function moveBudgetSection(sections: readonly BudgetSection[], id: string
     return list.map((s) => (s.children ? { ...s, children: move(s.children) } : s));
   };
   return move(sections);
+}
+
+// ── Caps (the template's) ──
+
+export interface BudgetCapCheck {
+  sectionId: string;
+  cap: BudgetCap;
+  /** The section's total, its sub-sections' included. */
+  total: number;
+  /** Its share, in basis points, of what the cap's share is of (none without a share cap, or when that is 0). */
+  share?: number;
+  overAmount: boolean;
+  overShare: boolean;
+}
+
+/**
+ * Each capped section of the template the protocol still has: its total, its share, and whether
+ * it goes over its cap (an amount, a share of the direct costs or of the total). A section the
+ * protocol added has no cap; one it renamed or moved keeps its own.
+ */
+export function budgetCapChecks(template: BudgetConfig, budget: ProtocolBudget, totals: BudgetTotals = budgetTotals(template, budget)): BudgetCapCheck[] {
+  const out: BudgetCapCheck[] = [];
+  for (const { section } of flatSections(template.sections)) {
+    const cap = section.cap;
+    if (!cap || !totals.sections.has(section.id)) continue;
+    const total = totals.sections.get(section.id) ?? 0;
+    const base = cap.of === "direct" ? totals.direct : totals.total;
+    const share = cap.share !== undefined && base > 0 ? Math.round((total * 10000) / base) : undefined;
+    out.push({
+      sectionId: section.id,
+      cap,
+      total,
+      ...(share !== undefined ? { share } : {}),
+      overAmount: cap.amount !== undefined && total > cap.amount,
+      overShare: cap.share !== undefined && base > 0 && total * 10000 > cap.share * base,
+    });
+  }
+  return out;
+}
+
+// ── Updates from the cost references ──
+
+/** A cost table as the updates read it. */
+export type CostTableVersion = { lineageId: string; version: string; rows: readonly CostRow[] };
+
+export interface BudgetLineUpdate {
+  line: BudgetLine;
+  table: CostTableVersion;
+  /** The row in the newer version; null when the newer version no longer has it. */
+  row: CostRow | null;
+  /** The line as the update would make it (the line itself when there is no row). */
+  next: BudgetLine;
+  /** What the update changes: its amount, its period, its nature (its label, quantity, duration and organisations are kept). */
+  changes: ("amount" | "per" | "nature")[];
+}
+
+/** A line taken from a cost row, its values from a newer version of the row: its amount, period and nature; the rest kept. */
+export function updateLineFromRow(line: BudgetLine, row: CostRow, table: Pick<CostTableVersion, "lineageId" | "version">): BudgetLine {
+  const { unit: _u, duration, ...rest } = line;
+  const periods = countsPeriods(row.per);
+  return {
+    ...rest,
+    nature: row.nature,
+    amount: row.amount,
+    per: row.per,
+    ...(row.per === "unit" && row.unit ? { unit: { ...row.unit } } : {}),
+    // A duration where the new period counts periods: the line's, else one as a new line has.
+    ...(periods ? { duration: duration ?? (row.nature === "personnel" && row.per === "month" ? 12 : 1) } : {}),
+    source: { tableLineageId: table.lineageId, version: table.version, rowId: row.id },
+  };
+}
+
+/** The lines taken from a cost table that has a newer version in the library: what an update would change. */
+export function budgetUpdates(budget: Pick<ProtocolBudget, "lines">, tables: readonly CostTableVersion[]): BudgetLineUpdate[] {
+  const out: BudgetLineUpdate[] = [];
+  for (const line of budget.lines) {
+    if (!line.source) continue;
+    const table = tables.find((x) => x.lineageId === line.source!.tableLineageId);
+    if (!table || compareVersions(table.version, line.source.version) <= 0) continue;
+    const row = table.rows.find((r) => r.id === line.source!.rowId) ?? null;
+    const next = row ? updateLineFromRow(line, row, table) : line;
+    const changes = row ? (["amount", "per", "nature"] as const).filter((k) => next[k] !== line[k] || (k === "per" && unitKey(next.unit) !== unitKey(line.unit))) : [];
+    out.push({ line, table, row, next, changes: [...changes] });
+  }
+  return out;
+}
+
+const unitKey = (t: LocalizedText | undefined) => `${t?.fr ?? ""}|${t?.en ?? ""}`;
+
+/** The updates picked applied: each line as `next` says. */
+export function applyBudgetUpdates(budget: ProtocolBudget, updates: readonly BudgetLineUpdate[]): ProtocolBudget {
+  const next = new Map(updates.filter((u) => u.row).map((u) => [u.line.id, u.next]));
+  return { ...budget, lines: budget.lines.map((l) => next.get(l.id) ?? l) };
 }
