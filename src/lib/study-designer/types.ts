@@ -812,4 +812,6 @@ export type StudyDesignerAction =
   | { type: "REPLACE_PROJECT"; project: StudyProtocol; asStored?: boolean }
   | { type: "SET_VIEW"; view: "dashboard" | "editor" }
   | { type: "TOGGLE_EDIT_MODE" }
-  | { type: "LOAD_STATE"; state: StudyDesignerState };
+  | { type: "LOAD_STATE"; state: StudyDesignerState }
+  /** Another tab saved `theirs`; `base`: the stored protocols as this tab last read or wrote them (`tab-sync.ts`). */
+  | { type: "MERGE_STORED"; theirs: StudyProtocol[]; base: StudyProtocol[] };
