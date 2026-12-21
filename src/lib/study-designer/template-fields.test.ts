@@ -17,7 +17,7 @@ import { fieldsPageOutput } from "./fields-output";
 import { fieldsPage, parseProtocolTemplate, pageFields, templateCompletion, withFieldDefaults } from "./protocol-template";
 import { FIELDS_TEMPLATE_JSON, FIELDS_VALUES } from "./testing/fields-template";
 import { exportToMarkdown } from "./export-markdown";
-import { renderProtocolHtml } from "./report/render-html";
+import { reportFragments } from "./report/render-html";
 import { attachmentUsage } from "./attachments";
 import { importProjectsJson } from "./persistence";
 
@@ -123,9 +123,11 @@ describe("a template's own page in the documents", () => {
     expect(md).toContain("| Poste | Montant (€) |");
     expect(md).toContain("- [Dossier de financement]");
 
-    const html = renderProtocolHtml(p, t, { locale: "fr", generatedAt: new Date("2026-12-12T10:00:00Z"), appVersion: "1.1.0" });
-    expect(html).toContain('<div class="field-k">Multicentrique</div><p>Oui</p>');
-    expect(html.indexOf(">Dossier de financement<")).toBeGreaterThan(html.indexOf(">Objectifs<"));
+    const parts = reportFragments(p, t, { locale: "fr", generatedAt: new Date("2026-12-12T10:00:00Z"), appVersion: "1.1.0" });
+    expect(parts["report.page.funding"]).toContain('<div class="field-k">Multicentrique</div><p>Oui</p>');
+    const keys = Object.keys(parts);
+    expect(keys.indexOf("report.page.funding")).toBeGreaterThan(keys.indexOf("report.objectives"));
+    expect(keys.indexOf("report.page.funding")).toBeLessThan(keys.indexOf("report.data-sources"));
   });
 
   it("names the page an attachment is cited on", () => {

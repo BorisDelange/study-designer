@@ -5,12 +5,14 @@ import { pageFields, protocolTemplate, protocolFieldValues } from "./protocol-te
 import { readFieldValue } from "./template-fields";
 import { formatReferenceCitation } from "./reference-utils";
 import { exportLabelTags, reportFragments, reportSlots, type ReportSlot } from "./report/render-html";
-import { PAGINATE_SCRIPT, TOOLTIP_SCRIPT } from "./report/report-template";
+import { PAGINATE_SCRIPT, PRINT_SCRIPT, TOOLTIP_SCRIPT } from "./report/report-template";
 import type { ReportLayout } from "./report/report-options";
 import { markdownFragments } from "./export-markdown";
 import { APP_VERSION } from "../version";
 import { readmeText } from "./readme";
 import { protocolView } from "./protocol-texts";
+import { escapeHtml } from "./html-escape";
+import { sanitizeCss, sanitizeHtml } from "./html-sanitize";
 
 /**
  * The HTML and Markdown exports of a template (docs/planning/protocol-templates-plan.md,
@@ -22,9 +24,12 @@ import { protocolView } from "./protocol-texts";
  *   (`authors_list`, `references_list`), once per item, whose own tags are then in scope.
  * - `[[^tag]]…[[/tag]]` shows what is inside when the value is empty.
  *
- * An HTML template may come from someone else (a catalog): it is sanitized when rendered,
- * as it would be on import. No script, no event attribute, no `javascript:` address, no
- * resource fetched from another site (`src`, CSS `url()`, `@import`), no frame or form.
+ * An HTML template may come from someone else (a file, a catalog, a git repository) and is
+ * stored as written: the page is made safe when rendered. Its body, once filled, and its
+ * stylesheet go through an allow-list sanitizer (`html-sanitize.ts`: no script, event attribute,
+ * `javascript:` address, frame, form, or resource of another site); the page then carries a
+ * Content-Security-Policy that runs only the app's own scripts and loads nothing but `data:`
+ * images; printed, it is laid out in a sandboxed frame of no origin (`report/print.ts`).
  */
 
 type Scope = Record<string, unknown>;
@@ -62,7 +67,14 @@ const usedTags = (source: string): Set<string> => new Set([...source.matchAll(TA
  * (`report.<id>.title`, `report.label.*`) are written in the page's language. `layout`: the
  * report's options a paginated export was asked with (its landscape blocks).
  */
-export function buildExportData(source: StudyProtocol, t: (key: string) => string, locale: string, layout?: ReportLayout): ExportData {
+export function buildExportData(
+  source: StudyProtocol,
+  t: (key: string) => string,
+  locale: string,
+  layout?: ReportLayout,
+  /** The attached images by file name, as `data:` addresses: embedded in the report's parts. */
+  options: { images?: Record<string, string> } = {},
+): ExportData {
   // Its free texts in that language (`protocol-texts.ts`).
   const protocol = protocolView(source, locale);
   const text = { ...buildTemplateData(protocol, t, locale), ...exportLabelTags(protocolTemplate(protocol), t, locale) };
@@ -101,7 +113,7 @@ export function buildExportData(source: StudyProtocol, t: (key: string) => strin
     references_list: [...protocol.references].sort((a, b) => a.order - b.order).map((r, i) => ({ number: String(i + 1), citation: formatReferenceCitation(r, protocol.citationStyle) })),
     secondary_objectives_list: protocol.objectives.secondaryObjectives.filter((s) => s.trim()).map((s) => ({ text: s })),
   };
-  const html = reportFragments(protocol, t, { locale, generatedAt: new Date(), appVersion: APP_VERSION, layout });
+  const html = reportFragments(protocol, t, { locale, generatedAt: new Date(), appVersion: APP_VERSION, layout, attachmentUrls: options.images });
   const reportMarkdown = markdownFragments(protocol, t, locale);
   const ownPages = reportSlots(template, t, locale).filter((s) => s.tag.startsWith("report.page."));
   return { text, markdown, lists, html, reportMarkdown, ownPages };
@@ -194,17 +206,23 @@ const TOC_MARK = "@@SD-TOC@@";
 export function withTableOfContents(html: string): string {
   const items: string[] = [];
   let n = 0;
+  // An attribute's value, in double or single quotes, as written (its entities kept); and back in double quotes.
+  const quoted = (v: string) => v.replace(/"/g, "&quot;");
+  const attr = (attrs: string, name: string): string | undefined => {
+    const m = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(attrs);
+    return m ? (m[1] ?? m[2]) : undefined;
+  };
   const body = html.replace(/<section\b([^>]*)>(\s*)<h2\b([^>]*\bdata-toc\b[^>]*)>([\s\S]*?)<\/h2>/g, (_all, sectionAttrs: string, gap: string, h2Attrs: string, inner: string) => {
-    const annex = /class\s*=\s*"[^"]*\bannex\b/.test(sectionAttrs);
+    const annex = /\bannex\b/.test(attr(sectionAttrs, "class") ?? "");
     const number = annex ? "A" : String(++n);
-    const id = h2Attrs.match(/\bid\s*=\s*"([^"]+)"/)?.[1] ?? h2Attrs.match(/\bdata-toc\s*=\s*"([^"]+)"/)?.[1] ?? `s${items.length + 1}`;
-    const color = sectionAttrs.match(/--sec:\s*([^;"]+)/)?.[1]?.trim() ?? "";
+    const id = quoted(attr(h2Attrs, "id") || attr(h2Attrs, "data-toc") || `s${items.length + 1}`);
+    const color = quoted(/--sec:\s*([^;]+)/.exec(attr(sectionAttrs, "style") ?? "")?.[1]?.trim() ?? "");
     const iconSvg = inner.match(/<span class="h2-ic">([\s\S]*?)<\/span>/)?.[1] ?? "";
     const title = inner.replace(/<span class="h2-ic">[\s\S]*?<\/span>/, "").replace(/<[^>]+>/g, "").trim();
     items.push(`<li><a href="#${id}"><span class="toc-ic"${color ? ` style="color:${color}"` : ""}>${iconSvg}</span><span class="toc-n">${number}</span><span class="toc-t">${title}</span><span class="toc-dots"></span><span class="toc-pg" data-for="${id}"></span></a></li>`);
-    let attrs = h2Attrs.replace(/\bdata-toc(\s*=\s*"[^"]*")?/, `data-toc="${id}"`);
-    if (!/\bid\s*=/.test(attrs)) attrs += ` id="${id}"`;
-    if (annex || /\bdata-n\s*=/.test(attrs)) return `<section${sectionAttrs}>${gap}<h2${attrs}>${inner}</h2>`;
+    let attrs = h2Attrs.replace(/\bdata-toc(\s*=\s*(?:"[^"]*"|'[^']*'))?/, `data-toc="${id}"`);
+    if (attr(attrs, "id") === undefined) attrs += ` id="${id}"`;
+    if (annex || attr(attrs, "data-n") !== undefined) return `<section${sectionAttrs}>${gap}<h2${attrs}>${inner}</h2>`;
     attrs += ` data-n="${number}"`;
     // The number where a stylesheet may write it (`.h2-n::before`), at the start of the title's span.
     const mark = `<span class="h2-n" data-n="${number}"></span>`;
@@ -217,10 +235,6 @@ export function withTableOfContents(html: string): string {
   const long = items.length > 16 ? " toc-long toc-xlong" : items.length > 11 ? " toc-long" : "";
   const tightened = long ? body.replace(/<nav class="toc">([\s\S]*?@@SD-TOC@@)/g, `<nav class="toc${long}">$1`) : body;
   return tightened.replaceAll(TOC_MARK, items.length ? `<ol>${items.join("")}</ol>` : "");
-}
-
-export function escapeHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
 /**
@@ -260,64 +274,46 @@ function withMarkdownToc(md: string): string {
 
 // ── HTML ──
 
-const DROPPED_ELEMENTS = ["script", "iframe", "frame", "frameset", "object", "embed", "applet", "form", "base", "link", "meta", "noscript", "template", "style"];
-const REMOTE = /^\s*(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
-const SAFE_LINK = /^\s*(?:https?:|mailto:|#)/i;
-
-/** CSS made safe: no `@import`, no `url()` but to data and the page itself, no `expression()`. */
-export function sanitizeCss(css: string): string {
-  return css
-    .replace(/@import[^;]*;?/gi, "")
-    .replace(/expression\s*\(/gi, "(")
-    .replace(/url\(\s*(['"]?)([^'")]*)\1\s*\)/gi, (whole, _q, url: string) => (/^\s*data:image\//i.test(url) || !REMOTE.test(url) ? whole : "none"))
-    .replace(/<\/?style/gi, "");
+/** The SHA-256 of a script, as a Content-Security-Policy source (`'sha256-…'`). */
+async function scriptHash(script: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(script)));
+  return `'sha256-${btoa(String.fromCharCode(...digest))}'`;
 }
 
-/**
- * HTML made safe to open in the app's origin: the elements that run or fetch dropped with
- * their content, event attributes removed, `javascript:` and remote resource addresses
- * neutralized (a link to a web page stays: it loads nothing until clicked), inline styles
- * sanitized.
- */
-export function sanitizeHtml(html: string): string {
-  let out = html.replace(/<!--[\s\S]*?-->/g, "");
-  for (const el of DROPPED_ELEMENTS) {
-    out = out.replace(new RegExp(`<${el}\\b[\\s\\S]*?<\\/${el}\\s*>`, "gi"), "").replace(new RegExp(`<\\/?${el}\\b[^>]*>`, "gi"), "");
-  }
-  return out.replace(/<([a-zA-Z][a-zA-Z0-9-]*)((?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)\s*(\/?)>/g, (_whole, tag: string, attrs: string, selfClose: string) => {
-    const kept: string[] = [];
-    for (const m of attrs.matchAll(/([^\s"'>/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+))?/g)) {
-      const name = m[1].toLowerCase();
-      let value = m[2] ?? "";
-      const bare = value.replace(/^["']|["']$/g, "");
-      if (name.startsWith("on") || name === "srcdoc" || name === "formaction") continue;
-      if (["src", "srcset", "poster", "background", "data", "xlink:href", "action"].includes(name) && (REMOTE.test(bare) && !/^\s*data:image\//i.test(bare))) continue;
-      if (name === "href" && REMOTE.test(bare) && !SAFE_LINK.test(bare)) continue;
-      if (name === "style") value = `"${sanitizeCss(bare).replace(/"/g, "&quot;")}"`;
-      kept.push(m[2] !== undefined ? `${m[1]}=${value}` : m[1]);
-    }
-    return `<${tag}${kept.length ? " " + kept.join(" ") : ""}${selfClose ? " /" : ""}>`;
-  });
+let hashes: Promise<Record<string, string>> | null = null;
+
+/** The app's scripts an export may carry, each with its hash: the only ones its policy runs. */
+function appScriptHashes(): Promise<Record<string, string>> {
+  hashes ??= Promise.all([PAGINATE_SCRIPT, TOOLTIP_SCRIPT, PRINT_SCRIPT].map(scriptHash)).then(([paginate, tooltip, print]) => ({ paginate, tooltip, print }));
+  return hashes;
+}
+
+export interface HtmlExportOptions {
+  title: string;
+  lang: string;
+  renderMarkdown: (md: string) => string;
+  paginate?: boolean;
+  sectionBreak?: boolean;
+  /** For the print frame (`report/print.ts`): the page tells it when it is laid out, and prints when asked. */
+  print?: boolean;
 }
 
 /**
  * Fills an HTML export into a whole document: values escaped (line breaks kept), long texts
- * written in Markdown rendered (`renderMarkdown`), the template's body and stylesheet
- * sanitized, A4 pages when printed.
+ * written in Markdown rendered (`renderMarkdown`), the filled body and the stylesheet sanitized,
+ * A4 pages when printed. Its Content-Security-Policy runs the app's own scripts only (by hash)
+ * and loads nothing but `data:` images and inline styles. Needs a DOM (the sanitizer's).
  */
-export function renderHtmlExport(
-  body: string,
-  style: string,
-  data: ExportData,
-  options: { title: string; lang: string; renderMarkdown: (md: string) => string; paginate?: boolean; sectionBreak?: boolean },
-): string {
+export async function renderHtmlExport(body: string, style: string, data: ExportData, options: HtmlExportOptions): Promise<string> {
   const used = usedTags(body);
-  const filled = renderPlaceholders(sanitizeHtml(body), rootScope(data), (tag, value) => {
+  // Filled first, then sanitized whole: what a value or a loop puts together is checked too, and
+  // the template's markup is parsed once, as written (a loop's tags between table rows stay put).
+  const filled = renderPlaceholders(body, rootScope(data), (tag, value) => {
     if (tag === TOC_TAG) return TOC_MARK;
     if (tag === OTHER_PAGES_TAG)
       return data.ownPages
         .filter((p) => !used.has(p.tag) && data.html[p.tag])
-        .map((p) => `<section style="--sec:${p.color}"><h2 data-toc><span class="h2-ic">${p.iconSvg}</span><span>${escapeHtml(p.title)}</span></h2>\n${data.html[p.tag]}\n</section>`)
+        .map((p) => `<section style="--sec:${escapeHtml(p.color)}"><h2 data-toc><span class="h2-ic">${p.iconSvg}</span><span>${escapeHtml(p.title)}</span></h2>\n${data.html[p.tag]}\n</section>`)
         .join("\n");
     // The report's parts are HTML already, written and escaped by the report.
     if (data.html[tag] !== undefined) return data.html[tag];
@@ -326,10 +322,14 @@ export function renderHtmlExport(
     if (md !== undefined) return md.trim() ? options.renderMarkdown(md) : "";
     return escapeHtml(value).replace(/\n/g, "<br>");
   });
+  const h = await appScriptHashes();
+  const scripts = [options.paginate ? h.paginate : "", options.paginate ? h.tooltip : "", options.print ? h.print : ""].filter(Boolean);
+  const csp = `default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src ${scripts.length ? scripts.join(" ") : "'none'"}; form-action 'none'`;
   return `<!DOCTYPE html>
 <html lang="${escapeHtml(options.lang)}">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(options.title)}</title>
 <style>
@@ -351,12 +351,13 @@ ${paginatedBody(withTableOfContents(sanitizeHtml(filled)), options)}
  * `main`, its `.rpt-footer` as each sheet's foot) and writes `#book`; with the anchor timeline's
  * tooltips. The export's own scripts are gone (sanitized): only the app's run. Else ready as it is.
  */
-function paginatedBody(content: string, options: { paginate?: boolean; sectionBreak?: boolean }): string {
-  if (!options.paginate) return `<body data-ready="1">\n${content}\n</body>`;
+function paginatedBody(content: string, options: { paginate?: boolean; sectionBreak?: boolean; print?: boolean }): string {
+  const print = options.print ? `\n<script>${PRINT_SCRIPT}</script>` : "";
+  if (!options.paginate) return `<body data-ready="1">\n${content}${print}\n</body>`;
   return `<body${options.sectionBreak ? ' data-section-break="1"' : ""}>
 <div id="book"></div>
 ${content}
 <script>${PAGINATE_SCRIPT}</script>
-<script>${TOOLTIP_SCRIPT}</script>
+<script>${TOOLTIP_SCRIPT}</script>${print}
 </body>`;
 }

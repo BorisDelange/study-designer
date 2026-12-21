@@ -21,11 +21,15 @@
  *   portrait on a new sheet;
  * - a block placed on a sheet keeps its section's colour (`--sec`);
  * - the styles after "Study Designer" at the end of REPORT_STYLE;
- * - TOOLTIP_SCRIPT, the anchor timeline's hover tooltip (screen only).
+ * - TOOLTIP_SCRIPT, the anchor timeline's hover tooltip (screen only);
+ * - the table of contents' page numbers are found by a selector escaped with
+ *   `CSS.escape` (a section id comes from the export's template);
+ * - PRINT_SCRIPT, the page's side of printing from a sandboxed frame (print.ts).
  *
  * The script paginates `#source` into A4 `.sheet`s (`#book`), repeats table
  * headers on each page, fills the table of contents' page numbers, then sets
- * `body[data-ready]`; printing waits for that (see print.ts).
+ * `body[data-ready]`; printing waits for that (see print.ts). The exported page's
+ * Content-Security-Policy runs these scripts by their hash (export-render.ts).
  */
 
 /** The Linkr mark, inlined so the file stays self-contained (Linkr's LINKR_LOGO_SVG). */
@@ -912,7 +916,7 @@ async function paginate() {
   // Sommaire : ancres sur les titres paginés, numéros de page calculés.
   sheets.forEach((s, i) => s.querySelectorAll("[data-toc]").forEach(h => {
     h.id = h.dataset.toc;
-    book.querySelectorAll(\`.toc-pg[data-for="\${h.dataset.toc}"]\`).forEach(p => p.textContent = i + 1);
+    book.querySelectorAll(\`.toc-pg[data-for="\${CSS.escape(h.dataset.toc)}"]\`).forEach(p => p.textContent = i + 1);
   }));
   book.querySelectorAll(".sheet, .sheet-body").forEach(el => { el.scrollTop = 0; });
   fitToScreen();
@@ -979,5 +983,24 @@ export const TOOLTIP_SCRIPT = `(() => {
   });
   document.addEventListener("scroll", hide, true);
   window.addEventListener("beforeprint", hide);
+})();
+`;
+
+/**
+ * The page's side of printing (`print.ts`): the page is printed from a sandboxed frame of no
+ * origin, which the app cannot reach into. It tells the app when it is laid out
+ * (`body[data-ready]`), prints when the app asks (taking the title the app gives, the file name
+ * "Save as PDF" suggests), and says when the print dialog is closed.
+ */
+export const PRINT_SCRIPT = `(() => {
+  const tell = sd => parent.postMessage({ sd }, "*");
+  const wait = () => document.body.dataset.ready === "1" ? tell("ready") : setTimeout(wait, 50);
+  window.addEventListener("message", e => {
+    if (e.source !== parent || !e.data || e.data.sd !== "print") return;
+    if (typeof e.data.title === "string" && e.data.title) document.title = e.data.title;
+    window.print();
+  });
+  window.addEventListener("afterprint", () => tell("afterprint"));
+  wait();
 })();
 `;

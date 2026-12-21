@@ -6,7 +6,7 @@ import { createDefaultProtocol } from "./defaults";
 import { exportToMarkdown } from "./export-markdown";
 import { fieldsPageOutput } from "./fields-output";
 import { fieldsPage, fieldsPagesPlacement, parseProtocolTemplate, templateFields } from "./protocol-template";
-import { renderProtocolHtml } from "./report/render-html";
+import { reportFragments } from "./report/render-html";
 import { addAppItem } from "./template-edit";
 import { FIELDS_TEMPLATE_JSON } from "./testing/fields-template";
 
@@ -78,7 +78,7 @@ describe("a budget in the documents", () => {
     expect(md).toContain("| **Total** |  |  |  |  | **30 000,00 €** |");
     expect(md).toContain("| **Total** |  | **35 000,00 €** |");
 
-    const html = plain(renderProtocolHtml(protocol, t, { locale: "fr", generatedAt: new Date("2026-12-12T10:00:00Z"), appVersion: "1.1.0" }));
+    const html = plain(Object.values(reportFragments(protocol, t, { locale: "fr", generatedAt: new Date("2026-12-12T10:00:00Z"), appVersion: "1.1.0" })).join("\n"));
     expect(html).toContain('<tr class="total"><td>Total</td><td class="num"></td><td class="num">35 000,00 €</td></tr>');
   });
 });

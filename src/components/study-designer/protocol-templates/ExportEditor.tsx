@@ -326,7 +326,8 @@ function useRenderedExport(html: boolean, draft: Draft): string {
     const timer = setTimeout(async () => {
       if (!html) return alive && setRendered(renderMarkdownExport(draft.source, data));
       const { markdownToHtml } = await import("@/lib/study-designer/report/markdown-html");
-      if (alive) setRendered(renderHtmlExport(draft.source, draft.style, data, { title: "IMPACT", lang: locale, renderMarkdown: (md) => markdownToHtml(md), paginate: draft.paginate }));
+      const page = await renderHtmlExport(draft.source, draft.style, data, { title: "IMPACT", lang: locale, renderMarkdown: (md) => markdownToHtml(md), paginate: draft.paginate });
+      if (alive) setRendered(page);
     }, 250);
     return () => {
       alive = false;
@@ -360,9 +361,10 @@ function Preview({ html, rendered, paginated }: { html: boolean; rendered: strin
     <div className="flex h-full flex-col">
       <p className="shrink-0 border-b px-3 py-1.5 text-[11px] text-muted-foreground">{t("sd.ptpl.editor.previewNote")}</p>
       {html ? (
-        // No script of the export's runs in it: the page is sanitized. Paginated, the app's own
-        // script lays it out, in a frame of another origin (no allow-same-origin): it reaches
-        // nothing of the app. A link elsewhere may open a tab of its own, out of the sandbox.
+        // No script of the export's runs in it: its HTML and CSS are sanitized (html-sanitize.ts)
+        // and its Content-Security-Policy runs only the app's own scripts, by hash. Paginated,
+        // those lay it out, in a frame of no origin (no allow-same-origin): nothing in it reaches
+        // the app. A link elsewhere may open a tab of its own, out of the sandbox.
         // Drawn as a page on a grey desk, as it will print.
         <div className="min-h-0 flex-1 bg-muted/60 p-4">
           <iframe title={t("sd.ptpl.editor.preview")} sandbox={paginated ? "allow-scripts allow-popups allow-popups-to-escape-sandbox" : "allow-popups allow-popups-to-escape-sandbox"} srcDoc={framed} className={cn("h-full w-full rounded-sm shadow-md", paginated ? "bg-transparent" : "bg-white px-6")} data-testid="export-preview" />

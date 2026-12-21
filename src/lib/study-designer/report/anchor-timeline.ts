@@ -20,6 +20,7 @@
  * script reads (report-template.ts, TOOLTIP_SCRIPT). Printing ignores it.
  */
 import type { TemporalAnchor, VariableDefinition } from "../types";
+import { escapeHtml } from "../html-escape";
 
 type T = (key: string) => string;
 
@@ -45,10 +46,6 @@ const ROW_H = 19;
 const HEAD_H = 26;
 const GAP = 8;
 
-function escapeXml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
 function clip(s: string, max: number): string {
   return s.length > max ? `${s.slice(0, Math.max(1, max - 1))}…` : s;
 }
@@ -72,7 +69,7 @@ export function orderedAnchors(anchors: TemporalAnchor[], variables: VariableDef
 
 /** A tooltip's rows as a `data-tip` attribute: JSON of [label, value] pairs, empty values left out. */
 function tipAttr(rows: [string, string | undefined][]): string {
-  return ` data-tip="${escapeXml(JSON.stringify(rows.filter((r): r is [string, string] => !!r[1])))}"`;
+  return ` data-tip="${escapeHtml(JSON.stringify(rows.filter((r): r is [string, string] => !!r[1])))}"`;
 }
 
 export interface TimelineFigureOptions {
@@ -126,9 +123,9 @@ export function anchorTimelineFigures(anchors: TemporalAnchor[], variables: Vari
     const notes: string[] = [];
     /** The name as it fits, or cut with its reference number (two characters fewer, for the number's room). */
     const fit = (name: string, max: number) => {
-      if (name.length <= max) return escapeXml(name);
+      if (name.length <= max) return escapeHtml(name);
       notes.push(name);
-      return `${escapeXml(clip(name, Math.max(4, max - 2)))}<tspan dy="-3.5" font-size="6.5" font-weight="600">${notes.length}</tspan>`;
+      return `${escapeHtml(clip(name, Math.max(4, max - 2)))}<tspan dy="-3.5" font-size="6.5" font-weight="600">${notes.length}</tspan>`;
     };
     const height = HEAD_H + Math.max(chunk.length, 1) * ROW_H + 6;
     const lines = list
@@ -165,10 +162,10 @@ export function anchorTimelineFigures(anchors: TemporalAnchor[], variables: Vari
           [t("sd.variables.aggregateFunction"), v.aggregateFunction ? t(`sd.agg.${v.aggregateFunction}`) : ""],
           [t("sd.variables.description"), v.description],
         ]);
-        return `<g class="tl-row"${tip}>${zebra}<text x="${LABEL_W}" y="${y + 13}" text-anchor="end" font-size="10" fill="#33445c">${fit(v.name, nameMax)}</text><rect class="tl-bar" x="${left.toFixed(1)}" y="${y + 4}" width="${width.toFixed(1)}" height="${ROW_H - 8}" rx="3" fill="${c.bar}"/><text x="${WIDTH - WINDOW_W}" y="${y + 13}" font-size="9" fill="#667892">${escapeXml(windowText(v, t))}</text></g>`;
+        return `<g class="tl-row"${tip}>${zebra}<text x="${LABEL_W}" y="${y + 13}" text-anchor="end" font-size="10" fill="#33445c">${fit(v.name, nameMax)}</text><rect class="tl-bar" x="${left.toFixed(1)}" y="${y + 4}" width="${width.toFixed(1)}" height="${ROW_H - 8}" rx="3" fill="${c.bar}"/><text x="${WIDTH - WINDOW_W}" y="${y + 13}" font-size="9" fill="#667892">${escapeHtml(windowText(v, t))}</text></g>`;
       })
       .join("");
-    const svg = `<svg viewBox="0 0 ${WIDTH} ${height}" width="100%" role="img" aria-label="${escapeXml(t("sd.timeline.visualization"))}" xmlns="http://www.w3.org/2000/svg">${bars}${lines}</svg>`;
+    const svg = `<svg viewBox="0 0 ${WIDTH} ${height}" width="100%" role="img" aria-label="${escapeHtml(t("sd.timeline.visualization"))}" xmlns="http://www.w3.org/2000/svg">${bars}${lines}</svg>`;
     return { svg, notes };
   });
 }
