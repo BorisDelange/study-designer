@@ -519,6 +519,8 @@ test("a template's page designed: fields reordered by drag, a tab removed, a fie
   await page.mouse.up();
   await expect(fields.first()).toContainText("Bêta");
   await expect(fields.last()).toContainText("Alpha");
+  // dnd-kit stops every click for 50 ms after a drop (the drag's own), which a person never makes.
+  await page.waitForTimeout(100);
 
   // A tab added puts the fields in the first one; removed, after asking, they are the page's again.
   await page.getByRole("button", { name: "Ajouter un onglet" }).click();

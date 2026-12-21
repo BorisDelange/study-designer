@@ -191,7 +191,8 @@ test("a budget: set up in a template (sections nested, a rule in percent), fille
   expect(md).toMatch(/Frais de dossier \(Sur : le total, pourcentages au-dessus compris\) \| 2\s% \| 742,00\s€/);
   await page.getByRole("button", { name: "Rapport (HTML)" }).click();
   const html = await download(page, () => page.getByRole("dialog", { name: "Exporter le rapport HTML" }).getByRole("button", { name: "Exporter" }).click());
-  expect(html).toMatch(/<tr class="total"><td>Total<\/td><td class="num"><\/td><td class="num">37\s842,00\s€<\/td><\/tr>/);
+  // The sanitized page writes the no-break space before the currency as an entity.
+  expect(html).toMatch(/<tr class="total"><td>Total<\/td><td class="num"><\/td><td class="num">37\s842,00(?:\s|&nbsp;)€<\/td><\/tr>/);
 });
 
 /** Clicks what triggers a download and returns the file's text. */
