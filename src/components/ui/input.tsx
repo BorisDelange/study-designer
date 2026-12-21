@@ -1,3 +1,4 @@
+// Differs from Linkr: its classes are exported as `INPUT_CLASS`, for a field that cannot be an <Input>.
 import * as React from "react"
 
 import { cn } from "@/lib/utils"

@@ -36,7 +36,7 @@ test("settings and about: at the bottom of the sidebar, badge categories, reset 
   await page.getByRole("banner").getByRole("button", { name: "Menu utilisateur" }).click();
   await expect(page.getByRole("menuitem", { name: "Profil" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Paramètres" })).toHaveCount(0);
-  await expect(page.getByRole("menuitem", { name: "Réinitialiser" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Réinitialisation" })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Sauvegarder tous les protocoles" })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
@@ -77,11 +77,11 @@ test("settings and about: at the bottom of the sidebar, badge categories, reset 
   await expect(protocols).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Préférences" })).toBeChecked();
   await page.getByRole("button", { name: "Aucun" }).click();
-  await expect(page.getByRole("button", { name: "Réinitialiser" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Réinitialisation" })).toBeDisabled();
   await page.getByRole("checkbox", { name: "Personnes et organisations" }).click();
-  await page.getByRole("button", { name: "Réinitialiser" }).click();
+  await page.getByRole("button", { name: "Réinitialisation" }).click();
   await expect(page.getByRole("alertdialog")).toContainText("Effacer de ce navigateur : Personnes et organisations.");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialisation" }).click();
   await expect(page.getByRole("status")).toContainText("Les données choisies ont été effacées de ce navigateur.");
   await expect(page).toHaveURL(/\/settings\?tab=reset$/);
   await page.goto("/");
@@ -91,8 +91,8 @@ test("settings and about: at the bottom of the sidebar, badge categories, reset 
   await page.goto("/settings?tab=reset");
   await page.getByRole("button", { name: "Aucun" }).click();
   await protocols.click();
-  await page.getByRole("button", { name: "Réinitialiser" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
+  await page.getByRole("button", { name: "Réinitialisation" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialisation" }).click();
   await expect(page.getByRole("status")).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("button", { name: "ESSAI", exact: true })).toHaveCount(0);
@@ -1177,4 +1177,18 @@ test("the Summary page, above the protocols, as a Linkr workspace's", async ({ p
   await page.reload();
   await waitForIsland(page, "SummaryApp");
   await expect(page.getByRole("heading", { name: "Recherche CHU", level: 1 })).toBeVisible();
+});
+
+test("a tab shows a focus ring when the keyboard reaches it, none after a click", async ({ page }) => {
+  await page.goto("/settings");
+  await waitForIsland(page, "SettingsApp");
+  // Linkr's ring: a 3 px box shadow, drawn on a keyboard focus only (ui/tabs.tsx).
+  const ring = (name: string) => page.getByRole("tab", { name }).evaluate((el) => / 3px$/.test(getComputedStyle(el).boxShadow.split(/,\s*(?=[a-z]+\()/).find((s) => !/ 0px 0px 0px 0px$/.test(s)) ?? ""));
+  await page.getByRole("tab", { name: "Réinitialisation" }).click();
+  await expect(page.getByRole("tab", { name: "Réinitialisation" })).toBeFocused();
+  await page.waitForTimeout(300); // the trigger's transition
+  expect(await ring("Réinitialisation")).toBe(false);
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("tab", { name: "Badges" })).toBeFocused();
+  await expect.poll(() => ring("Badges")).toBe(true);
 });

@@ -60,16 +60,33 @@ function TabsList({
 
 function TabsTrigger({
   className,
+  onPointerDown,
+  onKeyDown,
+  onBlur,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
   return (
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
+      // Radix focuses a tab from script on mouse down, which Chrome counts as `:focus-visible`:
+      // the tab is marked while the pointer focused it, until a key is pressed or it is left.
+      onPointerDown={(e) => {
+        e.currentTarget.dataset.pointerFocus = ""
+        onPointerDown?.(e)
+      }}
+      onKeyDown={(e) => {
+        delete e.currentTarget.dataset.pointerFocus
+        onKeyDown?.(e)
+      }}
+      onBlur={(e) => {
+        delete e.currentTarget.dataset.pointerFocus
+        onBlur?.(e)
+      }}
       className={cn(
-        "focus-visible:outline-none text-foreground/60 hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap transition-all group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start disabled:pointer-events-none disabled:opacity-50 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-sm group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        // Study Designer: a tab shows no focus ring (Linkr's Summary tabs show none; a click left
-        // one around the chosen tab): its background or underline marks it, and the keyboard
-        // selects the tab it moves to.
+        "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:outline-ring text-foreground/60 hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap transition-all group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start focus-visible:ring-[3px] focus-visible:outline-1 disabled:pointer-events-none disabled:opacity-50 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-sm group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        // Study Designer: a click leaves no ring (a click left one around the chosen tab); the
+        // keyboard shows Linkr's ring on the tab it moves to (WCAG 2.4.7).
+        "data-[pointer-focus]:focus-visible:ring-0 data-[pointer-focus]:focus-visible:outline-none data-[pointer-focus]:focus-visible:border-transparent dark:data-[pointer-focus]:focus-visible:data-[state=active]:border-input",
         "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:border-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent",
         "data-[state=active]:bg-background dark:data-[state=active]:text-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 data-[state=active]:text-foreground",
         "after:bg-foreground after:absolute after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:bottom-[-5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-right-1 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-[state=active]:after:opacity-100",

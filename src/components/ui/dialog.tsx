@@ -1,3 +1,4 @@
+// Differs from Linkr: opens on its first field (`data-autofocus`, else a text field) instead of its first button, and its Close labels read `uiLabel`.
 import * as React from "react"
 import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
@@ -158,7 +159,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
+          <Button variant="outline">{uiLabel("sd.dialog.close")}</Button>
         </DialogPrimitive.Close>
       )}
     </div>

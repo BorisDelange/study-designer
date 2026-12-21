@@ -1,5 +1,6 @@
 "use client"
 
+// Differs from Linkr: an indeterminate state (a minus, filled), for a header that picks some rows.
 import * as React from "react"
 import { Checkbox as CheckboxPrimitive } from "radix-ui"
 import { CheckIcon, MinusIcon } from "lucide-react"

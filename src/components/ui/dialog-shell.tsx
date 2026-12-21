@@ -1,3 +1,4 @@
+// Differs from Linkr: its labels read `uiLabel` (the page's language) instead of react-i18next.
 import { useEffect, useRef, type ReactNode } from 'react'
 import { uiLabel } from '@/lib/ui-labels'
 import { Loader2 } from 'lucide-react'
