@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { loadModule, parseSync } from "libpg-query";
 import { createDefaultCriteriaGroup, createDefaultSchema } from "./defaults";
 import { createExampleProtocol } from "./example-study";
+import { legacyMimicIv } from "./testing/legacy-mappings";
 import { buildCohortSql, buildFilteredViewsSql, buildWideSql } from "./sql-builder";
 import type {
   ConceptSet,
@@ -565,6 +566,41 @@ describe("buildWideSql", () => {
       expect(computed("unit_duration", "visit_detail")).toContain("ON s.visit_detail_id = cohort.visit_detail_id");
       expect(computed(undefined, "patient")).toContain(`NULL AS "X" -- a computed variable with no kind: nothing to compute`);
     });
+  });
+});
+
+describe("a data model other than OMOP (MIMIC-IV)", () => {
+  const mimic = legacyMimicIv();
+
+  it("writes valid SQL, reading a criterion's own event table and saying what OMOP alone holds", () => {
+    const cohort = buildCohortSql(
+      group([criterion("concept", { eventTableLabel: "Labevents", conceptIds: ["50813"], conceptNames: { "50813": "Lactate" }, valueOperator: "gte", valueMin: 2 })]),
+      mimic,
+      "visit_detail",
+    );
+    expect(cohort).toContain("visit_detail table: this data model's patient and visit tables are not OMOP's");
+    const visit = buildCohortSql(
+      group([criterion("concept", { eventTableLabel: "Labevents", conceptIds: ["50813"], conceptNames: { "50813": "Lactate" }, valueOperator: "gte", valueMin: 2 })]),
+      mimic,
+      "visit",
+    );
+    expect(visit).toContain("FROM labevents e");
+    expect(visit).toContain("e.valuenum >= 2");
+    expect(statements(visit)).toBe(1);
+    const sets = [conceptSet("lac", "Lactate", [item("50813", "Lactate", "Measurement")])];
+    const views = buildFilteredViewsSql(sets, mimic, "visit");
+    expect(views).toContain('1 concept of domain "Measurement" not read: the data model maps no measurement event table for it');
+    const wideSql = buildWideSql(
+      [variable({ sqlId: "lac", name: "Lactate", conceptSetId: "lac" }), variable({ sqlId: "u", name: "Unit stay", variableType: "computed", computedKind: "unit_duration" })],
+      mimic,
+      "visit",
+      [],
+      undefined,
+      sets,
+    );
+    expect(wideSql).toContain(`NULL AS "Unit stay" -- unit stays need OMOP's visit_detail table`);
+    expect(statements(views)).toBe(0);
+    expect(statements(wideSql)).toBe(1);
   });
 });
 
