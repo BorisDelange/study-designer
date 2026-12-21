@@ -108,6 +108,54 @@ describe("a protocol's free texts in each language", () => {
     expect(p.generalInfo.startDate).toBe("2027-01-01");
   });
 
+  it("keeps the French text for software when the English one is emptied", () => {
+    let p = writtenIn(withContext("Le contexte.")(createDefaultProtocol()), "fr");
+    p = edit(p, "en", withContext("The context."));
+    expect(p.context.content).toBe("The context.");
+    p = edit(p, "en", withContext(""));
+    expect(p.context.content).toBe("Le contexte.");
+    expect(protocolView(p, "en").context.content).toBe("");
+    // Emptied in both: empty.
+    p = edit(p, "fr", withContext(""));
+    expect(p.context.content).toBe("");
+  });
+
+  it("keeps both languages of a template field's text when the protocol changes template, and its stored value", () => {
+    const base = createDefaultProtocol();
+    const page = { kind: "fields" as const, id: "extra", group: "g", label: { fr: "Extra" }, fields: [{ id: "aims", type: "text" as const, label: { fr: "Buts" } }] };
+    const own = { ...protocolTemplate(base), sections: [...protocolTemplate(base).sections, page] };
+    let p = { ...base, template: own, fields: { aims: "Soigner" } } as StudyProtocol;
+    p = writtenIn(p, "fr");
+    p = edit(p, "en", (v) => ({ ...v, fields: { aims: "To heal" } }));
+    expect(p.fields?.aims).toBe("To heal");
+    // The French page picks the default template (ChangeTemplateDialog: REPLACE_PROJECT of the view).
+    const changed = edit(p, "fr", (v) => ({ ...v, template: undefined }));
+    expect(changed.fields?.aims).toBe("To heal");
+    expect(changed.texts).toMatchObject({ fr: { "fields.aims": "Soigner" }, en: { "fields.aims": "To heal" } });
+    // And back on the template that has the field: each language its own again.
+    const back = edit(changed, "fr", (v) => ({ ...v, template: own }));
+    expect(protocolView(back, "fr").fields?.aims).toBe("Soigner");
+    expect(protocolView(back, "en").fields?.aims).toBe("To heal");
+  });
+
+  it("keeps a data collection column's label and a task in each language", () => {
+    let p = createDefaultProtocol();
+    p = { ...p, dataCollection: { columns: [{ id: "c1", name: "person_id", label: "", kind: "patient_id" }] }, tasks: [{ id: "k1", text: "Écrire", done: false }] } as StudyProtocol;
+    expect(textEntries(p).map((e) => e.key)).toEqual(expect.arrayContaining(["dataCollection.c1.label", "tasks.k1.text"]));
+    p = writtenIn(p, "fr");
+    p = edit(p, "en", (v) => ({ ...v, dataCollection: { columns: [{ ...v.dataCollection.columns[0], label: "Patient" }] }, tasks: [{ id: "k1", text: "Write", done: true }] }));
+    expect(protocolView(p, "fr").tasks).toEqual([{ id: "k1", text: "Écrire", done: true }]);
+    expect(protocolView(p, "en").dataCollection.columns[0]).toMatchObject({ name: "person_id", label: "Patient" });
+    expect(protocolView(p, "fr").dataCollection.columns[0].label).toBe("Patient");
+  });
+
+  it("walks a criteria tree that is not what it should be", () => {
+    const p = createDefaultProtocol();
+    const odd = { ...p, criteria: { ...p.criteria, children: { not: "a list" } }, texts: { fr: { "context.content": "x" } } } as unknown as StudyProtocol;
+    expect(() => protocolView(odd, "en")).not.toThrow();
+    expect(textEntries(odd).map((e) => e.key)).toContain(`criteria.${p.criteria.id}.label`);
+  });
+
   it("travels with the backup; what is not a text is dropped", () => {
     const p = writtenIn(withContext("Le contexte.")(createDefaultProtocol()), "fr");
     const [back] = importProjectsJson(exportProjectsJson([p]));

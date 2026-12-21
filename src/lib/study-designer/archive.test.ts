@@ -13,14 +13,13 @@ import {
   buildArchive,
   countContents,
   emptyContents,
-  parseArchiveManifest,
-  readImportFile,
   selectAll,
   selectContents,
   archivedTemplate,
   archivedCostTable,
   type ArchiveContents,
 } from "./archive";
+import { parseArchiveManifest, readImportFile } from "./archive-read";
 import { exportAuthorLibrary, newLibraryAuthor, parseAuthorLibraryFile } from "./author-library";
 import { createExampleProtocol } from "./example-study";
 import { buildLinkrPresetZip, parseLinkrPresetFiles } from "./linkr-preset-io";
@@ -268,6 +267,42 @@ describe("archive: manifest", () => {
     const imported = await read(await zip.generateAsync({ type: "arraybuffer" }));
     expect(imported.contents.protocols.map((x) => x.lineageId)).toEqual([p.lineageId]);
     expect(imported.attachmentFiles.size).toBe(0);
+  });
+
+  it("reads an archive of version 3, a README of before in it standing for both languages", async () => {
+    const p = { ...protocol("V3"), readme: "# Before" } as unknown as ReturnType<typeof protocol>;
+    const zip = await JSZip.loadAsync(await buildArchive({ ...emptyContents(), protocols: [p] }, { now: NOW }));
+    const manifest = JSON.parse(await zip.file(ARCHIVE_MANIFEST)!.async("string"));
+    zip.file(ARCHIVE_MANIFEST, JSON.stringify({ ...manifest, version: 3 }));
+    const imported = await read(await zip.generateAsync({ type: "arraybuffer" }));
+    expect(ARCHIVE_VERSION).toBe(4);
+    expect(imported.contents.protocols[0].readme).toEqual({ fr: "# Before", en: "# Before" });
+  });
+
+  it("reports a protocol backup a later Study Designer wrote, and keeps the rest", async () => {
+    const zip = await JSZip.loadAsync(await buildArchive(await sample(), { now: NOW }));
+    zip.file("protocols/etude-b/protocol.json", JSON.stringify({ version: 99, projects: [protocol("Étude B")] }));
+    const imported = await read(await zip.generateAsync({ type: "arraybuffer" }));
+    expect(imported.problems).toEqual([{ kind: "protocols", name: "Étude B", problem: "too-new" }]);
+    expect(imported.contents.protocols).toHaveLength(1);
+  });
+
+  it("reads a protocol's attachment under a new id when this browser keeps that id for something else", async () => {
+    const p = protocol("IMPACT");
+    p.attachments = [{ id: "att-1", fileName: "flow-chart.png", mimeType: "image/png", size: 3, description: "", createdAt: NOW.toISOString() }];
+    const data = await buildArchive({ ...emptyContents(), protocols: [p] }, { attachmentFiles: new Map([["att-1", new Uint8Array([1, 2, 3])]]) });
+    const imported = await readImportFile({ name: "a.zip", data }, { lang: "en", now: NOW, held: new Set(["att-1"]) });
+    const [attachment] = imported.contents.protocols[0].attachments!;
+    expect(attachment.id).not.toBe("att-1");
+    expect([...imported.attachmentFiles.keys()]).toEqual([attachment.id]);
+    const unknown = await readImportFile({ name: "a.zip", data }, { lang: "en", now: NOW, held: "all" });
+    expect(unknown.contents.protocols[0].attachments![0].id).not.toBe("att-1");
+  });
+
+  it("refuses a ZIP over the import bounds before reading it", async () => {
+    const zip = new JSZip();
+    zip.file("protocol.json", " ".repeat(11 * 1024 * 1024));
+    await expect(read(await zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" }))).rejects.toMatchObject({ code: "too-large" });
   });
 
   it("says so when an archive holds nothing", async () => {

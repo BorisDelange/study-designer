@@ -65,3 +65,18 @@ export function appendToReadmes(readme: Readme | undefined, text: string): Readm
 export function writeReadmeFiles(zip: JSZip, root: string, readme: Readme | undefined): void {
   for (const l of LABEL_LANGUAGES) if (readme?.[l]?.trim()) zip.file(`${root}${README_FILES[l]}`, readme[l]!);
 }
+
+/**
+ * The README of an entity's folder: its JSON's, each language it lacks taken from that
+ * language's file (`README.md`, `README.fr.md`), as a forge or Linkr may have written only those.
+ * The JSON's text wins where both have one.
+ */
+export async function readmeWithFiles(zip: JSZip, root: string, readme: Readme | undefined): Promise<Readme | undefined> {
+  const out: Readme = { ...readme };
+  for (const l of LABEL_LANGUAGES) {
+    if (out[l]?.trim()) continue;
+    const file = zip.file(`${root}${README_FILES[l]}`);
+    if (file) out[l] = await file.async("string");
+  }
+  return readReadme(out);
+}

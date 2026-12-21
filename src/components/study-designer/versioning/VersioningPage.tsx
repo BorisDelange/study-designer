@@ -5,7 +5,7 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { emptyContents, type ArchiveContents } from "@/lib/study-designer/archive";
-import { loadLocalContents } from "@/lib/study-designer/archive-store";
+import { loadLocalContents, StoredStateUnreadableError } from "@/lib/study-designer/archive-store";
 import ArchiveExportTab from "./ArchiveExportTab";
 import ArchiveImportTab from "./ArchiveImportTab";
 
@@ -25,11 +25,12 @@ interface VersioningPageProps {
 export default function VersioningPage({ t, locale }: VersioningPageProps) {
   const [tab, setTab] = useUrlTab<VersioningTab>({ key: "versioning", tabs: TABS, defaultTab: "export" });
   const [local, setLocal] = useState<ArchiveContents | null>(null);
-  const [storageError, setStorageError] = useState<string | null>(null);
+  const [storageError, setStorageError] = useState<{ message: string; detail?: string } | null>(null);
 
   const fail = useCallback((err: unknown) => {
     console.error("Versioning page storage failed:", err);
-    setStorageError(err instanceof Error ? err.message : String(err));
+    if (err instanceof StoredStateUnreadableError) setStorageError({ message: "sd.storage.unreadableWrite" });
+    else setStorageError({ message: "sd.versioning.storageError", detail: err instanceof Error ? err.message : String(err) });
   }, []);
 
   const reload = useCallback(() => {
@@ -78,8 +79,8 @@ export default function VersioningPage({ t, locale }: VersioningPageProps) {
         open={storageError !== null}
         onClose={() => setStorageError(null)}
         title={t("sd.versioning.errorTitle")}
-        message={t("sd.versioning.storageError")}
-        detail={storageError ?? undefined}
+        message={t(storageError?.message ?? "sd.versioning.storageError")}
+        detail={storageError?.detail}
       />
     </PageContainer>
   );

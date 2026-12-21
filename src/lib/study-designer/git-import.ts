@@ -19,6 +19,8 @@ export const MAX_REPOSITORY_BYTES = 50 * 1024 * 1024;
 /** The most files read from a repository: each is a request. */
 export const MAX_REPOSITORY_FILES = 500;
 const PER_PAGE = 100;
+/** The most pages of the list read: enough for `MAX_REPOSITORY_FILES`, with room for its folders' entries. */
+const MAX_PAGES = Math.ceil(MAX_REPOSITORY_FILES / PER_PAGE) + 1;
 /** Files read at once. */
 const PARALLEL = 6;
 
@@ -49,10 +51,10 @@ async function get(url: string, fetchFn: Fetch): Promise<Response> {
   return res;
 }
 
-/** The paths of a repository's files under `root` (`a/b/`, or `""`), page after page. */
+/** The paths of a repository's files under `root` (`a/b/`, or `""`), page after page, `MAX_PAGES` at most. */
 async function listFiles(source: GitSource, root: string, fetchFn: Fetch): Promise<string[]> {
   const paths: string[] = [];
-  for (let page = 1; ; page++) {
+  for (let page = 1; page <= MAX_PAGES; page++) {
     const res = await get(repositoryTreeUrl(source, root.replace(/\/$/, ""), page), fetchFn);
     let list: unknown;
     try {
@@ -68,30 +70,75 @@ async function listFiles(source: GitSource, root: string, fetchFn: Fetch): Promi
     const next = Number(res.headers.get("x-next-page"));
     if (!next || list.length === 0) return paths.filter((p) => p.startsWith(root));
   }
+  throw new CatalogError("too-large");
+}
+
+/**
+ * A file's bytes, `budget.left` at most: the size it announces is checked before reading, and
+ * the reading stops once past it. The bytes read are taken from the budget, shared by the files
+ * read at once.
+ */
+async function readBounded(res: Response, budget: { left: number }): Promise<Uint8Array> {
+  const announced = Number(res.headers.get("content-length"));
+  if (Number.isFinite(announced) && announced > budget.left) throw new CatalogError("too-large");
+  const take = (n: number) => {
+    budget.left -= n;
+    if (budget.left < 0) throw new CatalogError("too-large");
+  };
+  if (!res.body) {
+    const bytes = new Uint8Array(await res.arrayBuffer().catch(() => {
+      throw new CatalogError("network");
+    }));
+    take(bytes.byteLength);
+    return bytes;
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      let chunk: ReadableStreamReadResult<Uint8Array>;
+      try {
+        chunk = await reader.read();
+      } catch {
+        throw new CatalogError("network");
+      }
+      if (chunk.done) break;
+      take(chunk.value.byteLength);
+      chunks.push(chunk.value);
+      size += chunk.value.byteLength;
+    }
+  } catch (err) {
+    void reader.cancel().catch(() => {});
+    throw err;
+  }
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out;
 }
 
 /**
  * A repository's files, as a ZIP rooted at `subdir` (a catalog entry's folder; the whole
  * repository when none), named after the repository: what a user would pick as a file.
  * Throws a `CatalogError`: `not-found` (no such repository, branch or folder, or a private
- * repository), `too-large`, `network`, `malformed` (an answer that is no list of files).
+ * repository), `too-large` (more than `MAX_REPOSITORY_FILES` files, or `maxBytes` of them),
+ * `network`, `malformed` (an answer that is no list of files).
  */
-export async function fetchRepositoryZip(source: GitSource, subdir?: string, fetchFn: Fetch = (u) => fetch(u)): Promise<File> {
+export async function fetchRepositoryZip(source: GitSource, subdir?: string, fetchFn: Fetch = (u) => fetch(u), maxBytes = MAX_REPOSITORY_BYTES): Promise<File> {
   const root = folderPrefix(subdir);
   const paths = await listFiles(source, root, fetchFn);
   if (paths.length === 0) throw new CatalogError("not-found");
   const out = new JSZip();
-  let total = 0;
+  const budget = { left: maxBytes };
   for (let i = 0; i < paths.length; i += PARALLEL) {
     await Promise.all(
       paths.slice(i, i + PARALLEL).map(async (path) => {
         const res = await get(rawFileUrl(source, path), fetchFn);
-        const bytes = await res.arrayBuffer().catch(() => {
-          throw new CatalogError("network");
-        });
-        total += bytes.byteLength;
-        if (total > MAX_REPOSITORY_BYTES) throw new CatalogError("too-large");
-        out.file(path.slice(root.length), bytes);
+        out.file(path.slice(root.length), await readBounded(res, budget));
       }),
     );
   }

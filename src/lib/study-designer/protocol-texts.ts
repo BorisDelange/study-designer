@@ -6,8 +6,10 @@ import type { CriteriaTreeNode, StudyDesignerAction, StudyDesignerState, StudyPr
 
 /**
  * A protocol's free texts in each language (its title, its description, its sections' texts, its
- * template's text fields, its tables' text cells and its people's affiliations, its criteria's and budget lines' notes…), as Linkr keeps a text in each
- * language. Codes, numbers, dates, SQL, concepts and the acronym are not texts of a language.
+ * template's text fields, its tables' text cells and its people's affiliations, its criteria's and
+ * budget lines' notes, its data collection columns' labels, its tasks…), as Linkr keeps a text in
+ * each language. Codes, numbers, dates, SQL, concepts and the acronym are not texts of a language,
+ * nor a variable's `customConceptName` (no page writes it any more).
  *
  * The protocol keeps each text where the app reads it (`context.content`…): the English one, else
  * the French one, the value software reads. Beside it, `texts` holds each language's, by key
@@ -34,8 +36,8 @@ type Step = string | { id: string };
 export interface TextEntry {
   key: string;
   path: Step[];
-  /** The template's field that shows it: tied to that data, the block holding it, or the template's own field. */
-  holder: { target: FieldTarget } | { block: BlockId } | { field: string };
+  /** The template's field that shows it: tied to that data, the block holding it, or the template's own field; or the app's own page (the Summary's tasks). */
+  holder: { target: FieldTarget } | { block: BlockId } | { field: string } | { page: string };
   /** Its name, for a text of a block (the title of the identity block); others take their field's label. */
   labelKey?: string;
 }
@@ -69,15 +71,22 @@ function setIn<T>(root: T, path: Step[], value: unknown): T {
   return next as T;
 }
 
+/** The items of a list that have an id, a list read from a file being anything. */
+const byId = (list: unknown): { id: string }[] => (Array.isArray(list) ? list.filter((x): x is { id: string } => isObj(x) && typeof x.id === "string") : []);
+
 const TEXT_TARGETS = (Object.keys(FIELD_TARGETS) as FieldTarget[]).filter((k) => {
   const type = FIELD_TARGETS[k].type;
   return (type === "markdown" || type === "list") && k !== "analysis.software";
 });
 
 function criteriaEntries(node: CriteriaTreeNode, path: Step[], out: TextEntry[]): void {
+  if (!isObj(node) || typeof node.id !== "string") return;
   if (node.kind === "group") {
     out.push({ key: `criteria.${node.id}.label`, path: [...path, "label"], holder: { block: "criteria" }, labelKey: "sd.nav.criteria" });
-    for (const child of node.children) criteriaEntries(child, [...path, "children", { id: child.id }], out);
+    // A tree read from a file is repaired on import (`protocol-shape.ts`); one in memory may still be odd.
+    for (const child of Array.isArray(node.children) ? node.children : []) {
+      if (isObj(child) && typeof child.id === "string") criteriaEntries(child, [...path, "children", { id: child.id }], out);
+    }
   } else if (node.type === "text") {
     out.push({ key: `criteria.${node.id}.description`, path: [...path, "config", "description"], holder: { block: "criteria" }, labelKey: "sd.nav.criteria" });
   }
@@ -121,6 +130,10 @@ export function textEntries(protocol: StudyProtocol): TextEntry[] {
   ];
   if (protocol.criteria) criteriaEntries(protocol.criteria, ["criteria"], out);
   for (const line of protocol.budget?.lines ?? []) out.push({ key: `budget.${line.id}.note`, path: ["budget", "lines", { id: line.id }, "note"], holder: { block: "budget" }, labelKey: "sd.cost.note" });
+  // A data collection column's label (empty: the built-in column's translated label); its name is an identifier.
+  for (const c of byId(protocol.dataCollection?.columns)) out.push({ key: `dataCollection.${c.id}.label`, path: ["dataCollection", "columns", { id: c.id }, "label"], holder: { block: "data-collection" }, labelKey: "sd.nav.dataCollection" });
+  // The Summary's to-do list.
+  for (const task of byId(protocol.tasks)) out.push({ key: `tasks.${task.id}.text`, path: ["tasks", { id: task.id }, "text"], holder: { page: "summary" } });
   for (const f of ownFields(protocol)) {
     if (f.type === "text" || f.type === "markdown" || f.type === "list") out.push({ key: `fields.${f.id}`, path: ["fields", f.id], holder: { field: f.id } });
     else if (f.type === "table") tableCellEntries(protocol, f, out);
@@ -188,9 +201,16 @@ function storedView(protocol: StudyProtocol, locale: string): StudyProtocol {
   return view;
 }
 
-/** The value the protocol keeps for software: the English text, else the French one. */
+/**
+ * The value the protocol keeps for software: the English text when it is written, else the
+ * French one when it is, else what there is (one emptied in both is empty).
+ */
 function keptValue(texts: ProtocolTexts, key: string, fallback: unknown): unknown {
-  return texts.en?.[key] ?? texts.fr?.[key] ?? fallback;
+  const en = texts.en?.[key];
+  const fr = texts.fr?.[key];
+  if (en !== undefined && written(en)) return en;
+  if (fr !== undefined && written(fr)) return fr;
+  return en ?? fr ?? fallback;
 }
 
 /**
@@ -220,6 +240,15 @@ export function commitView(stored: StudyProtocol, view: StudyProtocol, next: Stu
     texts[lang]![entry.key] = now ?? "";
     out = setIn(out, entry.path, keptValue(texts, entry.key, now));
   }
+  // A text the page no longer lists (its field gone with a change of template) keeps its stored
+  // value, unless the page changed it; its languages stay too (`withTexts`).
+  const listed = new Set(entries.map((e) => e.key));
+  for (const entry of textEntries(stored)) {
+    if (listed.has(entry.key)) continue;
+    const now = getIn(next, entry.path);
+    const kept = getIn(stored, entry.path);
+    if (now !== undefined && kept !== undefined && sameText(now, getIn(view, entry.path)) && !sameText(kept, now)) out = setIn(out, entry.path, kept);
+  }
   return withTexts(out, texts, entries);
 }
 
@@ -238,11 +267,16 @@ export function writtenIn(protocol: StudyProtocol, locale: string): StudyProtoco
   return withTexts(protocol, texts, entries);
 }
 
+/**
+ * The protocol with the texts of its entries. A text of a template's own field the template no
+ * longer has is kept while the protocol keeps that field's value (`fields`), as the value is.
+ */
 function withTexts(protocol: StudyProtocol, texts: ProtocolTexts, entries: TextEntry[]): StudyProtocol {
   const keys = new Set(entries.map((e) => e.key));
+  const keeps = (key: string) => keys.has(key) || (key.startsWith("fields.") && protocol.fields?.[key.split(".")[1]] !== undefined);
   const kept: ProtocolTexts = {};
   for (const l of LABEL_LANGUAGES) {
-    const own = Object.fromEntries(Object.entries(texts[l] ?? {}).filter(([k]) => keys.has(k)));
+    const own = Object.fromEntries(Object.entries(texts[l] ?? {}).filter(([k]) => keeps(k)));
     if (Object.keys(own).length) kept[l] = own;
   }
   const { texts: _old, ...rest } = protocol;
@@ -272,8 +306,9 @@ export function reduceInLanguage(reducer: (state: StudyDesignerState, action: St
   return { ...next, projects: next.projects.map((p) => (p.id === id && p !== view ? commitView(before, view, p, locale) : p.id === id ? before : p)) };
 }
 
-/** A text's holder as a key: `target:<target>`, `block:<block>` or `field:<id>`. */
-const holderKey = (holder: TextEntry["holder"]): string => ("target" in holder ? `target:${holder.target}` : "block" in holder ? `block:${holder.block}` : `field:${holder.field}`);
+/** A text's holder as a key: `target:<target>`, `block:<block>`, `field:<id>` or `page:<page>`. */
+const holderKey = (holder: TextEntry["holder"]): string =>
+  "target" in holder ? `target:${holder.target}` : "block" in holder ? `block:${holder.block}` : "field" in holder ? `field:${holder.field}` : `page:${holder.page}`;
 
 /** The key of what a template field holds, as `fallbackFields` names it. */
 export function fieldHolderKey(field: TemplateField): string {

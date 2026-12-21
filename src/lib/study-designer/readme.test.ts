@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import JSZip from "jszip";
-import { appendToReadmes, readmeShownLanguage, readmeText, readReadme, withReadme, writeReadmeFiles } from "./readme";
+import { appendToReadmes, readmeShownLanguage, readmeText, readmeWithFiles, readReadme, withReadme, writeReadmeFiles } from "./readme";
 
 describe("an entity's README in each language", () => {
   it("is read from its JSON; a bare string of before stands for both, an empty one for none", () => {
@@ -41,5 +41,14 @@ describe("an entity's README in each language", () => {
     expect(await zip.file("t/README.fr.md")!.async("string")).toBe("# Bonjour");
     expect(zip.file("u/README.md")).toBeNull();
     expect(zip.file("u/README.fr.md")).not.toBeNull();
+  });
+
+  it("takes a language its JSON lacks from the folder's file, the JSON winning where both have one", async () => {
+    const zip = new JSZip();
+    zip.file("t/README.md", "# Hello");
+    zip.file("t/README.fr.md", "# Fichier");
+    expect(await readmeWithFiles(zip, "t/", { fr: "# JSON" })).toEqual({ fr: "# JSON", en: "# Hello" });
+    expect(await readmeWithFiles(zip, "t/", undefined)).toEqual({ fr: "# Fichier", en: "# Hello" });
+    expect(await readmeWithFiles(zip, "none/", undefined)).toBeUndefined();
   });
 });

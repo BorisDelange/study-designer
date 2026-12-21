@@ -78,7 +78,7 @@ function ExportCard({ icon: Icon, hue, label, description, badge, onClick }: { i
 }
 
 export default function ExportSection() {
-  const { activeProject, t, locale } = useStudyDesigner();
+  const { activeProject, storedProject, t, locale } = useStudyDesigner();
   const [templateOpen, setTemplateOpen] = useState(false);
   // A paginated export asks the report's options first: which, and as what.
   const [paged, setPaged] = useState<{ export: ExportTemplate; format: ReportFormat } | null>(null);
@@ -122,7 +122,8 @@ export default function ExportSection() {
 
   const backup = () =>
     run(async () => {
-      const missing = await downloadProtocolBackup(project);
+      // The protocol as stored, each text in each language, as the archive writes it.
+      const missing = await downloadProtocolBackup(storedProject ?? project);
       if (missing.length) setError({ message: t("sd.backup.missingAttachments"), detail: missing.join(", ") });
     });
 

@@ -12,8 +12,6 @@
  * with no server. Nothing is fetched until the user asks (a button).
  */
 
-import { README_FILES } from "./readme";
-
 /** Linkr's `LocalizedString` (`{ en, fr }`), or a plain string in older entries. */
 export type LocalizedValue = Record<string, string> | string;
 
@@ -103,9 +101,57 @@ async function fetchText(source: GitSource, file: string, fetchFn: Fetch): Promi
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
-/** An entry of `type` this code can list and install: an id, that type, an https repository. */
-export function isEntryOfType(e: unknown, type: string): e is CatalogEntry {
-  return isObj(e) && typeof e.id === "string" && e.type === type && isObj(e.git) && typeof e.git.url === "string" && /^https:\/\//i.test(e.git.url) && (e.badges === undefined || Array.isArray(e.badges));
+const text = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
+
+/** A `LocalizedValue`: a string, or an object of strings by language (the others dropped). */
+function localized(v: unknown): LocalizedValue | undefined {
+  if (typeof v === "string") return v;
+  if (!isObj(v)) return undefined;
+  return Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string"));
+}
+
+/** The keys of `fields` whose value `read` accepts, the others left out. */
+function pick<T extends object>(raw: Record<string, unknown>, fields: { [K in keyof T]: (v: unknown) => T[K] | undefined }): T {
+  const out: Partial<T> = {};
+  for (const key of Object.keys(fields) as (keyof T)[]) {
+    const value = fields[key](raw[key as string]);
+    if (value !== undefined) out[key] = value;
+  }
+  return out as T;
+}
+
+const STATUSES = new Set(["wip", "deprecated", "unreachable"]);
+
+/**
+ * A catalog entry in the shape the Catalog page renders, from what a catalog (or this browser's
+ * copy of one) holds: an id, a type, an https repository (its branch and folder texts), each other
+ * field a text, a localized text or a list of texts, or left out. Null for anything that is no
+ * entry this code can list.
+ */
+export function normalizeCatalogEntry(e: unknown): CatalogEntry | null {
+  if (!isObj(e) || typeof e.id !== "string" || !e.id || typeof e.type !== "string" || !isObj(e.git)) return null;
+  const url = e.git.url;
+  if (typeof url !== "string" || !/^https:\/\//i.test(url)) return null;
+  const git: CatalogEntry["git"] = { url, branch: text(e.git.branch) ?? "" };
+  if (typeof e.git.subdir === "string") git.subdir = e.git.subdir;
+  const entry: CatalogEntry = { id: e.id, type: e.type, git, name: localized(e.name) ?? "", description: localized(e.description) ?? "" };
+  if (isObj(e.author)) entry.author = pick<NonNullable<CatalogEntry["author"]>>(e.author, { name: text, affiliation: localized, profession: localized, email: text, orcid: text });
+  if (isObj(e.organization)) {
+    entry.organization = pick<NonNullable<CatalogEntry["organization"]>>(e.organization, {
+      name: localized, type: text, customType: localized, location: localized, country: localized, website: text, email: text, referenceId: text,
+    });
+  }
+  if (Array.isArray(e.badges)) entry.badges = e.badges.filter((b): b is string => typeof b === "string");
+  Object.assign(entry, pick<Pick<CatalogEntry, "license" | "minAppVersion" | "version" | "createdAt" | "updatedAt" | "lineageId">>(e, {
+    license: text, minAppVersion: text, version: text, createdAt: text, updatedAt: text, lineageId: text,
+  }));
+  if (typeof e.status === "string" && STATUSES.has(e.status)) entry.status = e.status as CatalogEntry["status"];
+  return entry;
+}
+
+/** The entries of `types` among a catalog's, normalized (`normalizeCatalogEntry`); the others dropped. */
+export function catalogEntriesOf(raw: readonly unknown[], types: readonly string[]): CatalogEntry[] {
+  return raw.map(normalizeCatalogEntry).filter((e): e is CatalogEntry => e !== null && types.includes(e.type));
 }
 
 /** The entry type of a protocol template in a catalog (`entity.json`'s `type`). */
@@ -113,7 +159,7 @@ export const TEMPLATE_ENTRY_TYPE = "protocol-template";
 
 /**
  * Every entry of a catalog (`catalog.json` at the root of its repository): Linkr's community
- * catalog, or one the user names (an organisation's). Its entries are checked by the caller (`isEntryOfType`).
+ * catalog, or one the user names (an organisation's). Its entries are checked by the caller (`catalogEntriesOf`).
  */
 export async function fetchCatalogEntries(source: GitSource, fetchFn: Fetch = (u) => fetch(u)): Promise<unknown[]> {
   let catalog: unknown;
@@ -127,68 +173,6 @@ export async function fetchCatalogEntries(source: GitSource, fetchFn: Fetch = (u
   }
   if (catalog.schemaVersion > CATALOG_SCHEMA_VERSION) throw new CatalogError("unsupported-version");
   return catalog.entries;
-}
-
-/** The bytes of a binary file of a repository (a Word export). */
-async function fetchBytes(source: GitSource, file: string, fetchFn: Fetch): Promise<ArrayBuffer> {
-  let res: Response;
-  try {
-    res = await fetchFn(rawFileUrl(source, file));
-  } catch {
-    throw new CatalogError("network");
-  }
-  if (res.status === 404) throw new CatalogError("not-found");
-  if (!res.ok) throw new CatalogError("network");
-  return res.arrayBuffer();
-}
-
-/**
- * A protocol template's files from its repository, as the Templates page exports them:
- * `template.json` (required), `entity.json`, `README.md` and `README.fr.md`, and the Word files its exports name
- * (`exports/<id>.docx`; one the repository lacks is left out, and reported by the reader).
- */
-export async function fetchTemplateFiles(entry: CatalogEntry, fetchFn: Fetch = (u) => fetch(u)): Promise<Record<string, string | ArrayBuffer>> {
-  const source = parseGitUrl(entry.git.url, entry.git.branch);
-  if (!source) throw new CatalogError("unsupported-host");
-  const prefix = entry.git.subdir ? `${entry.git.subdir.replace(/^\/+|\/+$/g, "")}/` : "";
-  const optional = <T,>(p: Promise<T>) =>
-    p.catch((e) => {
-      if (e instanceof CatalogError && e.kind === "not-found") return undefined;
-      throw e;
-    });
-  const structure = await fetchText(source, `${prefix}template.json`, fetchFn);
-  const out: Record<string, string | ArrayBuffer> = { "template.json": structure };
-  const [entity, readme, readmeFr] = await Promise.all([
-    optional(fetchText(source, `${prefix}entity.json`, fetchFn)),
-    optional(fetchText(source, `${prefix}${README_FILES.en}`, fetchFn)),
-    optional(fetchText(source, `${prefix}${README_FILES.fr}`, fetchFn)),
-  ]);
-  if (entity !== undefined) out["entity.json"] = entity;
-  if (readme !== undefined) out[README_FILES.en] = readme;
-  if (readmeFr !== undefined) out[README_FILES.fr] = readmeFr;
-  let ids: string[] = [];
-  let attachments: string[] = [];
-  try {
-    const parsed = JSON.parse(structure) as { template?: { exports?: unknown; attachments?: unknown } };
-    const exports = Array.isArray(parsed.template?.exports) ? parsed.template.exports : [];
-    ids = [...new Set(exports.filter((e): e is { id: string; format: string } => isObj(e) && typeof e.id === "string" && e.format === "docx").map((e) => e.id))];
-    const listed = Array.isArray(parsed.template?.attachments) ? parsed.template.attachments : [];
-    attachments = [...new Set(listed.filter((a): a is { fileName: string } => isObj(a) && typeof a.fileName === "string").map((a) => a.fileName))];
-  } catch {
-    throw new CatalogError("malformed");
-  }
-  // The README's files, as the template lists them (a safe name only).
-  for (const name of attachments) {
-    if (!/^[A-Za-z0-9._-]+$/.test(name)) continue;
-    const bytes = await optional(fetchBytes(source, `${prefix}attachments/${name}`, fetchFn));
-    if (bytes) out[`attachments/${name}`] = bytes;
-  }
-  for (const id of ids) {
-    if (!/^[A-Za-z0-9_-]+$/.test(id)) continue;
-    const bytes = await optional(fetchBytes(source, `${prefix}exports/${id}.docx`, fetchFn));
-    if (bytes) out[`exports/${id}.docx`] = bytes;
-  }
-  return out;
 }
 
 /** Entries whose name, description, author, organization or badges hold every word of `query`. */

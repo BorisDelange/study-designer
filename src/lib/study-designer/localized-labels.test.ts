@@ -32,6 +32,12 @@ describe("localized labels", () => {
     expect(localizedLabel(item, "name", "en")).toBe("Fréquence");
   });
 
+  it("takes an English label of blanks for unwritten, as the protocol's texts do", () => {
+    let item = withLabel(blank, "name", "fr", "Fréquence");
+    item = withLabel(item, "name", "en", "  ");
+    expect(item.name).toBe("Fréquence");
+  });
+
   it("puts a protocol's labels in one language, leaving those without translations as they are", () => {
     const p = createExampleProtocol();
     p.timeline.phases[1] = { ...p.timeline.phases[1], name: "Only one name", translations: undefined };

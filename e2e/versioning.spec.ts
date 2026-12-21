@@ -88,7 +88,7 @@ test("versioning: export an archive with a section left out, restore it in anoth
 
   const zip = await JSZip.loadAsync(archive.bytes);
   const manifest = JSON.parse(await zip.file("manifest.json")!.async("string"));
-  expect(manifest).toMatchObject({ format: "study-designer-archive", version: 3 });
+  expect(manifest).toMatchObject({ format: "study-designer-archive", version: 4 });
   expect(manifest.contents.protocols).toEqual([]);
   expect(manifest.contents.authors.map((e: { name: string }) => e.name)).toEqual(["Ada Lovelace"]);
   expect(manifest.contents.templates.map((e: { name: string }) => e.name)).toEqual(["Appel régional"]);

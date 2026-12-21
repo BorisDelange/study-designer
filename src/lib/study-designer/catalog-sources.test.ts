@@ -122,6 +122,10 @@ describe("a catalog's last load", () => {
     expect(parseCachedCatalog(cached({}), ORG)).toEqual({ fetchedAt: FETCHED_AT, entries: [] });
     const raw = cached({ entries: [SCHEMA, TEMPLATE, { ...SCHEMA, id: "p", type: "project" }, { ...SCHEMA, id: "h", git: { url: "http://example.org/x/y", branch: "main" } }, null] });
     expect(parseCachedCatalog(raw, ORG)?.entries.map((e) => e.id)).toEqual(["omop-cdm-5-4", "research-study"]);
+    // A malformed field of a kept entry is dropped, not shown.
+    const odd = cached({ entries: [{ ...SCHEMA, author: { name: 3 }, badges: [1, "omop"], version: {} }] });
+    expect(parseCachedCatalog(odd, ORG)?.entries[0]).toMatchObject({ author: {}, badges: ["omop"] });
+    expect(parseCachedCatalog(odd, ORG)?.entries[0]).not.toHaveProperty("version");
     expect(loadCachedCatalog(ORG, refusing)).toBeNull();
     expect(storeCachedCatalog(ORG, { fetchedAt: FETCHED_AT, entries: [] }, refusing)).toBe(false);
   });

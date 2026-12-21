@@ -10,7 +10,6 @@ import {
   ArchiveError,
   emptyContents,
   archiveItemKey,
-  readImportFile,
   selectAll,
   selectContents,
   totalCount,
@@ -18,8 +17,8 @@ import {
   type ArchiveKind,
   type ArchiveProblem,
   type ArchiveSelection,
-  type ImportedFile,
 } from "@/lib/study-designer/archive";
+import { readImportFile, type ImportedFile } from "@/lib/study-designer/archive-read";
 import {
   conflictKey,
   importedCounts,
@@ -28,7 +27,7 @@ import {
   type ImportChoice,
   type ImportTally,
 } from "@/lib/study-designer/archive-import";
-import { loadLocalContents, writeLocalChanges } from "@/lib/study-designer/archive-store";
+import { loadLocalContents, localAttachmentIds, writeLocalChanges } from "@/lib/study-designer/archive-store";
 import ArchiveSelectionList from "./ArchiveSelectionList";
 import ImportConflictsPanel from "./ImportConflictsPanel";
 
@@ -92,7 +91,7 @@ export default function ArchiveImportTab({ local, t, locale, onImported, onError
     setReading(true);
     setSummary(null);
     try {
-      const imported = await readImportFile({ name: picked.name, data: await picked.arrayBuffer() }, { lang: locale, authored: stampAuthored() });
+      const imported = await readImportFile({ name: picked.name, data: await picked.arrayBuffer() }, { lang: locale, authored: stampAuthored(), held: localAttachmentIds() });
       const readable = totalCount(imported.contents) > 0;
       setFile(readable ? { name: picked.name, imported } : null);
       setSelection(readable ? selectAll(imported.contents) : null);

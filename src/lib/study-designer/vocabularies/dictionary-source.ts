@@ -46,8 +46,8 @@ async function fromGitHub(owner: string, repo: string, branch: string): Promise<
 }
 
 async function fromZip(file: File): Promise<Record<string, string>> {
-  const JSZip = (await import("jszip")).default;
-  const zip = await JSZip.loadAsync(file);
+  const { loadZip } = await import("../zip-guard");
+  const zip = await loadZip(file);
   const entries: Record<string, string> = {};
   for (const [path, entry] of Object.entries(zip.files)) {
     if (!entry.dir && path.toLowerCase().endsWith(".json")) entries[path] = await entry.async("string");

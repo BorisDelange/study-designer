@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { loadZip } from "./zip-guard";
 import { generateId } from "./defaults";
 import { fileSlug } from "./backup";
 import DEFAULT_TEMPLATE_SOURCE_FILE from "./default-template/source.json" with { type: "json" };
@@ -10,7 +11,7 @@ import { LOCKED_PAGE } from "./template-edit";
 import { defaultLibraryTemplates } from "./default-content";
 import { IDENTITY_BLOCK } from "./template-builtins";
 import { readAttachmentFiles, writeAttachmentFiles, type EntityAttachmentBytes } from "./entity-attachments";
-import { writeReadmeFiles } from "./readme";
+import { readmeWithFiles, writeReadmeFiles } from "./readme";
 import { compareVersions } from "./linkr-format";
 
 /**
@@ -353,6 +354,8 @@ export async function readTemplateFolder(zip: JSZip, root: string): Promise<Read
     const f = zip.file(`${root}exports/${id}.docx`);
     if (f) files.set(id, (await f.async("uint8array")).slice().buffer);
   }
+  const readme = await readmeWithFiles(zip, root, entry.template.readme);
+  if (readme) entry.template.readme = readme;
   const { kept, files: attachmentFiles } = await readAttachmentFiles(zip, root, entry.template.attachments);
   if (entry.template.attachments) {
     if (kept.length) entry.template.attachments = kept;
@@ -373,7 +376,7 @@ export async function packTemplate(entry: LibraryTemplate, files: Map<string, Ar
  * archive's `templates/<slug>/`). Throws `not-a-template` when it holds none.
  */
 export async function unpackTemplates(data: ArrayBuffer | Uint8Array): Promise<ReadTemplate[]> {
-  const zip = await JSZip.loadAsync(data);
+  const zip = await loadZip(data);
   const roots = Object.keys(zip.files)
     .filter((p) => p === TEMPLATE_STRUCTURE_FILE || p.endsWith(`/${TEMPLATE_STRUCTURE_FILE}`))
     .map((p) => p.slice(0, p.length - TEMPLATE_STRUCTURE_FILE.length));

@@ -80,6 +80,13 @@ describe("attachments in Markdown", () => {
     expect(attachmentUsage(p, "chart.png")).toEqual(["summary", "context"]);
     expect(attachmentUsage(p, "other.png")).toEqual([]);
   });
+
+  it("finds a file cited in the language the page does not show", () => {
+    const p = createExampleProtocol();
+    p.context = { ...p.context, content: "No figure." };
+    p.texts = { fr: { "context.content": "Voir ![schéma](attachments/chart.png).", "tasks.k1.text": "[chart](attachments/chart.png)" }, en: { "context.content": "No figure." } };
+    expect(attachmentUsage(p, "chart.png")).toEqual(["context", "summary"]);
+  });
 });
 
 describe("attachment bytes to keep", () => {

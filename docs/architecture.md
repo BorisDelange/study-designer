@@ -191,13 +191,22 @@ sets `PUBLIC_API_URL`, as Linkr decides with `VITE_API_URL`) and the source code
 
 ## State
 
-One `useReducer` in `context/StudyDesignerContext.tsx`, typed by `StudyDesignerAction`
+One `useReducer` in `context/StudyDesignerContext.tsx`, its reducer in `lib/study-designer/app-reducer.ts`
+(pure, unit-tested), typed by `StudyDesignerAction`
 (`lib/study-designer/types.ts`). The state holds every project, the active project and section,
 the view (`dashboard` | `editor`) and the edit mode. The data models live outside it (see *Data
 models*). Sections are
 controlled components: they read the active project and dispatch `UPDATE_SECTION` with the
 section key and its new value. Labels come from the same context: `t(key)` returns the key itself
-when a label is missing.
+when a label is missing. The context gives the open protocol twice: `activeProject`, its view in
+the page's language, which the pages read, and `storedProject`, as stored with each text in each
+language, which a backup writes (see *Texts in each language*).
+
+The island's root (`StudyDesignerApp.tsx`) wraps the app in an error boundary
+(`StudyDesignerAppErrorBoundary.tsx`): an error while rendering shows a message, *Reload* and
+*Download a copy of the stored data* (the raw `linkr-study-designer` value), instead of an empty
+page, and writes nothing. Above the page, `StudyDesignerAppNotices.tsx` says what the context
+reports about storage (`storage`): protocols it could not read, a save the browser refused.
 
 ## URLs
 
@@ -208,7 +217,8 @@ prefix (`lib/short-id.ts`, copied from Linkr). There is no router: the reducer s
 truth and the URL follows it.
 
 - On load, `StudyDesignerContext` reads the path (`applyRoute`) into the state it loads. A protocol
-  this browser does not hold, or an ambiguous prefix, opens the dashboard.
+  this browser does not hold, an ambiguous prefix, or an address that cannot be read, opens the
+  dashboard: the app always hydrates.
 - A change of page pushes a history entry (`pathForState`, `hooks/use-location.ts`); Back and
   Forward dispatch `APPLY_ROUTE`.
 - Tabs keep their choice in `?tab=` through `useUrlTab` (adapted from Linkr's hook; its rules in
@@ -227,6 +237,42 @@ truth and the URL follows it.
 v1 → v2 renames `ethics` to `regulatory`. A schema change to `StudyProtocol` that an older file
 would misread needs a new migration step and a version bump of `CURRENT_VERSION`.
 
+**Every protocol is checked before the app reads it** (`protocol-shape.ts`, from `migrateProject`
+and `importProjectsJson`): anything in the list that is not an object is dropped; a protocol with
+no id gets one, one whose id an earlier one took gets a new one (and its own lineage when it had
+none); the criteria tree is made walkable (a group at the root, `children` lists, string ids,
+missing or repeated ones minted, a node that is neither a group nor a criterion dropped); a
+section or a section's list of the wrong kind (`generalInfo` a text, `variables` an object) takes
+its default; the attachments are normalized (below). **A backup a later Study Designer wrote**
+(`version` above `CURRENT_VERSION`) is refused (`ProtocolFileError` `too-new`), as is a list that
+holds no protocol at all.
+
+**Loading never loses stored protocols** (`readState`). Each protocol is migrated on its own: one
+that cannot be read is left out and counted, the others load. A stored value that is no state
+(not JSON, no `projects` list) loads as no protocols. In both cases, and for a state a later
+Study Designer wrote, the stored value is first copied, unchanged, to
+`linkr-study-designer.corrupt-<ISO time>` (once: a copy holding it already is reused), and the
+page says so with a button to download it (`study-designer-stored-data-<date>.json`, which the
+dashboard imports back). The empty state shown for an unreadable value is never saved: saving
+starts with the user's first change, the original being in its copy. When the browser refuses even
+the copy, nothing is saved at all (`mayOverwriteStored`) until the user has downloaded the value.
+The versioning page's import refuses to write protocols in that case too
+(`StoredStateUnreadableError`), and no attachment is deleted while stored protocols are unread.
+Nothing stored at all (a first visit) loads the protocols installed by default.
+
+**A refused save** (quota, private browsing) is said in a red notice above the page; the state
+stays in the page and the save is tried again on the next change, the notice going once one
+succeeds.
+
+**Two tabs** of the app share the stored state. Each listens to `storage` for its key: when the
+other tab saves, its protocols are merged into this tab's (`tab-sync.ts`, the reducer's
+`MERGE_STORED`), against the protocols as this tab last read or wrote them. Per protocol: changed
+on one side only, that side's; changed on both, the one changed last (`updatedAt`), this tab's on a
+tie; deleted on one side, deleted unless the other side changed it since (an edit is never lost to
+a deletion); new on either side, kept. The open protocol deleted there sends this tab to the
+dashboard. The protocols' reset on the Settings page removes the key, which the other tabs follow
+as a deletion of every protocol they did not change.
+
 Each protocol has an `id` (its local key, in URLs) and a `lineageId`, Linkr's identity across
 browsers: minted once, kept through renames, backups and imports; a duplicate gets a new one and
 records its source in `parentLineageId`. A protocol saved before lineages takes its `id` as its
@@ -239,8 +285,8 @@ copy with a new id and lineage, and an acronym that is not taken). The others ar
 are.
 
 JSON import accepts `{ version, projects }` (versions 1 and 2), a bare array of projects, or a
-file of the previous Study Designer (see below). A first visit, or
-unreadable data, starts from `createInitialState()`: one example study (`example-study.ts`).
+file of the previous Study Designer (see below). A first visit starts from the protocols
+installed by default (`defaultProtocols`, see *Network calls*, *Installed, not built in*).
 
 Data models (see *Data models*) carry the same identity, Linkr's: an `entityId` (readable, the
 name of the exported file) and a `lineageId`. One saved before that takes its `id` as lineage and
@@ -622,15 +668,17 @@ in the app's state (`loadState` / `storeState`), the directory in `linkr-sd-auth
 `linkr-sd-organizations`, the data
 models in `linkr-sd-data-models`, the badge categories in `linkr-sd-badge-categories`, templates
 in IndexedDB. The default OMOP CDM v5.4 mapping is
-not a data model of the archive: each protocol holds its own copy. A protocol app open in another tab keeps its own copy
-of the state in memory and saves it on its next change: an import made meanwhile is overwritten
-there (reload that tab).
+not a data model of the archive: each protocol holds its own copy. A protocol app open in another
+tab merges the protocols the import wrote into its own (see *Persistence*, two tabs), so its next
+save keeps them.
 
-**Format** (`lib/study-designer/archive.ts`, pure, unit tested): a ZIP named
-`study-designer-archive-<date>.zip`.
+**Format** (`lib/study-designer/archive.ts` writes it, `archive-read.ts` reads it; pure, unit
+tested): a ZIP named `study-designer-archive-<date>.zip`. Version 4: READMEs in each language
+(`{ fr, en }` in the JSON), which a version 3 reader would drop; versions 1 to 3 are still read, a
+README of before standing for both languages.
 
 ```
-manifest.json                { format: "study-designer-archive", version: 3, createdAt,
+manifest.json                { format: "study-designer-archive", version: 4, createdAt,
                                appVersion, contents: { protocols | authors | templates | schemas
                                | badgeCategories: [{ name, lineageId, path }] } }
 protocols/<acronym>/         one protocol backup each, unzipped (protocol-backup.ts):
@@ -668,7 +716,14 @@ the copy `Phase (copy)`). An archive written before badge categories reads as ha
 the kind is additive. Version 2 put each protocol in a folder with its attachments: a version 1
 reader would have imported the protocols without their files, unawares, so it refuses them.
 The import writes the attachments' bytes (`ImportedFile.attachmentFiles`) of the protocols it
-takes, and deletes those a replaced protocol no longer holds.
+takes, and deletes those a replaced protocol no longer holds. A protocol's attachment whose id this
+browser already keeps for something (a protocol, a template, a cost table: `localAttachmentIds`)
+is read under a new id, so that the file's bytes never replace another's; the dashboard's import
+does the same. A ZIP over the import bounds (`zip-guard.ts`, see *Backup and exports*) is refused
+as a whole (`too-large`); a protocol backup of a later version in the archive is reported
+(`too-new`) and the rest imported. A folder's `README.md` and `README.fr.md` fill a language its
+JSON lacks (`readmeWithFiles`: a forge may hold only those), for protocols, templates and cost
+tables.
 
 ### Attachments
 
@@ -685,7 +740,11 @@ it from this browser's copy.
   (unit tested).
 - **Names**: a file's name is kept as typed but made safe for a Markdown link and a ZIP path
   (spaces become dashes, punctuation dropped, `-2` when taken; `attachmentFileName`). The Markdown
-  parser percent-encodes accents; `attachmentNameFromUrl` decodes them.
+  parser percent-encodes accents; `attachmentNameFromUrl` decodes them. A protocol read from
+  storage or a file has its list normalized (`normalizeAttachments`, `protocol-shape.ts`): an
+  entry without an id or a name dropped, a repeated id dropped, a name made a name alone (never a
+  path) and unique, a safe name keeping its own (the Markdown cites it), a missing type taken from
+  the extension.
 - **Shared bytes**: an id is kept by duplicates, backups and imports, so a duplicate shares its
   source's bytes, which never change. The app deletes the bytes of the ids no protocol holds any
   more after a change of the state (`releasedAttachmentIds`, in `StudyDesignerContext`): an
@@ -697,7 +756,8 @@ it from this browser's copy.
   and add / update / remove. The *Attachments* section (`AttachmentsSection.tsx`, group *Conduct*)
   lists them: a drop zone in edit mode, a thumbnail or an icon, the name (opens a PDF, an image or
   a text in a new tab, downloads the rest), size and date, the sections whose text uses it
-  (`attachmentUsage`, each a link to the section), the description in the page's language, copy
+  (`attachmentUsage`, each a link to the section; a text in either language counts, the one the
+  page does not show included), the description in the page's language, copy
   the Markdown, download, delete (asks first, and says when the file is still cited). The Markdown
   editor's paperclip opens `AttachmentPickerDialog`: a file dropped or chosen there joins the
   protocol and goes in at the cursor, or one already attached is inserted. A file pasted or
@@ -910,16 +970,20 @@ labels' fallback. The example protocol's anchors, analyses and phases are writte
 **A protocol's free texts** are in each language too (`protocol-texts.ts`, unit tested): its title,
 description and the study type's and objective's *other*, every text and list tied to its data
 (context, objectives, data sources, sample size, missing data, regulatory), its criteria groups'
-names and free-text criteria, its budget lines' notes, and its template's own text, Markdown and
+names and free-text criteria, its budget lines' notes, its data collection columns' labels
+(`dataCollection.<id>.label`), its tasks (`tasks.<id>.text`), and its template's own text, Markdown and
 list fields, the text cells of its tables (`fields.<id>.<row>.<column>`) and the affiliations of its
-People fields (`fields.<id>.<person>.affiliation`). Not the codes, numbers, dates, SQL, concepts, references or the acronym. The protocol
-keeps each where the app reads it, the English text else the French one, and beside them `texts`
+People fields (`fields.<id>.<person>.affiliation`). Not the codes, numbers, dates, SQL, concepts,
+references, the acronym or a criterion's `customConceptName` (no page writes it). The protocol
+keeps each where the app reads it, the English text when one is written, else the French one
+(`keptValue`), and beside them `texts`
 (`{ fr, en }`, by key: `context.content`, `criteria.<id>.label`, `fields.<id>`). The app's reducer
 runs on the stored protocols (`reduceInLanguage`): the page shows each in its language
 (`stateInLanguage`, `protocolView`: a text not written in it shows the other language's), a section
 the page changes runs on that view and what it changed is written in the page's language
 (`commitView`); a protocol made on a page has its texts in that language (`writtenIn`); an import,
 a duplicate and a replacement by a file (`REPLACE_PROJECT` with `asStored`) are stored as they are.
+A change of template keeps a field's texts in both languages while the field is kept.
 A text of before, with no language, stands for both; once one is written, it is kept as the other
 language's. A text written empty is empty, no longer the other language's. A page names, under its
 title, its texts that show the other language (`fallbackTexts`, *Not written in English yet, shown in
@@ -1157,7 +1221,10 @@ unit tested): the JSON holds both, an entity's folder has each as its file (`REA
 one, `README.fr.md` the French one, `writeReadmeFiles`); the panel shows the app's language, else the
 other one with a line saying so, and *Edit* writes the app's language only (from the text shown,
 named above the editor). A README of before, a bare string, stands for both languages (`readReadme`,
-as Linkr backfills one); the export placeholder `readme` is the app's language. This Study Designer's
+as Linkr backfills one); the export placeholder `readme` is the app's language. Reading a folder, a
+language its JSON lacks is taken from that language's file (`readmeWithFiles`): a repository edited
+on its forge may hold only the files. The JSON wins where both have one. A file of the previous
+Study Designer gets the README part for what found no place in the importing page's language only. This Study Designer's
 own README (its Summary page) is the same. A template's and a cost table's README hold files as a protocol's does
 (`attachments` on the entity, the bytes in the attachments' IndexedDB, `AttachmentsStoreProvider`;
 `entity-attachments.ts`, unit tested): their ZIP, the archive and a catalog install carry them in
@@ -1323,7 +1390,15 @@ a line of description, its badges (the app too old, its status, its tags), then 
 licence and *Install*, *Update* (here at an older version, by lineage) or *Installed* (installs
 again, asking Replace or Keep both). A click on a card opens the entry in the app when it is here,
 else its repository. Nothing is fetched until *Load the catalog*. An install reads the entry's
-repository and adds it as an import does, asking when it is already here.
+repository and adds it as an import does, asking when it is already here. An entry may name a
+repository on any https site: when it is not the catalog's own site, *Install* first names that
+site and asks (`sd.catalog.otherHost`); the entries of a catalog on one site and their repositories
+on another stay installable.
+
+**Entries are normalized** (`normalizeCatalogEntry`, `linkr-catalog.ts`, unit tested) on a fetch
+and when this browser's copy is read: an id, a type, an https repository (its branch and folder
+texts), and every other field a text, a localized text or a list of texts, or left out (an author's
+name that is a number, a badge that is not a text), so the card always renders, offline too.
 
 **Catalogs** (`lib/study-designer/catalog-sources.ts`, unit tested; the settings dialog
 `CatalogSourcesDialog.tsx`), Linkr's catalog settings: Linkr's community catalog
@@ -1346,7 +1421,9 @@ and the folder holding the entity. Unlike Linkr's client-only mode, which needs 
 clone, it works with no server: GitLab's API lists a repository's files (`repository/tree`,
 recursive, page after page) and serves each (`repository/files/…/raw`), both with
 `access-control-allow-origin: *`; `git-import.ts` (unit tested) reads the files under the folder
-named, a few at a time, and puts them in a ZIP, imported as a picked file is. (Its archive,
+named, a few at a time, and puts them in a ZIP, imported as a picked file is: the list is read for
+as many pages as 500 files take (and one more), a file announcing more than the bytes left is
+refused before it is read, and one that does not announce it stops being read past them. (Its archive,
 `repository/archive.zip`, answers 406 to a page's cross-origin read, on framagit and gitlab.com.)
 The ZIP holds
  a protocol's `protocol.json` and `attachments/`, a template's `template.json`, a preset's
@@ -1379,8 +1456,12 @@ The page is split in two, and the UI keeps the words apart:
 
   ```
   protocol.json              { version, projects: [protocol] } (exportSingleProjectJson)
+  README.md, README.fr.md    its README in English and in French
   attachments/<fileName>     each attached file, as the protocol's Markdown names it
   ```
+
+  The backup is of the protocol as stored (the context's `storedProject`), each text in each
+  language, as the archive writes it; not of the page's view of it.
 
   It is the only protocol file Study Designer imports back, so it is also how a protocol moves
   to another browser or to a colleague. The dashboard's *Import* also reads a JSON backup (written
@@ -1388,6 +1469,14 @@ The page is split in two, and the UI keeps the words apart:
   *Persistence*). An attachment whose bytes are no longer in this browser is left out of the
   backup, from the protocol too, and the user is told which. The dashboard card menu offers it
   too, and the archive of everything (*Versioning & export*, below) holds one per protocol.
+
+  **Every ZIP the app imports** (a backup, the archive, a template, a cost table, a Linkr preset,
+  a data dictionary, the Word library) is opened through `loadZip` (`zip-guard.ts`, unit tested),
+  which checks the ZIP's directory before any entry is decompressed: at most 10,000 entries,
+  200 MB once decompressed (the sizes the entries declare; JSZip refuses one whose content does not
+  match), 10 MB for each text entry (`.json`, `.md`, `.txt`, `.csv`, `.sql`, `.ddl`), each read as a
+  string. Over a bound, a `ZipLimitError` (`sd.zip.tooLarge`); the page says the file cannot be
+  read. A `.docx` opened by the Word export (PizZip) is not a ZIP import and is not held to them.
 - **Exports**: documents for people and other software, never read back.
 
 The protocol report (`lib/study-designer/report/`) is one self-contained HTML file: inline CSS
@@ -1499,7 +1588,8 @@ None at load. Only on a user's action:
   (`vocabularies/dictionary-source.ts`);
 - a set's resolved concepts: `raw.githubusercontent.com/<owner>/<repo>/<commit>/concept_sets_resolved/`,
   when the user adds or opens a set in the protocol's picker (`concept-sets.ts`);
-- DOI metadata: `doi.org`, `api.crossref.org` (`reference-utils.ts`);
+- DOI metadata: `api.crossref.org` (`fetchDoi`, `reference-utils.ts`), when the user looks a DOI
+  up; `doi.org` is only written in the citations, as a link the user may follow;
 - a catalog's `catalog.json`: `<host>/api/v4/projects/…/repository/files/catalog.json/raw`
   (`linkr-catalog.ts`), the community catalog on `framagit.org` or one the user added, on *Load
   the catalog* and *Refresh* (the Catalog page, the import dialogs), and once when a catalog is
@@ -1507,7 +1597,8 @@ None at load. Only on a user's action:
   without a call until *Refresh*.
 - a repository's files: `<host>/api/v4/projects/…/repository/tree`, then each file's
   `…/repository/files/…/raw` (`git-import.ts`), on
-  *Install* (a catalog entry's repository) and *Import from Git* (the address the user typed).
+  *Install* (a catalog entry's repository, on whatever site the entry names: one that is not the
+  catalog's is named and confirmed first) and *Import from Git* (the address the user typed).
 
 **At build time**, not in the browser: `npm run build` first runs
 `scripts/fetch-default-content.mjs` (`npm run content:fetch`), as Linkr's `data:fetch` bakes its
@@ -1521,7 +1612,8 @@ its Word files in `exports/<id>.docx`, `source.json`); the rest in `default-cont
 commit). The copy is committed, so that development and the tests need no network; clones are
 cached in `.cache/default-content/`. Without network, the build keeps the copy in place if it is
 that tag's, and fails loudly otherwise; `--offline` never calls; `SD_CONTENT_MIRROR` reads
-repositories from a local folder (a tag not yet published). A change of content is a new tag of
+repositories from a local folder (a tag not yet published). A link of `git-links.json` must be an
+https address, and `git clone` gets `--` before its address and folder. A change of content is a new tag of
 its repository, then that tag in `demo-study-designer`'s `git-links.json`, a new tag of it, and
 that tag here.
 

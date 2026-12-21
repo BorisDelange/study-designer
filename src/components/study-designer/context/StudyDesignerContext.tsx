@@ -1,174 +1,60 @@
 import { uiLabel } from "@/lib/ui-labels";
-import {
-  createContext,
-  useContext,
-  useReducer,
-  useEffect,
-  useCallback,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import type {
-  StudyDesignerState,
-  StudyDesignerAction,
-  StudyProtocol,
-} from "@/lib/study-designer/types";
-import { loadState, saveState } from "@/lib/study-designer/persistence";
+import { createContext, useContext, useReducer, useEffect, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import type { StudyDesignerState, StudyDesignerAction, StudyProtocol } from "@/lib/study-designer/types";
+import { downloadFile, mayOverwriteStored, readState, readStoredProjectList, saveState, STORAGE_KEY, type StateLoad } from "@/lib/study-designer/persistence";
 import { releasedAttachmentIds } from "@/lib/study-designer/attachments";
 import { firstSection } from "@/lib/study-designer/protocol-template";
 import { deleteAttachmentFiles } from "@/lib/study-designer/attachment-store";
-import { clearDataModelLibrary } from "@/lib/study-designer/data-model-library";
-import { copyAcronym } from "@/lib/study-designer/project-names";
-import { applyRoute, localeBase, parseRoute, pathForState, takeRedirectedPath } from "@/lib/study-designer/routes";
+import { applyRoute, localeBase, parseRoute, pathForState, takeRedirectedPath, type Route } from "@/lib/study-designer/routes";
 import { navigate } from "@/hooks/use-location";
 import { reduceInLanguage, stateInLanguage } from "@/lib/study-designer/protocol-texts";
-import {
-  createInitialState,
-  generateId,
-} from "@/lib/study-designer/defaults";
+import { studyDesignerReducer } from "@/lib/study-designer/app-reducer";
 
-function studyDesignerReducer(
-  state: StudyDesignerState,
-  action: StudyDesignerAction,
-): StudyDesignerState {
-  switch (action.type) {
-    case "SET_ACTIVE_PROJECT":
-      // A protocol opens on its Summary, as a Linkr project does.
-      return { ...state, activeProjectId: action.projectId, activeSectionId: firstSection(), view: "editor" };
-
-    case "SET_ACTIVE_SECTION":
-      return { ...state, activeSectionId: action.sectionId };
-
-    case "SET_VIEW":
-      return { ...state, view: action.view };
-
-    case "APPLY_ROUTE":
-      return applyRoute(state, action.route);
-
-    case "TOGGLE_SIDEBAR":
-      return { ...state, sidebarCollapsed: !state.sidebarCollapsed };
-
-    case "CREATE_PROJECT": {
-      return {
-        ...state,
-        projects: [...state.projects, action.project],
-        activeProjectId: action.project.id,
-        activeSectionId: firstSection(),
-        view: "editor",
-        editMode: true,
-      };
-    }
-
-    case "DELETE_PROJECT": {
-      const remaining = state.projects.filter(
-        (p) => p.id !== action.projectId,
-      );
-      return {
-        ...state,
-        projects: remaining,
-        activeProjectId: remaining.length > 0
-          ? (state.activeProjectId === action.projectId ? remaining[0].id : state.activeProjectId)
-          : null,
-        view: remaining.length === 0 ? "dashboard" : state.view,
-      };
-    }
-
-    case "RENAME_PROJECT":
-      return {
-        ...state,
-        projects: state.projects.map((p) =>
-          p.id === action.projectId ? { ...p, name: action.name, updatedAt: new Date().toISOString() } : p,
-        ),
-      };
-
-    case "DUPLICATE_PROJECT": {
-      const source = state.projects.find((p) => p.id === action.projectId);
-      if (!source) return state;
-      const displayLabel =
-        source.generalInfo?.acronym || source.generalInfo?.title || source.name || "Protocol";
-      const copy: StudyProtocol = JSON.parse(JSON.stringify(source));
-      // A copy is a new creation: it is signed by whoever made it, as in Linkr.
-      delete copy.createdBy;
-      delete copy.createdByDetails;
-      const dup: StudyProtocol = {
-        ...copy,
-        ...action.authored,
-        id: generateId(),
-        lineageId: generateId(),
-        parentLineageId: copy.lineageId,
-        name: `${displayLabel} (${action.copyLabel})`,
-        generalInfo: { ...copy.generalInfo, acronym: copyAcronym(state.projects, copy.generalInfo?.acronym ?? "", action.copyLabel) },
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      return {
-        ...state,
-        projects: [...state.projects, dup],
-        ...(action.open ? { activeProjectId: dup.id, view: "editor" as const } : {}),
-      };
-    }
-
-    case "UPDATE_SECTION":
-      return {
-        ...state,
-        projects: state.projects.map((p) =>
-          p.id === action.projectId
-            ? {
-                ...p,
-                [action.section]: action.data,
-                updatedAt: new Date().toISOString(),
-              }
-            : p,
-        ),
-      };
-
-    case "REPLACE_PROJECT":
-      return {
-        ...state,
-        projects: state.projects.map((p) => (p.id === action.project.id ? action.project : p)),
-      };
-
-    case "IMPORT_PROJECTS":
-      if (action.replace) {
-        const first = action.projects[0];
-        return {
-          ...state,
-          projects: action.projects,
-          activeProjectId: first?.id || null,
-          activeSectionId: firstSection(),
-        };
-      }
-      return {
-        ...state,
-        projects: [...state.projects, ...action.projects],
-      };
-
-    case "TOGGLE_EDIT_MODE":
-      return { ...state, editMode: !state.editMode };
-
-    case "LOAD_STATE":
-      return action.state;
-
-    default:
-      return state;
-  }
+/** What the page says about this browser's storage (`StudyDesignerAppNotices`). */
+export interface StorageStatus {
+  /** The stored state was not read whole, or a later Study Designer wrote it; null once dismissed. */
+  load: Pick<StateLoad, "source" | "skipped" | "keptAside"> & { newer: boolean } | null;
+  /** The last save was refused (quota, private browsing): retried on the next change. */
+  saveFailed: boolean;
+  /** Nothing is saved: the stored value could neither be read nor copied aside, and no copy was downloaded yet. */
+  savingBlocked: boolean;
+  /** Downloads the stored value as it was found; saving may then go on. */
+  downloadStoredCopy: () => void;
+  dismissLoadNotice: () => void;
 }
 
 interface StudyDesignerContextValue {
   state: StudyDesignerState;
   dispatch: React.Dispatch<StudyDesignerAction>;
   activeProject: StudyProtocol | null;
+  /**
+   * The open protocol as stored, each text in each language (`activeProject` is its view in the
+   * page's language): what a backup writes.
+   */
+  storedProject: StudyProtocol | null;
   t: (key: string) => string;
   /** The page's language (`fr`, `en`): which translation of a label to show. */
   locale: string;
   /** False until the saved protocols are loaded (the first client render). */
   hydrated: boolean;
+  /** Absent outside the protocol app (a preview). */
+  storage?: StorageStatus;
 }
 
 const StudyDesignerContext =
   createContext<StudyDesignerContextValue | null>(null);
+
+/** The route of an address; one that cannot be read opens the dashboard. */
+function safeRoute(pathname: string, base: string): Route {
+  try {
+    return parseRoute(pathname, base);
+  } catch {
+    return { view: "dashboard" };
+  }
+}
+
+/** A dated name for a downloaded copy of the stored data. */
+const storedCopyName = () => `study-designer-stored-data-${new Date().toISOString().slice(0, 10)}.json`;
 
 export function StudyDesignerProvider({
   children,
@@ -195,14 +81,44 @@ export function StudyDesignerProvider({
   const [hydrated, setHydrated] = useState(false);
   const state = useMemo(() => stateInLanguage(stored, locale), [stored, locale]);
 
+  const [loadNotice, setLoadNotice] = useState<StorageStatus["load"]>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [savingBlocked, setSavingBlocked] = useState(false);
+  // The stored value as found, when it was not read whole: what the user may download.
+  const foundRaw = useRef<string | undefined>(undefined);
+  // The protocols loaded from a value that could not be read: not saved until the user changes something.
+  const unsavedFallback = useRef<StudyProtocol[] | null>(null);
+  // The stored protocols as this tab last read or wrote them: the base of a merge with another tab.
+  const syncBase = useRef<StudyProtocol[]>([]);
+
   // Load persisted state from localStorage after mount (client-only)
-  // and open what the URL names (see routes.ts).
+  // and open what the URL names (see routes.ts). Whatever fails, the app hydrates.
   useEffect(() => {
-    // Arriving through the 404 page: put the protocol URL back in the address bar.
-    const redirected = takeRedirectedPath(window.location.search);
-    if (redirected) window.history.replaceState(null, "", redirected);
-    const persisted = loadState();
-    dispatch({ type: "LOAD_STATE", state: applyRoute(persisted, parseRoute(window.location.pathname, base)) });
+    try {
+      // Arriving through the 404 page: put the protocol URL back in the address bar.
+      const redirected = takeRedirectedPath(window.location.search);
+      if (redirected) window.history.replaceState(null, "", redirected);
+    } catch {
+      // An address that cannot be read: the one the browser shows stays.
+    }
+    let load: StateLoad;
+    try {
+      load = readState();
+    } catch {
+      let raw: string | undefined;
+      try {
+        raw = localStorage.getItem(STORAGE_KEY) ?? undefined;
+      } catch {
+        raw = undefined;
+      }
+      load = { state: { projects: [], activeProjectId: null, activeSectionId: "summary", sidebarCollapsed: false, view: "dashboard", editMode: false }, source: "unreadable", skipped: 0, keptAside: null, raw };
+    }
+    foundRaw.current = load.raw;
+    syncBase.current = load.state.projects;
+    if (load.source === "unreadable") unsavedFallback.current = load.state.projects;
+    if (!mayOverwriteStored(load)) setSavingBlocked(true);
+    if (load.raw !== undefined) setLoadNotice({ source: load.source, skipped: load.skipped, keptAside: load.keptAside, newer: load.source === "stored" && !load.skipped });
+    dispatch({ type: "LOAD_STATE", state: applyRoute(load.state, safeRoute(window.location.pathname, base)) });
     setHydrated(true);
   }, [base]);
 
@@ -220,28 +136,67 @@ export function StudyDesignerProvider({
 
   // Back and Forward.
   useEffect(() => {
-    const onPop = () => dispatch({ type: "APPLY_ROUTE", route: parseRoute(window.location.pathname, base) });
+    const onPop = () => dispatch({ type: "APPLY_ROUTE", route: safeRoute(window.location.pathname, base) });
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [base]);
 
-  // Auto-save to localStorage (skip until hydrated to avoid overwriting with initial state)
+  // Auto-save to localStorage (skip until hydrated to avoid overwriting with initial state).
+  // Never over a stored value that could not be read and was not kept (`savingBlocked`), nor
+  // the empty state shown for an unreadable one until the user changes something. A refused
+  // save is said, and tried again on the next change.
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || savingBlocked) return;
+    if (unsavedFallback.current === stored.projects) return;
+    unsavedFallback.current = null;
+    const save = () => {
+      const ok = saveState(stored);
+      if (ok) syncBase.current = stored.projects;
+      setSaveFailed(!ok);
+    };
     clearTimeout(saveTimeoutRef.current);
-    saveTimeoutRef.current = setTimeout(() => saveState(stored), 300);
+    saveTimeoutRef.current = setTimeout(save, 300);
     // A reload or a closed tab inside the debounce window would otherwise lose the last edit.
     const flush = () => {
       clearTimeout(saveTimeoutRef.current);
-      saveState(stored);
+      save();
     };
     window.addEventListener("pagehide", flush);
     return () => {
       clearTimeout(saveTimeoutRef.current);
       window.removeEventListener("pagehide", flush);
     };
-  }, [stored, hydrated]);
+  }, [stored, hydrated, savingBlocked]);
+
+  // Another tab saved: its protocols are merged into this tab's (`tab-sync.ts`), so that the
+  // next save here does not erase its edits. A reset of the protocols there removes the key.
+  useEffect(() => {
+    if (!hydrated) return;
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea !== localStorage || (e.key !== STORAGE_KEY && e.key !== null)) return;
+      let theirs: StudyProtocol[] = [];
+      if (e.key !== null && e.newValue !== null) {
+        try {
+          const parsed: unknown = JSON.parse(e.newValue);
+          const list = parsed && typeof parsed === "object" && Array.isArray((parsed as { projects?: unknown }).projects) ? (parsed as { projects: unknown[] }).projects : null;
+          if (!list) return;
+          theirs = readStoredProjectList(list).projects;
+        } catch {
+          return;
+        }
+      } else if (e.key === null) {
+        // The whole storage cleared: the protocols with it.
+        theirs = [];
+      }
+      dispatch({ type: "MERGE_STORED", theirs, base: syncBase.current });
+      syncBase.current = theirs;
+      // What this tab could not read is no longer stored: nothing left to protect.
+      setSavingBlocked(false);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [hydrated]);
 
   // An attachment's bytes go once no protocol holds it: the attachment or its protocol
   // deleted, a protocol replaced by an import. A duplicate shares its source's.
@@ -257,12 +212,24 @@ export function StudyDesignerProvider({
 
   const t = useCallback((key: string) => labels[key] || key, [labels]);
 
+  const downloadStoredCopy = useCallback(() => {
+    if (foundRaw.current === undefined) return;
+    downloadFile(foundRaw.current, storedCopyName(), "application/json");
+    setSavingBlocked(false);
+  }, []);
+  const dismissLoadNotice = useCallback(() => setLoadNotice(null), []);
+  const storage = useMemo<StorageStatus>(
+    () => ({ load: loadNotice, saveFailed, savingBlocked, downloadStoredCopy, dismissLoadNotice }),
+    [loadNotice, saveFailed, savingBlocked, downloadStoredCopy, dismissLoadNotice],
+  );
+
   const activeProject =
     state.projects.find((p) => p.id === state.activeProjectId) || null;
+  const storedProject = stored.projects.find((p) => p.id === stored.activeProjectId) ?? null;
 
   return (
     <StudyDesignerContext.Provider
-      value={{ state, dispatch, activeProject, t, locale, hydrated }}
+      value={{ state, dispatch, activeProject, storedProject, t, locale, hydrated, storage }}
     >
       {children}
     </StudyDesignerContext.Provider>
@@ -284,7 +251,7 @@ export function StudyDesignerPreviewProvider({ protocol, t, locale, editMode = f
     editMode,
   });
   const activeProject = state.projects.find((p) => p.id === state.activeProjectId) ?? null;
-  return <StudyDesignerContext.Provider value={{ state, dispatch, activeProject, t, locale, hydrated: true }}>{children}</StudyDesignerContext.Provider>;
+  return <StudyDesignerContext.Provider value={{ state, dispatch, activeProject, storedProject: activeProject, t, locale, hydrated: true }}>{children}</StudyDesignerContext.Provider>;
 }
 
 /**

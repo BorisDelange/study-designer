@@ -76,7 +76,8 @@ function clone(address, tag, dir) {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dirname(dir), { recursive: true });
   try {
-    execFileSync("git", ["clone", "--quiet", "--depth", "1", "--branch", tag, cloneUrl(address), dir], { stdio: ["ignore", "ignore", "pipe"] });
+    // `--`: the address and folder are never read as options.
+    execFileSync("git", ["clone", "--quiet", "--depth", "1", "--branch", tag, "--", cloneUrl(address), dir], { stdio: ["ignore", "ignore", "pipe"] });
     return true;
   } catch (err) {
     log(`could not clone ${address} at ${tag}: ${String(err.stderr || err.message).trim()}`);
@@ -181,7 +182,8 @@ function install() {
   for (const raw of links) {
     const link = { type: raw.type, folder: raw.folder, url: raw.url, ref: raw.ref ?? raw.branch };
     if (!TYPES[link.type]) fail(`${url}: a link of an unknown type "${link.type}".`);
-    if (!SAFE.test(link.folder ?? "") || !SAFE.test(link.ref ?? "") || typeof link.url !== "string") fail(`${url}: a link without a safe folder, tag or URL (${JSON.stringify(raw)}).`);
+    // A link is cloned from an https address only (a mirror may still serve it from a folder).
+    if (!SAFE.test(link.folder ?? "") || !SAFE.test(link.ref ?? "") || typeof link.url !== "string" || !/^https:\/\/[^\s]+$/i.test(link.url)) fail(`${url}: a link without a safe folder, tag or https URL (${JSON.stringify(raw)}).`);
     const dir = join(cacheDir, "links", link.type, `${link.folder}@${link.ref}`);
     if (!clone(link.url, link.ref, dir)) return false;
     read.push({ link, ...readLink(link, dir) });

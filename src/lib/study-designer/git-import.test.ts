@@ -72,6 +72,40 @@ describe("fetchRepositoryZip", () => {
     await expect(fetchRepositoryZip(SOURCE, undefined, gitlab(many))).rejects.toMatchObject({ kind: "too-large" });
     await expect(fetchRepositoryZip(SOURCE, undefined, async () => new Response("<html>"))).rejects.toMatchObject({ kind: "malformed" });
   });
+
+  it("stops listing a repository whose list never ends", async () => {
+    const calls: string[] = [];
+    // Every page says there is another one, and holds no file.
+    const endless = async (url: string) => {
+      calls.push(url);
+      return new Response(JSON.stringify([{ type: "tree", path: "d" }]), { headers: { "x-next-page": "2" } });
+    };
+    await expect(fetchRepositoryZip(SOURCE, undefined, endless)).rejects.toMatchObject({ kind: "too-large" });
+    expect(calls.length).toBe(Math.ceil(MAX_REPOSITORY_FILES / 100) + 1);
+  });
+
+  it("refuses a file larger than the bound, by the size it announces or as it is read", async () => {
+    const repo = gitlab({ "big.bin": "x".repeat(100), "small.txt": "s" });
+    await expect(fetchRepositoryZip(SOURCE, undefined, repo, 50)).rejects.toMatchObject({ kind: "too-large" });
+    // Announced: refused before its body is read.
+    let pulled = false;
+    const announced = async (url: string) => {
+      if (url.includes("/tree")) return new Response(JSON.stringify([{ type: "blob", path: "big.bin" }]));
+      const body = new ReadableStream({ pull: (c) => { pulled = true; c.enqueue(new Uint8Array(10)); c.close(); } }, { highWaterMark: 0 });
+      return new Response(body, { headers: { "content-length": "1000" } });
+    };
+    await expect(fetchRepositoryZip(SOURCE, undefined, announced, 50)).rejects.toMatchObject({ kind: "too-large" });
+    expect(pulled).toBe(false);
+    // Not announced: the reading stops past the bound.
+    let chunks = 0;
+    const streamed = async (url: string) => {
+      if (url.includes("/tree")) return new Response(JSON.stringify([{ type: "blob", path: "big.bin" }]));
+      return new Response(new ReadableStream({ pull: (c) => { chunks++; c.enqueue(new Uint8Array(20)); } }, { highWaterMark: 0 }));
+    };
+    await expect(fetchRepositoryZip(SOURCE, undefined, streamed, 50)).rejects.toMatchObject({ kind: "too-large" });
+    expect(chunks).toBeLessThan(10);
+    expect(Object.keys(await namesIn(await fetchRepositoryZip(SOURCE, undefined, repo, 101)))).toHaveLength(2);
+  });
 });
 
 describe("fetchEntryZip", () => {

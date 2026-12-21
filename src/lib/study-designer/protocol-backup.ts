@@ -1,8 +1,10 @@
 import JSZip from "jszip";
+import { loadZip } from "./zip-guard";
 import { ATTACHMENTS_FOLDER, protocolAttachments } from "./attachments";
 import { exportSingleProjectJson, importProjectsJson } from "./persistence";
-import type { StudyProtocol } from "./types";
-import { writeReadmeFiles } from "./readme";
+import type { ProtocolAttachment, StudyProtocol } from "./types";
+import { readmeWithFiles, writeReadmeFiles } from "./readme";
+import { rekeyHeldAttachments, type HeldAttachmentIds } from "./protocol-shape";
 
 /**
  * A protocol's backup: one ZIP, the same whether or not the protocol has attachments.
@@ -60,30 +62,35 @@ export interface ReadProtocols {
 
 /**
  * The protocols of `path` (a `protocol.json`, or an older backup's JSON) with the
- * attachments of the folder it sits in. `parse` reads the JSON (`importProjectsJson`
- * with the caller's labels). Throws when the JSON is not a backup.
+ * attachments of the folder it sits in, and its README files for a language its JSON lacks
+ * (`readmeWithFiles`). `parse` reads the JSON (`importProjectsJson` with the caller's labels).
+ * An attachment whose id is in `held` (bytes this browser keeps for something else) gets a
+ * new id, so that storing the file's bytes never replaces those. Throws when the JSON is not
+ * a backup.
  */
-export async function readProtocolFolder(zip: JSZip, path: string, parse: (text: string) => StudyProtocol[]): Promise<ReadProtocols> {
+export async function readProtocolFolder(zip: JSZip, path: string, parse: (text: string) => StudyProtocol[], held: HeldAttachmentIds = new Set()): Promise<ReadProtocols> {
   const file = zip.file(path);
   if (!file) throw new Error(`Missing ${path}`);
   const projects = parse(await file.async("string"));
   const files = new Map<string, Uint8Array>();
   const missing: string[] = [];
-  // Only a protocol.json has its folder's attachments; an older archive put backups side by side.
+  const rekeyed = new Map<string, string>();
+  // Only a protocol.json has its folder's attachments and READMEs; an older archive put backups side by side.
   const folder = path.endsWith(`/${PROTOCOL_FILE}`) || path === PROTOCOL_FILE ? path.slice(0, -PROTOCOL_FILE.length) : null;
   for (const p of projects) {
+    if (folder !== null && projects.length === 1) {
+      const readme = await readmeWithFiles(zip, folder, p.readme);
+      if (readme) p.readme = readme;
+    }
     if (!p.attachments) continue;
-    const kept = [];
+    const kept: { attachment: ProtocolAttachment; entry: JSZip.JSZipObject }[] = [];
     for (const a of p.attachments) {
       const entry = folder !== null ? zip.file(`${folder}${ATTACHMENTS_FOLDER}${a.fileName}`) : null;
-      if (!entry || !a.id) {
-        missing.push(a.fileName);
-        continue;
-      }
-      files.set(a.id, await entry.async("uint8array"));
-      kept.push(a);
+      if (!entry || !a.id) missing.push(a.fileName);
+      else kept.push({ attachment: a, entry });
     }
-    p.attachments = kept;
+    p.attachments = rekeyHeldAttachments(kept.map((k) => k.attachment), held, rekeyed);
+    for (const [i, a] of p.attachments.entries()) files.set(a.id, await kept[i].entry.async("uint8array"));
   }
   return { projects, files, missing };
 }
@@ -96,11 +103,12 @@ function isZipBytes(data: ArrayBuffer): boolean {
 /**
  * A backup picked on the dashboard: the ZIP, or a JSON backup (older, or of several
  * protocols, or a file of the previous Study Designer). Throws when it is neither.
+ * `held`: the attachment ids this browser already keeps (`readProtocolFolder`).
  */
-export async function readBackupFile(data: ArrayBuffer, t?: (key: string) => string): Promise<ReadProtocols> {
+export async function readBackupFile(data: ArrayBuffer, t?: (key: string) => string, held?: HeldAttachmentIds): Promise<ReadProtocols> {
   const parse = (text: string) => importProjectsJson(text, t);
   if (!isZipBytes(data)) return { projects: parse(new TextDecoder().decode(data)), files: new Map(), missing: [] };
-  const zip = await JSZip.loadAsync(data);
+  const zip = await loadZip(data);
   if (!zip.file(PROTOCOL_FILE)) throw new Error("Invalid import format");
-  return readProtocolFolder(zip, PROTOCOL_FILE, parse);
+  return readProtocolFolder(zip, PROTOCOL_FILE, parse, held);
 }
