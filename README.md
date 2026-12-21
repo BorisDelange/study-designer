@@ -47,7 +47,7 @@ npm test         # unit tests (Vitest)
 npm run test:e2e # end-to-end journeys (Playwright; first run: npx playwright install chromium)
 ```
 
-Node 20+ is required. Developer documentation (architecture, conventions, tests, roadmap) is in
+Node 22+ is required. Developer documentation (architecture, conventions, tests, roadmap) is in
 [`docs/`](docs/README.md); `AGENTS.md` is the entry point for coding agents.
 
 ## Deployment

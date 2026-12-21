@@ -24,7 +24,7 @@ npm test             # unit tests (Vitest)
 npm run test:e2e     # user journeys in Chromium (Playwright), on the production build
 ```
 
-Node 20+.
+Node 22+.
 
 ## Rules (apply to every task)
 
