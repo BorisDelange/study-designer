@@ -20,10 +20,44 @@ export function parquetCell(value: unknown): string {
   return String(value);
 }
 
-/** The bytes of a whole stream (a Parquet file inside a ZIP: Parquet is read from its end, so it must be whole). */
-export async function bufferOfStream(stream: ReadableStream<Uint8Array>): Promise<AsyncBuffer> {
-  const bytes = await new Response(stream).arrayBuffer();
-  return { byteLength: bytes.byteLength, slice: (start, end) => bytes.slice(start, end) };
+/** The largest Parquet table read out of a ZIP, where it is held whole in memory. */
+export const PARQUET_IN_ZIP_MAX = 1024 ** 3;
+
+export const PARQUET_ERRORS = {
+  tooLargeInZip: "sd.vocabularies.errors.parquetInZipTooLarge",
+} as const;
+
+/**
+ * The bytes of a whole stream (a Parquet file inside a ZIP: Parquet is read from its end, so it
+ * must be whole), refused past `PARQUET_IN_ZIP_MAX`: `size` is what the ZIP announces, and
+ * the stream is counted too.
+ */
+export async function bufferOfStream(stream: ReadableStream<Uint8Array>, size: number, max = PARQUET_IN_ZIP_MAX): Promise<AsyncBuffer> {
+  if (size > max) {
+    await stream.cancel();
+    throw new Error(PARQUET_ERRORS.tooLargeInZip);
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const reader = stream.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      throw new Error(PARQUET_ERRORS.tooLargeInZip);
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  const buffer = bytes.buffer;
+  return { byteLength: buffer.byteLength, slice: (start, end) => buffer.slice(start, end) };
 }
 
 /**

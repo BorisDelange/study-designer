@@ -26,6 +26,11 @@ describe("parseRoute", () => {
     expect(parseRoute("/protocols/1a2b3c4d/nope", "")).toEqual({ view: "editor", projectParam: "1a2b3c4d", sectionId: "nope" });
     expect(parseRoute("/protocols/1a2b3c4d/No%20pe", "")).toEqual({ view: "editor", projectParam: "1a2b3c4d", sectionId: null });
   });
+
+  it("reads a path with a malformed escape as the dashboard, without throwing", () => {
+    expect(parseRoute("/protocols/%E0", "")).toEqual({ view: "dashboard" });
+    expect(parseRoute("/en/protocols/1a2b3c4d/%", "/en")).toEqual({ view: "dashboard" });
+  });
 });
 
 describe("protocolPath", () => {
@@ -48,6 +53,13 @@ describe("takeRedirectedPath", () => {
     expect(takeRedirectedPath("?p=%2F%2Fevil.example")).toBeNull();
     expect(takeRedirectedPath("?p=https%3A%2F%2Fevil.example")).toBeNull();
     expect(takeRedirectedPath("")).toBeNull();
+  });
+
+  it("returns only a path that stays on the page's origin, backslashes included", () => {
+    expect(takeRedirectedPath("?p=%2F%5Cevil.example")).toBeNull();
+    expect(takeRedirectedPath("?p=%2F%5C%5Cevil.example%2Fx")).toBeNull();
+    expect(takeRedirectedPath("?p=%2F%09%2Fevil.example")).toBeNull();
+    expect(takeRedirectedPath("?p=%2Fen%2Fprotocols%2F1a2b3c4d%23top")).toBe("/en/protocols/1a2b3c4d#top");
   });
 });
 

@@ -13,8 +13,11 @@ import {
   hasColumns,
   isConceptFile,
   isVocabularyFile,
+  importedVocabulary,
   nameWords,
+  planImport,
   releaseOf,
+  vocabularyBeingImported,
   vocabularyFromRow,
   type AthenaVocabulary,
   type LibraryVocabulary,
@@ -46,7 +49,7 @@ async function findTables(files: File[]): Promise<{ concept: TableSource | null;
     if (isZipName(file.name)) {
       for (const entry of await listZipEntries(file)) {
         const open = () => openZipEntry(file, entry);
-        take({ name: entry.name, size: entry.size, open, parquet: isParquetName(entry.name) ? async () => bufferOfStream(await open()) : undefined });
+        take({ name: entry.name, size: entry.size, open, parquet: isParquetName(entry.name) ? async () => bufferOfStream(await open(), entry.size) : undefined });
       }
     } else {
       take({ name: file.name, size: file.size, open: async () => file.stream(), parquet: isParquetName(file.name) ? async () => asyncBufferFromBlob(file) : undefined });
@@ -67,6 +70,20 @@ async function readVocabularies(source: TableSource): Promise<AthenaVocabulary[]
   return rows;
 }
 
+/** How many rows of the CONCEPT table each vocabulary has. */
+async function countConcepts(source: TableSource): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  await readTable(source, ["vocabulary_id"], (cells, header) => {
+    const at = header.columns.get("vocabulary_id");
+    if (at === undefined) throw new Error(ERRORS.badConcept);
+    for (const fields of cells) {
+      const id = (fields[at] ?? "").trim();
+      if (id) counts[id] = (counts[id] ?? 0) + 1;
+    }
+  });
+  return counts;
+}
+
 async function inspect(files: File[]): Promise<InspectResult> {
   const { concept, vocabulary } = await findTables(files);
   if (!concept) throw new Error(ERRORS.noConcept);
@@ -76,6 +93,7 @@ async function inspect(files: File[]): Promise<InspectResult> {
     release: releaseOf(vocabularies),
     // `None` is the release stamp, not a vocabulary with concepts.
     vocabularies: vocabularies.filter((v) => v.vocabularyId !== "None"),
+    conceptCounts: await countConcepts(concept),
   };
 }
 
@@ -102,19 +120,26 @@ async function writeConcepts(batch: StoredConcept[]): Promise<void> {
   await transactionDone(tx);
 }
 
+async function writeVocabulary(row: LibraryVocabulary): Promise<void> {
+  const db = await openVocabDb();
+  const tx = db.transaction(STORES.vocabularies, "readwrite");
+  tx.objectStore(STORES.vocabularies).put(row);
+  await transactionDone(tx);
+}
+
 async function runImport(
   task: Extract<AthenaTask, { type: "import" }>,
   progress: (reply: AthenaReply) => void,
 ): Promise<LibraryVocabulary[]> {
   const { concept } = await findTables(task.files);
   if (!concept) throw new Error(ERRORS.noConcept);
-  const selected = task.selected ? new Set(task.selected) : null;
+  // Only the vocabularies the CONCEPT table holds are touched (`planImport`).
+  const targets = new Set(planImport(task.selected, task.conceptCounts).replaced);
+  const known = new Map(task.vocabularies.map((v) => [v.vocabularyId, v]));
+  const importedAt = new Date().toISOString();
+  const started = new Map<string, LibraryVocabulary>();
   const counts = new Map<string, number>();
   const domains = new Map<string, Set<string>>();
-  // A vocabulary's previous rows are cleared before its first new row is written,
-  // so concepts dropped from the new release do not linger (nor rows of an import
-  // that was interrupted).
-  const cleared = new Set<string>();
   let rows = 0;
 
   await readTable(concept, CONCEPT_READ, async (cells, header, done, total) => {
@@ -122,7 +147,7 @@ async function runImport(
     const batch: StoredConcept[] = [];
     for (const fields of cells) {
       const row = conceptFromRow(fields, header);
-      if (!row || (selected && !selected.has(row.vocabularyId))) continue;
+      if (!row || !targets.has(row.vocabularyId)) continue;
       batch.push({ ...row, words: nameWords(row.conceptName) });
       counts.set(row.vocabularyId, (counts.get(row.vocabularyId) ?? 0) + 1);
       if (row.domainId) {
@@ -131,9 +156,14 @@ async function runImport(
         set.add(row.domainId);
       }
     }
+    // Before a vocabulary's first new row: its library row is marked incomplete, then its
+    // previous rows are cleared, so concepts dropped from the new release do not linger and
+    // an import stopped halfway shows as such.
     for (const vocabularyId of new Set(batch.map((c) => c.vocabularyId))) {
-      if (cleared.has(vocabularyId)) continue;
-      cleared.add(vocabularyId);
+      if (started.has(vocabularyId)) continue;
+      const being = vocabularyBeingImported(vocabularyId, known, task.release, task.sourceName, importedAt);
+      started.set(vocabularyId, being);
+      await writeVocabulary(being);
       await clearVocabulary(vocabularyId);
     }
     for (let i = 0; i < batch.length; i += BATCH) await writeConcepts(batch.slice(i, i + BATCH));
@@ -141,28 +171,12 @@ async function runImport(
     progress({ type: "progress", rows, bytesRead: done, totalBytes: total });
   });
 
-  // A ticked vocabulary the CONCEPT table did not hold: drop what the library had of it.
-  for (const vocabularyId of selected ?? []) {
-    if (!cleared.has(vocabularyId)) await clearVocabulary(vocabularyId);
-  }
-
-  const known = new Map(task.vocabularies.map((v) => [v.vocabularyId, v]));
-  const importedAt = new Date().toISOString();
-  const imported: LibraryVocabulary[] = [...counts].map(([vocabularyId, conceptCount]) => ({
-    vocabularyId,
-    vocabularyName: known.get(vocabularyId)?.vocabularyName ?? null,
-    vocabularyVersion: known.get(vocabularyId)?.vocabularyVersion ?? null,
-    release: task.release,
-    conceptCount,
-    domains: [...(domains.get(vocabularyId) ?? [])].sort(),
-    source: task.sourceName,
-    importedAt,
-  }));
-
+  const imported = [...started.values()].map((being) =>
+    importedVocabulary(being, counts.get(being.vocabularyId) ?? 0, domains.get(being.vocabularyId) ?? []),
+  );
   const db = await openVocabDb();
   const tx = db.transaction(STORES.vocabularies, "readwrite");
   const store = tx.objectStore(STORES.vocabularies);
-  for (const vocabularyId of selected ?? []) if (!counts.has(vocabularyId)) store.delete(vocabularyId);
   for (const v of imported) store.put(v);
   await transactionDone(tx);
   return imported;

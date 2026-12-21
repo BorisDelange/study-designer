@@ -1,3 +1,4 @@
+import { getStudyDesignerLabels } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { ArrowRight, ArrowUpRight, Building2, ClipboardList, Coins, Database, FileText, Globe, Mail, MapPin, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -70,7 +71,8 @@ function protocolsIn(locale: string): StudyProtocol[] {
  * latest protocols, templates, cost tables and data models, and a count of each), README and
  * Licence. Study Designer stands where a workspace does, with no level above.
  */
-export default function SummaryApp({ labels, locale }: { labels: Record<string, string>; locale: string }) {
+export default function SummaryApp({ locale }: { locale: string }) {
+  const labels = getStudyDesignerLabels(locale);
   const t = useCallback((key: string) => labels[key] || key, [labels]);
   const prefix = localeBase(locale);
   const [tab, setTab] = useUrlTab<Tab>({ key: "summary", tabs: TABS, defaultTab: "overview" });

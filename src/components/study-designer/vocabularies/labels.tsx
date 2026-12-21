@@ -17,8 +17,8 @@ export function fillLabel(text: string, vars?: Vars): string {
 
 /**
  * The Vocabularies page's labels. The page runs outside the protocol app (its
- * own island), so it does not get `useStudyDesigner().t`; the Astro page passes
- * the same `sd.*` table.
+ * own island), so it does not get `useStudyDesigner().t`; it reads the same
+ * `sd.*` table (`getStudyDesignerLabels`).
  */
 export function VocabLabelsProvider({ labels, locale, children }: { labels: Record<string, string>; locale: string; children: ReactNode }) {
   const t = useCallback((key: string, vars?: Vars) => fillLabel(labels[key] ?? key, vars), [labels]);
@@ -32,10 +32,38 @@ export function useVocabLabels(): VocabLabels {
   return ctx;
 }
 
-/** An error to show: the library's errors carry a label key as their message. */
-export function errorText(t: VocabLabels["t"], err: unknown): string {
+/** An error as shown: what went wrong in the reader's words, and the technical detail when there is one. */
+export interface VocabError {
+  message: string;
+  detail?: string;
+}
+
+/**
+ * An error to show. The library's errors carry a label key as their message; any other
+ * (the browser's, IndexedDB's, in English and technical) reads as a generic message in the
+ * page's language, its own text kept as the detail, as `ErrorDialog` shows it.
+ */
+export function describeError(t: VocabLabels["t"], err: unknown): VocabError {
   const message = err instanceof Error ? err.message : String(err);
-  return message.startsWith("sd.") ? t(message) : message;
+  if (/^sd\.[\w.]+$/.test(message)) return { message: t(message) };
+  return { message: t("sd.vocabularies.errors.unexpected"), detail: message || undefined };
+}
+
+/** The error as text, the detail after the message. */
+export function errorText(t: VocabLabels["t"], err: unknown): string {
+  const { message, detail } = describeError(t, err);
+  return detail ? `${message} (${detail})` : message;
+}
+
+/** An error under what failed: the message in red, the detail under it in small monospace. */
+export function VocabErrorLine({ error, className }: { error: VocabError | null; className?: string }) {
+  if (!error) return null;
+  return (
+    <div role="alert" className={className ?? "text-xs text-destructive"}>
+      <p>{error.message}</p>
+      {error.detail && <p className="mt-0.5 break-words font-mono text-[10px] text-destructive/80">{error.detail}</p>}
+    </div>
+  );
 }
 
 export function formatNumber(n: number, locale: string): string {

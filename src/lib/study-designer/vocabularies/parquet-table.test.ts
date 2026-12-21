@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parquetWriteBuffer } from "hyparquet-writer";
 import { conceptFromRow, hasColumns, CONCEPT_COLUMNS, type TableHeader } from "./athena";
-import { CONCEPT_READ, bufferOfStream, isParquetName, parquetCell, readTable, type TableSource } from "./parquet-table";
+import { CONCEPT_READ, PARQUET_ERRORS, bufferOfStream, isParquetName, parquetCell, readTable, type TableSource } from "./parquet-table";
 
 /** A CONCEPT table in Parquet, as DuckDB or pandas write it: upper-case names, 64-bit ids, dates; row groups of two rows. */
 function conceptParquet(codec: "SNAPPY" | "UNCOMPRESSED" = "SNAPPY"): ArrayBuffer {
@@ -67,9 +67,15 @@ describe("Parquet tables", () => {
 
   it("are read whole from a stream, as out of a ZIP", async () => {
     const bytes = conceptParquet();
-    const buffer = await bufferOfStream(new Response(bytes).body!);
+    const buffer = await bufferOfStream(new Response(bytes).body!, bytes.byteLength);
     const source: TableSource = { ...parquetSource(bytes), parquet: async () => buffer };
     expect((await rowsOf(source, null)).flatMap((b) => b.rows)).toHaveLength(3);
+  });
+
+  it("are not held whole past the limit, whether the ZIP announces it or the stream runs over", async () => {
+    const bytes = conceptParquet();
+    await expect(bufferOfStream(new Response(bytes).body!, bytes.byteLength, bytes.byteLength - 1)).rejects.toThrow(PARQUET_ERRORS.tooLargeInZip);
+    await expect(bufferOfStream(new Response(bytes).body!, 10, bytes.byteLength - 1)).rejects.toThrow(PARQUET_ERRORS.tooLargeInZip);
   });
 });
 

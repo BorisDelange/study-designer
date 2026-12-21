@@ -334,10 +334,26 @@ export function planChangesNothing(plan: DictionarySyncPlan): boolean {
 
 // ── Repositories ──
 
-/** `owner/repo` of a GitHub URL (https or ssh, with or without `.git`). */
-export function githubRepoOf(url: string): { owner: string; repo: string } | null {
-  const m = url.trim().match(/github\.com[/:]([^/\s]+)\/([^/\s#?]+?)(?:\.git)?\/?(?:[#?].*)?$/i);
-  return m ? { owner: m[1], repo: m[2] } : null;
+/**
+ * A GitHub repository's address (https, or ssh, with or without `.git`), or a branch's
+ * (`…/tree/<branch>`). The host is github.com itself, and owner and name are GitHub's
+ * characters only, never `.` or `..`, so the API and raw URLs built from them stay
+ * on that repository.
+ */
+const GITHUB_REPO = /^(?:https?:\/\/(?:www\.)?github\.com\/|git@github\.com:)([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:\/tree\/([^/?#]+))?\/?$/i;
+
+/** Owner, name, and the branch the address names (`/tree/<branch>`), of a GitHub repository. */
+export function githubRepoOf(url: string): { owner: string; repo: string; branch?: string } | null {
+  const m = url.trim().match(GITHUB_REPO);
+  if (!m) return null;
+  const [, owner, repo, tree] = m;
+  if ([owner, repo].some((part) => part === "." || part === "..")) return null;
+  if (tree === undefined) return { owner, repo };
+  try {
+    return { owner, repo, branch: decodeURIComponent(tree) };
+  } catch {
+    return null;
+  }
 }
 
 /** A readable name for a repository URL: its last path segment. */

@@ -22,6 +22,7 @@ export interface ConceptSearch {
   domains: string[];
   result: ConceptSearchResult | null;
   searching: boolean;
+  /** The last search's error, or the listing's (then `vocabularies` is empty). */
   error: unknown;
   limit: number;
 }
@@ -55,7 +56,13 @@ export function useConceptSearch(limit = 100): ConceptSearch {
   const searchId = useRef(0);
 
   useEffect(() => {
-    listVocabularies().then(setVocabularies).catch(() => setVocabularies([]));
+    // A store that cannot be read is an error to show, not a library with nothing imported.
+    listVocabularies()
+      .then(setVocabularies)
+      .catch((err) => {
+        setError(err);
+        setVocabularies([]);
+      });
   }, []);
 
   const domainsOf = (ids: string[]) => {

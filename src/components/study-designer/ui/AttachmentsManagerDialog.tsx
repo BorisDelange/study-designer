@@ -3,6 +3,7 @@ import { Check, Copy, Loader2, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogShell } from "@/components/ui/dialog-shell";
 import { FileDropZone } from "@/components/ui/file-drop-zone";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { attachmentMarkdown, formatFileSize } from "@/lib/study-designer/attachments";
 import type { ProtocolAttachment } from "@/lib/study-designer/types";
@@ -61,6 +62,7 @@ export function AttachmentsManagerDialog({ open, onOpenChange }: { open: boolean
       {store.attachments.length === 0 ? (
         <p className="py-2 text-center text-xs text-muted-foreground">{t("sd.attachments.empty")}</p>
       ) : (
+        <TooltipProvider>
         <ul className="max-h-72 space-y-2 overflow-y-auto" aria-label={t("sd.attachments.title")}>
           {store.attachments.map((a) => (
             <li key={a.id} className="flex items-center gap-3 rounded-lg border px-3 py-2">
@@ -69,22 +71,32 @@ export function AttachmentsManagerDialog({ open, onOpenChange }: { open: boolean
                 <TruncatedText text={a.fileName} className="text-sm" />
                 <p className="text-xs text-muted-foreground">{formatFileSize(a.size, locale)}</p>
               </div>
-              <Button variant="ghost" size="icon-sm" aria-label={`${t("sd.attachments.copyMarkdown")} : ${a.fileName}`} title={t("sd.attachments.copyMarkdown")} onClick={() => copy(a)}>
-                {copied === a.id ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="text-muted-foreground hover:text-destructive"
-                aria-label={`${t("sd.attachments.delete")} ${a.fileName}`}
-                title={t("sd.attachments.delete")}
-                onClick={() => confirmDelete(a.fileName, () => store.remove(a.id))}
-              >
-                <Trash2 size={14} />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button variant="ghost" size="icon-sm" aria-label={`${t("sd.attachments.copyMarkdown")}${t("sd.report.colon")}${a.fileName}`} onClick={() => copy(a)}>
+                    {copied === a.id ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t("sd.attachments.copyMarkdown")}</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-muted-foreground hover:text-destructive"
+                    aria-label={`${t("sd.attachments.delete")}${t("sd.report.colon")}${a.fileName}`}
+                    onClick={() => confirmDelete(a.fileName, () => store.remove(a.id))}
+                  >
+                    <Trash2 size={14} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t("sd.attachments.delete")}</TooltipContent>
+              </Tooltip>
             </li>
           ))}
         </ul>
+        </TooltipProvider>
       )}
     </DialogShell>
   );

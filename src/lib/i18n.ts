@@ -175,13 +175,19 @@ export const ui = {
     "sd.vocabularies.tabManageVocabularies": "Gérer les vocabulaires",
     "sd.vocabularies.tabConceptSets": "Jeux de concepts",
     "sd.vocabularies.tabManageDictionaries": "Gérer les dictionnaires",
+    "sd.vocabularies.errors.unexpected": "Une erreur inattendue est survenue. Réessayez ; si elle revient, signalez-la avec le détail ci-dessous.",
+    "sd.vocabularies.errors.dbBlocked": "Le stockage des vocabulaires est en cours de mise à jour dans un autre onglet de Study Designer : fermez cet onglet ou rechargez-le, puis réessayez.",
     "sd.vocabularies.errors.notZip": "Ce fichier n'est pas une archive ZIP lisible.",
     "sd.vocabularies.errors.zipMethod": "Cette archive utilise une compression non prise en charge.",
+    "sd.vocabularies.errors.zipDamaged": "Cette archive est endommagée : un fichier n'y a pas la taille qu'elle annonce.",
+    "sd.vocabularies.errors.parquetInZipTooLarge": "Ce fichier Parquet est trop grand pour être lu dans un ZIP (plus de 1 Go) : extrayez-le et choisissez-le directement.",
     "sd.vocabularies.errors.noConcept": "Aucun fichier CONCEPT (.csv ou .parquet) trouvé.",
     "sd.vocabularies.errors.badConcept": "Le fichier CONCEPT n'a pas les colonnes attendues (concept_id, concept_name, vocabulary_id).",
     "sd.vocabularies.errors.notGithub": "Sans serveur, seuls les dépôts GitHub peuvent être lus. Pour un autre hébergeur, importez le ZIP du dépôt.",
-    "sd.vocabularies.errors.repoNotFound": "Dépôt ou branche introuvable sur GitHub (ou limite de requêtes de GitHub atteinte : réessayez dans une heure).",
+    "sd.vocabularies.errors.repoNotFound": "Dépôt ou branche introuvable sur GitHub.",
     "sd.vocabularies.errors.repoUnreadable": "Le dépôt n'a pas pu être lu entièrement. Réessayez.",
+    "sd.vocabularies.errors.repoTooLarge": "Ce dépôt est trop grand pour que GitHub en donne la liste complète des fichiers. Importez son ZIP.",
+    "sd.vocabularies.errors.githubLimit": "Limite de requêtes de GitHub atteinte : réessayez dans une heure, ou importez le ZIP du dépôt.",
     "sd.vocabularies.errors.noConceptSets": "Aucun jeu de concepts trouvé (dossier concept_sets/).",
     "sd.dictionaries.add": "Ajouter un dictionnaire",
     "sd.dictionaries.emptyTitle": "Aucun dictionnaire",
@@ -240,6 +246,8 @@ export const ui = {
     "sd.vocabLibrary.colRelease": "Version ATHENA",
     "sd.vocabLibrary.colConcepts": "Concepts",
     "sd.vocabLibrary.colImported": "Importé le",
+    "sd.vocabLibrary.incomplete": "Incomplet",
+    "sd.vocabLibrary.incompleteHint": "Son import s'est arrêté avant la fin (annulé, ou la page fermée) : une partie de ses concepts manque. Importez-le de nouveau, ou supprimez-le.",
     "sd.vocabLibrary.remove": "Supprimer le vocabulaire",
     "sd.vocabLibrary.removeTitle": "Supprimer {vocabulary} ?",
     "sd.vocabLibrary.removeDesc": "Ses {count} concepts seront supprimés.",
@@ -255,6 +263,12 @@ export const ui = {
     "sd.vocabImport.statusNew": "Nouveau",
     "sd.vocabImport.statusSame": "Déjà présent",
     "sd.vocabImport.statusOther": "Autre version",
+    "sd.vocabImport.statusAbsent": "Pas dans ce téléchargement",
+    "sd.vocabImport.absentHint": "Le fichier VOCABULARY le cite, mais le fichier CONCEPT n'en a aucun concept : il n'est pas importé, et ce que la bibliothèque en a reste tel quel.",
+    "sd.vocabImport.colInDownload": "Concepts",
+    "sd.vocabImport.pickVocabulary": "Importer {vocabulary}",
+    "sd.vocabImport.cancel": "Arrêter",
+    "sd.vocabImport.cancelled": "Import arrêté. Un vocabulaire dont l'import n'est pas allé au bout est marqué incomplet dans la bibliothèque : importez-le de nouveau, ou supprimez-le.",
     "sd.vocabImport.selectAll": "Tout cocher",
     "sd.vocabImport.selectNone": "Tout décocher",
     "sd.vocabImport.selected": "Vocabulaires cochés : {count}",
@@ -2670,13 +2684,19 @@ export const ui = {
     "sd.vocabularies.tabManageVocabularies": "Manage vocabularies",
     "sd.vocabularies.tabConceptSets": "Concept sets",
     "sd.vocabularies.tabManageDictionaries": "Manage dictionaries",
+    "sd.vocabularies.errors.unexpected": "An unexpected error occurred. Try again; if it comes back, report it with the detail below.",
+    "sd.vocabularies.errors.dbBlocked": "The vocabularies' storage is being updated in another tab of Study Designer: close or reload that tab, then try again.",
     "sd.vocabularies.errors.notZip": "This file is not a readable ZIP archive.",
     "sd.vocabularies.errors.zipMethod": "This archive uses an unsupported compression.",
+    "sd.vocabularies.errors.zipDamaged": "This archive is damaged: a file in it does not have the size it announces.",
+    "sd.vocabularies.errors.parquetInZipTooLarge": "This Parquet file is too large to be read inside a ZIP (over 1 GB): extract it and pick it directly.",
     "sd.vocabularies.errors.noConcept": "No CONCEPT file (.csv or .parquet) found.",
     "sd.vocabularies.errors.badConcept": "The CONCEPT file lacks the expected columns (concept_id, concept_name, vocabulary_id).",
     "sd.vocabularies.errors.notGithub": "Without a server, only GitHub repositories can be read. For another host, import the repository's ZIP.",
-    "sd.vocabularies.errors.repoNotFound": "Repository or branch not found on GitHub (or GitHub's request limit reached: try again in an hour).",
+    "sd.vocabularies.errors.repoNotFound": "Repository or branch not found on GitHub.",
     "sd.vocabularies.errors.repoUnreadable": "The repository could not be read in full. Try again.",
+    "sd.vocabularies.errors.repoTooLarge": "This repository is too large for GitHub to list all its files. Import its ZIP.",
+    "sd.vocabularies.errors.githubLimit": "GitHub's request limit reached: try again in an hour, or import the repository's ZIP.",
     "sd.vocabularies.errors.noConceptSets": "No concept set found (concept_sets/ folder).",
     "sd.dictionaries.add": "Add a dictionary",
     "sd.dictionaries.emptyTitle": "No dictionary",
@@ -2735,6 +2755,8 @@ export const ui = {
     "sd.vocabLibrary.colRelease": "ATHENA release",
     "sd.vocabLibrary.colConcepts": "Concepts",
     "sd.vocabLibrary.colImported": "Imported",
+    "sd.vocabLibrary.incomplete": "Incomplete",
+    "sd.vocabLibrary.incompleteHint": "Its import stopped before the end (cancelled, or the page closed): some of its concepts are missing. Import it again, or remove it.",
     "sd.vocabLibrary.remove": "Remove the vocabulary",
     "sd.vocabLibrary.removeTitle": "Remove {vocabulary}?",
     "sd.vocabLibrary.removeDesc": "Its {count} concepts will be deleted.",
@@ -2750,6 +2772,12 @@ export const ui = {
     "sd.vocabImport.statusNew": "New",
     "sd.vocabImport.statusSame": "Already held",
     "sd.vocabImport.statusOther": "Other version",
+    "sd.vocabImport.statusAbsent": "Not in this download",
+    "sd.vocabImport.absentHint": "The VOCABULARY file lists it, but the CONCEPT file holds none of its concepts: it is not imported, and what the library holds of it stays as it is.",
+    "sd.vocabImport.colInDownload": "Concepts",
+    "sd.vocabImport.pickVocabulary": "Import {vocabulary}",
+    "sd.vocabImport.cancel": "Stop",
+    "sd.vocabImport.cancelled": "Import stopped. A vocabulary whose import did not reach the end is marked incomplete in the library: import it again, or remove it.",
     "sd.vocabImport.selectAll": "Select all",
     "sd.vocabImport.selectNone": "Select none",
     "sd.vocabImport.selected": "Vocabularies selected: {count}",
@@ -5011,6 +5039,94 @@ export function getLocalizedPath(path: string, locale: Locale): string {
   return `/${locale}${cleanPath || "/"}`;
 }
 
-export function getStudyDesignerLabels(locale: Locale): Record<string, string> {
-  return ui[locale] || ui[defaultLocale];
+/**
+ * Keys the browser reads in both languages, whatever the page's: names written into data
+ * in French and English at once, and the section title by which a file of the previous
+ * Study Designer is known to be in English (legacy-import.ts). Every other label is read
+ * in the page's language only.
+ */
+export const BOTH_LANGUAGES_KEYS: readonly string[] = [
+  "sd.legacyImport.sectionTitle",
+  "sd.ptpl.copy",
+  "sd.ptpl.importedWord",
+  "sd.ptpl.myExports",
+];
+
+/** The id of the page's labels (`BaseLayout.astro`), which the browser reads. */
+export const PAGE_LABELS_ID = "sd-labels";
+
+/** What a page carries: its language's labels, and the other's `BOTH_LANGUAGES_KEYS`. */
+export interface PageLabels {
+  locale: Locale;
+  labels: Record<string, string>;
+  other: Record<string, string>;
+}
+
+function asLocale(locale: string): Locale {
+  return locale in languages ? (locale as Locale) : defaultLocale;
+}
+
+export function pageLabels(locale: string): PageLabels {
+  const own = asLocale(locale);
+  const otherTable: Record<string, string> = ui[own === "fr" ? "en" : "fr"];
+  return {
+    locale: own,
+    labels: ui[own],
+    other: Object.fromEntries(BOTH_LANGUAGES_KEYS.filter((k) => k in otherTable).map((k) => [k, otherTable[k]])),
+  };
+}
+
+/**
+ * The page's labels as JSON for an inline `<script type="application/json">`: `<` is
+ * escaped, so no label can close the script.
+ */
+export function pageLabelsJson(locale: string): string {
+  return JSON.stringify(pageLabels(locale)).replace(/</g, "\\u003c");
+}
+
+/**
+ * A language's labels from what the page carries: the page's language in full; the other
+ * one's `BOTH_LANGUAGES_KEYS`, over the page's labels (a key asked in the other language
+ * that the page does not carry reads in the page's).
+ */
+export function labelsFromPage(page: PageLabels | null, locale: string): Record<string, string> {
+  if (!page) return {};
+  if (asLocale(locale) === page.locale) return page.labels;
+  return { ...page.labels, ...page.other };
+}
+
+// Vite makes `import.meta.env.SSR` a constant of each build (optional chaining included); code
+// that plain Node runs, outside Vite (the end-to-end journeys), has no `import.meta.env`. Unit
+// tests read the table too, also those run in a browser-like environment (jsdom), where Vitest
+// sets `SSR` false but `MODE` "test" (a constant of each build as well).
+const ON_SERVER: boolean = (import.meta.env?.SSR ?? true) || import.meta.env?.MODE === "test";
+
+let fromPage: { page: PageLabels | null; other?: Record<string, string> } | null = null;
+
+function browserLabels(locale: string): Record<string, string> {
+  if (!fromPage) {
+    let page: PageLabels | null = null;
+    try {
+      const text = typeof document !== "undefined" ? document.getElementById(PAGE_LABELS_ID)?.textContent : null;
+      page = text ? (JSON.parse(text) as PageLabels) : null;
+    } catch {
+      page = null;
+    }
+    fromPage = { page };
+  }
+  if (fromPage.page && asLocale(locale) !== fromPage.page.locale) {
+    return (fromPage.other ??= labelsFromPage(fromPage.page, locale));
+  }
+  return labelsFromPage(fromPage.page, locale);
+}
+
+/**
+ * A language's labels. On the server (and in the unit tests) from the table above; in the
+ * browser from the labels the page carries (`PAGE_LABELS_ID`), so that no script ships
+ * the table: `import.meta.env.SSR` is a constant of each build, and the client's drops
+ * the table with the branch that reads it.
+ */
+export function getStudyDesignerLabels(locale: Locale | string): Record<string, string> {
+  if (ON_SERVER) return ui[asLocale(locale)];
+  return browserLabels(locale);
 }

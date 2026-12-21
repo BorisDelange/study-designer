@@ -1,3 +1,4 @@
+// Differs from Linkr: `PageContainer fill`, a column of the window's height whose one block scrolls.
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 

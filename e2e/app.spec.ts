@@ -1224,3 +1224,17 @@ test("settings: the organization card opens its dialog from the keyboard", async
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Organisation" })).toBeVisible();
 });
+
+test("a tab shows a focus ring when the keyboard reaches it, none after a click", async ({ page }) => {
+  await page.goto("/settings");
+  await waitForIsland(page, "SettingsApp");
+  // Linkr's ring: a 3 px box shadow, drawn on a keyboard focus only (ui/tabs.tsx).
+  const ring = (name: string) => page.getByRole("tab", { name }).evaluate((el) => / 3px$/.test(getComputedStyle(el).boxShadow.split(/,\s*(?=[a-z]+\()/).find((s) => !/ 0px 0px 0px 0px$/.test(s)) ?? ""));
+  await page.getByRole("tab", { name: "Réinitialisation" }).click();
+  await expect(page.getByRole("tab", { name: "Réinitialisation" })).toBeFocused();
+  await page.waitForTimeout(300); // the trigger's transition
+  expect(await ring("Réinitialisation")).toBe(false);
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("tab", { name: "Badges" })).toBeFocused();
+  await expect.poll(() => ring("Badges")).toBe(true);
+});

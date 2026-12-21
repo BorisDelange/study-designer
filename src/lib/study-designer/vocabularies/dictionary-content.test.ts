@@ -189,6 +189,23 @@ describe("repositories", () => {
     expect(githubRepoOf("https://framagit.org/a/b")).toBeNull();
   });
 
+  it("reads a repository on github.com only, with owner and name of GitHub's characters", () => {
+    expect(githubRepoOf("https://evilgithub.com/a/b")).toBeNull();
+    expect(githubRepoOf("https://example.org/github.com/a/b")).toBeNull();
+    expect(githubRepoOf("https://github.com.example.org/a/b")).toBeNull();
+    expect(githubRepoOf("https://github.com/../b")).toBeNull();
+    expect(githubRepoOf("https://github.com/a/..")).toBeNull();
+    expect(githubRepoOf("https://github.com/a/b%2F..")).toBeNull();
+    expect(githubRepoOf("https://github.com/a/b/c")).toBeNull();
+    expect(githubRepoOf("https://www.github.com/A_b/c.d-e")).toEqual({ owner: "A_b", repo: "c.d-e" });
+  });
+
+  it("takes the branch a /tree/ address names", () => {
+    expect(githubRepoOf("https://github.com/indicate-eu/data-dictionary/tree/main")).toEqual({ owner: "indicate-eu", repo: "data-dictionary", branch: "main" });
+    expect(githubRepoOf("https://github.com/a/b/tree/release%2F2026/")).toEqual({ owner: "a", repo: "b", branch: "release/2026" });
+    expect(githubRepoOf("https://github.com/a/b/tree/%E0")).toBeNull();
+  });
+
   it("names a repository and compares spellings", () => {
     expect(repoName("https://github.com/indicate-eu/data-dictionary.git")).toBe("data-dictionary");
     expect(sameRepo("https://github.com/Indicate-eu/data-dictionary.git", "https://github.com/indicate-eu/data-dictionary/")).toBe(true);

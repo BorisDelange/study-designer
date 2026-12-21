@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Database, Download, Loader2, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -8,7 +9,7 @@ import ConfirmDialog from "@/components/study-designer/ui/ConfirmDialog";
 import { libraryReleases, type LibraryVocabulary } from "@/lib/study-designer/vocabularies/athena";
 import { removeVocabulary } from "@/lib/study-designer/vocabularies/athena-client";
 import { listVocabularies, storageEstimate } from "@/lib/study-designer/vocabularies/vocab-db";
-import { errorText, formatBytes, formatDate, formatNumber, useVocabLabels } from "./labels";
+import { describeError, formatBytes, formatDate, formatNumber, useVocabLabels, VocabErrorLine, type VocabError } from "./labels";
 import ImportVocabulariesDialog from "./ImportVocabulariesDialog";
 
 /**
@@ -22,13 +23,13 @@ export default function VocabularyLibraryPanel() {
   const [importOpen, setImportOpen] = useState(false);
   const [toRemove, setToRemove] = useState<LibraryVocabulary | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<VocabError | null>(null);
 
   const reload = useCallback(() => {
     listVocabularies()
       .then(setVocabularies)
       .catch((err) => {
-        setError(errorText(t, err));
+        setError(describeError(t, err));
         setVocabularies([]);
       });
     storageEstimate().then(setStorage).catch(() => setStorage(null));
@@ -44,7 +45,7 @@ export default function VocabularyLibraryPanel() {
     setError(null);
     removeVocabulary(v.vocabularyId)
       .then(reload)
-      .catch((err) => setError(errorText(t, err)))
+      .catch((err) => setError(describeError(t, err)))
       .finally(() => setRemoving(null));
   };
 
@@ -93,7 +94,18 @@ export default function VocabularyLibraryPanel() {
                   <td className="px-3 py-1.5">{v.vocabularyName}</td>
                   <td className="px-3 py-1.5 text-muted-foreground">{v.vocabularyVersion}</td>
                   <td className="px-3 py-1.5 text-muted-foreground">{v.release}</td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">{formatNumber(v.conceptCount, locale)}</td>
+                  <td className="px-3 py-1.5 text-right tabular-nums">
+                    {v.incomplete ? (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Badge variant="outline" tabIndex={0} className="border-warning/40 text-warning">{t("sd.vocabLibrary.incomplete")}</Badge>
+                        </TooltipTrigger>
+                        <TooltipContent side="left" className="max-w-xs">{t("sd.vocabLibrary.incompleteHint")}</TooltipContent>
+                      </Tooltip>
+                    ) : (
+                      formatNumber(v.conceptCount, locale)
+                    )}
+                  </td>
                   <td className="px-3 py-1.5 text-muted-foreground">{formatDate(v.importedAt, locale)}</td>
                   <td className="px-3 py-1.5 text-right">
                     {removing === v.vocabularyId ? (
@@ -134,7 +146,7 @@ export default function VocabularyLibraryPanel() {
           {t("sd.vocabLibrary.storage", { usage: formatBytes(storage.usage, locale), quota: formatBytes(storage.quota, locale) })}
         </p>
       )}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      <VocabErrorLine error={error} />
 
       <ImportVocabulariesDialog open={importOpen} onOpenChange={setImportOpen} library={vocabularies ?? []} onImported={reload} />
 

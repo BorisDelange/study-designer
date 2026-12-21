@@ -18,26 +18,41 @@ export const DICTIONARY_ERRORS = {
   notGithub: "sd.vocabularies.errors.notGithub",
   repoNotFound: "sd.vocabularies.errors.repoNotFound",
   repoUnreadable: "sd.vocabularies.errors.repoUnreadable",
+  repoTooLarge: "sd.vocabularies.errors.repoTooLarge",
+  githubLimit: "sd.vocabularies.errors.githubLimit",
   noConceptSets: "sd.vocabularies.errors.noConceptSets",
 } as const;
+
+/** GitHub answers 403 or 429 once an address has used its hourly requests. */
+function failure(res: Response, otherwise: string): Error {
+  return new Error(res.status === 403 || res.status === 429 ? DICTIONARY_ERRORS.githubLimit : otherwise);
+}
+
+/** A repository path as a URL path: each segment encoded (`#`, `?`, `%` in a file name). */
+function urlPath(path: string): string {
+  return path.split("/").map(encodeURIComponent).join("/");
+}
 
 async function fromGitHub(owner: string, repo: string, branch: string): Promise<{ files: Record<string, string>; commit: string }> {
   const api = `https://api.github.com/repos/${owner}/${repo}`;
   const head = await fetch(`${api}/commits/${encodeURIComponent(branch)}`);
-  if (!head.ok) throw new Error(DICTIONARY_ERRORS.repoNotFound);
+  if (!head.ok) throw failure(head, DICTIONARY_ERRORS.repoNotFound);
   const sha = String(((await head.json()) as { sha: string }).sha);
-  const tree = await fetch(`${api}/git/trees/${sha}?recursive=1`);
-  if (!tree.ok) throw new Error(DICTIONARY_ERRORS.repoUnreadable);
-  const paths = ((await tree.json()) as { tree: { path: string; type: string }[] }).tree
+  const tree = await fetch(`${api}/git/trees/${encodeURIComponent(sha)}?recursive=1`);
+  if (!tree.ok) throw failure(tree, DICTIONARY_ERRORS.repoUnreadable);
+  const listing = (await tree.json()) as { tree: { path: string; type: string }[]; truncated?: boolean };
+  // A cut listing would read the files it leaves out as removed, and the sync would delete their sets.
+  if (listing.truncated) throw new Error(DICTIONARY_ERRORS.repoTooLarge);
+  const paths = listing.tree
     .filter((e) => e.type === "blob" && isDictionaryFile(e.path))
     .map((e) => e.path);
   const files: Record<string, string> = {};
   for (let i = 0; i < paths.length; i += 20) {
     await Promise.all(
       paths.slice(i, i + 20).map(async (path) => {
-        const res = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${sha}/${path}`);
+        const res = await fetch(`https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(sha)}/${urlPath(path)}`);
         // A file skipped here would read as removed, and the sync would delete its set.
-        if (!res.ok) throw new Error(DICTIONARY_ERRORS.repoUnreadable);
+        if (!res.ok) throw failure(res, DICTIONARY_ERRORS.repoUnreadable);
         files[path] = await res.text();
       }),
     );
@@ -61,7 +76,8 @@ export async function readDictionarySource(source: DictionarySource): Promise<Di
   if (source.kind === "repo") {
     const gh = githubRepoOf(source.url);
     if (!gh) throw new Error(DICTIONARY_ERRORS.notGithub);
-    const { files, commit } = await fromGitHub(gh.owner, gh.repo, source.branch.trim() || "main");
+    // The branch an address names (`…/tree/dev`) is the one read.
+    const { files, commit } = await fromGitHub(gh.owner, gh.repo, gh.branch ?? (source.branch.trim() || "main"));
     content = readDictionaryTree(files, commit);
   } else {
     content = readDictionaryTree(await fromZip(source.file), null);

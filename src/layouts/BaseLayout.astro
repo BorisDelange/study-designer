@@ -3,7 +3,7 @@ import "@/styles/global.css";
 import Navbar from "@/components/layout/Navbar.astro";
 import Footer from "@/components/layout/Footer.astro";
 import AppSidebar, { type AppNavItem, type AppNavKey } from "@/components/layout/AppSidebar";
-import { getStudyDesignerLabels } from "@/lib/i18n";
+import { getStudyDesignerLabels, PAGE_LABELS_ID, pageLabelsJson } from "@/lib/i18n";
 import {
   SIDEBAR_COLLAPSE_BELOW,
   SIDEBAR_DEFAULT_WIDTH,
@@ -63,8 +63,13 @@ const headerTitle = heading ?? pages.find((i) => i.key === active)?.label ?? "";
     <meta name="description" content={description ?? defaultDescription} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{title}</title>
+    <!-- The labels of the page's language, read by the islands in the browser (i18n.ts). -->
+    <script is:inline type="application/json" id={PAGE_LABELS_ID} set:html={pageLabelsJson(locale)} />
     <script is:inline>
-      const stored = localStorage.getItem("theme");
+      let stored = null;
+      try {
+        stored = localStorage.getItem("theme");
+      } catch {}
       const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
       if (stored === "dark" || (!stored && prefersDark)) {
         document.documentElement.classList.add("dark");

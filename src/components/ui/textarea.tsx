@@ -1,3 +1,4 @@
+// Differs from Linkr: its classes are exported as `TEXTAREA_CLASS`, for a textarea that cannot be a <Textarea>.
 import * as React from "react"
 
 import { cn } from "@/lib/utils"

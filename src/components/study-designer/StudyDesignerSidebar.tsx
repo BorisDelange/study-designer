@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 import { protocolTemplate, summaryNav, templateCompletion, templateNav, type NavSection, protocolFieldValues } from "@/lib/study-designer/protocol-template";
@@ -47,6 +47,7 @@ export default function StudyDesignerSidebar({
   collapsed?: boolean;
 }) {
   const { state, dispatch, t, locale, activeProject } = useStudyDesigner();
+  const toDoId = useId();
   const projectName = activeProject ? projectDisplayName(activeProject, t("sd.project.untitled")) : "";
   const [advancedMode, setAdvancedMode] = useState(() => {
     if (typeof window !== "undefined") {
@@ -63,7 +64,11 @@ export default function StudyDesignerSidebar({
   const toggleGroup = (id: string) =>
     setClosedGroups((prev) => {
       const next = prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id];
-      localStorage.setItem(CLOSED_GROUPS_KEY, JSON.stringify(next));
+      try {
+        localStorage.setItem(CLOSED_GROUPS_KEY, JSON.stringify(next));
+      } catch {
+        // Site data blocked: the groups stay as they are until the page is left.
+      }
       return next;
     });
 
@@ -78,11 +83,13 @@ export default function StudyDesignerSidebar({
     const isActive = state.activeSectionId === section.id;
     const Icon = LUCIDE_ICONS[section.icon];
     const label = section.label;
+    const pending = !collapsed && (toDo.get(section.id) ?? 0) > 0;
     const button = (
       <button
         type="button"
         aria-current={isActive ? "page" : undefined}
         aria-label={collapsed ? label : undefined}
+        aria-describedby={pending ? `${toDoId}-${section.id}` : undefined}
         onClick={() => {
           dispatch({ type: "SET_ACTIVE_SECTION", sectionId: section.id });
           onNavigate?.();
@@ -91,13 +98,13 @@ export default function StudyDesignerSidebar({
       >
         {Icon && <Icon className={color} />}
         {!collapsed && <span>{label}</span>}
-        {!collapsed && (toDo.get(section.id) ?? 0) > 0 && (
-          <span aria-hidden title={t("sd.fields.pageToDo").replace("{n}", String(toDo.get(section.id)))} className="ml-auto size-1.5 shrink-0 rounded-full bg-amber-500" />
-        )}
+        {pending && <span aria-hidden className="ml-auto size-1.5 shrink-0 rounded-full bg-amber-500" />}
       </button>
     );
     return (
       <li key={section.id}>
+        {/* The dot's meaning, as the button's description (its name stays the page's). */}
+        {pending && <span id={`${toDoId}-${section.id}`} hidden>{t("sd.fields.pageToDo").replace("{n}", String(toDo.get(section.id)))}</span>}
         {collapsed ? (
           <Tooltip>
             <TooltipTrigger asChild>{button}</TooltipTrigger>

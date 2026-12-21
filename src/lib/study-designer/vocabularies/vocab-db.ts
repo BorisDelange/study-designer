@@ -36,6 +36,11 @@ export const STORES = {
   concepts: "concepts",
 } as const;
 
+/** Error messages are label keys, translated where they are shown. */
+export const VOCAB_DB_ERRORS = {
+  blocked: "sd.vocabularies.errors.dbBlocked",
+} as const;
+
 let dbPromise: Promise<IDBDatabase> | null = null;
 
 export function openVocabDb(): Promise<IDBDatabase> {
@@ -70,7 +75,17 @@ export function openVocabDb(): Promise<IDBDatabase> {
         db.close();
         dbPromise = null;
       };
+      // Closed by the browser (storage cleared, disk trouble): reopen on next use rather than
+      // keep handing out a dead connection.
+      db.onclose = () => {
+        dbPromise = null;
+      };
       resolve(db);
+    };
+    // A tab still holding an older version keeps this upgrade waiting: say so, rather than hang.
+    request.onblocked = () => {
+      dbPromise = null;
+      reject(new Error(VOCAB_DB_ERRORS.blocked));
     };
     request.onerror = () => {
       dbPromise = null;

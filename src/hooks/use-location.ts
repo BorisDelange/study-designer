@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 /**
  * The address bar as React state, without a router. The app's state lives in its
- * reducer; the URL follows it (see `useRouteSync`), and tabs read `?tab=` from here.
+ * reducer; the URL follows it (`StudyDesignerContext`'s route effects), and tabs read `?tab=` from here.
  * `navigate` is the only way the app changes the address, so every change notifies.
  */
 const CHANGE = "study-designer:location";

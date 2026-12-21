@@ -1,9 +1,6 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import CostReferencesApp from "@/components/study-designer/cost-references/CostReferencesApp";
-import { getStudyDesignerLabels } from "@/lib/i18n";
-
-const labels = getStudyDesignerLabels("en");
 ---
 
 <BaseLayout
@@ -11,5 +8,5 @@ const labels = getStudyDesignerLabels("en");
   description="The salary grids, unit costs and rates your budgets take their costs from, each with its sources."
   locale="en"
 >
-  <CostReferencesApp client:load labels={labels} locale="en" />
+  <CostReferencesApp client:load locale="en" />
 </BaseLayout>

@@ -1,3 +1,4 @@
+import { getStudyDesignerLabels } from "@/lib/i18n";
 import { useCallback } from "react";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { ServerModeNotice } from "@/components/ui/server-mode-notice";
@@ -11,7 +12,6 @@ const TABS = ["badges", "reset", "organization", "users", "roles"] as const;
 type SettingsTab = (typeof TABS)[number];
 
 interface SettingsAppProps {
-  labels: Record<string, string>;
   locale: string;
 }
 
@@ -21,7 +21,8 @@ interface SettingsAppProps {
  * settings, then its accounts (its organisation; users and roles, for the server mode, said
  * not to be here in the client mode).
  */
-export default function SettingsApp({ labels, locale }: SettingsAppProps) {
+export default function SettingsApp({ locale }: SettingsAppProps) {
+  const labels = getStudyDesignerLabels(locale);
   const t = useCallback((key: string) => labels[key] || key, [labels]);
   const [tab, setTab] = useUrlTab<SettingsTab>({ key: "settings", tabs: TABS, defaultTab: "badges" });
   const prefix = locale === "en" ? "/en" : "";

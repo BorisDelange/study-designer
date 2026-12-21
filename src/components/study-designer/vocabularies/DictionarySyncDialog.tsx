@@ -19,7 +19,7 @@ import {
 } from "@/lib/study-designer/vocabularies/dictionary-content";
 import { readDictionarySource, type DictionarySource } from "@/lib/study-designer/vocabularies/dictionary-source";
 import { applyDictionarySync, listDictionaryConceptSets } from "@/lib/study-designer/vocabularies/vocab-db";
-import { errorText, useVocabLabels } from "./labels";
+import { describeError, useVocabLabels, VocabErrorLine, type VocabError } from "./labels";
 
 /** What the dialog opens on: a dictionary to update, or a new one (optionally a suggested repository, read at once). */
 export type SyncTarget = { kind: "update"; dictionary: DataDictionary } | { kind: "new"; repo?: { url: string; branch: string } };
@@ -48,7 +48,7 @@ export default function DictionarySyncDialog({ target, onClose, onDone }: Dictio
   const [content, setContent] = useState<DictionaryContent | null>(null);
   const [plan, setPlan] = useState<DictionarySyncPlan | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<VocabError | null>(null);
   // Bumped on each opening: a read finishing after the dialog closed is dropped.
   const opening = useRef(0);
 
@@ -72,7 +72,7 @@ export default function DictionarySyncDialog({ target, onClose, onDone }: Dictio
         setName(read.title ?? (next.kind === "repo" ? repoName(next.url) : next.file.name.replace(/\.zip$/i, "")));
       }
     } catch (err) {
-      if (token === opening.current) setError(errorText(t, err));
+      if (token === opening.current) setError(describeError(t, err));
     } finally {
       if (token === opening.current) setBusy(false);
     }
@@ -118,7 +118,7 @@ export default function DictionarySyncDialog({ target, onClose, onDone }: Dictio
       onDone();
       onClose();
     } catch (err) {
-      setError(errorText(t, err));
+      setError(describeError(t, err));
     } finally {
       setBusy(false);
     }
@@ -226,7 +226,7 @@ export default function DictionarySyncDialog({ target, onClose, onDone }: Dictio
         </div>
       )}
 
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      <VocabErrorLine error={error} />
     </DialogShell>
   );
 }

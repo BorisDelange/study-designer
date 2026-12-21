@@ -6,11 +6,11 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 | Concern | Choice |
 |---|---|
-| Site | Astro 5, static output: the app (`/`, `/en/`), the Vocabularies page (`/vocabularies`, `/en/vocabularies`), the templates page (`/templates`, `/en/templates`), the data models page (`/data-models`, `/en/data-models`), the people directory (`/people`, `/en/people`; `/authors` redirects there), Versioning & export (`/versioning`, `/en/versioning`), Settings (`/settings`, `/en/settings`), About (`/about`, `/en/about`) and the profile |
-| App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); the Vocabularies (`VocabulariesApp`), templates, data models, people directory and versioning pages are islands of their own |
+| Site | Astro 5, static output, each page in French (`/…`) and English (`/en/…`): the Summary (`/summary`), the protocols app (`/`), the templates (`/templates`), the people directory (`/people`; `/authors` redirects there), the cost references (`/cost-references`), the Vocabularies (`/vocabularies`), the data models (`/data-models`), the Catalog (`/catalog`), Versioning & export (`/versioning`), Settings (`/settings`), the profile (`/profile`), About (`/about`) and the 404 page |
+| App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); every other page's content is an island of its own (`SummaryApp`, `ProtocolTemplatesApp`, `AuthorLibraryApp`, `CostReferencesApp`, `VocabulariesApp`, `DataModelsApp`, `CatalogApp`, `VersioningApp`, `SettingsApp`, `ProfilePage`), beside the shell's (`AppSidebar`, `HeaderActions`, `NavbarMobile`, `StatusBar`) |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`), OKLCH tokens in `src/styles/global.css`, dark mode via `.dark` on `<html>` |
 | Components | shadcn/ui pattern: Radix primitives + `class-variance-authority` + `cn()` (`src/lib/utils.ts`) |
-| Editors | `@monaco-editor/react` with Monaco bundled, not fetched from its CDN (editor core + SQL only, loaded on demand: `sql/load-monaco.ts`), react-markdown + remark-gfm (no raw HTML: what a remote file or an import writes is shown as Markdown only) |
+| Editors | `@monaco-editor/react` with Monaco 0.58 bundled, not fetched from its CDN (`monaco-editor/editor`, its features, the SQL, HTML, CSS and Markdown definitions, loaded on demand: `sql/load-monaco.ts`; its prebuilt stylesheet through an alias of `astro.config.mjs`, as the package exports its ESM modules only), react-markdown + remark-gfm (no raw HTML: what a remote file or an import writes is shown as Markdown only) |
 | Drag and drop | `@dnd-kit` |
 | Exports | `docx`, `docxtemplater` + `pizzip` (Word templates), ExcelJS, JSZip |
 | Tests | Vitest (unit), Playwright (end-to-end), see [testing.md](testing.md) |
@@ -19,17 +19,21 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 ```
 src/
-├── pages/                    # index, vocabularies, templates, data-models, authors, versioning, settings, profile, about (a redirect) (FR) and the same under en/
-├── layouts/BaseLayout.astro  # HTML shell, theme bootstrap, navbar, footer
+├── pages/                    # index (the protocols), summary, templates, people, cost-references, vocabularies, data-models, catalog, versioning, settings, profile, about, 404 (FR) and the same under en/ (no 404)
+├── layouts/BaseLayout.astro  # HTML shell, the page's labels, theme and sidebar bootstrap, sidebar, header, footer
 ├── components/
 │   ├── layout/               # AppSidebar (+ sidebar-parts), Navbar, NavbarMobile, HeaderActions, Footer, StatusBar
+│   ├── about/                # The About text, once per language
 │   ├── profile/              # ProfilePage
-│   ├── ui/                   # Shared primitives (tabs), LinkrLogo, SourceCodeButtons
+│   ├── settings/             # Settings page (its own island): badge categories, reset, organisation
+│   ├── summary/              # Summary page (its own island)
+│   ├── ui/                   # Shared primitives, most of them Linkr's (see ui-patterns.md), LinkrLogo, SourceCodeButtons
 │   └── study-designer/       # The app
 │       ├── StudyDesignerApp.tsx  # Entry: provider + AppContent
 │       ├── AppContent.tsx        # Dashboard or editor (sidebar + header + section)
-│       ├── ProjectDashboard.tsx  # Project cards, create / import (conflicts) / back up
-│       ├── ProjectMenu.tsx       # A protocol's actions, from its card or the header chip
+│       ├── ProjectDashboard.tsx  # Protocol cards, filters, create, import (conflicts)
+│       ├── ProjectMenu.tsx       # A protocol's actions (edit, duplicate, delete), from its card or the header chip
+│       ├── StudyDesignerHeader.tsx, StudyDesignerSidebar.tsx, StudyDesignerMobileSidebar.tsx  # A protocol's header, sidebar and mobile menu, portalled into the shell
 │       ├── SectionRouter.tsx     # activeSectionId → the Summary, or the template's page (FieldsSection)
 │       ├── context/              # StudyDesignerContext: reducer, persistence, t()
 │       ├── sections/             # One component per section
@@ -44,8 +48,10 @@ src/
 │       ├── versioning/           # Versioning & export page (its own island): the archive's export and import
 │       ├── schema/               # Mapping view (as Linkr's), summary, applying a model to the protocol
 │       ├── analysis/ sql/ ui/
+├── hooks/                    # Shared hooks: the address (use-location, use-url-tab), the libraries in localStorage, the concept search, the sidebar's size
 └── lib/
-    ├── i18n.ts               # Labels (fr, en) and locale helpers
+    ├── i18n.ts               # Labels (fr, en), the labels a page carries, locale helpers
+    ├── ui-labels.ts          # uiLabel(): the labels of the primitives copied from Linkr
     ├── version.ts            # App version, commit, source URL
     ├── user-profile.ts       # The user's profile and the authoring it stamps
     └── study-designer/       # Pure logic: types, defaults, persistence, SQL, exports, parsers
@@ -61,12 +67,12 @@ scrolls inside its own panes. Inline scripts apply the theme (`localStorage.them
 `prefers-color-scheme`) and the sidebar's width (`--sd-sidebar-w`) before paint.
 
 **Sidebar** (`layout/AppSidebar.tsx`, an island on every page): the logo and the collapse button
-(Linkr's `PanelLeft`) at the top, the site's pages (Protocols, Authors, Vocabularies, Templates, Data models, Versioning & export)
-under a *Menu* label, Settings at the bottom (About is in the header). Its rows and label are Linkr's (`layout/sidebar-parts.tsx`,
+(Linkr's `PanelLeft`) at the top, the site's pages (Summary, Protocols, Templates, People, Cost
+references, Vocabularies, Data models, Catalog, Versioning & export; `BaseLayout.astro`) under a *Menu* label, Settings at the bottom (About is in the header). Its rows and label are Linkr's (`layout/sidebar-parts.tsx`,
 shared with the protocol's sections and the mobile menus; see ui-patterns.md). It can be
 dragged from 52 px (an icon rail, labels in tooltips) to 440 px; released under 180 px it snaps to
 the rail; the width is kept in `localStorage` `linkr-sd-sidebar-width` and is the same on every
-page. Its state lives in `lib/app-sidebar-store.ts`, a module shared by the page's islands (Astro
+page. A drag the browser cancels, or whose pointer capture is lost, ends as a release does. Its state lives in `lib/app-sidebar-store.ts`, a module shared by the page's islands (Astro
 bundles it once per page). Inside a protocol the app sets `mode: "project"`: the page list gives
 way to a slot (`#sd-sidebar-slot`) the app renders into with a portal (`StudyDesignerSidebar`:
 back to the protocols, Simple / Advanced, then the sections under the protocol's acronym, grouped by stage), as a project takes over
@@ -86,10 +92,13 @@ directly, not through the 404 page.
 (`#sd-header-slot`) its breadcrumb (back arrow, the protocol's name as a chip, the section) and
 the read / edit switch with the save state, which hides the page's name (`global.css`). The chip
 is Linkr's header entity chip: a click (or a right click) opens the protocol's menu
-(`ProjectMenu`, the same as on its dashboard card: edit, duplicate, download a backup, delete). On the
+(`ProjectMenu`, the same as on its dashboard card: edit, duplicate, delete; a protocol's backup is
+on its *Backup & export* page). On the
 right, in Linkr's order and styles (`HeaderActions.tsx`): *Docs* as an amber button to the
 tutorials, *About* (an `Info` icon to the About page, shown as current there), the language, the
-theme, then the user's avatar, whose menu holds the Profile.
+theme, then the user's avatar, whose menu holds the Profile. Each button names itself in a
+`Tooltip`. The header works in a browser that blocks site data: the profile reads as empty and the
+theme holds until the page is left.
 
 **Summary** (`/summary`, `components/summary/SummaryApp.tsx`, first in the sidebar, above the
 protocols): Study Designer's page, as a Linkr workspace's Summary (Study Designer stands where a
@@ -122,7 +131,8 @@ with `?reset=done`, which says so once. A database held open by another tab stop
 a message. The About page is static Astro, its text in `components/about/About{Fr,En}.astro`.
 
 The footer (`Footer.astro`) renders `StatusBar`, a React island fed with `sd.footer.*` labels; the
-app itself uses the `sd.*` label table through its context. UI components follow Linkr's: see
+app itself uses the `sd.*` label table through its context, each page's island reading it with
+`getStudyDesignerLabels(locale)` (see *i18n*). UI components follow Linkr's: see
 [ui-patterns.md](ui-patterns.md).
 
 ## Badges
@@ -225,8 +235,10 @@ truth and the URL follows it.
   `hooks/url-tab.ts`, copied verbatim). The default tab writes no parameter.
 - The site is static, so a protocol URL has no file behind it. `src/pages/404.astro`, which the
   host serves for a missing path, sends `/protocols/…` to the app page of its language with the
-  path in `?p=`; the app puts it back in the address bar (`takeRedirectedPath`). The visitor sees
-  the protocol URL throughout, and the page answers 200.
+  path in `?p=`; the app puts it back in the address bar (`takeRedirectedPath`, which returns
+  only a path that resolves on the site's own origin: the browser reads `\` as `/`). The visitor
+  sees the protocol URL throughout, and the page answers 200. A path the app cannot read (a
+  malformed escape such as `%E0`) opens the dashboard.
 - The language switcher reads the current address when clicked, so it keeps the page.
 
 ## Persistence
@@ -1005,7 +1017,9 @@ kind, `?section=ohdsi` or `?section=dictionaries`, each with a browse tab and a 
 a click lists the dictionary's sets (the browse tab, its Dictionary filter set), the "…" menu
 updates or deletes it. The page is its own island
 (`components/study-designer/vocabularies/VocabulariesApp.tsx`); its labels are the same `sd.*`
-table, passed by the Astro page. It is client-only like the rest. The logic is ours: Linkr's app is
+table (`getStudyDesignerLabels`). An error reads in the page's language: a label key as such,
+any other (the browser's, IndexedDB's) as a generic message with its own text as the detail
+(`describeError`, `VocabErrorLine`, `labels.tsx`). It is client-only like the rest. The logic is ours: Linkr's app is
 AGPL, so only its Apache-2.0 format package (`dictionary-files.ts`) is copied.
 
 **Storage**: one IndexedDB database, `linkr-study-designer-vocabularies`
@@ -1016,14 +1030,24 @@ AGPL, so only its Apache-2.0 format package (`dictionary-files.ts`) is copied.
 | `dictionaries` | `id` | | One row per data dictionary: name, repository and branch, synced commit and date, counts |
 | `dictionaryConceptSets` | `id` (local) | `dictionaryId` | Its concept sets: the set as the app's `ConceptSet`, its file path, its `uniqueId` |
 | `dictionaryUnits` | `dictionaryId` | | Its unit conversions and recommended units (kept; nothing reads them yet) |
-| `vocabularies` | `vocabularyId` | | One row per OHDSI vocabulary: name, version, ATHENA release, concept count, domains |
+| `vocabularies` | `vocabularyId` | | One row per OHDSI vocabulary: name, version, ATHENA release, concept count, domains, `incomplete` while an import writes it |
 | `concepts` | `conceptId` | `vocabularyId`, `conceptCode`, `words` (multi-entry) | The CONCEPT rows, with the lowercase words of the name |
+
+The database opened, a tab still holding an older version blocks an upgrade: the open fails with
+a message (`VOCAB_DB_ERRORS.blocked`) instead of hanging; a connection the browser closes is
+opened again on next use. A store that cannot be read is an error on the Concepts tab, not a
+library with nothing imported.
 
 **Data dictionaries** (`dictionary-content.ts`, `dictionary-source.ts`): a repository with
 INDICATE's layout (`concept_sets/*.json`, one OHDSI concept set per file; `units/…`;
 `config.json` for the title). Read from a public GitHub repository (the branch's head through the
 GitHub API, then the files from raw.githubusercontent.com) or from a ZIP of it (the forge's top
-folder is dropped). A sync is previewed (added, updated, removed, unchanged), then applied in one
+folder is dropped). The address is a repository on github.com itself (https or ssh, owner and
+name of GitHub's characters, never `.` or `..`: `githubRepoOf`), or a branch's (`…/tree/<branch>`,
+whose branch is the one read); each file's path is encoded segment by segment in its raw URL. A
+listing GitHub cut short (`truncated`) is refused, as one file that fails to load fails the read:
+a missing file would read as removed, and the sync would delete its set. GitHub's hourly limit
+(403, 429) is said as such. A sync is previewed (added, updated, removed, unchanged), then applied in one
 transaction. Sets are matched on `metadata.uniqueId`, else their file; an updated set keeps its
 local id. A set's id in the app is the file's `id`, so sets from the INDICATE repository keep the
 ids the earlier built-in INDICATE catalog gave them. INDICATE is offered as a suggestion on the
@@ -1043,13 +1067,24 @@ and a set's long description is Markdown without raw HTML (`ConceptSetDescriptio
 Worker streams it: the ZIP's central directory is read from the end of the file and the entry
 inflated by the browser's `DecompressionStream` (no library, nothing held whole in memory), the
 lines parsed (tabs, ATHENA's format; quoted commas accepted) and written in batches of 5,000.
+An entry gives exactly the bytes the directory announces (a deflated entry inflating to more fails
+as damaged), and a directory pointing outside the file is refused. A concept id is digits only:
+an empty or malformed one is skipped, never stored as concept 0.
 The same tables in **Parquet** (`CONCEPT.parquet`, `VOCABULARY.parquet`, as Linkr, DuckDB or
 pandas write them, picked or in the ZIP) are read by `parquet-table.ts` with hyparquet (MIT, pure
 JS, in the worker only; every codec through `hyparquet-compressors`), a row group at a time, the
 needed columns only, their cells given as the CSV's (`readTable`, one reader for both): a Parquet
-file inside a ZIP is read whole first, since Parquet is read from its end.
-VOCABULARY.csv gives the preview (new, same version, other version) and the release (the `None`
-row). Importing a vocabulary first clears its previous concepts. Only CONCEPT and VOCABULARY are
+file inside a ZIP is read whole first, since Parquet is read from its end, up to 1 GB
+(`PARQUET_IN_ZIP_MAX`; past it, the import says to extract the file).
+Inspecting the download counts the CONCEPT table's rows per vocabulary; VOCABULARY.csv gives the
+preview (new, same version, other version) and the release (the `None` row). ATHENA's
+VOCABULARY.csv lists every vocabulary, the download only those asked for: a vocabulary the CONCEPT
+table does not hold shows as *not in this download*, cannot be ticked, and keeps what the library
+has of it (`planImport`, `athena.ts`: only the ticked vocabularies the table holds are replaced).
+Importing a vocabulary first marks its library row `incomplete`, then clears its previous
+concepts; the mark goes when the import ends. Reading and importing can be stopped (`AbortSignal`
+on `inspectAthena` / `importAthena`, which ends the worker): a vocabulary whose import stopped
+halfway, or whose tab closed, shows as *Incomplete* in the library, to import again or remove. Only CONCEPT and VOCABULARY are
 read. The Concepts tab is a table whose columns search, as Linkr's concept tables: the id, the name
 and the code each from their column's field, run on Enter (a ↵ mark says so), the vocabulary, the
 domain and the standard status from their column's dropdown (several values each,
@@ -1662,8 +1697,20 @@ mapping belongs to the database.
 ## i18n
 
 `src/lib/i18n.ts` holds one flat table per locale; every app key starts with `sd.` (a leftover of
-the linkr-website monorepo). `getStudyDesignerLabels(locale)` is passed from the Astro page to
-`<StudyDesignerApp labels>`. French is the default locale, served at `/`; English at `/en/`.
+the linkr-website monorepo). French is the default locale, served at `/`; English at `/en/`.
+
+A page carries the labels of its language once: `BaseLayout.astro` writes them into the HTML as
+JSON (`<script type="application/json" id="sd-labels">`, `pageLabelsJson`, `<` escaped), and no
+script ships the table. `getStudyDesignerLabels(locale)` reads the table on the server (and in the
+unit tests) and the page's JSON in the browser: `import.meta.env.SSR` is a constant of each build,
+so the client's drops the table with the branch that reads it. The islands take only `locale`
+from their page and read their labels themselves, so the server render and the hydration read
+the same; `uiLabel` (the primitives) reads them too. The browser holds the other language's
+labels only for `BOTH_LANGUAGES_KEYS`, names written into data in both languages at once (the
+Word templates moved into a protocol template, a template's copy) and the section title that tells
+an English file of the previous version from a French one; any other key asked in the other
+language reads in the page's. A new client-side need for the other language's label adds its key
+there.
 
 ## Network calls
 
@@ -1719,7 +1766,8 @@ where `@monaco-editor/react` would otherwise fetch it from `cdn.jsdelivr.net`.
 
 ## Deployment
 
-GitLab Pages from Framagit (`.gitlab-ci.yml`): the `test` stage runs typecheck and unit tests;
+GitLab Pages from Framagit (`.gitlab-ci.yml`, every job on `node:22-alpine`, the Node version
+`engines` requires): the `test` stage runs typecheck and unit tests;
 branches build `dist/`; the default branch builds and publishes it as `public/`. The site URL is
 `site` in `astro.config.mjs`. `public/` in the repo holds Astro's static assets (favicon); CI
 replaces it with the build.

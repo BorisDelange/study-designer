@@ -22,7 +22,8 @@ be carried over by diffing the two. Keep them that way:
 - **Imports**: Linkr imports Radix through the `radix-ui` package; so does this repo.
 - **Labels**: Linkr's primitives call react-i18next's `t()`. Here, a primitive either takes the
   label as a prop (`SearchInput`'s `clearLabel`) or reads it with `uiLabel("sd.…")`
-  (`src/lib/ui-labels.ts`), which picks the page language from `<html lang>`. `uiLabel` is for
+  (`src/lib/ui-labels.ts`), which picks the page language from `<html lang>` and reads the labels
+  the page carries (architecture.md, *i18n*). `uiLabel` is for
   primitives that render only in the browser (an open dialog). App code keeps using `t()` from the
   context.
 - **Portals**: `src/lib/portal-container.ts` is Linkr's, kept so the files stay identical.
@@ -65,8 +66,10 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
   violet for protocols, and on the export page one hue per format.
 - Status pills are Linkr's project-status palette (amber draft, blue submitted, emerald approved,
   slate archived), with a dot.
-- Never `focus:ring-violet-*` on a control: focus rings come from the primitive (`ring-ring`). A tab has none
-  (`ui/tabs.tsx`): its background, or its underline, marks the chosen one.
+- Never `focus:ring-violet-*` on a control: focus rings come from the primitive (`ring-ring`). A tab
+  shows Linkr's ring when the keyboard reaches it, none after a click (`ui/tabs.tsx`: Radix focuses
+  a clicked tab from script, which Chrome counts as a keyboard focus); its background, or its
+  underline, marks the chosen one.
 
 ## Components in this repo
 
@@ -93,7 +96,7 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `TruncatedText` | Text that may be cut: a tooltip appears only when it is. |
 | `Badge` | Chips (`variant="outline"` for a version, `secondary` for a mode). |
 | `DropdownMenu` | Menus. A card's "…" trigger is `Button variant="ghost" size="icon-sm"` with `cardMenuTriggerClass` (`@/lib/utils`). `density="compact"` for a menu opened from small chrome (the footer). |
-| `ProjectMenu` (`study-designer/`) | A protocol's actions (edit, duplicate, download a backup, delete after confirming), opened by the `trigger` it is given: the dashboard card's "…" or the header chip (`isOpen`: the copy opens, a delete returns to the dashboard). It hosts its own dialogs; on a card, wrap it in an element that stops click propagation. |
+| `ProjectMenu` (`study-designer/`) | A protocol's actions (edit, duplicate, delete after confirming; its backup is on its *Backup & export* page), opened by the `trigger` it is given: the dashboard card's "…" or the header chip (`isOpen`: the copy opens, a delete returns to the dashboard). It hosts its own dialogs; on a card, wrap it in an element that stops click propagation. |
 | `sidebarItemClass`, `SidebarMenuList`, `SidebarGroupLabel`, `SidebarToggleButton` (`layout/sidebar-parts`) | Linkr's sidebar rows, label and toggle. See *Pages* → *Sidebar*. |
 | `Tooltip` | Every tooltip. Never the native `title=` attribute on a control. |
 | `DialogShell` | Every dialog. `kind="form"` (one column of fields), `settings`, `workbench` (pickers, viewers). Omit `onConfirm` for a single Close button. |
@@ -102,7 +105,7 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `ColorButton` | Pick a colour: one swatch that opens the palette and a custom colour, Linkr's `BadgeColorButton`. Never a row of every swatch. |
 | `DateStepField` (`study-designer/ui/`) | A date that is often moved (a phase, a project's bounds): the field, then − / + by day, month and year. |
 | `Input`, `Textarea`, `Select`, `Label`, `Separator` | Form controls, as in Linkr. `Select` for a long list of choices. |
-| `Checkbox` | A yes/no option, tied to a `Label htmlFor`. Linkr's, unchanged. |
+| `Checkbox` | A yes/no option, tied to a `Label htmlFor`. Linkr's, with an indeterminate state (a header that picks some rows). |
 | `FileDropZone` | The dashed "choose a file" area, click or drop. Linkr's, unchanged. |
 | Texts in each language | Linkr's rule: a text written in French and English (a variable's name, an affiliation, an attachment's description) is edited **in the page's language**, in one field. The English site edits the English text in the same field; there is no FR / EN switch in a form. A field not yet written in the page's language shows the other language's text as its placeholder; the field's info says it follows the page's language (`sd.labels.inPageLanguage`). Helpers: `labelInLanguage`, `withLabel`, `localizedLabel` (`localized-labels.ts`). |
 | `Tabs` | Linkr's, with two differences: the tab bar is centered over the page (Linkr's sits at the left), as wide as its tabs, with 16 px before its panel (Linkr: 8 px). An icon at `size={14}` (`TabsTrigger className="gap-1.5 px-3"`), a count as `Badge variant="secondary"`. The chosen tab lives in the URL: `useUrlTab` (`src/hooks/use-url-tab.ts`), as in Linkr. |
@@ -114,7 +117,7 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `ArchiveSelectionList` (`study-designer/versioning/`) | Pick what goes in or out, by kind then by element, as Linkr's workspace export: a row per kind (icon in its hue, name, count, a checkbox that takes or leaves all, indeterminate when some), a muted line on what the kind holds, a checkbox per element; an empty kind is greyed. An optional pill after a name (*already here*). Used by both tabs of Versioning & export. |
 | `SearchSelect` (`ui/search-select.tsx`) | One value among many, found by typing: a select's trigger, a popover with a search field on top, arrows and Enter. A long list (a cost table's rows); a short one stays a `Select`. |
 | `DialogTabs` (`ui/entity-dialog-tabs.tsx`) | A dialog's tabs, every panel in one grid cell so the dialog keeps the tallest's height; a dot on a tab with a required field still empty. `EntityDialogTabs` (General / Metadata) is built on it; the budget line dialog (General / Cost) too. |
-| `DataTable` + `ColumnVisibilityMenu` | A table of records (the protocol's concept sets, a concept set's concepts, the dictionaries' concept sets, paged). Written after Linkr's (not copies, see below). |
+| `DataTable` + `ColumnVisibilityMenu` | A table of records (the protocol's concept sets, a concept set's concepts, the dictionaries' concept sets, paged, the vocabularies of an ATHENA download). Written after Linkr's (not copies, see below). |
 | `ConceptSearchPanel` (`study-designer/vocabularies/`) + `useConceptSearch` | The imported OHDSI concepts as a table whose columns search, as Linkr's concept tables: id, name and code on Enter (a ↵ mark), vocabulary, domain and standard from dropdowns. Read-only on the Vocabularies page; with `onPick`, rows become choices (the concept dialog of a set). |
 
 ## Tables

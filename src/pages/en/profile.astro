@@ -1,13 +1,10 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import ProfilePage from "@/components/profile/ProfilePage";
-import { getStudyDesignerLabels } from "@/lib/i18n";
-
-const labels = getStudyDesignerLabels("en");
 ---
 
 <BaseLayout title="Profile · Study Designer" locale="en">
   <div class="w-full">
-    <ProfilePage client:load labels={labels} />
+    <ProfilePage client:load locale="en" />
   </div>
 </BaseLayout>

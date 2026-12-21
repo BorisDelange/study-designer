@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   conceptFromRow,
+  importedVocabulary,
+  planImport,
+  vocabularyBeingImported,
   defaultSelection,
   importStatus,
   isConceptFile,
@@ -66,6 +69,12 @@ describe("ATHENA files", () => {
     const header = readHeader(CONCEPT_HEADER);
     expect(conceptFromRow(splitRow("abc\tX\tDrug\tRxNorm", "\t"), header)).toBeNull();
     expect(conceptFromRow(splitRow("12\tX\tDrug\t", "\t"), header)).toBeNull();
+  });
+
+  it("takes an id of digits only: an empty cell is no concept 0", () => {
+    const header = readHeader(CONCEPT_HEADER);
+    for (const id of ["", " ", "0x1F", "1e3", "-5", "3.5"]) expect(conceptFromRow(splitRow(`${id}\tX\tDrug\tRxNorm`, "\t"), header), id).toBeNull();
+    expect(conceptFromRow(splitRow("0\tNo matching concept\tMetadata\tNone", "\t"), header)?.conceptId).toBe(0);
   });
 
   it("reads VOCABULARY rows and the release stamped on `None`", () => {
@@ -167,5 +176,32 @@ describe("library", () => {
     ];
     expect(incoming.map((v) => importStatus(v, library))).toEqual(["same", "other", "new"]);
     expect([...defaultSelection(incoming, library)]).toEqual(["SNOMED", "RxNorm"]);
+  });
+
+  it("leaves unticked a vocabulary VOCABULARY.csv lists but the CONCEPT table does not hold", () => {
+    const incoming = [
+      { vocabularyId: "SNOMED", vocabularyName: null, vocabularyVersion: "new" },
+      { vocabularyId: "RxNorm", vocabularyName: null, vocabularyVersion: "x" },
+    ];
+    expect([...defaultSelection(incoming, [], { RxNorm: 12 })]).toEqual(["RxNorm"]);
+  });
+
+  it("plans an import that replaces only the vocabularies the CONCEPT table holds", () => {
+    // SNOMED is ticked and held by the library, but this download has none of its concepts.
+    expect(planImport(["LOINC", "SNOMED"], { LOINC: 2, UCUM: 5 })).toEqual({ replaced: ["LOINC"], absent: ["SNOMED"] });
+    expect(planImport(null, { LOINC: 2, UCUM: 5 })).toEqual({ replaced: ["LOINC", "UCUM"], absent: [] });
+    expect(planImport([], { LOINC: 2 })).toEqual({ replaced: [], absent: [] });
+  });
+
+  it("marks a vocabulary incomplete while it is written, and clears the mark with its count and domains", () => {
+    const known = new Map([["LOINC", { vocabularyId: "LOINC", vocabularyName: "LOINC", vocabularyVersion: "LOINC 2.80" }]]);
+    const being = vocabularyBeingImported("LOINC", known, "v5.0 27-FEB-26", "download.zip", "2026-12-21T10:00:00.000Z");
+    expect(being).toMatchObject({ vocabularyId: "LOINC", vocabularyVersion: "LOINC 2.80", conceptCount: 0, incomplete: true });
+    const done = importedVocabulary(being, 2, ["Measurement", "Observation", "Measurement"]);
+    expect(done).toEqual({
+      vocabularyId: "LOINC", vocabularyName: "LOINC", vocabularyVersion: "LOINC 2.80", release: "v5.0 27-FEB-26",
+      conceptCount: 2, domains: ["Measurement", "Observation"], source: "download.zip", importedAt: "2026-12-21T10:00:00.000Z",
+    });
+    expect(vocabularyBeingImported("UCUM", known, null, "x", "")).toMatchObject({ vocabularyName: null, vocabularyVersion: null });
   });
 });

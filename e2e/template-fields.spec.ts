@@ -26,6 +26,8 @@ test("a template's own page: its fields edited in tabs, read back, kept on reloa
   const nav = page.locator("aside").first();
   const items = nav.getByRole("button");
   await expect(items.filter({ hasText: "Objectifs" }).or(items.filter({ hasText: "Dossier de financement" }))).toHaveText(["Objectifs", "Dossier de financement"]);
+  // Its amber dot (something left to fill) is said to screen readers, as the button's description.
+  await expect(nav.getByRole("button", { name: "Dossier de financement" })).toHaveAccessibleDescription("1 à revoir");
   await nav.getByRole("button", { name: "Dossier de financement" }).click();
   await expect(page).toHaveURL(/\/protocols\/0f1e2d3c\/funding/);
   await expect(page.getByRole("heading", { name: "Dossier de financement", level: 2 })).toBeVisible();

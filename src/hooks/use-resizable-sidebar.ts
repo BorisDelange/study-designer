@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 /*
  * Adapted from Linkr: apps/web/src/hooks/use-resizable-sidebar.ts.
- * Changes: `anchor` and `onResizeEnd` options (Linkr's hook only resizes right-anchored panels from
+ * Changes: `anchor` and `onResizeEnd` options, a cancelled pointer or a lost capture ending the drag (Linkr's hook only resizes right-anchored panels from
  * their left edge; the protocol sidebar is left-anchored), `setWidth` is returned so
  * the caller can snap and toggle, and the double click is left to the caller.
  */
@@ -81,13 +81,21 @@ export function useResizableSidebar({ defaultWidth, minWidth, maxWidth, storageK
       widthRef.current = next
       setWidthState(next)
     },
-    onPointerUp: (e: React.PointerEvent) => {
-      dragRef.current = null
-      ;(e.target as HTMLElement).releasePointerCapture(e.pointerId)
-      setResizing(false)
-      persist(widthRef.current)
-      onResizeEnd?.(widthRef.current)
-    },
+    onPointerUp: (e: React.PointerEvent) => endDrag(e),
+    // A cancelled pointer (the browser took the gesture) or a lost capture ends the drag as a
+    // release does, rather than leaving the panel following a pointer that is gone.
+    onPointerCancel: (e: React.PointerEvent) => endDrag(e),
+    onLostPointerCapture: (e: React.PointerEvent) => endDrag(e),
+  }
+
+  function endDrag(e: React.PointerEvent) {
+    if (!dragRef.current) return
+    dragRef.current = null
+    const target = e.target as HTMLElement
+    if (target.hasPointerCapture(e.pointerId)) target.releasePointerCapture(e.pointerId)
+    setResizing(false)
+    persist(widthRef.current)
+    onResizeEnd?.(widthRef.current)
   }
 
   function persist(value: number) {
