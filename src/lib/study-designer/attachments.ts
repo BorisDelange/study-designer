@@ -171,12 +171,32 @@ export function attachmentUsage(protocol: StudyProtocol, fileName: string): stri
   // file given as it.
   const attachment = protocolAttachments(protocol).find((a) => a.fileName === fileName);
   const holds = (v: unknown) => cites(v) || (!!attachment && JSON.stringify(v).includes(`"id":"${attachment.id}"`));
-  for (const page of protocolTemplate(protocol).sections) {
+  const pages = protocolTemplate(protocol).sections;
+  for (const page of pages) {
     if (page.kind !== "fields") continue;
     const values = pageFields(page).map((f) => protocol.fields?.[f.id]);
     if (values.some((v) => v !== undefined && holds(v))) out.push(page.id);
   }
+  // A text written in each language (`protocol-texts.ts`): the language the page does not show may
+  // be the one citing it.
+  for (const texts of Object.values(protocol.texts ?? {})) {
+    for (const [key, value] of Object.entries(texts ?? {})) {
+      if (!cites(value)) continue;
+      const section = textSection(key, pages);
+      if (section && !out.includes(section)) out.push(section);
+    }
+  }
   return out;
+}
+
+/** The page a text of `texts` is edited on, from its key (`context.content`, `fields.<id>…`, `budget.<line>.note`). */
+function textSection(key: string, pages: ReturnType<typeof protocolTemplate>["sections"]): string | undefined {
+  const [head, id] = key.split(".");
+  const pageWith = (match: (f: ReturnType<typeof pageFields>[number]) => boolean) => pages.find((p) => p.kind === "fields" && pageFields(p).some(match))?.id;
+  if (head === "fields") return pageWith((f) => f.id === id);
+  if (head === "budget") return pageWith((f) => f.type === "block" && f.block === "budget");
+  if (head === "tasks") return "summary";
+  return TEXT_FIELDS.find(([field]) => field === head)?.[1];
 }
 
 /** Every attachment id these protocols hold: the bytes to keep. */

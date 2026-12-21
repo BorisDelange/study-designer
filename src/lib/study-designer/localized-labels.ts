@@ -45,7 +45,9 @@ export function withLabel<F extends string, T extends Labelled<F>>(item: T, fiel
   const translations: LabelTranslations<F> = { ...before, [lang]: { ...before[lang], [field]: value } };
   const own = item[field] ?? "";
   const follows = !own || LABEL_LANGUAGES.some((l) => before[l]?.[field] === own);
-  const next = translations.en?.[field] || (follows ? translations.fr?.[field] ?? "" : own);
+  // The one rule of `protocol-texts.ts`: the English label when it is written, else the French one.
+  const en = translations.en?.[field];
+  const next = en?.trim() ? en : follows ? translations.fr?.[field] ?? "" : own;
   return { ...item, translations, [field]: next };
 }
 
