@@ -32,8 +32,8 @@ interface CostTablePageProps {
 }
 
 /**
- * A cost table's own page, opened from the list at `?table=`: its rows edited in place (a
- * section per kind of row), its README and its licence, as Linkr's entity tabs. What it is (name,
+ * A cost table's own page, opened from the list at `?table=`: its rows edited in place (one
+ * table, each row its nature and period), its README and its licence, as Linkr's entity tabs. What it is (name,
  * currency, organisation, sources, version, validity) is edited from its chip in the header,
  * *Edit*, in its dialog, as an open template's. Every change is kept at once.
  */
@@ -105,7 +105,7 @@ export default function CostTablePage({ entry, listHref, onBack, onChange, onExp
           {table.description && costText(table.description, locale) && <p className="mt-1 text-sm text-muted-foreground">{costText(table.description, locale)}</p>}
           {table.sources.length > 0 && (
             <p className="mt-1 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
-              <span>{t("sd.cost.sources")} :</span>
+              <span>{t("sd.cost.sourcesLabel")}</span>
               {table.sources.map((s, i) => (
                 <span key={s.id}>
                   {i + 1}.{" "}
@@ -116,7 +116,7 @@ export default function CostTablePage({ entry, listHref, onBack, onChange, onExp
                   ) : (
                     s.title
                   )}
-                  {i < table.sources.length - 1 && ";"}
+                  {i < table.sources.length - 1 && t("sd.cost.sourceSeparator")}
                 </span>
               ))}
             </p>

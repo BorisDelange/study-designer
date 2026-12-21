@@ -568,8 +568,10 @@ person dialog's Affiliations tab, below the affiliation lines: *Link an organiza
 each), apart from the affiliations, which stay the free text an article prints (decided
 2026-12-12). The link stays in the directory, not copied to a protocol author. Deleting an
 organisation asks, says how many people it unlinks, and unlinks them; their affiliations do
-not change. *Reset* clears them with the people. The protocol's partners and its budget will
-name organisations (`docs/planning/budget-plan.md`).
+not change. *Reset* clears them with the people (this Study Designer's own organisation, in
+Settings, is reset apart). A budget's lines name the organisations they are for (their lineage
+and name, *The Budget field*). Who made an organisation, a person or a cost table
+(`createdByDetails`) is read from a file field by field (`readAuthorDetails`, `person.ts`).
 
 ### Versioning & export (the archive of everything)
 
@@ -1182,14 +1184,20 @@ category in the note), rates left out.
 
 Amounts are integers in **cents** (and a budget's rates in **basis points**), rounded once per computation, so a
 budget's totals never drift; amounts are read as typed in either language ("1 234,56",
-"1,234.56"). Each row may cite a source and hold a note. A table carries its lineage as a template
+"1,234.56", "1.234" for 1 234) and refused rather than misread (`parseAmount`: thousands only in
+real groups of three whose first is not "0", at most two decimals, never negative, at most ten
+billion: "0,023" or "1,2,3" are no amounts). Rates (`parseRate`) and a line's quantity and
+duration (`parseDecimal`, a lone mark there the decimal one: "0,125") follow the same rules. A
+negative amount from a file reads as 0. Each row may cite a source and hold a note. A table carries its lineage as a template
 does (`{ table }`; a list of versions written before is not kept; a fingerprint ignores dates,
 authorship and key order). Kept in `localStorage` `linkr-sd-cost-references`
 (`{ version: 1, tables }`). A table travels as Linkr's entity tree
 (`study-designer-cost-reference-<slug>.zip`: `entity.json`, type `cost-reference`; `cost-table.json`,
 the table; `README.md`); *Import* (the import dialog: a ZIP, a git repository, or a
-catalog's `cost-reference` entries) asks Replace or Keep both when its lineage is here. The
-archive holds them (`cost-references/<slug>/`), *Reset* has a line for them. **Study Designer ships
+catalog's `cost-reference` entries) asks Replace or Keep both when its lineage is here; the same
+table twice in one file arrives as two, the second recording the first. The
+archive holds them (`cost-references/<slug>/`); *Reset* has a line for them (the tables and their
+READMEs' files; the default tables come back). **Study Designer ships
 no figures**: tables come from the documents the user or a funder provides, each citing them.
 
 ### The Budget field
@@ -1210,7 +1218,11 @@ sub-sections, each with an optional **cap** (`BudgetCap`, set in a popover: an a
 the direct costs or of the total, or both); the **rules in percent** (management fees, overheads, file fees): a name, a rate, an
 optional cap, whether a protocol sets its own rate, and what it applies to (`RuleBaseField`): the
 direct costs (every line), the total so far (`onTotal`: the lines and the rules before it, a fee
-on the whole), or the sections picked.
+on the whole), or the sections picked. A rule on sections that names none (none picked yet, or
+every one it named deleted) applies to **nothing**, never to every line: it keeps
+`onSections`, and the dialog, the totals and the documents say "no section". A rate above the
+rule's cap is said to be held at it. Changing the currency says that the amounts protocols
+already hold are not converted.
 
 **The protocol's budget** (`protocol.budget`, `ProtocolBudget`, read by `readBudget` on load and
 import): its lines, the rates it set, and, once it changed them, **its own sections** (`sections`:
@@ -1225,9 +1237,16 @@ or removed here, the whole) and the split per organisation. A line is added and 
 dialog with two tabs: General (its section, the one it was added from; what it is; the
 organisations it is for, the directory's, several: equal shares or shares typed, which must make
 100 %; a note) and Cost (a cost reference row to copy, its table then the row found by typing in a
-`SearchSelect`: its label, nature, amount and period, with the table's lineage and version,
-`lineFromCostRow`; or typed: its nature, amount, period, quantity, a share of time for personnel,
-and duration); its cost shown under both.
+`SearchSelect`: its label, nature, amount and period, with the table's lineage, version, currency
+and VAT, `lineFromCostRow`; only tables in the budget's currency are offered, the others listed
+disabled with the reason; or typed: its nature, amount, period, quantity, a share of time for
+personnel, and duration); its cost shown under both. A new line's duration (a year of months) is a
+default until one is typed: a row picked gives its own (one year for a cost a year); a duration
+typed is kept, counted in the row's period where that is exact. A share that is not a percentage
+stays shown, marked, and holds *Save*. The block warns when lines come from a table in another
+currency than the budget's (their amounts read in it, not converted) and when VAT-included and
+VAT-excluded costs mix. The dialog (`BudgetLineDialog.tsx`), the totals (`BudgetTotalsCard.tsx`)
+and a rule's rate (`RateField.tsx`) are files of their own.
 
 **Caps** (`budgetCapChecks`): each capped section of the template the protocol still has (by id:
 one it renamed or moved keeps its cap, one it added has none; a protocol's sections never carry
@@ -1237,14 +1256,18 @@ lists the caps exceeded at its top. A warning, never a block.
 **Updates from the cost references** (`budgetUpdates`, `applyBudgetUpdates`): a line copied from
 a cost row keeps the table's lineage, version and row, and the row's values as they were copied
 (`source.copied`). When the row's values in the library no longer match them (the table edited,
-its version the same or not; a line changed by hand is no table change), or the table is at a
-newer version (`compareVersions`), the block says so above the sections, in reading as in
+its version the same or not; another version imported over it, an older one included, said
+*older version*; a line changed by hand is no table change), when its currency or VAT is no longer
+the one copied, or the table is at a newer version (`compareVersions`, `linkr-format.ts`, the one
+comparison of versions), the block says so above the sections, in reading as in
 editing (and the line shows a mark). While editing, *See the updates…* opens a dialog
 (`BudgetUpdatesDialog`) listing each line side by side: its table and versions (*table edited*
 at the same version), its amount and its cost before and after. The lines picked take the row's
-current amount, period and nature (`updateLineFromRow`; their label, quantity, duration and
-organisations kept, the source's version and copied values moved on); a line whose row is gone
-from a newer version is shown, not updated. Nothing changes until the user applies it. A line
+current amount, period and nature (`updateLineFromRow`; their label, quantity and organisations
+kept, the source's version and copied values moved on); their duration is counted in the new period
+where that is exact (`convertDuration`: 12 months are 1 year), else set as a new line's and said
+to check (a month in days). A line whose row is gone from a newer version, or whose table is in
+another currency than the budget (`blocked`), is shown, not updated. Nothing changes until the user applies it. A line
 copied before the copied values were kept compares the row with its own values.
 
 A line's cost cell shows, on hover, how it is counted (`lineFormula`): its amount per its period,
@@ -1253,10 +1276,11 @@ A line's cost cell shows, on hover, how it is counted (`lineFormula`): its amoun
 **The computation** (`lib/study-designer/budget.ts`, unit tested, pure): a line costs its amount ×
 its quantity × its periods (`lineTotal`; no periods for a unit or a flat amount); a section's total
 holds its sub-sections'; a line in no section the protocol has is listed apart; a rule's amount is
-its rate on the lines of the sections it names, or on each organisation's total so far for a rule
-on the total, computed per organisation (each line split in cents by `splitAmount`, the cents left
-going to the largest remainders) so that the organisations' totals add up to the whole, cent for
-cent.
+its rate on the lines of the sections it names (every line on the direct costs), or on the total so
+far for a rule on the total, rounded once on that whole base, then shared among the organisations
+in proportion to their part of it (`splitAmount`, as each line is split in cents, the cents left
+going to the largest remainders), so that the organisations' totals add up to the whole, cent for
+cent. A budget read from a file gets unique line ids.
 
 ### Catalog
 

@@ -13,7 +13,7 @@ import {
   type ReadCostTable,
 } from "@/lib/study-designer/cost-references";
 import { releaseEntityAttachments, storeEntityAttachmentBytes } from "@/lib/study-designer/archive-store";
-import { compareVersions } from "@/lib/study-designer/protocol-template-library";
+import { compareVersions } from "@/lib/study-designer/linkr-format";
 import type { CatalogEntry } from "@/lib/study-designer/linkr-catalog";
 import type { EntryInstallState } from "../catalog/CatalogBrowser";
 

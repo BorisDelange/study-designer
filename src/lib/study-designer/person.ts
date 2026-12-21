@@ -1,5 +1,6 @@
 import { generateId } from "./defaults";
 import { LABEL_LANGUAGES, localizedLabel, type LabelTranslations } from "./localized-labels";
+import type { AuthorDetails } from "@/lib/user-profile";
 
 /**
  * A person, as the people directory and a protocol's authors hold one: who they are, their
@@ -163,4 +164,19 @@ export function migratePerson(raw: Record<string, unknown>): Record<string, unkn
     else delete out.translations;
   }
   return out;
+}
+
+/**
+ * Who made an entity (`Authored.createdByDetails`), read from outside data (storage, a file):
+ * its known fields that are text, the others dropped; none when nothing is left.
+ */
+export function readAuthorDetails(value: unknown): AuthorDetails | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const v = value as Record<string, unknown>;
+  const details: AuthorDetails = {};
+  for (const key of ["firstName", "lastName", "email", "affiliation", "profession", "orcid"] as const) {
+    const s = typeof v[key] === "string" ? (v[key] as string) : "";
+    if (s) details[key] = s;
+  }
+  return Object.keys(details).length ? details : undefined;
 }

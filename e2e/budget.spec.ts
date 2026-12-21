@@ -314,3 +314,65 @@ test("a budget: a section's cap set in the template, warned in the protocol; its
   await page.getByTestId("budget-line-cost").hover();
   await expect(page.getByTestId("budget-line-formula").first()).toHaveText(/5\s250,00\s€ \/ mois.*× 1 ETP.*× 12 mois.*63\s000,00\s€/);
 });
+
+test("a budget line from a cost table: only tables in the budget's currency offered, the row's duration taken, a share that is not a percentage refused", async ({ page }) => {
+  // Two cost tables, one a year in euros, one in dollars; two organisations. Every figure is made up.
+  await page.goto("/settings");
+  await page.evaluate(() => {
+    const now = "2026-12-21T10:00:00.000Z";
+    const table = (id: string, name: string, currency: string, rows: unknown[]) => ({ table: { id, lineageId: `l-${id}`, version: "1.0.0", name: { fr: name }, currency, sources: [], rows, createdAt: now, updatedAt: now } });
+    localStorage.setItem(
+      "linkr-sd-cost-references",
+      JSON.stringify({
+        version: 1,
+        tables: [
+          table("year", "Grille annuelle", "EUR", [{ id: "eng", label: { fr: "Ingénieur annuel" }, nature: "personnel", amount: 6000000, per: "year" }]),
+          table("usd", "Grille en dollars", "USD", [{ id: "eng", label: { fr: "Engineer" }, nature: "personnel", amount: 500000, per: "month" }]),
+        ],
+      }),
+    );
+    const org = (id: string, name: string) => ({ id, lineageId: id, name: { fr: name }, createdAt: now, updatedAt: now });
+    localStorage.setItem("linkr-sd-organizations", JSON.stringify({ version: 1, organizations: [org("chu", "CHU fictif"), org("univ", "Université fictive")] }));
+  });
+
+  // A protocol on the demo call, its Budget page.
+  await openApp(page);
+  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouveau protocole" });
+  await dialog.getByLabel("Sigle").fill("ANNU");
+  await dialog.getByRole("combobox", { name: "Template" }).click();
+  await page.getByRole("option", { name: /^Appel Santé numérique 2027/ }).click();
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Budget", exact: true }).click();
+
+  await page.getByRole("button", { name: "Ajouter une ligne dans Personnel" }).click();
+  const line = page.getByRole("dialog", { name: "Nouvelle ligne de budget" });
+  await line.getByRole("tab", { name: "Coût" }).click();
+  // The table in dollars is listed, not offered; the one in euros is, its row a year.
+  await line.getByRole("combobox", { name: "Table" }).click();
+  await expect(page.getByRole("option", { name: /Grille en dollars.*USD : le budget est en EUR/ })).toHaveAttribute("aria-disabled", "true");
+  await page.getByRole("option", { name: /^Grille annuelle/ }).click();
+  await line.getByRole("button", { name: "Ligne", exact: true }).click();
+  await page.getByRole("option", { name: /Ingénieur annuel/ }).click();
+  // The row's duration, one year, rather than the twelve a new line starts with.
+  await expect(line.getByLabel("Durée (années)")).toHaveValue("1");
+  await expect(line.getByTestId("budget-line-preview")).toContainText(/60\s000,00\s€/);
+
+  // Shared by both organisations: a share that is not a percentage stays shown, refused.
+  await line.getByRole("tab", { name: "Général" }).click();
+  await line.getByRole("button", { name: "Organisations" }).click();
+  await page.getByRole("option", { name: "CHU fictif" }).click();
+  await page.getByRole("option", { name: "Université fictive" }).click();
+  await page.keyboard.press("Escape");
+  await line.getByText("Saisir les parts").click();
+  await line.getByLabel("Part de CHU fictif").fill("50");
+  await line.getByLabel("Part de Université fictive").fill("5O");
+  await expect(line.getByLabel("Part de Université fictive")).toHaveAttribute("aria-invalid", "true");
+  await expect(line.getByText("Une part saisie n'est pas un pourcentage.")).toBeVisible();
+  await expect(line.getByRole("button", { name: "Créer" })).toBeDisabled();
+  await line.getByLabel("Part de Université fictive").fill("50");
+  await line.getByRole("button", { name: "Créer" }).click();
+  await expect(line).toBeHidden();
+  await expect(page.getByTestId("budget-section").filter({ hasText: "Personnel" }).getByTestId("budget-section-total")).toHaveText(/60\s000,00\s€/);
+  await expect(page.getByTestId("budget-by-organization").getByRole("row", { name: /CHU fictif/ })).toContainText(/30\s000,00\s€/);
+});

@@ -1,6 +1,7 @@
 import { generateId } from "./defaults";
 import type { Authored } from "@/lib/user-profile";
 import { localizedText, type LocalizedText } from "./protocol-template";
+import { readAuthorDetails } from "./person";
 
 /**
  * The organisations of the people directory: hospitals, universities, research bodies,
@@ -10,7 +11,7 @@ import { localizedText, type LocalizedText } from "./protocol-template";
  *
  * A person of the directory may be linked to organisations (`LibraryAuthor.organizations`, their
  * lineages); a person's affiliations stay free text, as an article's author list gives them
- * (decided 2026-12-12). A protocol's partners and a budget's will name organisations.
+ * (decided 2026-12-12). A budget's lines name the organisations they are for (`BudgetShare`, their lineage).
  */
 
 /** Linkr's organisation types, in its order. */
@@ -147,6 +148,7 @@ export function readOrganization(raw: unknown, now: string): Organization | null
   const notes = str(raw.notes)?.trim();
   const parentLineageId = str(raw.parentLineageId);
   const createdBy = str(raw.createdBy);
+  const createdByDetails = readAuthorDetails(raw.createdByDetails);
   return {
     id: str(raw.id) || generateId(),
     lineageId: str(raw.lineageId) || generateId(),
@@ -156,7 +158,7 @@ export function readOrganization(raw: unknown, now: string): Organization | null
     createdAt: str(raw.createdAt) || now,
     updatedAt: str(raw.updatedAt) || str(raw.createdAt) || now,
     ...(createdBy ? { createdBy } : {}),
-    ...(isObj(raw.createdByDetails) ? { createdByDetails: raw.createdByDetails as Authored["createdByDetails"] } : {}),
+    ...(createdByDetails ? { createdByDetails } : {}),
   };
 }
 

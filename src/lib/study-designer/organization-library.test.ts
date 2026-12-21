@@ -63,6 +63,9 @@ describe("organisations", () => {
     expect(parseOrganizationLibrary("{not json")).toEqual([]);
     expect(readOrganization({ name: { fr: " " } }, NOW.toISOString())).toBeNull();
     expect(readOrganization("x", NOW.toISOString())).toBeNull();
+    // Who made it: the known fields that are text, nothing else.
+    expect(readOrganization({ name: { fr: "CHU" }, createdByDetails: { lastName: "Lovelace", email: 1, extra: "x" } }, NOW.toISOString())?.createdByDetails).toEqual({ lastName: "Lovelace" });
+    expect(readOrganization({ name: { fr: "CHU" }, createdByDetails: "Ada" }, NOW.toISOString())).not.toHaveProperty("createdByDetails");
   });
 
   it("are recognized by lineage on import: Replace keeps the local id, Keep both records its source", () => {

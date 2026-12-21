@@ -22,6 +22,7 @@ import {
   type CostRow,
   type CostTable,
 } from "@/lib/study-designer/cost-references";
+import { perText } from "@/lib/study-designer/budget-output";
 import { localizedText } from "@/lib/study-designer/protocol-template";
 import { withText } from "@/lib/study-designer/template-edit";
 import { cn } from "@/lib/utils";
@@ -40,12 +41,6 @@ interface EditorProps {
 
 const lang = (locale: string): "fr" | "en" => (locale === "en" ? "en" : "fr");
 const NONE = "__none";
-
-/** What an amount is per, in words: "month", "patient" (a unit named), "flat (once)". */
-export function perText(row: Pick<CostRow, "per" | "unit">, t: T, locale: string): string {
-  if (row.per === "unit") return localizedText(row.unit, locale) || t("sd.cost.per.unit");
-  return t(`sd.cost.per.${row.per}`);
-}
 
 /** A row's nature, a segmented switch the field's width (as the sidebar's Simple / Advanced): one of two, at a glance. */
 export function NatureSwitch({ value, onChange, t }: { value: CostNature; onChange: (n: CostNature) => void; t: T }) {

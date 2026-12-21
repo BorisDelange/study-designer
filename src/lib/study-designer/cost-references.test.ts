@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   amountInput,
   costTableAsCopy,
+  decimalInput,
+  MAX_AMOUNT,
+  parseDecimal,
   costTableAsReplacement,
   costTableFingerprint,
   duplicateCostTable,
@@ -61,6 +64,53 @@ describe("money and rates", () => {
     expect(rateInput(3398, "fr")).toBe("33,98");
   });
 
+  it("refuses an amount that is not one rather than reading it as another", () => {
+    // A decimal past the cent, groups that are not of three, a first group of 0.
+    expect(parseAmount("0,023")).toBeNull();
+    expect(parseAmount("1 234,567")).toBeNull();
+    expect(parseAmount("1,2,3")).toBeNull();
+    expect(parseAmount("12,34,5")).toBeNull();
+    expect(parseAmount("1.234,5.6")).toBeNull();
+    expect(parseAmount("12 34")).toBeNull();
+    expect(parseAmount("-5")).toBeNull();
+    expect(parseAmount("1e5")).toBeNull();
+    // Past the cap (and past what a number holds to the cent).
+    expect(parseAmount("99999999999999999")).toBeNull();
+    expect(parseAmount("10 000 000 000")).toBe(MAX_AMOUNT);
+    // Real groups, either mark, the browser's own spaces.
+    expect(parseAmount("1 234 567,8")).toBe(123456780);
+    expect(parseAmount("1.234.567,89")).toBe(123456789);
+    expect(parseAmount("1\u202f234,56\u00a0€")).toBe(123456);
+    expect(parseAmount("0,5")).toBe(50);
+    expect(parseAmount(",5")).toBe(50);
+    expect(parseAmount("12,")).toBe(1200);
+  });
+
+  it("reads a rate within bounds, never negative", () => {
+    expect(parseRate("-1")).toBeNull();
+    expect(parseRate("33.")).toBe(3300);
+    expect(parseRate(".5")).toBe(50);
+    expect(parseRate("33,333")).toBeNull();
+    expect(parseRate("1,2,3")).toBeNull();
+    expect(parseRate("99999999")).toBeNull();
+  });
+
+  it("reads a quantity or a duration in either language, groups and a lone decimal mark included", () => {
+    expect(parseDecimal("0,5")).toBe(0.5);
+    expect(parseDecimal(".5")).toBe(0.5);
+    expect(parseDecimal("0,125")).toBe(0.125);
+    expect(parseDecimal("1,234.5")).toBe(1234.5);
+    expect(parseDecimal("1 234,5")).toBe(1234.5);
+    expect(parseDecimal("12")).toBe(12);
+    expect(parseDecimal("-1")).toBeNull();
+    expect(parseDecimal("1,2,3")).toBeNull();
+    expect(parseDecimal("1.2.3,4")).toBeNull();
+    expect(parseDecimal("abc")).toBeNull();
+    expect(parseDecimal("")).toBeNull();
+    expect(decimalInput(0.5, "fr")).toBe("0,5");
+    expect(decimalInput(0.5, "en")).toBe("0.5");
+    expect(decimalInput(undefined, "fr")).toBe("");
+  });
 });
 
 describe("cost tables", () => {
@@ -155,6 +205,11 @@ describe("cost tables", () => {
     expect(readCostTable({ ...entry.table, rows: [{ label: "x", amount: 12.6, nature: "?", per: "week", unit: { fr: "To" } }] })!.rows).toEqual([
       { id: expect.any(String), label: { en: "x" }, nature: "personnel", amount: 13, per: "month" },
     ]);
+    // A negative amount from a file reads as 0, as a budget line's does.
+    expect(readCostTable({ ...entry.table, rows: [{ label: "x", amount: -500 }] })!.rows[0].amount).toBe(0);
+    // Who made it: the known fields that are text, nothing else.
+    expect(readCostTable({ ...entry.table, createdByDetails: { firstName: "Ada", orcid: 3, script: { x: 1 } } })!.createdByDetails).toEqual({ firstName: "Ada" });
+    expect(readCostTable({ ...entry.table, createdByDetails: { orcid: 3 } })).not.toHaveProperty("createdByDetails");
   });
 });
 
@@ -191,5 +246,16 @@ describe("cost table files", () => {
     const copy = costTableAsCopy(incoming, { fr: "copie", en: "copy" });
     expect(copy.table).toMatchObject({ parentLineageId: here.table.lineageId, name: { fr: "Grille 2027 (copie)" } });
     expect(copy.table.lineageId).not.toBe(here.table.lineageId);
+  });
+
+  it("make the same table twice in one file two tables, the second recording the first", () => {
+    const one = grid();
+    const twice = { table: { ...one.table, id: "again" } };
+    const { fresh, conflicts } = partitionCostImport([], [one, twice]);
+    expect(conflicts).toEqual([]);
+    expect(fresh[0]).toBe(one);
+    expect(fresh[1].table).toMatchObject({ parentLineageId: one.table.lineageId });
+    expect(fresh[1].table.lineageId).not.toBe(one.table.lineageId);
+    expect(fresh[1].table.id).not.toBe(one.table.id);
   });
 });
