@@ -96,18 +96,28 @@ protocols): Study Designer's page, as a Linkr workspace's Summary (Study Designe
 workspace does, with no level above). A card with its name and a line on what it is for (edited in a
 dialog), its organisation at the right (Settings); then Overview (its README beside the latest
 protocols, templates, cost tables and data models, and a count of each, each a link), README and
-Licence (`instance-info.ts`, key `linkr-sd-instance`, reset with the profile).
+Licence (`instance-info.ts`, key `linkr-sd-instance`: its name, description and README each in
+both languages, a name of before read as both; the page edits its own language's; reset as *This
+Study Designer*). It reads the stored protocols as the page's language shows them
+(`protocolView`), and follows a change made in another tab (`storage`). A browser that refuses to
+store says so in a dialog rather than losing the edit; so do Settings' organisation and the Profile.
 
 **Settings** (`/settings`, `components/settings/SettingsApp.tsx`, an island outside the app's
 provider): two groups of tabs, as Linkr's. *Study Designer*: *Badges* (the badge categories, see
 *Badges*) and *Reset*. *Accounts*: *Organization*, the one organisation this Study Designer belongs
 to (Study Designer stands where a Linkr workspace does, with no level above, so one rather than a
-list; `instance-organization.ts`, key `linkr-sd-organization`, reset with the people), then
+list; `instance-organization.ts`, key `linkr-sd-organization`, reset as *This Study Designer*; its card opens its
+dialog by a click or from the keyboard), then
 *Users* and *Roles*, which say that they need the server mode (`ui/server-mode-notice.tsx`). *Reset* (`ResetPanel.tsx`, `lib/study-designer/reset.ts`)
 lists each kind this browser holds, one per line, all ticked at first: protocols (the example
-comes back), authors, templates (IndexedDB), data models, vocabularies and dictionaries
-(IndexedDB), the profile, and preferences (every other `linkr-sd-*` key and `theme`, the
-catalogs added among them; the catalogs' last loads are kept, they are public data). After a confirmation, it clears them and reloads the page
+comes back), people and organisations (the directory), templates (their Word files in IndexedDB;
+the default ones come back), data models, cost references (the default tables come back),
+vocabularies and dictionaries (IndexedDB), the profile (the user's name and details), this Study
+Designer (its Summary's name, description, README and licence, and its organisation), and
+preferences (every other `linkr-sd-*` key and `theme`, the catalogs added among them; the
+catalogs' last loads are kept, they are public data). The attachments' database is shared by the
+protocols, the templates' and the cost tables' READMEs: a kind reset deletes the files it holds
+that no kind kept holds (`attachmentsToReset`), never the whole database. After a confirmation, it clears them and reloads the page
 with `?reset=done`, which says so once. A database held open by another tab stops the reset with
 a message. The About page is static Astro, its text in `components/about/About{Fr,En}.astro`.
 

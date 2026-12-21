@@ -3,21 +3,23 @@ import { ArrowRight, ArrowUpRight, Building2, ClipboardList, Coins, Database, Fi
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DialogShell } from "@/components/ui/dialog-shell";
+import { ErrorDialog } from "@/components/ui/error-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
 import { useCostReferences } from "@/hooks/use-cost-references";
 import { useDataModelLibrary } from "@/hooks/use-data-model-library";
 import { cn } from "@/lib/utils";
-import { readStoredProtocols } from "@/lib/study-designer/persistence";
+import { readStoredProtocols, STORAGE_KEY as PROTOCOLS_KEY } from "@/lib/study-designer/persistence";
+import { protocolView } from "@/lib/study-designer/protocol-texts";
 import { projectDisplayName } from "@/lib/study-designer/project-names";
 import { localeBase, protocolPath } from "@/lib/study-designer/routes";
 import { localizedText } from "@/lib/study-designer/protocol-template";
 import { costTableName } from "@/lib/study-designer/cost-references";
 import { costTableHref } from "@/lib/study-designer/cost-reference-routes";
 import { dataModelHref } from "@/lib/study-designer/data-model-routes";
-import { loadInstanceInfo, saveInstanceInfo, type InstanceInfo } from "@/lib/study-designer/instance-info";
-import { loadInstanceOrganization } from "@/lib/study-designer/instance-organization";
+import { INSTANCE_INFO_KEY, loadInstanceInfo, saveInstanceInfo, type InstanceInfo } from "@/lib/study-designer/instance-info";
+import { INSTANCE_ORGANIZATION_KEY, loadInstanceOrganization } from "@/lib/study-designer/instance-organization";
 import type { OrganizationFields } from "@/lib/study-designer/organization-library";
 import type { StudyProtocol } from "@/lib/study-designer/types";
 import { STATUS_STYLE } from "@/components/study-designer/ui/StatusPill";
@@ -26,6 +28,7 @@ import { EntityLicensePanel } from "@/components/study-designer/ui/EntityLicense
 import { MarkdownPreview } from "@/components/study-designer/ui/MarkdownEditor";
 import { FormField } from "@/components/study-designer/ui/FormField";
 import { readmeText } from "@/lib/study-designer/readme";
+import { withText } from "@/lib/study-designer/template-edit";
 
 const TABS = ["overview", "readme", "license"] as const;
 type Tab = (typeof TABS)[number];
@@ -50,6 +53,17 @@ interface Group {
 
 const byUpdated = <T,>(list: T[], at: (x: T) => string | undefined) => [...list].sort((a, b) => (at(b) ?? "").localeCompare(at(a) ?? ""));
 
+/** The stored protocols as a page in `locale` shows them: each free text in its language, else in the other. */
+function protocolsIn(locale: string): StudyProtocol[] {
+  return readStoredProtocols().map((p) => {
+    try {
+      return protocolView(p, locale);
+    } catch {
+      return p;
+    }
+  });
+}
+
 /**
  * Study Designer's Summary, above the protocols, as a Linkr workspace's: a card with its name and
  * what it is for, its organisation at the right (Settings); then Overview (its README beside the
@@ -64,19 +78,34 @@ export default function SummaryApp({ labels, locale }: { labels: Record<string, 
   const [org, setOrg] = useState<OrganizationFields | null>(null);
   const [protocols, setProtocols] = useState<StudyProtocol[]>([]);
   const [editing, setEditing] = useState(false);
+  const [storageError, setStorageError] = useState(false);
   const { templates } = useProtocolTemplates();
   const { tables } = useCostReferences(locale);
   const { models } = useDataModelLibrary();
 
+  // Read once, then again when another tab changes them (a protocol renamed, this page edited there).
   useEffect(() => {
     setInfo(loadInstanceInfo());
     setOrg(loadInstanceOrganization());
-    setProtocols(readStoredProtocols());
-  }, []);
+    setProtocols(protocolsIn(locale));
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === PROTOCOLS_KEY) setProtocols(protocolsIn(locale));
+      if (e.key === null || e.key === INSTANCE_INFO_KEY) setInfo(loadInstanceInfo());
+      if (e.key === null || e.key === INSTANCE_ORGANIZATION_KEY) setOrg(loadInstanceOrganization());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [locale]);
 
+  // A browser that refuses to store (private browsing, quota): the edit is not lost silently.
   const change = (next: InstanceInfo) => {
-    saveInstanceInfo(next);
-    setInfo(loadInstanceInfo());
+    try {
+      saveInstanceInfo(next);
+      setInfo(loadInstanceInfo());
+    } catch (err) {
+      console.error("Saving this Study Designer's information failed:", err);
+      setStorageError(true);
+    }
   };
 
   const groups: Group[] = useMemo(
@@ -133,7 +162,8 @@ export default function SummaryApp({ labels, locale }: { labels: Record<string, 
   );
 
   if (!info) return null;
-  const name = info.name || "Study Designer";
+  const name = localizedText(info.name, locale) || "Study Designer";
+  const description = localizedText(info.description, locale);
 
   return (
     <div className="flex min-h-full flex-col gap-4 px-6 pt-6 pb-4">
@@ -142,7 +172,7 @@ export default function SummaryApp({ labels, locale }: { labels: Record<string, 
         <CardContent className="flex gap-0 p-0">
           <div className="group/head relative min-w-0 flex-1 p-5">
             <h1 className="text-lg leading-tight font-semibold text-card-foreground">{name}</h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">{info.description || t("sd.home.descriptionEmpty")}</p>
+            <p className="mt-1.5 text-sm text-muted-foreground">{description || t("sd.home.descriptionEmpty")}</p>
             <Button variant="ghost" size="icon-sm" className="absolute top-3 right-3 text-muted-foreground" aria-label={t("sd.home.edit")} title={t("sd.home.edit")} onClick={() => setEditing(true)}>
               <Pencil size={14} />
             </Button>
@@ -265,20 +295,23 @@ export default function SummaryApp({ labels, locale }: { labels: Record<string, 
         </TabsContent>
       </Tabs>
 
-      <EditDialog info={info} open={editing} onOpenChange={setEditing} onSave={change} t={t} />
+      <EditDialog info={info} open={editing} onOpenChange={setEditing} onSave={change} t={t} locale={locale} />
+      <ErrorDialog open={storageError} onClose={() => setStorageError(false)} title={t("sd.home.errorTitle")} message={t("sd.home.storageError")} />
     </div>
   );
 }
 
-/** Its name and what it is for, in a dialog, as Linkr edits a workspace. */
-function EditDialog({ info, open, onOpenChange, onSave, t }: { info: InstanceInfo; open: boolean; onOpenChange: (open: boolean) => void; onSave: (info: InstanceInfo) => void; t: (key: string) => string }) {
+/** Its name and what it is for, in a dialog, as Linkr edits a workspace: in the page's language, the other's kept. */
+function EditDialog({ info, open, onOpenChange, onSave, t, locale }: { info: InstanceInfo; open: boolean; onOpenChange: (open: boolean) => void; onSave: (info: InstanceInfo) => void; t: (key: string) => string; locale: string }) {
+  const l = locale === "en" ? "en" : "fr";
+  const other = l === "fr" ? "en" : "fr";
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   useEffect(() => {
     if (!open) return;
-    setName(info.name);
-    setDescription(info.description);
-  }, [open, info]);
+    setName(info.name[l] ?? "");
+    setDescription(info.description[l] ?? "");
+  }, [open, info, l]);
   return (
     <DialogShell
       open={open}
@@ -286,14 +319,14 @@ function EditDialog({ info, open, onOpenChange, onSave, t }: { info: InstanceInf
       kind="form"
       title={t("sd.home.edit")}
       onConfirm={() => {
-        onSave({ ...info, name: name.trim(), description: description.trim() });
+        onSave({ ...info, name: withText(info.name, l, name.trim()), description: withText(info.description, l, description.trim()) });
         onOpenChange(false);
       }}
-      confirmDisabled={name.trim() === info.name && description.trim() === info.description}
+      confirmDisabled={name.trim() === (info.name[l] ?? "") && description.trim() === (info.description[l] ?? "")}
       dirtyTracked
     >
-      <FormField label={t("sd.home.name")} value={name} onChange={setName} placeholder="Study Designer" info={t("sd.home.nameInfo")} />
-      <FormField label={t("sd.generalInfo.description")} value={description} onChange={setDescription} placeholder={t("sd.home.descriptionPlaceholder")} />
+      <FormField label={t("sd.home.name")} value={name} onChange={setName} placeholder={info.name[other] || "Study Designer"} info={t("sd.home.nameInfo")} />
+      <FormField label={t("sd.generalInfo.description")} value={description} onChange={setDescription} placeholder={info.description[other] || t("sd.home.descriptionPlaceholder")} info={t("sd.labels.inPageLanguage")} />
     </DialogShell>
   );
 }

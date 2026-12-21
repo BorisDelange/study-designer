@@ -1,47 +1,61 @@
 import { parseProtocolLicense } from "./protocol-summary";
 import type { ProtocolLicense } from "./types";
 import { readReadme, type Readme } from "./readme";
+import type { LocalizedText } from "./protocol-template";
 
 /**
  * What this Study Designer is, shown on its Summary page as a Linkr workspace's: its name and a
- * line on what it is for, its README and its licence. Study Designer stands where a workspace
- * does (its organisation in Settings, `instance-organization.ts`). Kept in `localStorage`; pure
- * besides `load` and `save`.
+ * line on what it is for, its README and its licence, each text in each language (as a README
+ * is). Study Designer stands where a workspace does (its organisation in Settings,
+ * `instance-organization.ts`). Kept in `localStorage`; pure besides `load` and `save`.
  */
 export const INSTANCE_INFO_KEY = "linkr-sd-instance";
 
 export interface InstanceInfo {
   /** Empty: the page says "Study Designer". */
-  name: string;
-  description: string;
+  name: LocalizedText;
+  description: LocalizedText;
   /** In each language (`readme.ts`). */
   readme?: Readme;
   license?: ProtocolLicense;
 }
 
-export const EMPTY_INSTANCE_INFO: InstanceInfo = { name: "", description: "" };
+export const EMPTY_INSTANCE_INFO: InstanceInfo = { name: {}, description: {} };
+
+/** A text in each language, trimmed, empty ones left out. A bare string, of before the texts had languages, stands for both. */
+function readText(raw: unknown): LocalizedText {
+  if (typeof raw === "string") return raw.trim() ? { fr: raw.trim(), en: raw.trim() } : {};
+  if (!raw || typeof raw !== "object") return {};
+  const v = raw as Record<string, unknown>;
+  const out: LocalizedText = {};
+  for (const l of ["fr", "en"] as const) if (typeof v[l] === "string" && (v[l] as string).trim()) out[l] = (v[l] as string).trim();
+  return out;
+}
+
+const isEmpty = (text: LocalizedText) => !text.fr && !text.en;
 
 export function parseInstanceInfo(raw: string | null): InstanceInfo {
-  if (!raw) return { ...EMPTY_INSTANCE_INFO };
+  const empty = () => ({ name: {}, description: {} });
+  if (!raw) return empty();
   try {
     const v = JSON.parse(raw) as Record<string, unknown>;
-    if (!v || typeof v !== "object") return { ...EMPTY_INSTANCE_INFO };
-    const str = (x: unknown) => (typeof x === "string" ? x : "");
+    if (!v || typeof v !== "object") return empty();
     const license = parseProtocolLicense(v.license);
     const readme = readReadme(v.readme);
-    return { name: str(v.name).trim(), description: str(v.description).trim(), ...(readme ? { readme } : {}), ...(license ? { license } : {}) };
+    return { name: readText(v.name), description: readText(v.description), ...(readme ? { readme } : {}), ...(license ? { license } : {}) };
   } catch {
-    return { ...EMPTY_INSTANCE_INFO };
+    return empty();
   }
 }
 
 export function loadInstanceInfo(): InstanceInfo {
-  if (typeof localStorage === "undefined") return { ...EMPTY_INSTANCE_INFO };
+  if (typeof localStorage === "undefined") return { name: {}, description: {} };
   return parseInstanceInfo(localStorage.getItem(INSTANCE_INFO_KEY));
 }
 
+/** Throws when the browser refuses to store (private browsing, quota). */
 export function saveInstanceInfo(info: InstanceInfo): void {
   const clean = parseInstanceInfo(JSON.stringify(info));
-  if (!clean.name && !clean.description && !clean.readme && !clean.license) localStorage.removeItem(INSTANCE_INFO_KEY);
+  if (isEmpty(clean.name) && isEmpty(clean.description) && !clean.readme && !clean.license) localStorage.removeItem(INSTANCE_INFO_KEY);
   else localStorage.setItem(INSTANCE_INFO_KEY, JSON.stringify(clean));
 }
