@@ -16,7 +16,7 @@ import {
   type DataDictionary,
 } from "@/lib/study-designer/vocabularies/dictionary-content";
 import { deleteDictionary, listDictionaries } from "@/lib/study-designer/vocabularies/vocab-db";
-import { errorText, formatDate, useVocabLabels } from "./labels";
+import { describeError, formatDate, useVocabLabels, VocabErrorLine, type VocabError } from "./labels";
 import DictionarySyncDialog, { type SyncTarget } from "./DictionarySyncDialog";
 
 interface DictionaryCardProps {
@@ -122,13 +122,13 @@ export default function DictionariesPanel({ onBrowse }: { onBrowse: (dictionary:
   const [dictionaries, setDictionaries] = useState<DataDictionary[] | null>(null);
   const [syncTarget, setSyncTarget] = useState<SyncTarget | null>(null);
   const [toDelete, setToDelete] = useState<DataDictionary | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<VocabError | null>(null);
 
   const reload = useCallback(() => {
     listDictionaries()
       .then(setDictionaries)
       .catch((err) => {
-        setError(errorText(t, err));
+        setError(describeError(t, err));
         setDictionaries([]);
       });
   }, [t]);
@@ -140,7 +140,7 @@ export default function DictionariesPanel({ onBrowse }: { onBrowse: (dictionary:
   const confirmDelete = () => {
     const d = toDelete;
     setToDelete(null);
-    if (d) deleteDictionary(d.id).then(reload).catch((err) => setError(errorText(t, err)));
+    if (d) deleteDictionary(d.id).then(reload).catch((err) => setError(describeError(t, err)));
   };
 
   return (
@@ -191,7 +191,7 @@ export default function DictionariesPanel({ onBrowse }: { onBrowse: (dictionary:
         </CardGrid>
       )}
 
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      <VocabErrorLine error={error} />
 
       <DictionarySyncDialog target={syncTarget} onClose={() => setSyncTarget(null)} onDone={reload} />
 

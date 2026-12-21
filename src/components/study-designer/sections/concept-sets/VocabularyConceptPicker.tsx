@@ -29,7 +29,7 @@ export default function VocabularyConceptPicker({ picked, onPick, inSet, locale,
 
   if (search.vocabularies === null) return null;
 
-  if (search.vocabularies.length === 0) {
+  if (search.vocabularies.length === 0 && search.error == null) {
     return (
       <EmptyState
         icon={Library}

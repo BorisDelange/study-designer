@@ -51,6 +51,8 @@ async function athenaZip(): Promise<Buffer> {
       "vocabulary_id\tvocabulary_name\tvocabulary_reference\tvocabulary_version\tvocabulary_concept_id",
       "None\tOMOP Standardized Vocabularies\tOMOP generated\tv5.0 27-FEB-26\t44819096",
       "LOINC\tLogical Observation Identifiers Names and Codes (Regenstrief Institute)\thttp://loinc.org\tLOINC 2.80\t44819102",
+      // Listed by VOCABULARY.csv, as ATHENA lists every vocabulary, but not in this CONCEPT file.
+      "SNOMED\tSystematic Nomenclature of Medicine - Clinical Terms (IHTSDO)\thttp://www.snomed.org/\t2025-09-01 SNOMED CT International Edition\t44819097",
     ].join("\n"),
   );
   zip.file(
@@ -238,12 +240,17 @@ test("an ATHENA download: import, search a concept, remove", async ({ page }) =>
   await (await chooser).setFiles({ name: "vocabulary_download_v5.zip", mimeType: "application/zip", buffer: await athenaZip() });
 
   await expect(dialog.getByText("Version ATHENA : v5.0 27-FEB-26")).toBeVisible();
-  await expect(dialog.getByRole("checkbox")).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "Importer LOINC" })).toBeChecked();
+  // A vocabulary the download does not hold cannot be ticked.
+  await expect(dialog.getByRole("checkbox", { name: "Importer SNOMED" })).not.toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "Importer SNOMED" })).toBeDisabled();
+  await expect(dialog.getByRole("row", { name: /SNOMED/ })).toContainText("Pas dans ce téléchargement");
   await dialog.getByRole("button", { name: "Importer", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   const row = page.getByRole("row", { name: /LOINC/ });
   await expect(row).toContainText("LOINC 2.80");
   await expect(row).toContainText("2");
+  await expect(page.getByRole("row", { name: /SNOMED/ })).toHaveCount(0);
 
   // The concepts' table searches in its columns, as Linkr's: the name on Enter, the code too, the vocabulary from a dropdown.
   await page.getByRole("tab", { name: "Concepts" }).click();

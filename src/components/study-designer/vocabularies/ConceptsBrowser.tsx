@@ -17,7 +17,7 @@ export default function ConceptsBrowser({ onManage }: ConceptsBrowserProps) {
 
   if (search.vocabularies === null) return null;
 
-  if (search.vocabularies.length === 0) {
+  if (search.vocabularies.length === 0 && search.error == null) {
     return (
       <Card>
         <EmptyState

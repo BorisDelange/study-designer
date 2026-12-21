@@ -41,6 +41,11 @@ export interface LibraryVocabulary extends AthenaVocabulary {
   /** The file it was imported from. */
   source: string;
   importedAt: string;
+  /**
+   * Set while an import writes its concepts, cleared when it ends: a vocabulary still
+   * marked is one whose import stopped halfway (cancelled, the tab closed).
+   */
+  incomplete?: boolean;
 }
 
 /** OMOP table a file holds: `vocab/CONCEPT.csv` → `concept`. */
@@ -221,9 +226,69 @@ export function importStatus(vocabulary: AthenaVocabulary, library: readonly Lib
   return held.vocabularyVersion === vocabulary.vocabularyVersion ? "same" : "other";
 }
 
-/** New and changed vocabularies are ticked; one held at this version is not. */
-export function defaultSelection(vocabularies: readonly AthenaVocabulary[], library: readonly LibraryVocabulary[]): Set<string> {
-  return new Set(vocabularies.filter((v) => importStatus(v, library) !== "same").map((v) => v.vocabularyId));
+/** How many concepts the CONCEPT table holds per vocabulary, counted when the download is inspected. */
+export type ConceptCounts = Readonly<Record<string, number>>;
+
+/**
+ * New and changed vocabularies are ticked; one held at this version is not, nor one
+ * the CONCEPT table does not hold (ATHENA's VOCABULARY.csv lists every vocabulary,
+ * the download only those asked for).
+ */
+export function defaultSelection(vocabularies: readonly AthenaVocabulary[], library: readonly LibraryVocabulary[], counts?: ConceptCounts): Set<string> {
+  return new Set(
+    vocabularies
+      .filter((v) => importStatus(v, library) !== "same" && (!counts || (counts[v.vocabularyId] ?? 0) > 0))
+      .map((v) => v.vocabularyId),
+  );
+}
+
+/** What an import does to the library. */
+export interface ImportPlan {
+  /** The vocabularies whose concepts are replaced: ticked, or all when nothing was to tick, and in the CONCEPT table. */
+  replaced: string[];
+  /** Ticked but not in the CONCEPT table: left as the library holds them. */
+  absent: string[];
+}
+
+/**
+ * Only a vocabulary the CONCEPT table holds is replaced: one it lacks keeps what the
+ * library has of it, whether it was ticked or not. `selected` null takes every
+ * vocabulary of the table (a download with no VOCABULARY file).
+ */
+export function planImport(selected: readonly string[] | null, counts: ConceptCounts): ImportPlan {
+  const held = (id: string) => (counts[id] ?? 0) > 0;
+  const ticked = selected ?? Object.keys(counts);
+  return {
+    replaced: [...new Set(ticked.filter(held))].sort(),
+    absent: [...new Set(ticked.filter((id) => !held(id)))].sort(),
+  };
+}
+
+/** The library row of a vocabulary an import is writing: marked incomplete until it ends. */
+export function vocabularyBeingImported(
+  vocabularyId: string,
+  known: ReadonlyMap<string, AthenaVocabulary>,
+  release: string | null,
+  source: string,
+  importedAt: string,
+): LibraryVocabulary {
+  return {
+    vocabularyId,
+    vocabularyName: known.get(vocabularyId)?.vocabularyName ?? null,
+    vocabularyVersion: known.get(vocabularyId)?.vocabularyVersion ?? null,
+    release,
+    conceptCount: 0,
+    domains: [],
+    source,
+    importedAt,
+    incomplete: true,
+  };
+}
+
+/** The library row of a vocabulary once its concepts are written: its count and domains, no longer incomplete. */
+export function importedVocabulary(being: LibraryVocabulary, conceptCount: number, domains: Iterable<string>): LibraryVocabulary {
+  const { incomplete: _incomplete, ...row } = being;
+  return { ...row, conceptCount, domains: [...new Set(domains)].sort() };
 }
 
 // ── Streams ──
