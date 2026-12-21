@@ -50,7 +50,8 @@ export default function BudgetSettingsDialog({ open, onOpenChange, config, onSav
 
   return (
     <DialogShell open={open} onOpenChange={onOpenChange} kind="workbench" title={t("sd.budget.settingsTitle")} onConfirm={() => { onSave(draft); onOpenChange(false); }} confirmLabel={t("sd.readme.save")} noEnterSubmit>
-      <div className="space-y-6 pr-1">
+      {/* p-1: room for a field's focus ring, which the dialog's scroll would cut at its edges. */}
+      <div className="space-y-6 p-1">
         <div className="w-48 space-y-1.5">
           <Label htmlFor="sd-budget-currency">{t("sd.cost.currency")}</Label>
           <Select value={draft.currency} onValueChange={(v) => setDraft((d) => ({ ...d, currency: v as Currency }))}>
@@ -70,7 +71,7 @@ export default function BudgetSettingsDialog({ open, onOpenChange, config, onSav
         <section aria-label={t("sd.budget.sections")} className="space-y-2">
           <FieldLabel label={t("sd.budget.sections")} info={t("sd.budget.sectionsInfo")} />
           {flat.length === 0 && <p className="text-xs text-muted-foreground">{t("sd.budget.noSection")}</p>}
-          <ul className="space-y-1">
+          <ul className="space-y-2">
             {flat.map(({ section, depth }) => {
               const name = localizedText(section.label, locale) || section.id;
               return (
