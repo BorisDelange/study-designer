@@ -34,7 +34,7 @@ export function generatedSql(protocol: StudyProtocol): Record<GeneratedScriptKey
   const gi = protocol.generalInfo;
   const meta: SqlMeta = { acronym: gi.acronym, title: gi.title, version: gi.version };
   return {
-    cohort: buildCohortSql(protocol.criteria, protocol.schema, protocol.statisticalUnit, meta),
+    cohort: buildCohortSql(protocol.criteria, protocol.schema, protocol.statisticalUnit, meta, protocol.conceptSets),
     filteredViews: buildFilteredViewsSql(protocol.conceptSets, protocol.schema, protocol.statisticalUnit, meta),
     wideFormat: buildWideSql(protocol.variables, protocol.schema, protocol.statisticalUnit, protocol.anchors, meta, protocol.conceptSets),
   };
@@ -120,7 +120,9 @@ const GENERATED_KEYS = new Set<string>(GENERATED_SCRIPTS.map((g) => g.key));
 /**
  * A stored list read back (local storage, an archive, a backup): files without an id or
  * a name are dropped, an unknown `generated` key is forgotten (the file keeps its SQL), and
- * anything that is not a list means the default files (undefined).
+ * anything that is not a list means the default files (undefined). Names become paths in
+ * the downloaded ZIP, so each is made one `scriptNameError` accepts: what would make a
+ * folder becomes `_`, and a name already taken gets a number (`name_2.sql`).
  */
 export function normalizeScripts(raw: unknown): ProtocolScript[] | undefined {
   if (!Array.isArray(raw)) return undefined;
@@ -129,7 +131,7 @@ export function normalizeScripts(raw: unknown): ProtocolScript[] | undefined {
     if (typeof item !== "object" || item === null) continue;
     const { id, name, generated, sql } = item as Record<string, unknown>;
     if (typeof id !== "string" || !id || typeof name !== "string" || !name.trim()) continue;
-    const script: ProtocolScript = { id, name };
+    const script: ProtocolScript = { id, name: usableScriptName(name, out) };
     if (typeof generated === "string" && GENERATED_KEYS.has(generated)) script.generated = generated as GeneratedScriptKey;
     if (typeof sql === "string") script.sql = sql;
     // A file that is neither generated nor written has nothing in it: an empty one.
@@ -137,4 +139,18 @@ export function normalizeScripts(raw: unknown): ProtocolScript[] | undefined {
     out.push(script);
   }
   return out;
+}
+
+/** `name` as a file name of the list: no folder in it, free among `scripts`. */
+function usableScriptName(name: string, scripts: ProtocolScript[]): string {
+  // eslint-disable-next-line no-control-regex
+  const flat = name.trim().replace(/[/\\\u0000-\u001f]/g, "_");
+  if (!flat || /^\.+$/.test(flat)) return nextScriptName(scripts);
+  const full = flat;
+  if (!scriptNameError(full, scripts)) return full;
+  const dot = full.lastIndexOf(".");
+  const [base, ext] = dot > 0 ? [full.slice(0, dot), full.slice(dot)] : [full, ""];
+  let n = 2;
+  while (scriptNameError(`${base}_${n}${ext}`, scripts)) n++;
+  return `${base}_${n}${ext}`;
 }
