@@ -13,7 +13,7 @@ from app.body_limit import BodyLimit
 from app.config import Settings
 from app.db import make_engine, make_sessions
 from app.migrations import upgrade
-from app.routes import health
+from app.routes import auth, health, setup, users
 
 API_PREFIX = "/api/v1"
 
@@ -23,6 +23,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     problems = settings.problems()
     if problems:
         raise SystemExit("Study Designer's server cannot start:\n- " + "\n- ".join(problems))
+    from app import trusted_header
+
+    problem = trusted_header.configuration_error(settings)
+    if problem:
+        raise SystemExit(f"Study Designer's server cannot start: {problem}")
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     engine = make_engine(settings.resolved_database_url)
     upgrade(engine)
@@ -32,7 +37,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.sessions = make_sessions(engine)
 
-    for router in (health.router,):
+    for router in (health.router, setup.router, auth.router, users.router):
         app.include_router(router, prefix=API_PREFIX)
 
     def limit_for(path: str) -> int:
