@@ -31,6 +31,15 @@ describe("the labels a page carries", () => {
     expect(labelsFromPage(null, "fr")).toEqual({});
   });
 
+  it("carry in both languages the labels the app compares across languages", () => {
+    // A file of the previous Study Designer is read in the language of its section title.
+    for (const locale of ["fr", "en"] as const) {
+      const other = locale === "fr" ? "en" : "fr";
+      const labels = labelsFromPage(pageLabels(locale), other);
+      expect(labels["sd.legacyImport.sectionTitle"], locale).toBe(ui[other]["sd.legacyImport.sectionTitle"]);
+    }
+  });
+
   it("are written as JSON that cannot close its script", () => {
     const json = pageLabelsJson("fr");
     expect(json).not.toContain("<");

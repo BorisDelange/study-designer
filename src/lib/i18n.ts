@@ -4905,9 +4905,16 @@ export function getLocalizedPath(path: string, locale: Locale): string {
 
 /**
  * Keys the browser reads in both languages, whatever the page's: names written into data
- * in French and English at once. Every other label is read in the page's language only.
+ * in French and English at once, and the section title by which a file of the previous
+ * Study Designer is known to be in English (legacy-import.ts). Every other label is read
+ * in the page's language only.
  */
-export const BOTH_LANGUAGES_KEYS: readonly string[] = ["sd.ptpl.copy", "sd.ptpl.importedWord", "sd.ptpl.myExports"];
+export const BOTH_LANGUAGES_KEYS: readonly string[] = [
+  "sd.legacyImport.sectionTitle",
+  "sd.ptpl.copy",
+  "sd.ptpl.importedWord",
+  "sd.ptpl.myExports",
+];
 
 /** The id of the page's labels (`BaseLayout.astro`), which the browser reads. */
 export const PAGE_LABELS_ID = "sd-labels";
