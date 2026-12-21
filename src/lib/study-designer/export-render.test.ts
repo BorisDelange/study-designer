@@ -1,14 +1,18 @@
+// @vitest-environment jsdom
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { StudyProtocol } from "./types";
 import { getStudyDesignerLabels } from "@/lib/i18n";
 import { createDefaultProtocol } from "./defaults";
 import { createExampleProtocol } from "./example-study";
-import { buildExportData, renderHtmlExport, renderMarkdownExport, renderPlaceholders, sanitizeCss, sanitizeHtml } from "./export-render";
-import { exportOutline, starterHtml, starterMarkdown } from "./export-starters";
+import { buildExportData, renderHtmlExport, renderMarkdownExport, renderPlaceholders, withTableOfContents } from "./export-render";
+import { starterHtml, starterMarkdown } from "./export-starters";
+import { PAGINATE_SCRIPT, PRINT_SCRIPT, TOOLTIP_SCRIPT } from "./report/report-template";
 import { buildTemplateData } from "./export-data";
 import { exportToMarkdown } from "./export-markdown";
 import { DEFAULT_TEMPLATE, parseProtocolTemplate } from "./protocol-template";
 import { FIELDS_TEMPLATE_JSON, FIELDS_VALUES } from "./testing/fields-template";
+import { longReportProtocol } from "./testing/report-fixtures";
 
 const fr = getStudyDesignerLabels("fr");
 const t = (key: string) => fr[key] ?? key;
@@ -30,44 +34,67 @@ describe("the placeholders", () => {
   });
 });
 
-describe("an HTML template made safe", () => {
-  it("drops scripts, frames, forms and event attributes", () => {
-    const out = sanitizeHtml(`<p onclick="steal()">Hi</p><script>alert(1)</script><iframe src="https://x"></iframe><form action="https://x"><input></form><img src=x onerror=alert(1)>`);
-    expect(out).not.toMatch(/script|iframe|onclick|onerror|<form|alert\(1\)/i);
-    expect(out).toContain("<p>Hi</p>");
+describe("an HTML export's page", () => {
+  const data = () => buildExportData(createExampleProtocol(), t, "fr");
+  const options = { title: "x", lang: "fr", renderMarkdown: (md: string) => md };
+  const hash = (script: string) => `'sha256-${createHash("sha256").update(script).digest("base64")}'`;
+
+  it("runs no script of its template's, even one its placeholders put together", async () => {
+    const html = await renderHtmlExport(`<p>[[acronym]]</p><scr[[^acronym]][[/acronym]]ipt>alert(1)</script><img src=x onerror="alert(1)">`, "", data(), options);
+    expect(html).not.toMatch(/<script|onerror/i);
+    expect(html).toContain("<p>IMPACT</p>");
   });
 
-  it("never fetches from another site; a link stays, a javascript: address goes", () => {
-    const out = sanitizeHtml(`<img src="https://tracker.example/p.png"><img src="data:image/png;base64,AAA"><a href="https://example.org">site</a><a href="javascript:alert(1)">bad</a><link rel="stylesheet" href="https://x">`);
-    expect(out).not.toContain("tracker.example");
-    expect(out).toContain('src="data:image/png;base64,AAA"');
-    expect(out).toContain('href="https://example.org"');
-    expect(out).not.toContain("javascript:");
-    expect(out).not.toContain("<link");
+  it("keeps a template's loops between table rows, each item a row", async () => {
+    const p = longReportProtocol();
+    const html = await renderHtmlExport(`<table><tbody>[[#authors_list]]<tr><td>[[name]]</td></tr>[[/authors_list]]</tbody></table>`, "", buildExportData(p, t, "fr"), options);
+    expect(p.generalInfo.authors.length).toBeGreaterThan(1);
+    expect(html.match(/<tr><td>/g)).toHaveLength(p.generalInfo.authors.length);
   });
 
-  it("cleans the stylesheet: no import, no remote url()", () => {
-    const css = sanitizeCss(`@import url("https://x/a.css"); body { background: url(https://x/bg.png); } h1 { background: url(data:image/png;base64,AA) } </style><script>`);
-    expect(css).not.toContain("@import");
-    expect(css).not.toContain("https://x/bg.png");
-    expect(css).toContain("data:image/png");
-    expect(css).not.toContain("</style");
+  it("carries a Content-Security-Policy: the app's own scripts only, by hash, and nothing loaded but data: images", async () => {
+    const plainPage = await renderHtmlExport("<main></main>", "", data(), options);
+    expect(plainPage).toContain(`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'none'; form-action 'none'">`);
+    // Before anything the page holds.
+    expect(plainPage.indexOf("Content-Security-Policy")).toBeLessThan(plainPage.indexOf("<style>"));
+    const paged = await renderHtmlExport("<main></main>", "", data(), { ...options, paginate: true, print: true });
+    expect(paged).toContain(`script-src ${hash(PAGINATE_SCRIPT)} ${hash(TOOLTIP_SCRIPT)} ${hash(PRINT_SCRIPT)};`);
+    expect(paged).toContain(`<script>${PRINT_SCRIPT}</script>`);
+    // The print side only for the print frame.
+    expect(await renderHtmlExport("<main></main>", "", data(), { ...options, paginate: true })).not.toContain(PRINT_SCRIPT);
+    expect(await renderHtmlExport("<main></main>", "", data(), { ...options, print: true })).toContain(`script-src ${hash(PRINT_SCRIPT)};`);
+  });
+
+  it("writes a stylesheet that cannot close its style element or fetch", async () => {
+    const html = await renderHtmlExport("<main></main>", `</style><script>alert(1)</script> body { background: url(https://x/p.png) }`, data(), options);
+    expect(html.match(/<\/style>/g)).toHaveLength(1);
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain("https://x/p.png");
+  });
+
+  it("embeds the attached images the report's parts show", async () => {
+    const png = "data:image/png;base64,iVBORw0KGgo=";
+    const p: StudyProtocol = { ...createExampleProtocol(), texts: undefined };
+    p.context = { ...p.context, content: "![Flow](attachments/flow.png)" };
+    const embedded = buildExportData(p, t, "fr", undefined, { images: { "flow.png": png } });
+    expect(embedded.html["report.context"]).toContain(`src="${png}"`);
+    expect((await renderHtmlExport("<main>[[report.context]]</main>", "", embedded, options))).toContain(`src="${png}"`);
+    // Without its bytes, its text; the next export does not keep the last one's images.
+    expect(buildExportData(p, t, "fr").html["report.context"]).not.toContain(png);
+  });
+
+  it("reads a heading's id in either quote for the table of contents", () => {
+    const html = withTableOfContents(`<nav class="toc">@@SD-TOC@@</nav><section class='annex' style='--sec:#123'><h2 data-toc id='intro'><span>Intro</span></h2></section>`);
+    expect(html).toContain('<a href="#intro">');
+    expect(html).toContain('data-for="intro"');
+    expect(html).toContain('<span class="toc-n">A</span>');
+    expect(html).toContain('style="color:#123"');
+    expect(html).not.toContain(' id="s1"');
   });
 });
 
 describe("the HTML and Markdown exports", () => {
-  it("start from the template, page after page, each item's tags under its name", () => {
-    const outline = exportOutline(DEFAULT_TEMPLATE, t, "fr", true);
-    const general = outline.find((p) => p.title === "Informations générales")!;
-    // The title block holds the acronym and the title; the authors go as their loop.
-    expect(general.items.map((i) => i.tag)).toEqual(expect.arrayContaining(["status", "version", "authors_list"]));
-    expect(general.items.map((i) => i.tag)).not.toContain("acronym");
-    expect(outline.flatMap((p) => p.items.map((i) => i.tag))).toEqual(expect.arrayContaining(["context", "primary_objective", "inclusion_criteria", "references_list"]));
-    // Word has no loops: the plain list instead.
-    expect(exportOutline(DEFAULT_TEMPLATE, t, "fr", false).flatMap((p) => p.items.map((i) => i.tag))).toContain("authors");
-  });
-
-  it("lay an HTML export out as the app's report: its sections written by the report, numbered, a table of contents", () => {
+  it("lay an HTML export out as the app's report: its sections written by the report, numbered, a table of contents", async () => {
     // One value per text, as written here (the example's French and English set aside).
     const p: StudyProtocol = { ...createExampleProtocol(), texts: undefined };
     p.generalInfo.title = "Mortalité <en réa>";
@@ -79,9 +106,10 @@ describe("the HTML and Markdown exports", () => {
     expect(style).toMatch(/body \{ max-width:none; \}/);
     expect(source).toContain("[[report.criteria]]");
     expect(source).toContain("[[report.toc]]");
-    const html = renderHtmlExport(source, style, data, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => `<div class="md">${md.length}</div>` });
+    const html = await renderHtmlExport(source, style, data, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => `<div class="md">${md.length}</div>` });
     expect(html).toContain("Mortalité &lt;en réa&gt;");
-    expect(html).toContain(data.html["report.criteria"]);
+    // As the sanitizer writes it back: an apostrophe needs no entity between tags.
+    expect(html).toContain(data.html["report.criteria"].replaceAll("&#39;", "'"));
     expect(html).toContain('class="fact-grid"');
     // No placeholder left (the timeline's tooltips hold JSON, "[[…", of their own).
     expect(html).not.toMatch(/\[\[\s*[#^/]?\s*[A-Za-z0-9_.-]+\s*\]\]/);
@@ -100,7 +128,7 @@ describe("the HTML and Markdown exports", () => {
     expect(html).toContain('<body data-ready="1">');
     // A section with nothing to write is left out, heading and all.
     const empty = buildExportData({ ...p, references: [] }, t, "fr");
-    expect(renderHtmlExport(source, style, empty, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => md })).not.toContain(">Références</span></h2>");
+    expect(await renderHtmlExport(source, style, empty, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => md })).not.toContain(">Références</span></h2>");
   });
 
   it("fill the Markdown starter as the app's Markdown: its sections, their table of contents, an empty one left out", () => {
@@ -125,52 +153,53 @@ describe("the HTML and Markdown exports", () => {
     expect(renderMarkdownExport(starterMarkdown(DEFAULT_TEMPLATE, t, "fr"), empty)).not.toMatch(/^## Références/m);
   });
 
-  it("write one export in either language: its sections' titles and the report's words follow the page", () => {
+  it("write one export in either language: its sections' titles and the report's words follow the page", async () => {
     const p = createExampleProtocol();
     const en = getStudyDesignerLabels("en") as Record<string, string>;
     const tEn = (key: string) => en[key] ?? key;
     const { source, style } = DEFAULT_TEMPLATE.exports![0];
     const page = (lang: "fr" | "en") => renderHtmlExport(source!, style!, buildExportData(p, lang === "fr" ? t : tEn, lang), { title: "IMPACT", lang, renderMarkdown: (md) => md });
-    expect(page("fr")).toContain("Population et critères</span></h2>");
-    expect(page("fr")).toContain('<div class="toc-title">Sommaire</div>');
-    expect(page("en")).toContain("Population &amp; Criteria</span></h2>");
-    expect(page("en")).toContain('<div class="toc-title">Contents</div>');
+    const [frPage, enPage] = await Promise.all([page("fr"), page("en")]);
+    expect(frPage).toContain("Population et critères</span></h2>");
+    expect(frPage).toContain('<div class="toc-title">Sommaire</div>');
+    expect(enPage).toContain("Population &amp; Criteria</span></h2>");
+    expect(enPage).toContain('<div class="toc-title">Contents</div>');
     const md = (lang: "fr" | "en") => renderMarkdownExport(DEFAULT_TEMPLATE.exports![2].source!, buildExportData(p, lang === "fr" ? t : tEn, lang));
     expect(md("fr")).toMatch(/^## Sommaire$/m);
     expect(md("en")).toMatch(/^## Contents$/m);
     expect(md("en")).toMatch(/^## Population & Criteria$/m);
   });
 
-  it("paginate an HTML export with the app's own script when asked, sections on new pages as an option", () => {
+  it("paginate an HTML export with the app's own script when asked, sections on new pages as an option", async () => {
     const data = buildExportData(createExampleProtocol(), t, "fr");
     const { source, style } = DEFAULT_TEMPLATE.exports![0];
-    const paged = renderHtmlExport(source!, style!, data, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => md, paginate: true });
+    const paged = await renderHtmlExport(source!, style!, data, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => md, paginate: true });
     expect(paged).toContain('<div id="book"></div>');
     expect(paged).toContain("function paginate()");
     // Ready once laid out, by the script, not before (printing waits for it).
     expect(paged).toMatch(/<body>\n<div id="book">/);
     expect(paged).not.toContain('data-ready="1"');
-    expect(renderHtmlExport(source!, style!, data, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => md, paginate: true, sectionBreak: true })).toContain('<body data-section-break="1">');
+    expect(await renderHtmlExport(source!, style!, data, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => md, paginate: true, sectionBreak: true })).toContain('<body data-section-break="1">');
     // The export's own scripts are still dropped: only the app's run.
-    const own = renderHtmlExport('<div id="source"><main><script>alert(1)</script></main></div>', "", data, { title: "x", lang: "fr", renderMarkdown: (md) => md, paginate: true });
+    const own = await renderHtmlExport('<div id="source"><main><script>alert(1)</script></main></div>', "", data, { title: "x", lang: "fr", renderMarkdown: (md) => md, paginate: true });
     expect(own).not.toContain("alert(1)");
   });
 
-  it("write the template's pages an export does not place, after its own sections", () => {
+  it("write the template's pages an export does not place, after its own sections", async () => {
     const p = { ...createDefaultProtocol(), template: parseProtocolTemplate(FIELDS_TEMPLATE_JSON)!, fields: FIELDS_VALUES };
     const data = buildExportData(p, t, "fr");
     const [report, , markdown] = DEFAULT_TEMPLATE.exports!;
-    const html = renderHtmlExport(report.source!, report.style!, data, { title: "x", lang: "fr", renderMarkdown: (md) => md });
+    const html = await renderHtmlExport(report.source!, report.style!, data, { title: "x", lang: "fr", renderMarkdown: (md) => md });
     expect(html).toContain("Dossier de financement</span></h2>");
     expect(html).toMatch(/<a href="#s\d+">.*?<span class="toc-t">Dossier de financement<\/span>/);
     expect(renderMarkdownExport(markdown.source!, data)).toMatch(/^## Dossier de financement$/m);
     // Placed by the export itself: once, where it is.
-    const placed = renderHtmlExport("<main>[[report.other_pages]]<section><h2 data-toc><span>F</span></h2>[[report.page.funding]]</section></main>", "", data, { title: "x", lang: "fr", renderMarkdown: (md) => md });
+    const placed = await renderHtmlExport("<main>[[report.other_pages]]<section><h2 data-toc><span>F</span></h2>[[report.page.funding]]</section></main>", "", data, { title: "x", lang: "fr", renderMarkdown: (md) => md });
     expect(placed).not.toContain("Dossier de financement</span></h2>");
   });
 
-  it("number an export's sections on their headings, with or without a table of contents", () => {
-    const html = renderHtmlExport('<main><section><h2 data-toc><span>A</span></h2></section><section class="annex"><h2 data-toc><span>B</span></h2></section></main>', "", buildExportData(createDefaultProtocol(), t, "fr"), { title: "x", lang: "fr", renderMarkdown: (md) => md });
+  it("number an export's sections on their headings, with or without a table of contents", async () => {
+    const html = await renderHtmlExport('<main><section><h2 data-toc><span>A</span></h2></section><section class="annex"><h2 data-toc><span>B</span></h2></section></main>', "", buildExportData(createDefaultProtocol(), t, "fr"), { title: "x", lang: "fr", renderMarkdown: (md) => md });
     expect(html).toContain('<h2 data-toc="s1" id="s1" data-n="1"><span><span class="h2-n" data-n="1"></span>A</span>');
     expect(html).toContain('<h2 data-toc="s2" id="s2"><span>B</span>');
   });

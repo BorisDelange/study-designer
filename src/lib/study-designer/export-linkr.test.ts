@@ -111,6 +111,15 @@ describe("linkrProjectFiles", () => {
     expect(manifest).not.toHaveProperty("readmeLang");
   });
 
+  it("writes the README in the page's language, the protocol's texts included", () => {
+    const en = linkrProjectFiles(createExampleProtocol(), t, { locale: "en", now: NOW })["README.md"];
+    expect(en).toContain("In-hospital mortality remains a major challenge");
+    expect(en).not.toContain("La mortalité hospitalière");
+    const fr = getStudyDesignerLabels("fr");
+    const frReadme = linkrProjectFiles(createExampleProtocol(), (k) => fr[k] ?? k, { locale: "fr", now: NOW })["README.md"];
+    expect(frReadme).toContain("La mortalité hospitalière reste un enjeu majeur");
+  });
+
   it("writes the criteria as a Linkr cohort, under Linkr's event table labels", () => {
     const p = protocol();
     const cohort = JSON.parse(linkrProjectFiles(p, t, { now: NOW })["cohorts/impact.json"]) as Obj;

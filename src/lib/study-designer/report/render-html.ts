@@ -1,11 +1,11 @@
 /**
- * The protocol as one self-contained HTML report: inline CSS, the Linkr mark and
- * the icons inlined, no network request. It opens the same offline or as an e-mail
- * attachment, and its stylesheet lays it out on A4, so printing it ("Save as PDF")
- * is how the PDF export is made (print.ts).
+ * The protocol report's parts, as HTML: what an HTML export of a template writes through its
+ * `report.*` placeholders (`export-render.ts`; the default template's export is the protocol
+ * report, a self-contained page: inline CSS, the Linkr mark and the icons inlined, no network
+ * request; printed, it is the PDF, print.ts).
  *
- * Same shape as Linkr's cohort report (lib/cohort-report/render-html.ts): a pure
- * function from the data and `t` to a string, so it is unit tested.
+ * Same shape as Linkr's cohort report (lib/cohort-report/render-html.ts): pure functions from
+ * the data and `t` to strings, so they are unit tested.
  *
  * The sections follow the app's sidebar, in its groups and colours (the protocol's template, `protocol-template.ts`).
  * Every block is something the pagination script can place whole or split (lists by
@@ -14,6 +14,7 @@
  */
 import { documentLabels, documentProtocol } from "../document-view";
 import type { ConceptSet, CriteriaTreeNode, ProtocolBadge, StudyProtocol } from "../types";
+import { escapeHtml as esc } from "../html-escape";
 import { describeBadge, type BadgeCategory } from "../badge-categories";
 import { formatReferenceCitation } from "../reference-utils";
 import { getConceptSetName } from "../concept-sets";
@@ -22,14 +23,12 @@ import { fieldsPagesPlacement, localizedText, protocolTemplate, sectionHex, type
 import { fieldsPageOutput, type PageOutput } from "../fields-output";
 import type { SectionId } from "../types";
 import { anchorTimelineFigures, ANCHOR_PALETTE, orderedAnchors, TIMELINE_WIDTH_LANDSCAPE, windowText } from "./anchor-timeline";
-import { describeCriterion } from "./describe-criteria";
-import { markdownToHtml } from "./markdown-html";
+import { citationHtml, conceptAnnex, criteriaBlocks, gantt, h3, landscapeAttr, md, mdCompact, numericCell, tableBlock, type AttachmentUrl } from "./report-blocks";
 import { formatFileSize } from "../attachments";
 import { licenseName } from "../protocol-summary";
 import { personAffiliations, personText, professionLabel } from "../person";
 import { GROUP_HEX, icon, type ReportIcon } from "./report-icons";
-import { LINKR_LOGO_SVG, PAGINATE_SCRIPT, REPORT_STYLE, TOOLTIP_SCRIPT } from "./report-template";
-import { ganttPhases, type LandscapeElementKey, type ReportLayout } from "./report-options";
+import type { LandscapeElementKey, ReportLayout } from "./report-options";
 import { localizedLabel, protocolInLanguage } from "../localized-labels";
 import { protocolView } from "../protocol-texts";
 
@@ -51,45 +50,11 @@ export interface ReportOptions {
   attachmentUrls?: Record<string, string>;
 }
 
-/** The attached images of the report being written (`ReportOptions.attachmentUrls`). */
-let reportAttachmentUrls: Record<string, string> = {};
-const attachmentUrl = (fileName: string) => reportAttachmentUrls[fileName];
-
 /** A cover badge: its category filled and its value outlined when it has one (`Phase::III`), else its label. */
 function badgeHtml(badge: ProtocolBadge, categories: BadgeCategory[], locale: string): string {
   const shown = describeBadge(badge.label, categories, locale);
   if (!shown.category) return `<span class="badge badge-${esc(badge.color)}">${esc(badge.label)}</span>`;
   return `<span class="badge badge-scoped badge-${esc(shown.category.color)}"><span class="badge-scope">${esc(shown.categoryLabel)}</span><span class="badge-value">${esc(shown.value)}</span></span>`;
-}
-
-export function escapeHtml(s: string | null | undefined): string {
-  return String(s ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-const esc = escapeHtml;
-
-/** A citation as the reference formatter writes it, where `*x*` marks a journal in italics. */
-function citationHtml(text: string | undefined): string {
-  return esc(text).replace(/\*([^*]+)\*/g, "<em>$1</em>");
-}
-
-/**
- * A rich-text field, as the app's Markdown editor stores it. Its blocks are the
- * container's children, which the pagination script places one by one (`.md`).
- */
-function md(text: string | undefined, cls = ""): string {
-  const html = markdownToHtml(text ?? "", attachmentUrl);
-  return html ? `<div class="md${cls ? ` ${cls}` : ""}">${html}</div>` : "";
-}
-
-/** A short rich-text field inside a table cell or a card: its paragraphs without the page's margins. */
-function mdCompact(text: string | undefined): string {
-  const html = markdownToHtml(text ?? "", attachmentUrl);
-  return html ? `<div class="md-compact">${html}</div>` : "";
 }
 
 function formatDate(iso: string, locale: string): string {
@@ -100,57 +65,16 @@ function formatDate(iso: string, locale: string): string {
 }
 
 /**
- * `detail` gives a row a second, full-width row under it (`tr.detail`, a long
- * description), so the other columns stay narrow; the pagination keeps the two
- * together. `landscape` marks the block for a landscape page (`data-landscape`).
- */
-function tableBlock(
-  note: string,
-  head: string[],
-  rows: string[][],
-  opts: { dense?: boolean; widths?: number[]; cls?: string; rowClass?: (i: number) => string; detail?: (i: number) => string; landscape?: string; numeric?: number[] } = {},
-): string {
-  const num = (j: number) => (opts.numeric?.includes(j) ? ' class="num"' : "");
-  const cols = opts.widths ? `<colgroup>${opts.widths.map((w) => `<col style="width:${w}%">`).join("")}</colgroup>` : "";
-  const body = rows
-    .map((r, i) => {
-      const detail = opts.detail?.(i) ?? "";
-      const cls = [opts.rowClass?.(i) ?? "", detail ? "has-detail" : ""].filter(Boolean).join(" ");
-      const row = `<tr${cls ? ` class="${cls}"` : ""}>${r.map((c, j) => `<td${num(j)}>${c}</td>`).join("")}</tr>`;
-      return detail ? `${row}<tr class="detail"><td colspan="${head.length}">${detail}</td></tr>` : row;
-    })
-    .join("");
-  return `<div class="table-block${opts.cls ? ` ${opts.cls}` : ""}"${landscapeAttr(opts.landscape)}>${note ? `<p class="table-note">${esc(note)}</p>` : ""}<table class="rpt-table${opts.dense ? " dense" : ""}">${cols}<thead><tr>${head
-    .map((h, j) => `<th${num(j)}>${esc(h)}</th>`)
-    .join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
-}
-
-/**
- * A numeric cell. An amount per something (a budget line's "€2,000.00 / attendance") writes what
- * it is per on a line under it: a numeric cell never wraps, and in a narrow column the end of the
- * line was cut off.
- */
-export function numericCell(text: string): string {
-  const i = text.indexOf(" / ");
-  return i < 0 ? esc(text) : `${esc(text.slice(0, i))}<div class="cell-sub">${esc(text.slice(i + 1))}</div>`;
-}
-
-/** Marks a block for a landscape page of its own; the pagination script reads it. */
-function landscapeAttr(key: string | undefined): string {
-  return key ? ` data-landscape="${esc(key)}"` : "";
-}
-
-/**
  * The template's own pages written in, put among the report's sections: each after the
  * built-in section before it in the template (the authors stand for General information).
  */
-function placeFieldsPages(sections: Section[], protocol: StudyProtocol, t: T, lang: string): void {
+function placeFieldsPages(sections: Section[], protocol: StudyProtocol, t: T, lang: string, images: AttachmentUrl): void {
   const template = protocolTemplate(protocol);
   const anchorOf = (s: Section) => (s.id === "authors" ? "general-info" : s.id);
   const placement = fieldsPagesPlacement(template, sections.map(anchorOf));
   const page = (p: FieldsTemplateSection): Section[] => {
     const out = fieldsPageOutput(p, protocol.fields, t, lang, protocol.budget);
-    return out ? [{ id: out.id, title: out.title, icon: "document", body: fieldsPageBody(out), own: true }] : [];
+    return out ? [{ id: out.id, title: out.title, icon: "document", body: fieldsPageBody(out, images), own: true }] : [];
   };
   const placed: Section[] = (placement.get("") ?? []).flatMap(page);
   sections.forEach((s, i) => {
@@ -164,13 +88,13 @@ function placeFieldsPages(sections: Section[], protocol: StudyProtocol, t: T, la
 }
 
 /** A template page's written fields: a tab's name as a sub-heading, each field under its label. */
-function fieldsPageBody(out: PageOutput): string {
+function fieldsPageBody(out: PageOutput, images: AttachmentUrl): string {
   return out.parts
     .map((part) => {
       const fields = part.fields
         .map((f) => {
           const label = `<div class="field-k">${esc(f.label)}</div>`;
-          if (f.kind === "markdown") return `<div class="field">${label}${md(f.text)}</div>`;
+          if (f.kind === "markdown") return `<div class="field">${label}${md(f.text, images)}</div>`;
           if (f.kind === "list") return `<div class="field">${label}<ol class="num-list">${f.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></div>`;
           if (f.kind === "table") return `<div class="field field-table">${label}${tableBlock("", f.headers, f.rows.map((r) => r.map((c, j) => (f.numeric?.includes(j) ? numericCell(c) : esc(c)))), { numeric: f.numeric, rowClass: (i) => (f.strong?.includes(i) ? "total" : "") })}</div>`;
           return `<div class="field">${label}<p>${esc(f.text).replace(/\n/g, "<br>")}</p></div>`;
@@ -179,52 +103,6 @@ function fieldsPageBody(out: PageOutput): string {
       return (part.title ? h3(part.title) : "") + fields;
     })
     .join("");
-}
-
-/** A sub-heading with the section's colour, kept with what follows it. */
-function h3(title: string): string {
-  return `<h3>${esc(title)}</h3>`;
-}
-
-// ── Criteria ──
-
-function groupIntro(node: Extract<CriteriaTreeNode, { kind: "group" }>, t: T): string {
-  const not = node.exclude ? `<span class="crit-op crit-not">${esc(t("sd.criteria.operatorNot"))}</span>` : "";
-  const how = esc(t(node.operator === "OR" ? "sd.report.anyOf" : "sd.report.allOf"));
-  const How = how.charAt(0).toUpperCase() + how.slice(1);
-  return `${not}${node.label ? `<strong>${esc(node.label)}</strong> <span class="crit-how">— ${how}</span>` : `<span class="crit-how">${How}</span>`}`;
-}
-
-function criterionHtml(node: CriteriaTreeNode, t: T): string {
-  if (node.kind === "group") {
-    return `${groupIntro(node, t)}<ul>${node.children.map((c) => `<li>${criterionHtml(c, t)}</li>`).join("")}</ul>`;
-  }
-  const not = node.exclude ? `<span class="crit-op crit-not">${esc(t("sd.criteria.operatorNot"))}</span>` : "";
-  return `${not}<span class="${node.enabled ? "" : "crit-off"}">${esc(describeCriterion(node, t))}</span>`;
-}
-
-/**
- * The criteria tree, one level unfolded: each top-level group is a heading and a
- * list, so a long group splits between pages item by item.
- */
-function criteriaBlocks(root: Extract<CriteriaTreeNode, { kind: "group" }>, t: T): string {
-  let out = `<p class="crit-root keep-next">${groupIntro(root, t)}</p>`;
-  let loose: string[] = [];
-  const flush = () => {
-    if (loose.length) out += `<ul class="crit-tree">${loose.join("")}</ul>`;
-    loose = [];
-  };
-  for (const child of root.children) {
-    if (child.kind === "group") {
-      flush();
-      const tone = child.exclude ? " crit-block-out" : "";
-      out += `<p class="crit-head keep-next${tone}">${groupIntro(child, t)}</p><ul class="crit-tree crit-block${tone}">${child.children.map((c) => `<li>${criterionHtml(c, t)}</li>`).join("")}</ul>`;
-    } else {
-      loose.push(`<li>${criterionHtml(child, t)}</li>`);
-    }
-  }
-  flush();
-  return out;
 }
 
 function conceptSetUses(set: ConceptSet, protocol: StudyProtocol, lang: string): string[] {
@@ -253,36 +131,14 @@ interface Section {
   own?: boolean;
 }
 
-/**
- * The report's sections as one page, as an export of the default template lays them out. No
- * screen offers it (a protocol's documents are its template's exports, `reportFragments` filling
- * their parts); the unit tests read the report's content through it.
- */
-export function renderProtocolHtml(source: StudyProtocol, t: T, opts: ReportOptions): string {
-  reportAttachmentUrls = opts.attachmentUrls ?? {};
-  try {
-    // What the protocol's template holds, under the names it gives (`document-view.ts`).
-    const protocol = documentProtocol(source);
-    return renderReport(protocol, documentLabels(t, protocolTemplate(protocol), opts.locale.slice(0, 2)), opts);
-  } finally {
-    reportAttachmentUrls = {};
-  }
-}
-
-/** The report's parts: its sections (each a title, an icon, a colour and its body), and the cover's. */
+/** The report's parts: its sections (each a title, an icon and its body), and the cover's. */
 interface ReportModel {
   sections: Section[];
-  colorOf: (s: Section) => string;
-  title: string;
-  subtitle: string;
-  studyType: string;
   description: string;
   authors: string[];
   identity: string;
   badges: string;
   meta: string;
-  footer: string;
-  lang: string;
 }
 
 function reportModel(source: StudyProtocol, t: T, opts: ReportOptions): ReportModel {
@@ -290,12 +146,11 @@ function reportModel(source: StudyProtocol, t: T, opts: ReportOptions): ReportMo
   const protocol = protocolInLanguage(protocolView(source, opts.locale), opts.locale);
   const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, anchors, conceptSets } = protocol;
   const { locale } = opts;
+  const images: AttachmentUrl = (name) => opts.attachmentUrls?.[name];
   const landscapeKeys = new Set(opts.layout?.landscape ?? []);
   /** The element's key when it goes on a landscape page, else undefined. */
   const ls = (key: LandscapeElementKey) => (landscapeKeys.has(key) ? key : undefined);
   const lang = locale.slice(0, 2);
-  const title = gi.acronym || gi.title || t("sd.export.untitled");
-  const subtitle = gi.acronym && gi.title ? gi.title : "";
   const generated = opts.generatedAt.toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" });
   const authorName = (a: { firstName: string; lastName: string }) => `${a.firstName} ${a.lastName}`.trim();
   const authors = gi.authors.map(authorName).filter(Boolean);
@@ -332,13 +187,13 @@ function reportModel(source: StudyProtocol, t: T, opts: ReportOptions): ReportMo
     sections.push({ id: "authors", title: t("sd.generalInfo.authors"), icon: "authors", body });
   }
 
-  if (context.content.trim()) sections.push({ id: "context", title: t("sd.nav.context"), icon: "context", body: md(context.content) });
+  if (context.content.trim()) sections.push({ id: "context", title: t("sd.nav.context"), icon: "context", body: md(context.content, images) });
 
   if (objectives.primaryObjective || objectives.primaryEndpoint || objectives.secondaryObjectives.some(Boolean) || objectives.secondaryEndpoints.some(Boolean)) {
     let body = "";
     if (objectives.primaryObjective || objectives.primaryEndpoint) {
-      body += `<div class="callout callout-primary">${objectives.primaryObjective ? `<div class="callout-k">${icon("objectives", 13)} ${esc(t("sd.objectives.primaryObjective"))}</div>${mdCompact(objectives.primaryObjective)}` : ""}${
-        objectives.primaryEndpoint ? `<div class="callout-k">${esc(t("sd.objectives.primaryEndpoint"))}</div>${mdCompact(objectives.primaryEndpoint)}` : ""
+      body += `<div class="callout callout-primary">${objectives.primaryObjective ? `<div class="callout-k">${icon("objectives", 13)} ${esc(t("sd.objectives.primaryObjective"))}</div>${mdCompact(objectives.primaryObjective, images)}` : ""}${
+        objectives.primaryEndpoint ? `<div class="callout-k">${esc(t("sd.objectives.primaryEndpoint"))}</div>${mdCompact(objectives.primaryEndpoint, images)}` : ""
       }</div>`;
     }
     const list = (items: string[]) => `<ol class="num-list">${items.filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>`;
@@ -349,7 +204,7 @@ function reportModel(source: StudyProtocol, t: T, opts: ReportOptions): ReportMo
 
   // ── Population and data ──
   if (dataSources.description.trim()) {
-    sections.push({ id: "data-sources", title: t("sd.nav.dataSources"), icon: "dataSources", body: md(dataSources.description) });
+    sections.push({ id: "data-sources", title: t("sd.nav.dataSources"), icon: "dataSources", body: md(dataSources.description, images) });
   }
 
   if (conceptSets.length) {
@@ -449,8 +304,8 @@ function reportModel(source: StudyProtocol, t: T, opts: ReportOptions): ReportMo
   }
 
   // ── Analysis ──
-  if (sampleSize.content.trim()) sections.push({ id: "sample-size", title: t("sd.nav.sampleSize"), icon: "sampleSize", body: md(sampleSize.content) });
-  if (missingData.content.trim()) sections.push({ id: "missing-data", title: t("sd.nav.missingData"), icon: "missingData", body: md(missingData.content) });
+  if (sampleSize.content.trim()) sections.push({ id: "sample-size", title: t("sd.nav.sampleSize"), icon: "sampleSize", body: md(sampleSize.content, images) });
+  if (missingData.content.trim()) sections.push({ id: "missing-data", title: t("sd.nav.missingData"), icon: "missingData", body: md(missingData.content, images) });
 
   if (analysis.analyses.length || analysis.software.trim()) {
     const items = [...analysis.analyses]
@@ -466,13 +321,13 @@ function reportModel(source: StudyProtocol, t: T, opts: ReportOptions): ReportMo
           [t("sd.analysis.timeVariable"), a.timeVariableId ? varName(a.timeVariableId) : ""],
           [t("sd.analysis.variablesToShow"), names(a.variableIds)],
         ];
-        return `<div class="subject${a.endpointType === "primary" ? "" : " secondary"}"><div class="subject-head"><span class="subject-kicker">${esc(kicker)}</span></div><h4>${esc(a.name)}</h4>${mdCompact(a.description)}${rows
+        return `<div class="subject${a.endpointType === "primary" ? "" : " secondary"}"><div class="subject-head"><span class="subject-kicker">${esc(kicker)}</span></div><h4>${esc(a.name)}</h4>${mdCompact(a.description, images)}${rows
           .filter(([, v]) => v)
           .map(([k, v]) => `<div class="decision"><div class="decision-k">${esc(k)}</div><p>${esc(v)}</p></div>`)
           .join("")}</div>`;
       })
       .join("");
-    const software = analysis.software.trim() ? h3(t("sd.analysis.software")) + md(analysis.software) : "";
+    const software = analysis.software.trim() ? h3(t("sd.analysis.software")) + md(analysis.software, images) : "";
     sections.push({ id: "analysis", title: t("sd.nav.analysis"), icon: "analysis", body: items + software });
   }
 
@@ -483,13 +338,13 @@ function reportModel(source: StudyProtocol, t: T, opts: ReportOptions): ReportMo
     const list = phases
       .map((p) => {
         const dates = [formatDate(p.startDate, locale), formatDate(p.endDate, locale)].filter(Boolean).join(" → ");
-        return `<div class="phase" style="--phase:${color(p.color)}"><div class="phase-head"><strong>${esc(p.name)}</strong>${dates ? `<span class="phase-dates num">${esc(dates)}</span>` : ""}</div>${mdCompact(p.description)}</div>`;
+        return `<div class="phase" style="--phase:${color(p.color)}"><div class="phase-head"><strong>${esc(p.name)}</strong>${dates ? `<span class="phase-dates num">${esc(dates)}</span>` : ""}</div>${mdCompact(p.description, images)}</div>`;
       })
       .join("");
     sections.push({ id: "timeline", title: t("sd.nav.timeline"), icon: "timeline", body: gantt(protocol, locale, ls("gantt")) + list });
   }
 
-  if (regulatory.regulatoryProcedures.trim()) sections.push({ id: "regulatory", title: t("sd.nav.regulatory"), icon: "regulatory", body: md(regulatory.regulatoryProcedures) });
+  if (regulatory.regulatoryProcedures.trim()) sections.push({ id: "regulatory", title: t("sd.nav.regulatory"), icon: "regulatory", body: md(regulatory.regulatoryProcedures, images) });
 
   if (references.length) {
     sections.push({
@@ -519,21 +374,12 @@ function reportModel(source: StudyProtocol, t: T, opts: ReportOptions): ReportMo
   }
 
   // ── The template's own pages, each after the built-in section before it in the template ──
-  placeFieldsPages(sections, protocol, t, lang);
+  placeFieldsPages(sections, protocol, t, lang, images);
 
   // ── Appendix: every concept of every set, compact, on its own pages ──
   if (conceptSets.some((cs) => cs.expression.items.length)) {
     sections.push({ id: "annex", title: t("sd.report.annexConcepts"), icon: "annex", body: conceptAnnex(conceptSets, setName, t, ls("annex-concepts")), newPage: true });
   }
-
-  // Each section in its group's hue, as the protocol's template colours the sidebar.
-  const template = protocolTemplate(protocol);
-  const colorOf = (s: Section): string => {
-    if (s.id === "authors") return sectionHex(template, "general-info");
-    if (s.id === "annex") return GROUP_HEX.outputs;
-    return sectionHex(template, s.id);
-  };
-
 
   // The study at a glance, opening the report after the cover.
   const fact = (ic: ReportIcon, label: string, value: string) =>
@@ -553,9 +399,8 @@ function reportModel(source: StudyProtocol, t: T, opts: ReportOptions): ReportMo
 
   const badges = (protocol.badges ?? []).map((b) => badgeHtml(b, opts.badgeCategories ?? [], opts.locale)).join("");
   const meta = [gi.version ? `${t("sd.generalInfo.version")} ${gi.version}` : "", generated].filter(Boolean).join(" · ");
-  const footer = [title, `${t("sd.report.generatedWith")} Study Designer v${opts.appVersion}`].join(" · ");
 
-  return { sections, colorOf, title, subtitle, studyType, description: gi.description?.trim() ?? "", authors, identity, badges, meta, footer, lang };
+  return { sections, description: gi.description?.trim() ?? "", authors, identity, badges, meta };
 }
 
 /** A report section's placeholder in an HTML export: `report.<id>`, `report.page.<id>` for a page of the template's own. */
@@ -573,22 +418,17 @@ export function reportSectionTag(s: Pick<Section, "id" | "own">): string {
  * reads as it, its sections editable around them.
  */
 export function reportFragments(source: StudyProtocol, t: T, opts: ReportOptions): Record<string, string> {
-  reportAttachmentUrls = opts.attachmentUrls ?? {};
-  try {
-    const protocol = documentProtocol(source);
-    const m = reportModel(protocol, documentLabels(t, protocolTemplate(protocol), opts.locale.slice(0, 2)), opts);
-    const out: Record<string, string> = {};
-    for (const s of m.sections) out[reportSectionTag(s)] = s.body;
-    if (m.identity) out["report.identity"] = m.identity;
-    if (m.badges) out["report.badges"] = `<div class="cover-badges">${m.badges}</div>`;
-    if (m.description) out["report.description"] = `<p class="cover-desc">${esc(m.description)}</p>`;
-    if (m.authors.length) out["report.cover_authors"] = `<p class="cover-who">${esc(m.authors.join(", "))}</p>`;
-    // The version and the day it is written, as the cover's last line and the page header say them.
-    out["report.meta"] = esc(m.meta);
-    return out;
-  } finally {
-    reportAttachmentUrls = {};
-  }
+  const protocol = documentProtocol(source);
+  const m = reportModel(protocol, documentLabels(t, protocolTemplate(protocol), opts.locale.slice(0, 2)), opts);
+  const out: Record<string, string> = {};
+  for (const s of m.sections) out[reportSectionTag(s)] = s.body;
+  if (m.identity) out["report.identity"] = m.identity;
+  if (m.badges) out["report.badges"] = `<div class="cover-badges">${m.badges}</div>`;
+  if (m.description) out["report.description"] = `<p class="cover-desc">${esc(m.description)}</p>`;
+  if (m.authors.length) out["report.cover_authors"] = `<p class="cover-who">${esc(m.authors.join(", "))}</p>`;
+  // The version and the day it is written, as the cover's last line and the page header say them.
+  out["report.meta"] = esc(m.meta);
+  return out;
 }
 
 /** The app's sections, in the report's order, with the label and icon each is titled with. */
@@ -670,119 +510,3 @@ export const EXPORT_LABEL_TAGS: { tag: string; label: string }[] = [
   { tag: "report.label.version", label: "sd.general.version" },
   { tag: "report.label.status", label: "sd.general.status" },
 ];
-
-function renderReport(source: StudyProtocol, t: T, opts: ReportOptions): string {
-  const { sections, colorOf, title, subtitle, studyType, description, authors, identity, badges, meta, footer, lang } = reportModel(source, t, opts);
-  const toc = sections
-    .map((s, i) => `<li><a href="#s${i + 1}"><span class="toc-ic" style="color:${colorOf(s)}">${icon(s.icon, 14)}</span><span class="toc-n">${s.id === "annex" ? "A" : i + 1}</span><span class="toc-t">${esc(s.title)}</span><span class="toc-dots"></span><span class="toc-pg" data-for="s${i + 1}"></span></a></li>`)
-    .join("");
-  return `<!DOCTYPE html>
-<html lang="${esc(lang)}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} — ${esc(t("sd.report.eyebrow"))}</title>
-<style>${REPORT_STYLE}</style>
-</head>
-<body data-footer="${esc(footer)}">
-<div id="book"></div>
-<div id="source">
-<header class="rpt-header">
-  <div class="rpt-brand">${LINKR_LOGO_SVG}<span class="rpt-brand-name">Study Designer</span></div>
-  <div style="display:flex;flex-direction:column;align-items:flex-end;line-height:1.2">
-    <span class="rpt-eyebrow">${esc(t("sd.report.eyebrow"))}</span>
-    <span class="rpt-meta">${esc(title)} · <span class="num">${esc(meta)}</span></span>
-  </div>
-</header>
-<main class="rpt">
-<div class="cover">
-  <div class="cover-eyebrow">${esc(t("sd.report.eyebrow"))}${studyType ? ` · ${esc(studyType)}` : ""}</div>
-  <h1>${esc(title)}</h1>
-  ${subtitle ? `<p class="cover-sub">${esc(subtitle)}</p>` : ""}
-  ${description ? `<p class="cover-desc">${esc(description)}</p>` : ""}
-  ${badges ? `<div class="cover-badges">${badges}</div>` : ""}
-  ${authors.length ? `<p class="cover-who">${esc(authors.join(", "))}</p>` : ""}
-  <div class="cover-rule"></div>
-  ${sections.length ? `<nav class="toc${sections.length > 16 ? " toc-long toc-xlong" : sections.length > 11 ? " toc-long" : ""}"><div class="toc-title">${esc(t("sd.report.toc"))}</div><ol>${toc}</ol></nav>` : ""}
-  <p class="cover-meta">${esc(meta)}</p>
-</div>
-${identity}
-${sections
-  .map((s, i) => {
-    const n = s.id === "annex" ? "" : `${i + 1}. `;
-    return `<section${s.newPage || opts.layout?.sectionPageBreak ? ' class="new"' : ""} style="--sec:${colorOf(s)}"><h2 data-toc="s${i + 1}" id="s${i + 1}"><span class="h2-ic">${icon(s.icon, 17)}</span><span>${n}${esc(s.title)}</span></h2>${s.body}</section>`;
-  })
-  .join("\n")}
-</main>
-<footer class="rpt-footer">${esc(footer)}</footer>
-</div>
-<script>${PAGINATE_SCRIPT}</script>
-<script>${TOOLTIP_SCRIPT}</script>
-</body>
-</html>
-`;
-}
-
-/** Every concept of every set: one dense table, a row per set heading its concepts, split by row across pages. */
-function conceptAnnex(sets: ConceptSet[], setName: (cs: ConceptSet) => string, t: T, landscape?: string): string {
-  const rows: string[][] = [];
-  const classes: string[] = [];
-  for (const cs of sets) {
-    if (!cs.expression.items.length) continue;
-    rows.push([`<strong>${esc(setName(cs))}</strong> <span class="cell-sub-inline">· ${cs.expression.items.length} ${esc(t("sd.conceptSets.concepts").toLowerCase())}</span>`]);
-    classes.push("grp");
-    for (const i of cs.expression.items) {
-      const flags = [
-        i.isExcluded ? `<span class="flag flag-out">${esc(t("sd.report.flagExcluded"))}</span>` : "",
-        i.includeDescendants ? `<span class="flag">${esc(t("sd.report.flagDescendants"))}</span>` : "",
-        i.includeMapped ? `<span class="flag">${esc(t("sd.report.flagMapped"))}</span>` : "",
-      ].join("");
-      rows.push([
-        `<span class="num">${esc(i.concept.conceptId)}</span>`,
-        esc(i.concept.conceptName),
-        esc(i.concept.domainId),
-        esc(i.concept.vocabularyId),
-        `<span class="num">${esc(i.concept.conceptCode ?? "")}</span>`,
-        flags,
-      ]);
-      classes.push("");
-    }
-  }
-  const head = [t("sd.conceptSets.conceptId"), t("sd.conceptSets.conceptName"), t("sd.conceptSets.domainId"), t("sd.conceptSets.vocabularyId"), t("sd.conceptSets.conceptCode"), t("sd.report.flags")];
-  const html = tableBlock(t("sd.report.annexNote"), head, rows, { dense: true, cls: "annex", widths: [12, 42, 12, 12, 11, 11], rowClass: (i) => classes[i], landscape });
-  // A set's heading row spans the table.
-  return html.replace(/<tr class="grp"><td>(.*?)<\/td><\/tr>/g, '<tr class="grp"><td colspan="6">$1</td></tr>');
-}
-
-/** Phases as horizontal bars on the project's time span, with a tick per month: a small Gantt chart, drawn with boxes, not SVG. */
-function gantt(protocol: StudyProtocol, locale: string, landscape?: string): string {
-  const phases = ganttPhases(protocol);
-  const times = phases.flatMap((p) => [Date.parse(p.startDate), Date.parse(p.endDate)]).filter((x) => !Number.isNaN(x));
-  if (!phases.length || !times.length) return "";
-  const min = Math.min(...times);
-  const max = Math.max(...times);
-  const span = Math.max(max - min, 1);
-  const pct = (x: number) => (((x - min) / span) * 100).toFixed(2);
-  const ticks: string[] = [];
-  const d = new Date(min);
-  d.setUTCDate(1);
-  d.setUTCMonth(d.getUTCMonth() + 1);
-  const months = Math.round(span / (30.44 * 864e5));
-  const every = months > 24 ? 6 : months > 12 ? 3 : 1;
-  for (let i = 0; d.getTime() < max && i < 120; i++, d.setUTCMonth(d.getUTCMonth() + 1)) {
-    if (d.getUTCMonth() % every) continue;
-    ticks.push(`<span class="gantt-tick" style="left:${pct(d.getTime())}%"><span>${esc(d.toLocaleDateString(locale, { month: "short", year: d.getUTCMonth() === 0 || !ticks.length ? "2-digit" : undefined, timeZone: "UTC" }))}</span></span>`);
-  }
-  const rows = phases
-    .map((p) => {
-      const start = Date.parse(p.startDate);
-      const end = Date.parse(p.endDate);
-      if (Number.isNaN(start) || Number.isNaN(end)) return "";
-      const width = Math.max(((end - start) / span) * 100, 1.5);
-      const color = /^#[0-9a-f]{3,8}$/i.test(p.color) ? p.color : GROUP_HEX.conduct;
-      return `<div class="gantt-row"><div class="gantt-name">${esc(p.name)}</div><div class="gantt-track"><span class="gantt-bar" style="left:${pct(start)}%;width:${width.toFixed(2)}%;background:${color}"></span></div></div>`;
-    })
-    .join("");
-  return `<div class="figure gantt"${landscapeAttr(landscape)}>${rows}<div class="gantt-axis"><div></div><div class="gantt-ticks">${ticks.join("")}</div></div></div>`;
-}
-

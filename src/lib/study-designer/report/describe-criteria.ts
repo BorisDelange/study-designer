@@ -1,5 +1,7 @@
 import type {
   AgeCriteriaConfig,
+  CriteriaGroupNode,
+  CriteriaTreeNode,
   CareSiteCriteriaConfig,
   ConceptCriteriaConfig,
   CriterionNode,
@@ -84,4 +86,52 @@ export function describeCriterion(c: CriterionNode, t: T): string {
     }
   })();
   return detail ? `${type}${t("sd.report.colon")}${detail}` : type;
+}
+
+/** How a group combines its criteria, as a phrase: "all of the following", "at least one of the following". */
+export function groupHow(node: CriteriaGroupNode, t: T): string {
+  return t(node.operator === "OR" ? "sd.report.anyOf" : "sd.report.allOf");
+}
+
+/** A group as a sentence: "NOT Name — all of the following", or "At least one of the following". */
+export function describeGroup(node: CriteriaGroupNode, t: T): string {
+  const how = groupHow(node, t);
+  const text = node.label ? `${node.label} — ${how}` : how.charAt(0).toUpperCase() + how.slice(1);
+  return node.exclude ? `${t("sd.criteria.operatorNot")} ${text}` : text;
+}
+
+/** One line of the criteria written as text: its depth in the tree, its sentence. */
+export interface CriteriaLine {
+  depth: number;
+  text: string;
+  group: boolean;
+  /** Turned off in the editor: written, marked as such, or left out (`skipDisabled`). */
+  enabled: boolean;
+}
+
+/**
+ * The criteria as lines of text, the documents' (Word, Markdown, the templates' tags): each group
+ * as its sentence (`describeGroup`) with its criteria one level deeper, each criterion as the
+ * report writes it (`describeCriterion`), NOT before an excluded one, "(disabled)" after one
+ * turned off. `skipDisabled` leaves out what is turned off; `plainTop` writes the first level
+ * without its NOT (a list already titled as the exclusions).
+ */
+export function criteriaLines(nodes: CriteriaTreeNode[], t: T, opts: { skipDisabled?: boolean; plainTop?: boolean } = {}): CriteriaLine[] {
+  const lines: CriteriaLine[] = [];
+  const off = ` (${t("sd.report.criterionDisabled")})`;
+  const walk = (node: CriteriaTreeNode, depth: number) => {
+    if (opts.skipDisabled && !node.enabled) return;
+    const not = node.exclude && !(opts.plainTop && depth === 0);
+    if (node.kind === "group") {
+      if (!node.children.length) return;
+      const text = describeGroup({ ...node, exclude: not }, t);
+      lines.push({ depth, text: `${text}${node.enabled ? "" : off}`, group: true, enabled: node.enabled });
+      node.children.forEach((c) => walk(c, depth + 1));
+      return;
+    }
+    const text = `${not ? `${t("sd.criteria.operatorNot")} ` : ""}${describeCriterion(node, t)}`;
+    lines.push({ depth, text: `${text}${node.enabled ? "" : off}`, group: false, enabled: node.enabled });
+  };
+  nodes.forEach((n) => walk(n, 0));
+  return lines;
 }

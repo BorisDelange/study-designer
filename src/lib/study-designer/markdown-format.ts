@@ -23,13 +23,17 @@ export const MARKDOWN_FORMAT_GROUPS: MarkdownFormat[][] = [
   ["footnote", "hr", "table"],
 ];
 
+/** The words the toolbar writes where there is nothing selected, by key (`sd.md.placeholder.<key>`): English without labels. */
+const PLACEHOLDER_WORDS = { text: "text", code: "code", description: "description", column: "Column", cell: "Cell", note: "note" } as const;
+type PlaceholderWord = keyof typeof PLACEHOLDER_WORDS;
+
 /** A format that wraps the selection (or a placeholder, selected after). */
-const WRAPS: Partial<Record<MarkdownFormat, { before: string; after: string; placeholder: string }>> = {
+const WRAPS: Partial<Record<MarkdownFormat, { before: string; after: string; placeholder: PlaceholderWord | { formula: string } }>> = {
   bold: { before: "**", after: "**", placeholder: "text" },
   italic: { before: "_", after: "_", placeholder: "text" },
   strikethrough: { before: "~~", after: "~~", placeholder: "text" },
   code: { before: "`", after: "`", placeholder: "code" },
-  math_inline: { before: "$", after: "$", placeholder: "x^2" },
+  math_inline: { before: "$", after: "$", placeholder: { formula: "x^2" } },
 };
 
 /** A format that starts each line of the selection (or the cursor's line). */
@@ -44,10 +48,10 @@ const LINE_PREFIXES: Partial<Record<MarkdownFormat, string>> = {
 };
 
 /** A format that inserts a block of its own, on its own lines. */
-const BLOCKS: Partial<Record<MarkdownFormat, { text: string; select?: string }>> = {
-  math_block: { text: "$$\nx^2\n$$", select: "x^2" },
-  hr: { text: "---" },
-  table: { text: "| Column | Column |\n| --- | --- |\n| Cell | Cell |", select: "Column" },
+const BLOCKS: Partial<Record<MarkdownFormat, (word: (w: PlaceholderWord) => string) => { text: string; select?: string }>> = {
+  math_block: () => ({ text: "$$\nx^2\n$$", select: "x^2" }),
+  hr: () => ({ text: "---" }),
+  table: (word) => ({ text: `| ${word("column")} | ${word("column")} |\n| --- | --- |\n| ${word("cell")} | ${word("cell")} |`, select: word("column") }),
 };
 
 export interface FormatResult {
@@ -63,15 +67,19 @@ function nextFootnote(text: string): number {
   return numbers.length ? Math.max(...numbers) + 1 : 1;
 }
 
-/** The selection `start`–`end` of `text` with `format` applied. */
-export function applyMarkdownFormat(text: string, start: number, end: number, format: MarkdownFormat): FormatResult {
+/**
+ * The selection `start`–`end` of `text` with `format` applied. `t`: the page's labels, for the
+ * words written where nothing is selected ("text", a table's "Column").
+ */
+export function applyMarkdownFormat(text: string, start: number, end: number, format: MarkdownFormat, t?: (key: string) => string): FormatResult {
+  const word = (w: PlaceholderWord) => (t ? t(`sd.md.placeholder.${w}`) : PLACEHOLDER_WORDS[w]);
   const selected = text.slice(start, end);
   const head = text.slice(0, start);
   const tail = text.slice(end);
 
   const wrap = WRAPS[format];
   if (wrap) {
-    const inner = selected || wrap.placeholder;
+    const inner = selected || (typeof wrap.placeholder === "string" ? word(wrap.placeholder) : wrap.placeholder.formula);
     const cursorStart = start + wrap.before.length;
     return { text: head + wrap.before + inner + wrap.after + tail, cursorStart, cursorEnd: cursorStart + inner.length };
   }
@@ -89,7 +97,7 @@ export function applyMarkdownFormat(text: string, start: number, end: number, fo
 
   if (format === "link" || format === "image") {
     const bang = format === "image" ? "!" : "";
-    const label = selected || (format === "image" ? "description" : "text");
+    const label = selected || word(format === "image" ? "description" : "text");
     const inserted = `${bang}[${label}](https://)`;
     // With a label selected, the address is what remains to type; else the label.
     const cursorStart = selected ? start + bang.length + label.length + 3 : start + bang.length + 1;
@@ -100,13 +108,14 @@ export function applyMarkdownFormat(text: string, start: number, end: number, fo
   if (format === "footnote") {
     const n = nextFootnote(text);
     const marker = `[^${n}]`;
-    const note = `\n\n[^${n}]: note`;
+    const placeholder = word("note");
+    const note = `\n\n[^${n}]: ${placeholder}`;
     const body = head + selected + marker + tail;
-    const noteStart = body.length + note.length - "note".length;
-    return { text: body + note, cursorStart: noteStart, cursorEnd: noteStart + "note".length };
+    const noteStart = body.length + note.length - placeholder.length;
+    return { text: body + note, cursorStart: noteStart, cursorEnd: noteStart + placeholder.length };
   }
 
-  const block = BLOCKS[format]!;
+  const block = BLOCKS[format]!(word);
   // A block sits on lines of its own, a blank line apart from the text around it.
   const before = head === "" || head.endsWith("\n\n") ? "" : head.endsWith("\n") ? "\n" : "\n\n";
   const after = tail === "" || tail.startsWith("\n\n") ? "" : tail.startsWith("\n") ? "\n" : "\n\n";

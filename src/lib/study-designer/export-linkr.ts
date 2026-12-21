@@ -15,6 +15,7 @@ import { resolvedScripts } from "./scripts";
 import { ENTITY_MANIFEST, linkrAuthorDetails, slugify, versionStamp, withProvenanceLast } from "./linkr-format";
 import { linkrEventLabel } from "./linkr-schema";
 import { protocolView } from "./protocol-texts";
+import { stripMarkdown } from "./markdown-blocks";
 
 /**
  * A protocol as a Linkr project ZIP, in the layout Linkr 2.4.7 writes and reads
@@ -42,14 +43,6 @@ const LINKR_STATUS: Record<StudyStatus, "draft" | "active" | "archived"> = {
 };
 
 // ── Helpers ──
-
-function stripMarkdown(text: string): string {
-  return text
-    .replace(/[#*_~`>]/g, "")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/\n+/g, " ")
-    .trim();
-}
 
 function timestamp(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -152,7 +145,7 @@ export function linkrProjectFiles(
   // Its free texts in that language (`protocol-texts.ts`); its name and description in each of Linkr's.
   const protocol = protocolView(source, locale);
   const gi = protocol.generalInfo;
-  const summaryOf = (p: StudyProtocol) => p.generalInfo.description?.trim() || stripMarkdown(p.objectives.primaryObjective || p.context.content || "").slice(0, 200);
+  const summaryOf = (p: StudyProtocol) => p.generalInfo.description?.trim() || stripMarkdown(p.objectives.primaryObjective || p.context.content || "").replace(/\s*\n+\s*/g, " ").slice(0, 200);
   const perLanguage = (text: (p: StudyProtocol) => string): Record<string, string> => {
     const out: Record<string, string> = {};
     for (const l of ["en", "fr"] as const) {
@@ -205,7 +198,7 @@ export function linkrProjectFiles(
     ...versionStamp("project"),
   });
 
-  files["README.md"] = exportToMarkdown(protocol, t);
+  files["README.md"] = exportToMarkdown(protocol, t, locale);
 
   const criteriaTree = convertCriteriaTree(protocol.criteria, protocol.schema);
   if (criteriaTree.children.length > 0) {

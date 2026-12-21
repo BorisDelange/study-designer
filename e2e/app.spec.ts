@@ -440,11 +440,18 @@ test("importing a backup of a renamed protocol recognizes it and can replace it"
 });
 
 test("PDF export prints the report once it is paginated", async ({ page }) => {
-  // The print dialog cannot be driven headless: record what would be printed instead.
+  // The print dialog cannot be driven headless: record what would be printed instead. The report
+  // prints from a sandboxed frame of no origin, which tells the app by a message.
   await page.addInitScript(() => {
+    if (window === window.top) {
+      window.addEventListener("message", (e) => {
+        const printed = (e.data as { printed?: object } | null)?.printed;
+        if (printed) (window as Window & { __printed?: unknown }).__printed = { ...printed, pageTitle: document.title, sandbox: document.querySelector("iframe[aria-hidden]")?.getAttribute("sandbox") };
+      });
+      return;
+    }
     window.print = () => {
-      const w = window.top as Window & { __printed?: { ready?: string; sheets: number; title: string; pageTitle: string } };
-      w.__printed = { ready: document.body.dataset.ready, sheets: document.querySelectorAll(".sheet").length, title: document.title, pageTitle: w.document.title };
+      window.top!.postMessage({ printed: { ready: document.body.dataset.ready, sheets: document.querySelectorAll(".sheet").length, title: document.title } }, "*");
       window.dispatchEvent(new Event("afterprint"));
     };
   });
@@ -457,7 +464,8 @@ test("PDF export prints the report once it is paginated", async ({ page }) => {
 
   const printed = await page.waitForFunction(() => (window as Window & { __printed?: unknown }).__printed);
   // The print dialog suggests the file name from the titles, set for its time only.
-  expect(await printed.jsonValue()).toMatchObject({ ready: "1", title: "impact", pageTitle: "impact" });
+  // From a sandboxed frame: its scripts run, the print dialog opens, nothing in it reaches the app.
+  expect(await printed.jsonValue()).toMatchObject({ ready: "1", title: "impact", pageTitle: "impact", sandbox: "allow-scripts allow-modals" });
   await expect(page).toHaveTitle(pageTitle);
   expect(((await printed.jsonValue()) as { sheets: number }).sheets).toBeGreaterThan(3);
   await expect(page.locator("iframe[aria-hidden]")).toHaveCount(0);

@@ -1,218 +1,37 @@
 import { formatReferenceCitation } from "./reference-utils";
 import { documentLabels, documentProtocol } from "./document-view";
 import { personAffiliation, professionLabel } from "./person";
-import type { StudyProtocol, CriteriaGroupNode, CriterionNode, CriteriaTreeNode, ReferenceItem } from "./types";
-import {
-  Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType,
-  Table, TableRow, TableCell, WidthType, BorderStyle, TableOfContents,
-  ShadingType, PageBreak,
-} from "docx";
+import type { StudyProtocol } from "./types";
+import { Document, Packer, Paragraph, TextRun, AlignmentType, TableOfContents, PageBreak } from "docx";
 import { localizedLabel } from "./localized-labels";
 import { fieldsPagesPlacement, localizedText, protocolTemplate, type ProtocolTemplate } from "./protocol-template";
-import { fieldsPageOutput, type PageOutput } from "./fields-output";
+import { fieldsPageOutput } from "./fields-output";
+import { protocolView } from "./protocol-texts";
+import { getConceptSetName } from "./concept-sets";
+import { toSqlId } from "./data-collection";
+import { conceptLine } from "./export-data";
+import {
+  FONT,
+  FONT_SIZE,
+  HEADING_COLOR,
+  addTextContent,
+  bulletItem,
+  dataCell,
+  emptyParagraph,
+  fieldValueParagraph,
+  heading1,
+  heading2,
+  heading3,
+  textParagraph,
+  wordTable,
+  writeCriteria,
+  writeFieldsPage,
+  writeTitlePage,
+  type WordChild,
+} from "./export-word-parts";
 
 /** The built-in sections the Word document writes, in its order: the template's own pages go among them. */
 const WORD_SECTIONS = ["general-info", "context", "objectives", "data-sources", "concept-sets", "criteria", "sample-size", "variables", "missing-data", "analysis", "timeline", "regulatory", "references"];
-
-// ── Styling constants ──
-
-const FONT = "Calibri";
-const FONT_SIZE = 22; // half-points → 11pt
-const HEADING_COLOR = "2563EB"; // blue-600
-const TABLE_HEADER_BG = "EDE9FE"; // violet-100
-const TABLE_BORDER = { style: BorderStyle.SINGLE, size: 1, color: "D4D4D8" };
-const TABLE_BORDERS = { top: TABLE_BORDER, bottom: TABLE_BORDER, left: TABLE_BORDER, right: TABLE_BORDER };
-
-function toSqlId(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_|_$/g, "");
-}
-
-
-// ── Helpers ──
-
-function heading1(text: string): Paragraph {
-  return new Paragraph({
-    children: [new TextRun({ text, font: FONT, size: 32, bold: true, color: HEADING_COLOR })],
-    heading: HeadingLevel.HEADING_1,
-    spacing: { before: 360, after: 120 },
-  });
-}
-
-function heading2(text: string): Paragraph {
-  return new Paragraph({
-    children: [new TextRun({ text, font: FONT, size: 26, bold: true, color: "1E1B4B" })],
-    heading: HeadingLevel.HEADING_2,
-    spacing: { before: 240, after: 80 },
-  });
-}
-
-function heading3(text: string): Paragraph {
-  return new Paragraph({
-    children: [new TextRun({ text, font: FONT, size: 24, bold: true, color: "374151" })],
-    heading: HeadingLevel.HEADING_3,
-    spacing: { before: 200, after: 60 },
-  });
-}
-
-function textParagraph(text: string, opts?: { bold?: boolean; italic?: boolean; indent?: number }): Paragraph {
-  return new Paragraph({
-    children: [new TextRun({ text, font: FONT, size: FONT_SIZE, bold: opts?.bold, italics: opts?.italic })],
-    indent: opts?.indent ? { left: opts.indent } : undefined,
-    spacing: { after: 80 },
-  });
-}
-
-function bulletItem(text: string, level = 0): Paragraph {
-  return new Paragraph({
-    children: parseMarkdownRuns(text),
-    bullet: { level },
-    spacing: { after: 40 },
-  });
-}
-
-function fieldValueParagraph(label: string, value: string): Paragraph {
-  return new Paragraph({
-    children: [
-      new TextRun({ text: `${label}: `, font: FONT, size: FONT_SIZE, bold: true }),
-      new TextRun({ text: value, font: FONT, size: FONT_SIZE }),
-    ],
-    spacing: { after: 60 },
-  });
-}
-
-function emptyParagraph(): Paragraph {
-  return new Paragraph({ text: "", spacing: { after: 80 } });
-}
-
-/** Parse inline markdown (bold, italic, bold-italic, inline code) into TextRun[] */
-function parseMarkdownRuns(text: string): TextRun[] {
-  const runs: TextRun[] = [];
-  // Match: ***bold-italic***, **bold**, *italic*, `code`
-  const regex = /(\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|\*(.+?)\*|`([^`]+)`)/g;
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = regex.exec(text)) !== null) {
-    // Text before this match
-    if (match.index > lastIndex) {
-      runs.push(new TextRun({ text: text.slice(lastIndex, match.index), font: FONT, size: FONT_SIZE }));
-    }
-
-    if (match[2]) {
-      // ***bold-italic***
-      runs.push(new TextRun({ text: match[2], font: FONT, size: FONT_SIZE, bold: true, italics: true }));
-    } else if (match[3]) {
-      // **bold**
-      runs.push(new TextRun({ text: match[3], font: FONT, size: FONT_SIZE, bold: true }));
-    } else if (match[4]) {
-      // *italic*
-      runs.push(new TextRun({ text: match[4], font: FONT, size: FONT_SIZE, italics: true }));
-    } else if (match[5]) {
-      // `code`
-      runs.push(new TextRun({ text: match[5], font: "Consolas", size: FONT_SIZE }));
-    }
-
-    lastIndex = match.index + match[0].length;
-  }
-
-  // Remaining text after last match
-  if (lastIndex < text.length) {
-    runs.push(new TextRun({ text: text.slice(lastIndex), font: FONT, size: FONT_SIZE }));
-  }
-
-  // If no matches at all, return the whole text as a single run
-  if (runs.length === 0) {
-    runs.push(new TextRun({ text, font: FONT, size: FONT_SIZE }));
-  }
-
-  return runs;
-}
-
-function addTextContent(content: string, children: (Paragraph | Table | TableOfContents)[]) {
-  content.split("\n").forEach((line) => {
-    const trimmed = line.trim();
-    if (!trimmed) {
-      children.push(emptyParagraph());
-    } else if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-      // Markdown bullet list items
-      children.push(new Paragraph({
-        children: parseMarkdownRuns(trimmed.slice(2)),
-        bullet: { level: 0 },
-        spacing: { after: 40 },
-      }));
-    } else if (/^#{1,3}\s/.test(trimmed)) {
-      // Markdown headings (### → heading3, ## → heading2)
-      const hashes = trimmed.match(/^(#{1,3})\s/)![1];
-      const hText = trimmed.slice(hashes.length + 1);
-      if (hashes.length === 1) children.push(heading2(hText));
-      else children.push(heading3(hText));
-    } else {
-      children.push(new Paragraph({
-        children: parseMarkdownRuns(trimmed),
-        spacing: { after: 80 },
-      }));
-    }
-  });
-}
-
-// ── Table helpers ──
-
-function headerCell(text: string, width?: number): TableCell {
-  return new TableCell({
-    children: [new Paragraph({
-      children: [new TextRun({ text, font: FONT, size: 20, bold: true, color: "1E1B4B" })],
-      spacing: { before: 40, after: 40 },
-    })],
-    shading: { type: ShadingType.SOLID, color: TABLE_HEADER_BG },
-    width: width ? { size: width, type: WidthType.DXA } : undefined,
-    borders: TABLE_BORDERS,
-  });
-}
-
-function dataCell(text: string, width?: number, style: { bold?: boolean; right?: boolean } = {}): TableCell {
-  return new TableCell({
-    children: [new Paragraph({
-      children: [new TextRun({ text, font: FONT, size: 20, bold: style.bold })],
-      alignment: style.right ? AlignmentType.RIGHT : undefined,
-      spacing: { before: 30, after: 30 },
-    })],
-    width: width ? { size: width, type: WidthType.DXA } : undefined,
-    borders: TABLE_BORDERS,
-  });
-}
-
-/** A template page's written fields, under its heading: a tab's name as a heading, each field under its label. */
-function writeFieldsPage(out: PageOutput, children: (Paragraph | Table | TableOfContents)[]): void {
-  for (const part of out.parts) {
-    if (part.title) children.push(heading2(part.title));
-    for (const f of part.fields) {
-      if (f.kind === "text" && !f.text.includes("\n")) {
-        children.push(fieldValueParagraph(f.label, f.text));
-        continue;
-      }
-      children.push(heading3(f.label));
-      if (f.kind === "markdown") addTextContent(f.text, children);
-      else if (f.kind === "list") f.items.forEach((x) => children.push(bulletItem(x)));
-      else if (f.kind === "table") {
-        children.push(new Table({
-          rows: [
-            new TableRow({ children: f.headers.map((h) => headerCell(h)) }),
-            ...f.rows.map((r, i) => new TableRow({ children: r.map((c, j) => dataCell(c, undefined, { bold: f.strong?.includes(i), right: f.numeric?.includes(j) })) })),
-          ],
-          width: { size: 100, type: WidthType.PERCENTAGE },
-        }));
-        children.push(emptyParagraph());
-      } else f.text.split("\n").forEach((line) => children.push(textParagraph(line)));
-    }
-  }
-}
-
-type WordChild = Paragraph | Table | TableOfContents;
 
 /** The Word document's content: its title page and contents, then its sections, each where it starts. */
 interface WordContent {
@@ -279,7 +98,7 @@ export async function wordFragments(
   }
   if (others.length) out["report.other_pages"] = await ooxml(others);
   // The title page's line of authors, as the document writes it.
-  const authors = documentProtocol(source).generalInfo.authors.map((a) => `${a.firstName} ${a.lastName}`.trim()).filter(Boolean);
+  const authors = documentProtocol(protocolView(source, locale)).generalInfo.authors.map((a) => `${a.firstName} ${a.lastName}`.trim()).filter(Boolean);
   if (authors.length) out["report.authors_line"] = authors.join(", ");
   return out;
 }
@@ -366,12 +185,12 @@ function wordContent(
   appT: (key: string) => string,
   locale: string,
 ): WordContent {
-  // What the protocol's template holds, under the names it gives (`document-view.ts`).
-  const protocol = documentProtocol(source);
+  // Its free texts in that language (`protocol-texts.ts`); what its template holds, under the names it gives (`document-view.ts`).
+  const protocol = documentProtocol(protocolView(source, locale));
   const t = documentLabels(appT, protocolTemplate(protocol), locale);
   const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, anchors, conceptSets } = protocol;
 
-  const children: (Paragraph | Table | TableOfContents)[] = [];
+  const children: WordChild[] = [];
   const sections: WordContent["sections"] = [];
   /** A section starts: its heading, where it is. */
   const begin = (key: string, title: string) => {
@@ -392,97 +211,22 @@ function wordContent(
     return (a && localizedLabel(a, "name", locale)) || id;
   };
 
-  // ── Title page ──
   const heading = gi.acronym ? `${gi.acronym} — ${gi.title}` : gi.title;
-  children.push(
-    new Paragraph({
-      children: [new TextRun({ text: heading || t("sd.export.untitled"), font: FONT, size: 52, bold: true, color: HEADING_COLOR })],
-      alignment: AlignmentType.CENTER,
-      spacing: { before: 2400, after: 200 },
-    }),
-  );
-
-  // Metadata on title page
-  const metaItems: [string, string][] = [];
-  if (gi.studyType) {
-    const typeLabel = gi.studyType === "other" && gi.studyTypeOther ? gi.studyTypeOther : t(`sd.studyType.${gi.studyType}`);
-    metaItems.push([t("sd.general.studyType"), typeLabel]);
-  }
-  if (gi.version) metaItems.push([t("sd.general.version"), gi.version]);
-  if (gi.status) metaItems.push([t("sd.general.status"), t(`sd.status.${gi.status}`)]);
-
-  metaItems.forEach(([label, value]) => {
-    children.push(new Paragraph({
-      children: [
-        new TextRun({ text: `${label}: `, font: FONT, size: FONT_SIZE, bold: true, color: "6B7280" }),
-        new TextRun({ text: value, font: FONT, size: FONT_SIZE, color: "374151" }),
-      ],
-      alignment: AlignmentType.CENTER,
-      spacing: { after: 40 },
-    }));
-  });
-
-  children.push(emptyParagraph());
-
-  // Authors on title page
-  if (gi.authors.length > 0) {
-    const authorNames = gi.authors.map((a) => `${a.firstName} ${a.lastName}`.trim()).join(", ");
-    children.push(new Paragraph({
-      children: [new TextRun({ text: authorNames, font: FONT, size: FONT_SIZE, italics: true, color: "6B7280" })],
-      alignment: AlignmentType.CENTER,
-      spacing: { after: 200 },
-    }));
-  }
-
-  // ── Page break + TOC ──
-  children.push(new Paragraph({ children: [new PageBreak()] }));
-  children.push(new TableOfContents(t("sd.export.toc"), {
-    hyperlink: true,
-    headingStyleRange: "1-2",
-  }));
-  children.push(new Paragraph({ children: [new PageBreak()] }));
+  writeTitlePage(gi, heading, children, t);
 
   emitPages("");
 
   // ── General Information ──
   begin("general-info", t("sd.nav.generalInfo"));
 
-  // Authors table
   if (gi.authors.length > 0) {
     children.push(heading2(t("sd.general.authors")));
-    const authorRows = gi.authors.map((a) => {
-      const profLabel = professionLabel(a, t, locale);
-      return new TableRow({
-        children: [
-          dataCell([a.title, a.firstName, a.lastName].map((s) => s?.trim()).filter(Boolean).join(" ")),
-          dataCell(a.role),
-          dataCell(profLabel),
-          dataCell(personAffiliation(a, locale)),
-          dataCell(a.email),
-          dataCell(a.orcid),
-        ],
-      });
-    });
-    children.push(new Table({
-      rows: [
-        new TableRow({
-          children: [
-            headerCell(t("sd.generalInfo.authorName")),
-            headerCell(t("sd.generalInfo.authorRole")),
-            headerCell(t("sd.generalInfo.authorProfession")),
-            headerCell(t("sd.generalInfo.authorInstitution")),
-            headerCell(t("sd.generalInfo.authorEmail")),
-            headerCell("ORCID"),
-          ],
-        }),
-        ...authorRows,
-      ],
-      width: { size: 100, type: WidthType.PERCENTAGE },
-    }));
+    const head = [t("sd.generalInfo.authorName"), t("sd.generalInfo.authorRole"), t("sd.generalInfo.authorProfession"), t("sd.generalInfo.authorInstitution"), t("sd.generalInfo.authorEmail"), "ORCID"];
+    const rows = gi.authors.map((a) => [[a.title, a.firstName, a.lastName].map((x) => x?.trim()).filter(Boolean).join(" "), a.role, professionLabel(a, t, locale), personAffiliation(a, locale), a.email, a.orcid].map((c) => dataCell(c ?? "")));
+    children.push(wordTable(head, rows));
     children.push(emptyParagraph());
   }
 
-  // Additional general info fields not on title page
   if (gi.studyObjective) {
     const objLabel = gi.studyObjective === "other" && gi.studyObjectiveOther ? gi.studyObjectiveOther : t(`sd.studyObjective.${gi.studyObjective}`);
     children.push(fieldValueParagraph(t("sd.generalInfo.studyObjective"), objLabel));
@@ -545,14 +289,9 @@ function wordContent(
   if (conceptSets.length > 0) {
     begin("concept-sets", t("sd.nav.conceptSets"));
     conceptSets.forEach((cs) => {
-      children.push(heading3(cs.name));
-      if (cs.metadata?.description) {
-        addTextContent(cs.metadata.description, children);
-      }
-      const concepts = cs.expression.items.map((item) =>
-        `${item.concept.conceptName} (${item.concept.vocabularyId}: ${item.concept.conceptCode})`
-      );
-      concepts.forEach((c) => children.push(bulletItem(c)));
+      children.push(heading3(getConceptSetName(cs, locale) || cs.name));
+      if (cs.metadata?.description) addTextContent(cs.metadata.description, children);
+      cs.expression.items.forEach((item) => children.push(bulletItem(conceptLine(item.concept))));
       children.push(emptyParagraph());
     });
   }
@@ -562,7 +301,7 @@ function wordContent(
   // ── Criteria ──
   if (criteria.children.length > 0) {
     begin("criteria", t("sd.nav.criteria"));
-    renderCriteriaNode(criteria, children, t, 0);
+    writeCriteria(criteria, children, t);
     children.push(emptyParagraph());
   }
 
@@ -580,39 +319,20 @@ function wordContent(
   if (variables.length > 0) {
     begin("variables", t("sd.nav.variables"));
     const sorted = [...variables].sort((a, b) => a.order - b.order);
-    const varRows = sorted.map((v) => {
-      const twText = (v.timeWindowStart != null || v.timeWindowEnd != null)
-        ? `${v.timeWindowStart ?? "∞"} → ${v.timeWindowEnd ?? "∞"} ${t(`sd.timeUnit.${v.timeWindowUnit}`)}`
-        : "";
-      return new TableRow({
-        children: [
-          dataCell(v.sqlId || toSqlId(v.name)),
-          dataCell(localizedLabel(v, "name", locale)),
-          dataCell(v.dataType ? t(`sd.dataType.${v.dataType}`) : ""),
-          dataCell(v.unit),
-          dataCell(v.temporalAnchor ? anchorName(v.temporalAnchor) : ""),
-          dataCell(twText),
-          dataCell(v.aggregateFunction ? t(`sd.agg.${v.aggregateFunction}`) : ""),
-        ],
-      });
+    const rows = sorted.map((v) => {
+      const window = v.timeWindowStart != null || v.timeWindowEnd != null ? `${v.timeWindowStart ?? "∞"} → ${v.timeWindowEnd ?? "∞"} ${t(`sd.timeUnit.${v.timeWindowUnit}`)}` : "";
+      return [
+        v.sqlId || toSqlId(v.name),
+        localizedLabel(v, "name", locale),
+        v.dataType ? t(`sd.dataType.${v.dataType}`) : "",
+        v.unit,
+        v.temporalAnchor ? anchorName(v.temporalAnchor) : "",
+        window,
+        v.aggregateFunction ? t(`sd.agg.${v.aggregateFunction}`) : "",
+      ].map((c) => dataCell(c ?? ""));
     });
-    children.push(new Table({
-      rows: [
-        new TableRow({
-          children: [
-            headerCell(t("sd.variables.identifier")),
-            headerCell(t("sd.variables.name")),
-            headerCell(t("sd.variables.dataType")),
-            headerCell(t("sd.variables.unit")),
-            headerCell(t("sd.variables.temporalAnchor")),
-            headerCell(t("sd.variables.timeWindow")),
-            headerCell(t("sd.variables.aggregateFunction")),
-          ],
-        }),
-        ...varRows,
-      ],
-      width: { size: 100, type: WidthType.PERCENTAGE },
-    }));
+    const head = ["sd.variables.identifier", "sd.variables.name", "sd.variables.dataType", "sd.variables.unit", "sd.variables.temporalAnchor", "sd.variables.timeWindow", "sd.variables.aggregateFunction"].map(t);
+    children.push(wordTable(head, rows));
     children.push(emptyParagraph());
   }
 
@@ -641,7 +361,6 @@ function wordContent(
         if (description) {
           addTextContent(description, children);
         }
-        // Variable references
         if (item.outcomeVariableId) {
           const v = variables.find((vr) => vr.id === item.outcomeVariableId);
           if (v) children.push(fieldValueParagraph(t("sd.analysis.outcome"), localizedLabel(v, "name", locale)));
@@ -668,30 +387,8 @@ function wordContent(
   if (timeline.phases.length > 0) {
     begin("timeline", t("sd.nav.timeline"));
     const sorted = [...timeline.phases].sort((a, b) => a.order - b.order);
-    const phaseRows = sorted.map((p) =>
-      new TableRow({
-        children: [
-          dataCell(localizedLabel(p, "name", locale)),
-          dataCell(p.startDate),
-          dataCell(p.endDate),
-          dataCell(localizedLabel(p, "description", locale)),
-        ],
-      }),
-    );
-    children.push(new Table({
-      rows: [
-        new TableRow({
-          children: [
-            headerCell(t("sd.timeline.phaseName")),
-            headerCell(t("sd.general.startDate")),
-            headerCell(t("sd.general.endDate")),
-            headerCell(t("sd.variables.description")),
-          ],
-        }),
-        ...phaseRows,
-      ],
-      width: { size: 100, type: WidthType.PERCENTAGE },
-    }));
+    const rows = sorted.map((p) => [localizedLabel(p, "name", locale), p.startDate, p.endDate, localizedLabel(p, "description", locale)].map((c) => dataCell(c ?? "")));
+    children.push(wordTable(["sd.timeline.phaseName", "sd.general.startDate", "sd.general.endDate", "sd.variables.description"].map(t), rows));
     children.push(emptyParagraph());
   }
 
@@ -718,51 +415,4 @@ function wordContent(
   emitPages("references");
 
   return { heading, children, sections };
-}
-
-// ── Criteria tree rendering ──
-
-function renderCriteriaNode(
-  node: CriteriaTreeNode,
-  children: (Paragraph | Table | TableOfContents)[],
-  t: (key: string) => string,
-  depth: number,
-) {
-  const indent = depth * 720;
-
-  if (node.kind === "group") {
-    const group = node as CriteriaGroupNode;
-    if (group.children.length === 0) return;
-
-    const label = group.label ? ` (${group.label})` : "";
-    const prefix = group.exclude ? "NOT " : "";
-    children.push(
-      new Paragraph({
-        children: [
-          new TextRun({ text: `${prefix}${group.operator}${label}`, bold: true, font: FONT, size: FONT_SIZE }),
-        ],
-        indent: { left: indent },
-        bullet: depth > 0 ? { level: Math.min(depth - 1, 3) } : undefined,
-        spacing: { after: 40 },
-      }),
-    );
-    group.children.forEach((child) =>
-      renderCriteriaNode(child, children, t, depth + 1),
-    );
-  } else {
-    const c = node as CriterionNode;
-    const prefix = c.exclude ? "NOT: " : "";
-    const disabled = !c.enabled ? " (disabled)" : "";
-    const typeLabel = t(`sd.criteria.type.${c.type}`);
-    children.push(
-      new Paragraph({
-        children: [
-          new TextRun({ text: `${prefix}${typeLabel}${disabled}`, font: FONT, size: FONT_SIZE }),
-        ],
-        indent: { left: indent },
-        bullet: { level: Math.min(depth - 1, 3) },
-        spacing: { after: 40 },
-      }),
-    );
-  }
 }

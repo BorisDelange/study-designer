@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Braces, Code2, Download, FileText, FileType, Globe, MoreHorizontal, Pencil, Plus, Printer, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -20,7 +20,8 @@ import { invalidTemplateMessage } from "../templates/PlaceholderReport";
 import { ExportFormDialog, WordExportDialog, type ExportKind } from "./ExportDialogs";
 import PlaceholderPanel from "./PlaceholderPanel";
 import { pickFiles, DOCX_ACCEPT } from "../templates/pick-files";
-import { loadExportFiles, storeExportFiles } from "./template-files";
+import { loadExportFiles, releaseExportFiles, storeExportFiles } from "./template-files";
+import { loadTemplateLibrary } from "@/lib/study-designer/protocol-template-library";
 import { useWorkspace } from "./workspace-context";
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -55,7 +56,19 @@ export default function TemplateExportsPanel() {
       .catch(() => setFiles(new Map()));
   }, []);
 
-  const setExports = (next: ExportTemplate[]) => ws.change({ ...template, exports: next });
+  // The workspace as it is now: an action that waited (a file picked) changes the template as
+  // it is then, not as it was when the action started.
+  const current = useRef(ws);
+  current.current = ws;
+  const setExports = (update: (list: ExportTemplate[]) => ExportTemplate[]) => {
+    const now = current.current;
+    now.change({ ...now.template, exports: update(now.template.exports ?? []) });
+  };
+  /** A Word export gone from the template: its file is freed once no template or protocol holds it. */
+  const release = (gone: ExportTemplate) => {
+    if (gone.format !== "docx") return;
+    void releaseExportFiles([{ ...current.current.template, exports: [gone], attachments: undefined }], loadTemplateLibrary()).catch((err) => console.error("Could not free a Word file:", err));
+  };
   // The tags of the template's own fields: known in its Word files, besides the app's.
   const ownTags = new Set(templateFields(template).flatMap((f) => (f.tag && !f.block && !f.target ? [f.tag] : [])));
 
@@ -100,12 +113,12 @@ export default function TemplateExportsPanel() {
       const [file] = await pickFiles({ accept: DOCX_ACCEPT });
       if (!file) return;
       const e = await wordExport(file.name, await file.arrayBuffer(), texts.name);
-      if (e) setExports([...exports, { ...e, description: texts.description }]);
+      if (e) setExports((list) => [...list, { ...e, description: texts.description }]);
       return;
     }
     const e = await starter(kind);
     if (!e) return;
-    setExports([...exports, { ...e, ...texts }]);
+    setExports((list) => [...list, { ...e, ...texts }]);
     if (e.format !== "docx") ws.editExport(e.id);
   }
 
@@ -115,7 +128,8 @@ export default function TemplateExportsPanel() {
     if (!file) return;
     const next = await wordExport(file.name, await file.arrayBuffer(), e.name);
     if (!next) return;
-    setExports(exports.map((x) => (x.id === e.id ? { ...next, description: e.description } : x)));
+    setExports((list) => list.map((x) => (x.id === e.id ? { ...next, description: e.description } : x)));
+    release(e);
     // The file is a new one, under a new id: its dialog stays open on it.
     setOpenWord((id) => (id === e.id ? next.id : id));
   }
@@ -133,7 +147,7 @@ export default function TemplateExportsPanel() {
 
   function saveMeta(e: ExportTemplate, name: string, description: string) {
     const next = { ...(e.description ?? {}), [lang]: description };
-    setExports(exports.map((x) => (x.id === e.id ? { ...x, name: { ...x.name, [lang]: name }, description: Object.values(next).some((v) => v?.trim()) ? next : undefined } : x)));
+    setExports((list) => list.map((x) => (x.id === e.id ? { ...x, name: { ...x.name, [lang]: name }, description: Object.values(next).some((v) => v?.trim()) ? next : undefined } : x)));
   }
 
   /** What an export is: its format, the Word file, what an HTML one is offered as. */
@@ -241,7 +255,12 @@ export default function TemplateExportsPanel() {
                             </DropdownMenuItem>
                           )}
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem variant="destructive" className="cursor-pointer" onClick={() => confirmDelete(name, () => setExports(exports.filter((x) => x.id !== e.id)))}>
+                          <DropdownMenuItem variant="destructive" className="cursor-pointer" onClick={() =>
+                              confirmDelete(name, () => {
+                                setExports((list) => list.filter((x) => x.id !== e.id));
+                                release(e);
+                              })
+                            }>
                             <Trash2 size={14} />
                             {t("sd.ptpl.removeExport").replace("{name}", name)}
                           </DropdownMenuItem>

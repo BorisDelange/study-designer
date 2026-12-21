@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyMarkdownFormat, MARKDOWN_FORMAT_GROUPS, MARKDOWN_FORMATS } from "./markdown-format";
+import { getStudyDesignerLabels } from "@/lib/i18n";
 
 const apply = (text: string, start: number, end: number, format: Parameters<typeof applyMarkdownFormat>[3]) => {
   const r = applyMarkdownFormat(text, start, end, format);
@@ -40,5 +41,14 @@ describe("applyMarkdownFormat", () => {
     expect(apply("before after", 6, 6, "hr").text).toBe("before\n\n---\n\n after");
     expect(apply("", 0, 0, "math_block")).toEqual({ text: "$$\nx^2\n$$", selected: "x^2" });
     expect(apply("text\n", 5, 5, "table").text).toBe("text\n\n| Column | Column |\n| --- | --- |\n| Cell | Cell |");
+  });
+
+  it("writes its placeholder words in the page's language", () => {
+    const fr = getStudyDesignerLabels("fr");
+    const t = (key: string) => fr[key] ?? key;
+    expect(applyMarkdownFormat("", 0, 0, "italic", t).text).toBe(`_${fr["sd.md.placeholder.text"]}_`);
+    expect(applyMarkdownFormat("", 0, 0, "image", t).text).toBe(`![${fr["sd.md.placeholder.description"]}](https://)`);
+    expect(applyMarkdownFormat("", 0, 0, "table", t).text).toBe(`| ${fr["sd.md.placeholder.column"]} | ${fr["sd.md.placeholder.column"]} |\n| --- | --- |\n| ${fr["sd.md.placeholder.cell"]} | ${fr["sd.md.placeholder.cell"]} |`);
+    expect(applyMarkdownFormat("x", 1, 1, "footnote", t).text).toBe(`x[^1]\n\n[^1]: ${fr["sd.md.placeholder.note"]}`);
   });
 });

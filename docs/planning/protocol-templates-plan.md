@@ -152,9 +152,10 @@ A template carries the documents its protocols are written out as, each one an `
   (`[[pages.<id>]]`, its content written out in the format) and the built-in blocks. A text
   format gets a small renderer of that subset, unit tested against docxtemplater's results.
 - **Safety**: an HTML template may come from a catalog, and the report opens in a frame of the
-  app's own origin, so it could read the browser's storage. HTML templates are sanitized when
-  imported and when rendered: no `<script>`, no event attributes, no `javascript:` or remote
-  addresses, CSS without `url()` to another site. Only the report's own script runs.
+  app's own origin, so it could read the browser's storage. HTML templates are stored as written
+  and sanitized when rendered (an allow-list, DOMPurify): no `<script>`, no event attributes, no
+  `javascript:` or remote addresses, CSS without `url()` to another site; a Content-Security-Policy
+  runs only the report's own script, and the PDF prints from a sandboxed frame.
 
 **The Word templates of today** move into templates (decided 2026-12-12): on the first visit
 after the change, if the library holds Word templates, a copy of the default template is made,

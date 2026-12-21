@@ -15,13 +15,15 @@ What deserves a unit test: anything in `src/lib/` a user's data goes through. Bu
 migrations, exports. React components are not unit-tested; their behaviour is covered by journeys.
 
 - **Snapshots** pin long generated outputs: the example study's three SQL scripts
-  (`sql-builder.test.ts`) and its Markdown export (`export-markdown.test.ts`), under
+  (`sql-builder.test.ts`) and the default template's Markdown export of it (`export-markdown.test.ts`), under
   `src/lib/study-designer/__snapshots__/`. A change that moves them shows as a failure; when it is
   intended, run `npx vitest run -u` and read the snapshot diff before committing it. A snapshot
   must not hold anything that changes between runs: freeze the clock (`vi.setSystemTime`) for the
   SQL header date, and keep random ids out.
 - **Browser globals**: tests run in Node. Stub what the code reads (`vi.stubGlobal("localStorage",
-  …)`, see `persistence.test.ts`) rather than switching the whole suite to a DOM environment.
+  …)`, see `persistence.test.ts`) rather than switching the whole suite to a DOM environment. A
+  file that needs a real DOM (the HTML sanitizer: `html-sanitize.test.ts`, `export-render.test.ts`,
+  `report/render-html.test.ts`) opts in with `// @vitest-environment jsdom` on its first line.
 - **Labels**: `src/lib/i18n.test.ts` fails when a key exists in one locale only or a label is empty.
 - **Old files**: `persistence.test.ts` imports full backups written at version 1 (`ethics`) and 2,
   so a migration change cannot break them. It also holds the checks every protocol goes through
@@ -109,13 +111,18 @@ leaving the others shown, with a notice; two tabs each showing the protocols the
 save the browser refuses said, and tried again on the next change. `e2e/catalog.spec.ts` also: an
 entry with malformed fields still shown, one whose repository is on another site asking first.
 
-Unit tests of the report (`report/render-html.test.ts`): one self-contained file, labels and
-escaping, rich text rendered as Markdown (bold included), the authors' cards, the concept sets'
+Unit tests of the report (`report/render-html.test.ts`): its parts filled in the default template,
+labels and escaping (a stylesheet that cannot be closed, a quote in an attribute), no event
+attribute and only the app's scripts in the page, rich text rendered as Markdown (bold included), the authors' cards, the concept sets'
 summary with every concept in the appendix, the criteria unfolded by group, the anchor timeline
 cut into figures (names cut short given in full under their figure, the tooltip data), the window
 notation, the data collection columns, the description rows, the section page breaks and the
-landscape markers. `report/report-options.test.ts`: the export options' defaults, storage per
-protocol and inheritance by a new one, repair of what cannot be read, and the dated file names.
+landscape markers. `html-sanitize.test.ts`: an imported template's HTML and CSS run no script and
+fetch nothing, the report's own markup and stylesheet kept. `export-render.test.ts`: the filled
+page (values built by placeholders sanitized, loops between table rows, the CSP, embedded images,
+the contents). `markdown-blocks.test.ts`, `export-word.test.ts`: Markdown read into Word and plain
+text. `report/report-options.test.ts`: the export options' defaults, storage per
+protocol and inheritance by a new one, the options of deleted protocols dropped, repair of what cannot be read, and the dated file names.
 
 Unit tests of the data models (`data-model-library.test.ts`): storage and the move out of an
 older app state (also in `persistence.test.ts`, including a browser that refuses to store),

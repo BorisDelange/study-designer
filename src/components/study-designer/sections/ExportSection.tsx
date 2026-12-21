@@ -132,7 +132,7 @@ export default function ExportSection() {
     let ok = false;
     await run(async () => {
       const name = datedFileStem(stem, options.fileDate, new Date());
-      const html = await templateHtml(e, options);
+      const html = await templateHtml(e, { options, print: format === "pdf" });
       if (format === "pdf") {
         const { printHtml } = await import("@/lib/study-designer/report/print");
         // Not awaited: the options dialog closes while the print dialog is open.
@@ -175,15 +175,16 @@ export default function ExportSection() {
   const exportExcel = () => run(async () => downloadBlob(await exportToExcel(project, t, pageLang()), `${stem}.xlsx`));
 
   /** A template's own HTML export, filled: the page to download, or to print as PDF; paginated with the report's options. */
-  async function templateHtml(e: ExportTemplate, options?: ReportExportOptions): Promise<string> {
+  async function templateHtml(e: ExportTemplate, { options, print = false }: { options?: ReportExportOptions; print?: boolean } = {}): Promise<string> {
     const [{ buildExportData, renderHtmlExport }, { markdownToHtml }] = await Promise.all([import("@/lib/study-designer/export-render"), import("@/lib/study-designer/report/markdown-html")]);
     const images = await imageDataUrls();
-    return renderHtmlExport(e.source ?? "", e.style ?? "", buildExportData(project, t, pageLang(), options), {
+    return renderHtmlExport(e.source ?? "", e.style ?? "", buildExportData(project, t, pageLang(), options, { images }), {
       title: displayName,
       lang: pageLang(),
       renderMarkdown: (md) => markdownToHtml(md, (name) => images[name]),
       paginate: e.paginate,
       sectionBreak: options?.sectionPageBreak,
+      print,
     });
   }
 
@@ -194,7 +195,7 @@ export default function ExportSection() {
         await downloadMarkdown(renderMarkdownExport(e.source ?? "", buildExportData(project, t, pageLang())));
         return;
       }
-      const html = await templateHtml(e);
+      const html = await templateHtml(e, { print: as === "pdf" });
       if (as === "pdf") {
         const { printHtml } = await import("@/lib/study-designer/report/print");
         void printHtml(html, { fileName: stem });

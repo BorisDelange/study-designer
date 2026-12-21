@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { JSDOM } from "jsdom";
 import { expect, test } from "./fixtures";
 import { getStudyDesignerLabels } from "../src/lib/i18n";
 import { buildExportData, renderHtmlExport } from "../src/lib/study-designer/export-render";
@@ -20,6 +21,9 @@ import type { StudyProtocol } from "../src/lib/study-designer/types";
  * portrait sheet.
  */
 
+// The export's sanitizer needs a DOM; the page is rendered here, in Node, then shown in Chromium.
+(globalThis as { window?: unknown }).window ??= new JSDOM("").window;
+
 const labels = getStudyDesignerLabels("fr");
 const t = (key: string) => labels[key] ?? key;
 
@@ -38,7 +42,7 @@ async function renderReport(page: Page, protocol: StudyProtocol, layout: ReportL
   await page.setViewportSize({ width: 1300, height: 1200 });
   const report = DEFAULT_TEMPLATE.exports!.find((e) => e.paginate)!;
   const data = buildExportData(protocol, t, "fr", layout);
-  await page.setContent(renderHtmlExport(report.source!, report.style!, data, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => markdownToHtml(md), paginate: true, sectionBreak: layout.sectionPageBreak }));
+  await page.setContent(await renderHtmlExport(report.source!, report.style!, data, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => markdownToHtml(md), paginate: true, sectionBreak: layout.sectionPageBreak }));
   await page.waitForFunction(() => document.body.dataset.ready === "1");
   return warnings;
 }
