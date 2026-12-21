@@ -31,7 +31,7 @@ export async function exportToExcel(
   wb.creator = "Linkr Study Designer";
   wb.created = new Date();
 
-  const { generalInfo: gi, objectives, variables, analysis, timeline, conceptSets, anchors, criteria } = protocol;
+  const { generalInfo: gi, variables, timeline, anchors } = protocol;
 
   const anchorName = (id: string) => {
     const a = anchors.find((x) => x.id === id);

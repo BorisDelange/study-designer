@@ -196,6 +196,12 @@ describe("inspecting a document", () => {
     expect(inspectDocx(await docx([["[[acronym"]]))).toMatchObject({ ok: false, reason: "bad-placeholders" });
   });
 
+  it("refuses a document over the bounds every ZIP is held to, before reading it", async () => {
+    const zip = await JSZip.loadAsync(await docx([["[[acronym]]"]]));
+    for (let i = 0; i <= 10_000; i++) zip.file(`word/media/extra${i}.txt`, "");
+    expect(inspectDocx(await zip.generateAsync({ type: "uint8array" }))).toEqual({ ok: false, reason: "too-large" });
+  });
+
   it("a template's Word starter is the app's Word document, its sections' placeholders, none unknown", async () => {
     const result = inspectDocx(await buildTemplateWordStarter(DEFAULT_TEMPLATE, t, "fr"));
     expect(result.ok && result.placeholders).toEqual(expect.arrayContaining(["acronym", "title", "study_type", "report.general-info", "report.criteria", "report.references"]));

@@ -1,6 +1,7 @@
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 import { TEMPLATE_DELIMITERS, TEMPLATE_PLACEHOLDERS } from "./template-placeholders";
+import { checkZip } from "./zip-guard";
 
 /**
  * What a `.docx` holds for the template export: whether Study Designer can fill it,
@@ -19,7 +20,7 @@ export type DocxInspection =
   | {
       ok: false;
       /** `unreadable`: not a ZIP at all. `not-docx`: a ZIP but not a Word document. `bad-placeholders`: a malformed `[[…]]`. */
-      reason: "unreadable" | "not-docx" | "bad-placeholders";
+      reason: "unreadable" | "too-large" | "not-docx" | "bad-placeholders";
       /** The malformed placeholders, as docxtemplater words them. */
       details?: string[];
     };
@@ -37,6 +38,11 @@ export function inspectDocx(data: ArrayBuffer | Uint8Array, known: ReadonlySet<s
     zip = new PizZip(data);
   } catch {
     return { ok: false, reason: "unreadable" };
+  }
+  try {
+    checkZip(zip);
+  } catch {
+    return { ok: false, reason: "too-large" };
   }
   if (!zip.file("word/document.xml")) return { ok: false, reason: "not-docx" };
 

@@ -1,5 +1,6 @@
 import type JSZip from "jszip";
 import { ATTACHMENTS_FOLDER } from "./attachments";
+import { generateId } from "./defaults";
 import type { ProtocolAttachment } from "./types";
 
 /**
@@ -45,17 +46,47 @@ export function writeAttachmentFiles(zip: JSZip, root: string, attachments: read
   });
 }
 
+/** The attachment ids this browser keeps bytes for, or `"all"` when they are unknown. */
+export type HeldAttachmentIds = ReadonlySet<string> | "all";
+
+/**
+ * Attachments read from a file, the ones whose id is in `held` (bytes this browser already keeps
+ * for something else) under a new id, so that storing the file's bytes never replaces those.
+ * `rekeyed` maps each old id to its new one, shared by the protocols of one file: two that shared
+ * a file still do. `"all"`: what this browser keeps is unknown (its protocols could not be read).
+ */
+export function rekeyHeldAttachments(attachments: ProtocolAttachment[], held: HeldAttachmentIds, rekeyed: Map<string, string>): ProtocolAttachment[] {
+  return attachments.map((a) => {
+    if (held !== "all" && !held.has(a.id)) return a;
+    let id = rekeyed.get(a.id);
+    if (!id) {
+      id = generateId();
+      rekeyed.set(a.id, id);
+    }
+    return { ...a, id };
+  });
+}
+
 /** Reads the bytes of the attachments under `root`, by attachment id; the attachments found. */
-export async function readAttachmentFiles(zip: JSZip, root: string, attachments: readonly ProtocolAttachment[] | undefined): Promise<{ kept: ProtocolAttachment[]; files: Map<string, Uint8Array> }> {
+export async function readAttachmentFiles(
+  zip: JSZip,
+  root: string,
+  attachments: readonly ProtocolAttachment[] | undefined,
+  held: HeldAttachmentIds = new Set(),
+): Promise<{ kept: ProtocolAttachment[]; files: Map<string, Uint8Array> }> {
   const files = new Map<string, Uint8Array>();
   const kept: ProtocolAttachment[] = [];
   for (const a of attachments ?? []) {
     const entry = zip.file(`${root}${ATTACHMENTS_FOLDER}${a.fileName}`);
     if (!entry) continue;
-    files.set(a.id, await entry.async("uint8array"));
     kept.push(a);
   }
-  return { kept, files };
+  // Read under the ids they are kept as: one this browser holds for something else gets a new one.
+  const rekeyed = rekeyHeldAttachments(kept, held, new Map());
+  for (let i = 0; i < kept.length; i++) {
+    files.set(rekeyed[i].id, await zip.file(`${root}${ATTACHMENTS_FOLDER}${kept[i].fileName}`)!.async("uint8array"));
+  }
+  return { kept: rekeyed, files };
 }
 
 /** Every attachment id these lists hold. */

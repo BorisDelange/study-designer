@@ -1,4 +1,5 @@
 import PizZip from "pizzip";
+import { checkZip } from "./zip-guard";
 import Docxtemplater from "docxtemplater";
 import type { StudyProtocol } from "./types";
 import { TEMPLATE_DELIMITERS } from "./template-placeholders";
@@ -19,6 +20,8 @@ export async function exportFromTemplate(
   locale = "fr",
 ): Promise<Blob> {
   const zip = new PizZip(templateArrayBuffer);
+  // A stored template was checked when it was added; one of before is held to the same bounds.
+  checkZip(zip);
   const doc = new Docxtemplater(zip, {
     paragraphLoop: true,
     linebreaks: true,

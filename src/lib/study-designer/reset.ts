@@ -5,7 +5,7 @@ import { INSTANCE_INFO_KEY } from "./instance-info";
 import { DATA_MODEL_LIBRARY_CHANGED_EVENT, DATA_MODEL_LIBRARY_KEY } from "./data-model-library";
 import { COST_REFERENCES_CHANGED_EVENT, COST_REFERENCES_KEY, loadCostLibrary } from "./cost-references";
 import { CATALOG_CACHE_PREFIX } from "./catalog-sources";
-import { readStoredProtocols, STORAGE_KEY as PROTOCOLS_KEY } from "./persistence";
+import { CORRUPT_KEY_PREFIX, readStoredProtocols, STORAGE_KEY as PROTOCOLS_KEY } from "./persistence";
 import { deleteAttachmentFiles } from "./attachment-store";
 import { TEMPLATES_DB_NAME } from "./template-store";
 import { loadTemplateLibrary, PROTOCOL_TEMPLATES_KEY, WORD_MIGRATION_KEY } from "./protocol-template-library";
@@ -74,6 +74,8 @@ export function keysToReset(scopes: readonly ResetScope[], storedKeys: readonly 
   for (const scope of scopes) {
     if (scope === "preferences") storedKeys.filter(isPreference).forEach((k) => out.add(k));
     else KEYS[scope]?.forEach((k) => out.add(k));
+    // The protocols' copies kept aside when they could not be read go with them.
+    if (scope === "protocols") storedKeys.filter((k) => k.startsWith(CORRUPT_KEY_PREFIX)).forEach((k) => out.add(k));
   }
   return [...out];
 }

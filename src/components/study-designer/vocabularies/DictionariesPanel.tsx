@@ -118,7 +118,7 @@ function DictionaryCard({ dictionary: d, onBrowse, onUpdate, onDelete }: Diction
  * protocol's concept set picker reads them. Shown as cards, as the app's other lists.
  */
 export default function DictionariesPanel({ onBrowse }: { onBrowse: (dictionary: DataDictionary) => void }) {
-  const { t, locale } = useVocabLabels();
+  const { t } = useVocabLabels();
   const [dictionaries, setDictionaries] = useState<DataDictionary[] | null>(null);
   const [syncTarget, setSyncTarget] = useState<SyncTarget | null>(null);
   const [toDelete, setToDelete] = useState<DataDictionary | null>(null);

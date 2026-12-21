@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
+import { localAttachmentIds } from "@/lib/study-designer/archive-store";
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import { ImportConflictDialog } from "@/components/ui/import-conflict-dialog";
 import {
@@ -51,7 +52,7 @@ export function useCostImport({ tables, save, t, locale }: { tables: LibraryCost
   async function receive(data: ArrayBuffer) {
     let read: ReadCostTable[];
     try {
-      read = await unpackCostTables(data);
+      read = await unpackCostTables(data, localAttachmentIds());
     } catch {
       setError(t("sd.cost.notACostTable"));
       return;

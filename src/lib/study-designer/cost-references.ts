@@ -7,7 +7,7 @@ import { localizedText, type LocalizedText } from "./protocol-template";
 import { parseProtocolLicense } from "./protocol-summary";
 import { readmeWithFiles, readReadme, writeReadmeFiles, type Readme } from "./readme";
 import type { ProtocolAttachment, ProtocolLicense } from "./types";
-import { readAttachmentFiles, readAttachmentList, writeAttachmentFiles, type EntityAttachmentBytes } from "./entity-attachments";
+import { readAttachmentFiles, readAttachmentList, writeAttachmentFiles, type EntityAttachmentBytes, type HeldAttachmentIds } from "./entity-attachments";
 import { readAuthorDetails } from "./person";
 
 /**
@@ -491,7 +491,7 @@ export interface ReadCostTable {
 }
 
 /** A table from a folder written by `writeCostTableFolder`, under a new local id; null when the folder holds none. */
-export async function readCostTableFolder(zip: JSZip, root: string): Promise<ReadCostTable | null> {
+export async function readCostTableFolder(zip: JSZip, root: string, held: HeldAttachmentIds = new Set()): Promise<ReadCostTable | null> {
   const file = zip.file(`${root}${COST_TABLE_FILE}`);
   if (!file) return null;
   let entry: LibraryCostTable | null;
@@ -504,14 +504,14 @@ export async function readCostTableFolder(zip: JSZip, root: string): Promise<Rea
   const table: CostTable = { ...entry.table, id: generateId() };
   const readme = await readmeWithFiles(zip, root, table.readme);
   if (readme) table.readme = readme;
-  const { kept, files } = await readAttachmentFiles(zip, root, table.attachments);
+  const { kept, files } = await readAttachmentFiles(zip, root, table.attachments, held);
   if (kept.length) table.attachments = kept;
   else delete table.attachments;
   return { entry: { table }, attachmentFiles: files };
 }
 
 /** The tables a ZIP holds: one at its root, or one per folder. Throws `not-a-cost-table` when it holds none. */
-export async function unpackCostTables(data: ArrayBuffer | Uint8Array): Promise<ReadCostTable[]> {
+export async function unpackCostTables(data: ArrayBuffer | Uint8Array, held: HeldAttachmentIds = new Set()): Promise<ReadCostTable[]> {
   let zip: JSZip;
   try {
     zip = await loadZip(data);
@@ -523,7 +523,7 @@ export async function unpackCostTables(data: ArrayBuffer | Uint8Array): Promise<
     .map((p) => p.slice(0, p.length - COST_TABLE_FILE.length));
   const out: ReadCostTable[] = [];
   for (const root of roots) {
-    const read = await readCostTableFolder(zip, root);
+    const read = await readCostTableFolder(zip, root, held);
     if (read) out.push(read);
   }
   if (!out.length) throw new Error("not-a-cost-table");

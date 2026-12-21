@@ -236,6 +236,18 @@ describe("cost table files", () => {
     expect([...read.attachmentFiles.get("att-1")!]).toEqual([7, 8, 9]);
   });
 
+  it("never store a file's bytes over those this browser keeps for something else", async () => {
+    const chart = { id: "att-1", fileName: "grille.png", mimeType: "image/png", size: 3, description: "", createdAt: "2026-12-12" };
+    const entry = { table: { ...grid().table, readme: { fr: "![grille](attachments/grille.png)" }, attachments: [chart] } };
+    const data = await packCostTable(entry, "", new Map([["att-1", new Uint8Array([7, 8, 9])]]));
+    const [read] = await unpackCostTables(data, new Set(["att-1"]));
+    const [kept] = read.entry.table.attachments!;
+    expect(kept.id).not.toBe("att-1");
+    expect(kept.fileName).toBe("grille.png");
+    expect(read.attachmentFiles.has("att-1")).toBe(false);
+    expect([...read.attachmentFiles.get(kept.id)!]).toEqual([7, 8, 9]);
+  });
+
   it("are recognized by lineage on import: Replace keeps the local id, Keep both records its source", () => {
     const here = grid();
     const incoming = { ...here, table: { ...here.table, id: "other", name: { fr: "Grille 2027" } } };

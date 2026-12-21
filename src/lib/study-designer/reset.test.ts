@@ -23,6 +23,10 @@ const stored = [
 describe("keysToReset", () => {
   it("clears each kind's own key", () => {
     expect(keysToReset(["protocols"], stored)).toEqual(["linkr-study-designer"]);
+    // Their copies kept aside when they could not be read go with them, and with no other kind.
+    const aside = "linkr-study-designer.corrupt-2026-12-21T10:00:00.000Z";
+    expect(keysToReset(["protocols"], [...stored, aside])).toEqual(["linkr-study-designer", aside]);
+    expect(keysToReset(["preferences"], [...stored, aside])).not.toContain(aside);
     expect(keysToReset(["templates"], stored)).toEqual(["linkr-sd-protocol-templates", "linkr-sd-word-templates-moved"]);
     expect(keysToReset(["authors", "dataModels"], stored)).toEqual(["linkr-sd-authors", "linkr-sd-organizations", "linkr-sd-data-models"]);
     expect(keysToReset(["profile"], stored)).toEqual(["linkr-sd-profile"]);

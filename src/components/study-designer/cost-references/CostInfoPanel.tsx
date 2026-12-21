@@ -2,8 +2,6 @@ import { useId } from "react";
 import { ExternalLink, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { TEXTAREA_CLASS } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
 import { generateId } from "@/lib/study-designer/defaults";
 import { CURRENCIES, type CostSource, type CostTable, type Currency } from "@/lib/study-designer/cost-references";
 import { organizationName, type Organization } from "@/lib/study-designer/organization-library";

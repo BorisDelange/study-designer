@@ -12,7 +12,8 @@ interface PlaceholderReportProps {
 /** The message for a document that cannot be used as a template, or null when it can. */
 export function invalidTemplateMessage(inspection: DocxInspection, t: (key: string) => string): string | null {
   if (inspection.ok) return null;
-  return t(inspection.reason === "bad-placeholders" ? "sd.templates.invalid.badPlaceholders" : "sd.templates.invalid.unreadable");
+  if (inspection.reason === "bad-placeholders") return t("sd.templates.invalid.badPlaceholders");
+  return t(inspection.reason === "too-large" ? "sd.templates.invalid.tooLarge" : "sd.templates.invalid.unreadable");
 }
 
 /**

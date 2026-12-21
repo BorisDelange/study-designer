@@ -174,7 +174,7 @@ async function readArchive(zip: JSZip, manifest: ArchiveManifest, now: Date, lan
   } else {
     for (const entry of manifest.contents.templates) {
       const folder = entry.path.endsWith("/") ? entry.path : `${entry.path}/`;
-      const read = await readTemplateFolder(zip, folder);
+      const read = await readTemplateFolder(zip, folder, held);
       if (!read) {
         problems.push({ kind: "templates", name: entry.name || entry.path, problem: zip.file(`${folder}${TEMPLATE_STRUCTURE_FILE}`) ? "unreadable" : "missing" });
         continue;
@@ -205,7 +205,7 @@ async function readArchive(zip: JSZip, manifest: ArchiveManifest, now: Date, lan
 
   for (const entry of manifest.contents.costReferences) {
     const folder = entry.path.endsWith("/") ? entry.path : `${entry.path}/`;
-    const read = zip.file(`${folder}${COST_TABLE_FILE}`) ? await readCostTableFolder(zip, folder) : null;
+    const read = zip.file(`${folder}${COST_TABLE_FILE}`) ? await readCostTableFolder(zip, folder, held) : null;
     if (read) {
       contents.costReferences.push(archivedCostTable(read.entry));
       for (const [id, data] of read.attachmentFiles) result.attachmentFiles.set(id, data);
@@ -305,7 +305,7 @@ async function readZipFile(data: ArrayBuffer, name: string, now: Date, lang: str
 
   // A protocol template, as the Templates page exports it (its folder at the root).
   if (zip.file(TEMPLATE_STRUCTURE_FILE)) {
-    const read = await readTemplateFolder(zip, "");
+    const read = await readTemplateFolder(zip, "", held);
     if (!read) throw new ArchiveError("unrecognized");
     contents.templates = [archivedTemplate(read.entry)];
     return { source: "templates", contents, problems, attachmentFiles: read.attachmentFiles, templateFiles: read.files };

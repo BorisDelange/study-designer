@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
+import { localAttachmentIds } from "@/lib/study-designer/archive-store";
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import { ImportConflictDialog } from "@/components/ui/import-conflict-dialog";
 import { getStudyDesignerLabels } from "@/lib/i18n";
@@ -58,7 +59,7 @@ export function useTemplateImport({ templates, save, t, locale }: { templates: L
   async function receive(data: ArrayBuffer) {
     let read: Awaited<ReturnType<typeof unpackTemplates>>;
     try {
-      read = await unpackTemplates(data);
+      read = await unpackTemplates(data, localAttachmentIds());
     } catch {
       setError(t("sd.ptpl.notATemplate"));
       return;

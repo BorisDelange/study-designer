@@ -3,14 +3,14 @@ import { loadZip } from "./zip-guard";
 import { generateId } from "./defaults";
 import { fileSlug } from "./backup";
 import DEFAULT_TEMPLATE_SOURCE_FILE from "./default-template/source.json" with { type: "json" };
-import { DEFAULT_TEMPLATE, DEFAULT_TEMPLATE_ID, localizedText, pageFields, parseProtocolTemplate, type ExportTemplate, type LocalizedText, type ProtocolTemplate } from "./protocol-template";
+import { DEFAULT_TEMPLATE, localizedText, pageFields, parseProtocolTemplate, type ExportTemplate, type LocalizedText, type ProtocolTemplate } from "./protocol-template";
 import type { Authored } from "@/lib/user-profile";
 import type { DocxTemplate } from "./template-library";
 import type { StudyProtocol } from "./types";
 import { LOCKED_PAGE } from "./template-edit";
 import { defaultLibraryTemplates } from "./default-content";
 import { IDENTITY_BLOCK } from "./template-builtins";
-import { readAttachmentFiles, writeAttachmentFiles, type EntityAttachmentBytes } from "./entity-attachments";
+import { readAttachmentFiles, writeAttachmentFiles, type EntityAttachmentBytes, type HeldAttachmentIds } from "./entity-attachments";
 import { readmeWithFiles, writeReadmeFiles } from "./readme";
 import { compareVersions } from "./linkr-format";
 
@@ -337,7 +337,7 @@ export interface ReadTemplate {
  * A template read from a folder written by `writeTemplateFolder`, with its Word files and its
  * README's files. It gets a new local id; its lineage is the file's. Null when the folder holds none.
  */
-export async function readTemplateFolder(zip: JSZip, root: string): Promise<ReadTemplate | null> {
+export async function readTemplateFolder(zip: JSZip, root: string, held: HeldAttachmentIds = new Set()): Promise<ReadTemplate | null> {
   const file = zip.file(`${root}${TEMPLATE_STRUCTURE_FILE}`);
   if (!file) return null;
   let parsed: unknown;
@@ -356,7 +356,7 @@ export async function readTemplateFolder(zip: JSZip, root: string): Promise<Read
   }
   const readme = await readmeWithFiles(zip, root, entry.template.readme);
   if (readme) entry.template.readme = readme;
-  const { kept, files: attachmentFiles } = await readAttachmentFiles(zip, root, entry.template.attachments);
+  const { kept, files: attachmentFiles } = await readAttachmentFiles(zip, root, entry.template.attachments, held);
   if (entry.template.attachments) {
     if (kept.length) entry.template.attachments = kept;
     else delete entry.template.attachments;
@@ -375,14 +375,14 @@ export async function packTemplate(entry: LibraryTemplate, files: Map<string, Ar
  * The templates a ZIP holds: one at its root, or one per folder (`<slug>/template.json`, the
  * archive's `templates/<slug>/`). Throws `not-a-template` when it holds none.
  */
-export async function unpackTemplates(data: ArrayBuffer | Uint8Array): Promise<ReadTemplate[]> {
+export async function unpackTemplates(data: ArrayBuffer | Uint8Array, held: HeldAttachmentIds = new Set()): Promise<ReadTemplate[]> {
   const zip = await loadZip(data);
   const roots = Object.keys(zip.files)
     .filter((p) => p === TEMPLATE_STRUCTURE_FILE || p.endsWith(`/${TEMPLATE_STRUCTURE_FILE}`))
     .map((p) => p.slice(0, p.length - TEMPLATE_STRUCTURE_FILE.length));
   const out = [];
   for (const root of roots) {
-    const read = await readTemplateFolder(zip, root);
+    const read = await readTemplateFolder(zip, root, held);
     if (read) out.push(read);
   }
   if (!out.length) throw new Error("not-a-template");

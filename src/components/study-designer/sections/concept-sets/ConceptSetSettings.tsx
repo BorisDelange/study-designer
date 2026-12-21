@@ -12,7 +12,6 @@ import {
   type ConceptSetLanguage,
 } from "@/lib/study-designer/concept-sets";
 import type { ConceptSet } from "@/lib/study-designer/types";
-import { cn } from "@/lib/utils";
 
 interface ConceptSetSettingsProps {
   /** The set's labels, or the unit and values it retains: one tab each on the set's page. */

@@ -107,24 +107,4 @@ export function protocolObjects(raw: readonly unknown[]): Obj[] {
   return out;
 }
 
-/** The attachment ids this browser keeps bytes for, or `"all"` when they are unknown. */
-export type HeldAttachmentIds = ReadonlySet<string> | "all";
-
-/**
- * Attachments read from a file, the ones whose id is in `held` (bytes this browser already keeps
- * for something else) under a new id, so that storing the file's bytes never replaces those.
- * `rekeyed` maps each old id to its new one, shared by the protocols of one file: two that shared
- * a file still do. `"all"`: what this browser keeps is unknown (its protocols could not be read).
- */
-
-export function rekeyHeldAttachments(attachments: ProtocolAttachment[], held: HeldAttachmentIds, rekeyed: Map<string, string>): ProtocolAttachment[] {
-  return attachments.map((a) => {
-    if (held !== "all" && !held.has(a.id)) return a;
-    let id = rekeyed.get(a.id);
-    if (!id) {
-      id = generateId();
-      rekeyed.set(a.id, id);
-    }
-    return { ...a, id };
-  });
-}
+export { rekeyHeldAttachments, type HeldAttachmentIds } from "./entity-attachments";

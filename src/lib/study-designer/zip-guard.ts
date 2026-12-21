@@ -40,15 +40,20 @@ export class ZipLimitError extends Error {
 
 const TEXT_ENTRY = /\.(json|md|txt|csv|sql|ddl)$/i;
 
-/** The size an entry declares (JSZip keeps it on a private field, typed in its declarations). */
-function declaredSize(entry: JSZip.JSZipObject): number {
+/** What `checkZip` reads of a ZIP: its directory, as JSZip and PizZip (a `.docx`) both keep it. */
+interface ZipDirectory {
+  files: Record<string, { name: string; dir: boolean }>;
+}
+
+/** The size an entry declares (JSZip and PizZip keep it on a private field). */
+function declaredSize(entry: { name: string; dir: boolean }): number {
   const data = (entry as unknown as { _data?: { uncompressedSize?: unknown } })._data;
   const size = data?.uncompressedSize;
   return typeof size === "number" && size >= 0 ? size : 0;
 }
 
 /** Throws a `ZipLimitError` when the ZIP's directory is over a bound. */
-export function checkZip(zip: JSZip, limits: ZipLimits = ZIP_LIMITS): void {
+export function checkZip(zip: ZipDirectory, limits: ZipLimits = ZIP_LIMITS): void {
   const entries = Object.values(zip.files);
   if (entries.length > limits.maxEntries) throw new ZipLimitError("too-many-entries");
   let total = 0;

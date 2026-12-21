@@ -1,5 +1,4 @@
 import type { TextCriteriaConfig } from "@/lib/study-designer/types";
-import { cn } from "@/lib/utils";
 import { TEXTAREA_CLASS } from "@/components/ui/textarea";
 
 interface TextCriteriaFormProps {
