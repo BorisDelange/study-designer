@@ -6,7 +6,7 @@ import ConceptSetPickerDetail, { type PickerDetailTab } from "./ConceptSetPicker
 import ReviewStatusBadge, { reviewStatusLabel } from "../vocabularies/ReviewStatusBadge";
 import { fetchResolvedConcepts, getConceptSetName } from "@/lib/study-designer/concept-sets";
 import { fileStem, resolvedBaseUrl, type DataDictionary } from "@/lib/study-designer/vocabularies/dictionary-content";
-import { listDictionaryConceptSets } from "@/lib/study-designer/vocabularies/vocab-db";
+import { listDictionaryConceptSets } from "@/lib/study-designer/vocabularies/vocabulary-store";
 import type { ConceptSet, ConceptSetItem } from "@/lib/study-designer/types";
 import { AlertTriangle, ArrowLeft, Check, ListChecks, Loader2, Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";

@@ -6,6 +6,8 @@ import {
   repoName,
   resolvedBaseUrl,
   sameRepo,
+  syncedConceptSets,
+  syncedDictionary,
   toConceptSet,
   zipPathsToTree,
   type StoredConceptSet,
@@ -158,6 +160,19 @@ describe("planDictionarySync", () => {
     expect(plan.updated[0].incoming.set.metadata?.version).toBe("1.1.0");
     expect(plan.removed.map((s) => s.id)).toEqual(["c"]);
     expect(plan.unchanged).toBe(1);
+  });
+
+  it("gives the sets and the summary the dictionary has once synced, as the server is sent them", () => {
+    const existing = [stored("a", 1), stored("b", 2), stored("c", 3), { ...stored("z", 9), dictionaryId: "other" }];
+    const plan = planDictionarySync(existing.slice(0, 3), [incoming(1), incoming(2, { version: "1.1.0" }), incoming(4)]);
+    const sets = syncedConceptSets(existing, "d1", plan, () => "new");
+    expect(sets.map((s) => [s.id, s.sourcePath])).toEqual([["a", "concept_sets/1.json"], ["b", "concept_sets/2.json"], ["new", "concept_sets/4.json"]]);
+    expect(sets[1].set.metadata?.version).toBe("1.1.0");
+    expect(sets.every((s) => s.dictionaryId === "d1")).toBe(true);
+
+    const dictionary = { id: "d1", name: "D", createdAt: "x", syncedAt: "x", conceptSetCount: 3, unitConversionCount: 0, recommendedUnitCount: 0 };
+    const content = { conceptSets: [], unitConversions: [], recommendedUnits: [], commit: "abc" };
+    expect(syncedDictionary(dictionary, plan, content, "2026-12-21")).toEqual({ ...dictionary, commit: "abc", syncedAt: "2026-12-21", conceptSetCount: 3 });
   });
 
   it("follows a set by its uniqueId when its file is renamed", () => {

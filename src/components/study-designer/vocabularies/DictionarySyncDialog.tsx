@@ -18,7 +18,7 @@ import {
   type DictionarySyncPlan,
 } from "@/lib/study-designer/vocabularies/dictionary-content";
 import { readDictionarySource, type DictionarySource } from "@/lib/study-designer/vocabularies/dictionary-source";
-import { applyDictionarySync, listDictionaryConceptSets } from "@/lib/study-designer/vocabularies/vocab-db";
+import { applyDictionarySync, listDictionaryConceptSets } from "@/lib/study-designer/vocabularies/vocabulary-store";
 import { describeError, useVocabLabels, VocabErrorLine, type VocabError } from "./labels";
 
 /** What the dialog opens on: a dictionary to update, or a new one (optionally a suggested repository, read at once). */

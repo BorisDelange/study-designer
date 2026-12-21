@@ -10,7 +10,7 @@ import VariableDialog from "../variables/VariableDialog";
 import VariableTimeline from "../variables/VariableTimeline";
 import ConceptSetDetail from "../variables/ConceptSetDetail";
 import ConfirmDialog from "../ui/ConfirmDialog";
-import { listDictionaryConceptSets } from "@/lib/study-designer/vocabularies/vocab-db";
+import { listDictionaryConceptSets } from "@/lib/study-designer/vocabularies/vocabulary-store";
 import { generateId } from "@/lib/study-designer/defaults";
 import type { VariableDefinition, ConceptSet, TemporalAnchor, TemporalAnchorType, AnchorOccurrence } from "@/lib/study-designer/types";
 import { Plus, Trash2, GripVertical, X, LogIn, LogOut, DoorOpen, DoorClosed, Beaker, FileText, ChevronRight, ChevronsDownUp, ChevronsUpDown, type LucideIcon } from "lucide-react";

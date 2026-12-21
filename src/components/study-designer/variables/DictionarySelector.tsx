@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { CardGrid } from "@/components/ui/card-grid";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { DataDictionary } from "@/lib/study-designer/vocabularies/dictionary-content";
-import { listDictionaries } from "@/lib/study-designer/vocabularies/vocab-db";
+import { listDictionaries } from "@/lib/study-designer/vocabularies/vocabulary-store";
 import { localeBase } from "@/lib/study-designer/routes";
 
 interface DictionarySelectorProps {

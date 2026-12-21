@@ -12,7 +12,7 @@
  *
  * Nothing here talks to the network.
  */
-import type { DataDictionary, DictionaryContent, DictionarySyncPlan, StoredConceptSet } from "./dictionary-content";
+import { syncedDictionary, type DataDictionary, type DictionaryContent, type DictionarySyncPlan, type StoredConceptSet } from "./dictionary-content";
 import {
   filterValues,
   nameMatches,
@@ -157,14 +157,7 @@ export async function applyDictionarySync(
     unitConversions: content.unitConversions,
     recommendedUnits: content.recommendedUnits,
   });
-  const saved: DataDictionary = {
-    ...dictionary,
-    commit: content.commit,
-    syncedAt: new Date().toISOString(),
-    conceptSetCount: plan.added.length + plan.updated.length + plan.unchanged,
-    unitConversionCount: content.unitConversions.length,
-    recommendedUnitCount: content.recommendedUnits.length,
-  };
+  const saved = syncedDictionary(dictionary, plan, content);
   tx.objectStore(STORES.dictionaries).put(saved);
   await transactionDone(tx);
   return saved;

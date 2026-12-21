@@ -16,7 +16,7 @@ import {
   type ImportStatus,
   type LibraryVocabulary,
 } from "@/lib/study-designer/vocabularies/athena";
-import { ATHENA_CANCELLED, importAthena, inspectAthena, type ImportProgress, type InspectResult } from "@/lib/study-designer/vocabularies/athena-client";
+import { ATHENA_CANCELLED, importAthena, inspectAthena, type ImportProgress, type InspectResult } from "@/lib/study-designer/vocabularies/vocabulary-store";
 import { isZipName } from "@/lib/study-designer/vocabularies/zip-reader";
 import { tableLabels } from "../ui/table-labels";
 import { describeError, formatNumber, useVocabLabels, VocabErrorLine, type VocabError } from "./labels";

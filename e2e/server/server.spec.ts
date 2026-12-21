@@ -1,3 +1,4 @@
+import JSZip from "jszip";
 import type { Browser, Page } from "@playwright/test";
 import { expect, test, waitForIsland } from "../fixtures";
 
@@ -133,4 +134,54 @@ test("a viewer reads a protocol shared with the instance, without editing it", a
   await page.locator("aside").first().getByRole("button", { name: "Contexte et justification" }).click();
   await expect(page.getByText("Written by Eve")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Contexte et justification" })).toHaveCount(0);
+});
+
+async function athenaZip(): Promise<Buffer> {
+  const zip = new JSZip();
+  zip.file(
+    "VOCABULARY.csv",
+    [
+      "vocabulary_id\tvocabulary_name\tvocabulary_reference\tvocabulary_version\tvocabulary_concept_id",
+      "None\tOMOP Standardized Vocabularies\tOMOP generated\tv5.0 27-FEB-26\t44819096",
+      "LOINC\tLogical Observation Identifiers Names and Codes (Regenstrief Institute)\thttp://loinc.org\tLOINC 2.80\t44819102",
+    ].join("\n"),
+  );
+  zip.file(
+    "CONCEPT.csv",
+    [
+      "concept_id\tconcept_name\tdomain_id\tvocabulary_id\tconcept_class_id\tstandard_concept\tconcept_code\tvalid_start_date\tvalid_end_date\tinvalid_reason",
+      "3027018\tHeart rate\tMeasurement\tLOINC\tClinical Observation\tS\t8867-4\t19700101\t20991231\t",
+      "3024171\tRespiratory rate\tMeasurement\tLOINC\tClinical Observation\tS\t9279-1\t19700101\t20991231\t",
+    ].join("\r\n"),
+  );
+  return zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+}
+
+test("the admin imports vocabularies for the instance; an editor searches them, without importing", async ({ browser }) => {
+  const admin = await signedIn(browser, "admin");
+  await admin.goto("vocabularies?section=ohdsi&tab=manage");
+  await waitForIsland(admin, "VocabulariesApp");
+  await admin.getByRole("button", { name: "Importer depuis ATHENA" }).click();
+  const dialog = admin.getByRole("dialog", { name: "Importer des vocabulaires" });
+  const chooser = admin.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "Choisir les fichiers" }).click();
+  await (await chooser).setFiles({ name: "vocabulary_download_v5.zip", mimeType: "application/zip", buffer: await athenaZip() });
+  await expect(dialog.getByText("Version ATHENA : v5.0 27-FEB-26")).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: "Importer LOINC" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Importer", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(admin.getByRole("row", { name: /LOINC/ })).toContainText("LOINC 2.80");
+
+  const eve = await signedIn(browser, "eve");
+  await eve.goto("vocabularies?section=ohdsi&tab=manage");
+  await waitForIsland(eve, "VocabulariesApp");
+  await expect(eve.getByRole("row", { name: /LOINC/ })).toContainText("LOINC 2.80");
+  await expect(eve.getByRole("button", { name: "Importer depuis ATHENA" })).toHaveCount(0);
+  await expect(eve.getByRole("button", { name: "Supprimer le vocabulaire" })).toHaveCount(0);
+  await eve.getByRole("tab", { name: "Concepts" }).click();
+  const nameFilter = eve.getByRole("textbox", { name: "Filtrer Nom du concept" });
+  await nameFilter.fill("heart");
+  await nameFilter.press("Enter");
+  await expect(eve.getByRole("cell", { name: "Heart rate" })).toBeVisible();
+  await expect(eve.getByRole("cell", { name: "Respiratory rate" })).toHaveCount(0);
 });

@@ -141,7 +141,10 @@ export async function resetServerData(scopes: readonly ResetScope[]): Promise<vo
   for (const scope of scopes) {
     if (scope === "protocols") await del("/protocols");
     if (scope === "templates") await del("/files?scope=word-template");
-    if (scope === "vocabularies") await del("/vocabularies");
+    if (scope === "vocabularies") {
+      await del("/vocabularies");
+      await del("/dictionaries");
+    }
     if (scope === "profile") await apiJson("/auth/me/profile", { method: "PUT", json: {} });
     for (const kind of libraries[scope] ?? []) await del(`/libraries/${kind}`);
   }

@@ -392,3 +392,28 @@ export function compareConceptSets(a: StoredConceptSet, b: StoredConceptSet, loc
     getConceptSetName(a.set, locale).localeCompare(getConceptSetName(b.set, locale), locale)
   );
 }
+
+/** A dictionary's summary once `plan` is applied: the commit read, the date, the counts. */
+export function syncedDictionary(dictionary: DataDictionary, plan: DictionarySyncPlan, content: DictionaryContent, at = new Date().toISOString()): DataDictionary {
+  return {
+    ...dictionary,
+    commit: content.commit,
+    syncedAt: at,
+    conceptSetCount: plan.added.length + plan.updated.length + plan.unchanged,
+    unitConversionCount: content.unitConversions.length,
+    recommendedUnitCount: content.recommendedUnits.length,
+  };
+}
+
+/**
+ * A dictionary's concept sets once `plan` is applied to `existing`: new sets get an id, updated
+ * ones keep theirs, removed ones go, the others stay. What the server is sent, whole.
+ */
+export function syncedConceptSets(existing: readonly StoredConceptSet[], dictionaryId: string, plan: DictionarySyncPlan, newId: () => string = () => crypto.randomUUID()): StoredConceptSet[] {
+  const removed = new Set(plan.removed.map((s) => s.id));
+  const updated = new Map(plan.updated.map((u) => [u.id, u.incoming]));
+  const kept = existing
+    .filter((s) => s.dictionaryId === dictionaryId && !removed.has(s.id))
+    .map((s) => (updated.has(s.id) ? { ...updated.get(s.id)!, id: s.id, dictionaryId } : s));
+  return [...kept, ...plan.added.map((incoming) => ({ ...incoming, id: newId(), dictionaryId }))];
+}

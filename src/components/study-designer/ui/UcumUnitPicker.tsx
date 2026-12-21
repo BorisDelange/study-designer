@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { ArrowRight, Library } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { INPUT_CLASS } from "@/components/ui/input";
-import { listVocabularies, vocabularyConcepts } from "@/lib/study-designer/vocabularies/vocab-db";
+import { listVocabularies, vocabularyConcepts } from "@/lib/study-designer/vocabularies/vocabulary-store";
 import { vocabulariesHref } from "../sections/concept-sets/VocabularyConceptPicker";
 
 interface UcumUnit {

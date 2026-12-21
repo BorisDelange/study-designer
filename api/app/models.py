@@ -133,3 +133,47 @@ class StoredFile(Base):
     meta: Mapped[dict] = mapped_column(JSON, default=dict)
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Vocabulary(Base):
+    """An OHDSI vocabulary imported for the instance: its summary, as the site's library lists it
+    (`LibraryVocabulary`). Its concepts are not in this database but in a Parquet file of the data
+    folder (`vocabularies/concept/<file>`), which DuckDB reads (vocabularies.py). `incomplete` is set
+    while an import writes it, and stays set on one that stopped halfway."""
+
+    __tablename__ = "vocabularies"
+
+    vocabulary_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    vocabulary_name: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    vocabulary_version: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    release: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    concept_count: Mapped[int] = mapped_column(Integer, default=0)
+    domains: Mapped[list] = mapped_column(JSON, default=list)
+    source: Mapped[str] = mapped_column(String(1000), default="")
+    file: Mapped[str] = mapped_column(String(100))
+    incomplete: Mapped[bool] = mapped_column(Boolean, default=False)
+    imported_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Dictionary(Base):
+    """A data dictionary installed for the instance: its summary as the site holds it
+    (`DataDictionary`), and its unit conversions and recommended units."""
+
+    __tablename__ = "dictionaries"
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    body: Mapped[dict] = mapped_column(JSON, default=dict)
+    units: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class DictionaryConceptSet(Base):
+    """One concept set of a data dictionary (`StoredConceptSet`), whole."""
+
+    __tablename__ = "dictionary_concept_sets"
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    dictionary_id: Mapped[str] = mapped_column(ForeignKey("dictionaries.id", ondelete="CASCADE"), index=True)
+    body: Mapped[dict] = mapped_column(JSON, default=dict)

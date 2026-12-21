@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BookMarked, CalendarSync, ExternalLink, FileArchive, ListTree, MoreHorizontal, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useCan } from "@/hooks/use-session";
 import { Card } from "@/components/ui/card";
 import { CardGrid } from "@/components/ui/card-grid";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -15,7 +16,7 @@ import {
   sameRepo,
   type DataDictionary,
 } from "@/lib/study-designer/vocabularies/dictionary-content";
-import { deleteDictionary, listDictionaries } from "@/lib/study-designer/vocabularies/vocab-db";
+import { deleteDictionary, listDictionaries } from "@/lib/study-designer/vocabularies/vocabulary-store";
 import { describeError, formatDate, useVocabLabels, VocabErrorLine, type VocabError } from "./labels";
 import DictionarySyncDialog, { type SyncTarget } from "./DictionarySyncDialog";
 
@@ -29,6 +30,7 @@ interface DictionaryCardProps {
 /** An installed dictionary, as the app's other cards: a click lists its concept sets, the "…" menu updates or deletes it. */
 function DictionaryCard({ dictionary: d, onBrowse, onUpdate, onDelete }: DictionaryCardProps) {
   const { t, locale } = useVocabLabels();
+  const canEdit = useCan()("admin");
   const repo = d.sourceRepo?.replace(/\.git$/, "");
   const line = (Icon: typeof ListTree, text: string) => (
     <div className="flex min-w-0 items-center gap-1.5">
@@ -77,15 +79,19 @@ function DictionaryCard({ dictionary: d, onBrowse, onUpdate, onDelete }: Diction
                 <ListTree size={14} />
                 {t("sd.dictionaries.browse")}
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={onUpdate} className="cursor-pointer">
-                <RefreshCw size={14} />
-                {t("sd.dictionaries.update")}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onDelete} className="cursor-pointer text-destructive focus:text-destructive">
-                <Trash2 size={14} className="text-destructive" />
-                {t("sd.dictionaries.delete")}
-              </DropdownMenuItem>
+              {canEdit && (
+                <>
+                  <DropdownMenuItem onClick={onUpdate} className="cursor-pointer">
+                    <RefreshCw size={14} />
+                    {t("sd.dictionaries.update")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={onDelete} className="cursor-pointer text-destructive focus:text-destructive">
+                    <Trash2 size={14} className="text-destructive" />
+                    {t("sd.dictionaries.delete")}
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -123,6 +129,8 @@ export default function DictionariesPanel({ onBrowse }: { onBrowse: (dictionary:
   const [syncTarget, setSyncTarget] = useState<SyncTarget | null>(null);
   const [toDelete, setToDelete] = useState<DataDictionary | null>(null);
   const [error, setError] = useState<VocabError | null>(null);
+  // In server mode, the instance's dictionaries: the admin installs, updates and removes them.
+  const canEdit = useCan()("admin");
 
   const reload = useCallback(() => {
     listDictionaries()
@@ -147,13 +155,15 @@ export default function DictionariesPanel({ onBrowse }: { onBrowse: (dictionary:
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-sm font-semibold text-foreground">{t("sd.vocabularies.dictionariesTitle")}</h2>
-        <Button onClick={() => setSyncTarget({ kind: "new" })}>
-          <Plus size={14} />
-          {t("sd.dictionaries.add")}
-        </Button>
+        {canEdit && (
+          <Button onClick={() => setSyncTarget({ kind: "new" })}>
+            <Plus size={14} />
+            {t("sd.dictionaries.add")}
+          </Button>
+        )}
       </div>
 
-      {dictionaries !== null && !indicateInstalled && (
+      {canEdit && dictionaries !== null && !indicateInstalled && (
         <Card className="flex-row items-center gap-3 border-dashed px-4 py-3">
           <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10">
             <Sparkles size={18} className="text-emerald-600 dark:text-emerald-400" />

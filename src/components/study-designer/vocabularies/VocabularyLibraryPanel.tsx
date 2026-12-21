@@ -2,13 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Database, Download, Loader2, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useCan } from "@/hooks/use-session";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import ConfirmDialog from "@/components/study-designer/ui/ConfirmDialog";
 import { libraryReleases, type LibraryVocabulary } from "@/lib/study-designer/vocabularies/athena";
-import { removeVocabulary } from "@/lib/study-designer/vocabularies/athena-client";
-import { listVocabularies, storageEstimate } from "@/lib/study-designer/vocabularies/vocab-db";
+import { listVocabularies, removeVocabulary, storageEstimate } from "@/lib/study-designer/vocabularies/vocabulary-store";
 import { describeError, formatBytes, formatDate, formatNumber, useVocabLabels, VocabErrorLine, type VocabError } from "./labels";
 import ImportVocabulariesDialog from "./ImportVocabulariesDialog";
 
@@ -24,6 +24,8 @@ export default function VocabularyLibraryPanel() {
   const [toRemove, setToRemove] = useState<LibraryVocabulary | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [error, setError] = useState<VocabError | null>(null);
+  // In server mode, the instance's vocabularies: the admin imports and removes them.
+  const canImport = useCan()("admin");
 
   const reload = useCallback(() => {
     listVocabularies()
@@ -55,10 +57,12 @@ export default function VocabularyLibraryPanel() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-sm font-semibold text-foreground">{t("sd.vocabularies.ohdsiTitle")}</h2>
-        <Button onClick={() => setImportOpen(true)} disabled={removing !== null}>
-          <Download size={14} />
-          {t("sd.vocabLibrary.import")}
-        </Button>
+        {canImport && (
+          <Button onClick={() => setImportOpen(true)} disabled={removing !== null}>
+            <Download size={14} />
+            {t("sd.vocabLibrary.import")}
+          </Button>
+        )}
       </div>
       <p className="text-xs text-muted-foreground">{t("sd.vocabLibrary.intro")}</p>
 
@@ -108,7 +112,7 @@ export default function VocabularyLibraryPanel() {
                   </td>
                   <td className="px-3 py-1.5 text-muted-foreground">{formatDate(v.importedAt, locale)}</td>
                   <td className="px-3 py-1.5 text-right">
-                    {removing === v.vocabularyId ? (
+                    {!canImport ? null : removing === v.vocabularyId ? (
                       <Loader2 size={12} className="inline animate-spin text-muted-foreground" aria-label={t("sd.vocabLibrary.removing", { vocabulary: v.vocabularyId })} />
                     ) : (
                       <Tooltip>

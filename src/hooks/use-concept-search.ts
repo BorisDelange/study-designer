@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AthenaConcept, LibraryVocabulary, StandardFilter } from "@/lib/study-designer/vocabularies/athena";
-import { listVocabularies, searchConcepts, type ConceptSearchResult } from "@/lib/study-designer/vocabularies/vocab-db";
+import { listVocabularies, searchConcepts, type ConceptSearchResult } from "@/lib/study-designer/vocabularies/vocabulary-store";
 
 /** The search fields of the concepts table, each run on Enter. */
 export type ConceptSearchField = "id" | "name" | "code";

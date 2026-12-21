@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
+import { ApiError } from "@/lib/api/client";
+import { serverErrorMessage } from "@/lib/api/errors";
 
 type Vars = Record<string, string | number>;
 
@@ -44,6 +46,11 @@ export interface VocabError {
  * page's language, its own text kept as the detail, as `ErrorDialog` shows it.
  */
 export function describeError(t: VocabLabels["t"], err: unknown): VocabError {
+  // A refusal of the server (server mode): in its own words when it has them.
+  if (err instanceof ApiError) {
+    const said = serverErrorMessage(err, t);
+    return said === err.message ? { message: t("sd.vocabularies.errors.unexpected"), detail: err.message } : { message: said };
+  }
   const message = err instanceof Error ? err.message : String(err);
   if (/^sd\.[\w.]+$/.test(message)) return { message: t(message) };
   return { message: t("sd.vocabularies.errors.unexpected"), detail: message || undefined };

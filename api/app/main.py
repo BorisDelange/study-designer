@@ -13,7 +13,7 @@ from app.body_limit import BodyLimit
 from app.config import Settings
 from app.db import make_engine, make_sessions
 from app.migrations import upgrade
-from app.routes import auth, files, health, libraries, protocols, setup, users
+from app.routes import auth, dictionaries, files, health, libraries, protocols, setup, users, vocabularies
 
 API_PATH = "/api/v1"
 
@@ -39,7 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.sessions = make_sessions(engine)
 
-    for router in (health.router, setup.router, auth.router, users.router, protocols.router, libraries.router, files.router):
+    for router in (health.router, setup.router, auth.router, users.router, protocols.router, libraries.router, files.router, vocabularies.router, dictionaries.router):
         app.include_router(router, prefix=api_prefix)
 
     def limit_for(path: str) -> int:

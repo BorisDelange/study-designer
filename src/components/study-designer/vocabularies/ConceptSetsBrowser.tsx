@@ -11,7 +11,7 @@ import {
   type DataDictionary,
   type StoredConceptSet,
 } from "@/lib/study-designer/vocabularies/dictionary-content";
-import { listDictionaries, listDictionaryConceptSets } from "@/lib/study-designer/vocabularies/vocab-db";
+import { listDictionaries, listDictionaryConceptSets } from "@/lib/study-designer/vocabularies/vocabulary-store";
 import { errorText, useVocabLabels } from "./labels";
 import ConceptSetDetailDialog from "./ConceptSetDetailDialog";
 import { conceptSetColumns } from "./concept-set-columns";

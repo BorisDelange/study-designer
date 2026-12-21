@@ -3,7 +3,7 @@ import { ArrowRight, BookMarked, Library, type LucideIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/utils";
-import { listDictionaries, listVocabularies } from "@/lib/study-designer/vocabularies/vocab-db";
+import { listDictionaries, listVocabularies } from "@/lib/study-designer/vocabularies/vocabulary-store";
 import { useVocabLabels } from "./labels";
 import { goToSection, type VocabSection } from "./vocab-routes";
 
