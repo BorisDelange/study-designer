@@ -58,6 +58,8 @@ describe("the protocols on the server", () => {
     const a = { ...named("A"), updatedAt: "2026-12-01T00:00:00.000Z" };
     const { server, store, meta } = await setup(a);
     const [mine] = (await store.load()).state.projects;
+    const handed: StudyProtocol[][] = [];
+    const stop = store.watch((theirs) => handed.push(theirs));
     // Bob changes the context; this page changes the objectives.
     server.writeAs("Bob", server.protocols, a.id, { ...a, context: { ...a.context, content: "Bob's" }, updatedAt: "2026-12-02T00:00:00.000Z" });
     await store.save(state([{ ...mine, objectives: { ...mine.objectives, primaryObjective: "Mine" }, updatedAt: "2026-12-03T00:00:00.000Z" }]));
@@ -65,6 +67,10 @@ describe("the protocols on the server", () => {
     expect(stored.context.content).toBe("Bob's");
     expect(stored.objectives.primaryObjective).toBe("Mine");
     expect(meta.serverProtocols().notes).toEqual([]);
+    // The page gets the merge, Bob's context with it: else its next save would send its own back.
+    await new Promise((r) => setTimeout(r, 0));
+    expect(handed.at(-1)?.[0].context.content).toBe("Bob's");
+    stop();
     // Both change the context: the later one stays, and the page is told.
     server.writeAs("Bob", server.protocols, a.id, { ...stored, context: { ...stored.context, content: "Bob again" }, updatedAt: "2026-12-04T00:00:00.000Z" });
     await store.save(state([{ ...stored, context: { ...stored.context, content: "Mine again" }, updatedAt: "2026-12-05T00:00:00.000Z" }]));

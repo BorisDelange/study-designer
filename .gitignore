@@ -1,5 +1,7 @@
 # build output (CI renames dist/ to public/ for GitLab Pages; public/ itself holds Astro's static assets)
 dist/
+# the site built for the server mode's journeys (scripts/e2e-server.mjs)
+dist-server/
 
 # dependencies
 node_modules/

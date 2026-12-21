@@ -99,16 +99,21 @@ const writable = (id: string) => {
   return role === undefined || role === "owner" || role === "editor";
 };
 
-/** Sends one protocol, merged with a co-author's on a conflict. Returns the merge when there was one. */
-async function send(protocol: StudyProtocol): Promise<{ merged: StudyProtocol; note: MergeNote } | null> {
+/**
+ * Sends one protocol, merged with a co-author's on a conflict. Returns the merge when there was
+ * one (the page must show it, or its next save would send its own copy back), with a note when
+ * both changed the same section.
+ */
+async function send(protocol: StudyProtocol): Promise<{ merged: StudyProtocol; note: MergeNote | null } | null> {
   let mine = protocol;
   let note = null as MergeNote | null;
+  let mergedOnce = false;
   for (let attempt = 0; attempt < 4; attempt++) {
     const before = known.get(mine.id);
     try {
       const res = await apiJson<ServerProtocol>(`/protocols/${encodeURIComponent(mine.id)}`, { method: "PUT", json: { body: mine, revision: before?.revision ?? null, format_version: CURRENT_VERSION } });
       remember(res, mine);
-      return note ? { merged: mine, note } : null;
+      return mergedOnce ? { merged: mine, note } : null;
     } catch (err) {
       const current = err instanceof ApiError && err.code === "revision_conflict" ? (err.detail.current as ServerProtocol | undefined) : undefined;
       const theirs = current ? readOne(current) : null;
@@ -122,6 +127,7 @@ async function send(protocol: StudyProtocol): Promise<{ merged: StudyProtocol; n
         note = { protocolId: mine.id, sections: [...new Set([...(note?.sections ?? []), ...conflicts])], kept, by: current.updatedBy };
       }
       mine = merged;
+      mergedOnce = true;
     }
   }
   throw new ApiError(409, "revision_conflict", "Co-authors keep saving this protocol: try again.");
@@ -189,7 +195,7 @@ export const apiProtocolStore: ProtocolStore = {
         const result = await send(p);
         if (result) {
           merged = true;
-          notes.push(result.note);
+          if (result.note) notes.push(result.note);
         }
       }
       for (const id of [...known.keys()]) {

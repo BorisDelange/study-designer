@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiJson, type SessionUser } from "@/lib/api/client";
 import { serverErrorMessage } from "@/lib/api/errors";
+import { useServerProtocols } from "@/hooks/use-server-protocols";
 import { serverProtocols, setProtocolMeta } from "@/lib/study-designer/storage/server-protocols";
 
 type T = (key: string) => string;
@@ -20,10 +21,13 @@ interface Member {
 /**
  * A protocol's members and who reads it (server mode), in its edit dialog: the owner adds an
  * account, sets its role in the protocol, or shares it with the whole instance (to read). Saved by
- * its own button, apart from the dialog's fields.
+ * its own button, apart from the dialog's fields. A protocol just created has no members yet until
+ * its first save reaches the server (a fraction of a second): the panel waits for it.
  */
 export default function MembersPanel({ protocolId, t }: { protocolId: string; t: T }) {
-  const owner = serverProtocols().meta.get(protocolId)?.role === "owner";
+  const meta = useServerProtocols().meta.get(protocolId);
+  const owner = meta?.role === "owner";
+  const onServer = !!meta;
   const [members, setMembers] = useState<Member[] | null>(null);
   const [instance, setInstance] = useState(false);
   const [users, setUsers] = useState<SessionUser[]>([]);
@@ -32,6 +36,7 @@ export default function MembersPanel({ protocolId, t }: { protocolId: string; t:
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (!onServer) return;
     apiJson<{ visibility: string; members: Member[] }>(`/protocols/${encodeURIComponent(protocolId)}/members`).then(
       (r) => {
         setMembers(r.members);
@@ -40,7 +45,7 @@ export default function MembersPanel({ protocolId, t }: { protocolId: string; t:
       (err: unknown) => setMessage({ ok: false, text: serverErrorMessage(err, t) }),
     );
     apiJson<SessionUser[]>("/users").then(setUsers, () => undefined);
-  }, [protocolId, t]);
+  }, [protocolId, t, onServer]);
 
   if (!members) return message ? <p className="text-xs text-destructive">{message.text}</p> : null;
   const others = users.filter((u) => u.active && !members.some((m) => m.userId === u.id));
