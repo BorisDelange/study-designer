@@ -31,5 +31,5 @@ change gets a journey when it changes what a user does, and the layout journey g
 
 ## Phase 3: server mode
 
-A second deployment where projects live on a server, with the client-only site kept as is. Draft
-and open questions: [dual-mode-plan.md](dual-mode-plan.md).
+A second deployment where projects live on a server, with the client-only site kept as is. Plan,
+steps and open questions: [dual-mode-plan.md](dual-mode-plan.md).
