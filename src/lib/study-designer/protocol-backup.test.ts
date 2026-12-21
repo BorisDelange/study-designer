@@ -63,4 +63,34 @@ describe("protocol backup", () => {
     zip.file("notes.txt", "hello");
     await expect(readBackupFile(await zip.generateAsync({ type: "arraybuffer" }))).rejects.toThrow();
   });
+
+  it("never stores a file's bytes under an attachment id this browser already keeps", async () => {
+    const p = createExampleProtocol();
+    p.attachments = [att("a1", "chart.png", "image/png"), att("a2", "avis.pdf", "application/pdf")];
+    const { data } = await buildProtocolBackup(p, new Map([["a1", new Uint8Array([1])], ["a2", new Uint8Array([2])]]));
+    const read = await readBackupFile(data, undefined, new Set(["a1"]));
+    const [chart, avis] = read.projects[0].attachments!;
+    expect(chart.id).not.toBe("a1");
+    expect(chart.fileName).toBe("chart.png");
+    expect(avis.id).toBe("a2");
+    expect([...read.files.keys()].sort()).toEqual([avis.id, chart.id].sort());
+    expect([...read.files.get(chart.id)!]).toEqual([1]);
+  });
+
+  it("reads a README its JSON lacks from the folder's README files", async () => {
+    const p = createExampleProtocol();
+    p.readme = { fr: "# Étude" };
+    const zip = new JSZip();
+    zip.file(PROTOCOL_FILE, exportProjectsJson([p]));
+    zip.file("README.md", "# Study");
+    zip.file("README.fr.md", "# Autre");
+    const read = await readBackupFile(await zip.generateAsync({ type: "arraybuffer" }));
+    expect(read.projects[0].readme).toEqual({ fr: "# Étude", en: "# Study" });
+  });
+
+  it("refuses a ZIP over the import bounds before reading it", async () => {
+    const zip = new JSZip();
+    zip.file(PROTOCOL_FILE, " ".repeat(11 * 1024 * 1024));
+    await expect(readBackupFile(await zip.generateAsync({ type: "arraybuffer", compression: "DEFLATE" }))).rejects.toMatchObject({ code: "entry-too-large" });
+  });
 });

@@ -4,8 +4,12 @@ import {
   customSectionsMarkdown,
   exportProjectsJson,
   exportSingleProjectJson,
+  CORRUPT_KEY_PREFIX,
   importProjectsJson,
   loadState,
+  mayOverwriteStored,
+  ProtocolFileError,
+  readState,
   readStoredProtocols,
   saveState,
   updateStoredProtocols,
@@ -142,6 +146,89 @@ describe("import / export", () => {
     expect(() => importProjectsJson(JSON.stringify({ foo: 1 }))).toThrow("Invalid import format");
     expect(() => importProjectsJson("not json")).toThrow();
   });
+
+  it("drops what is no protocol, and refuses a list that holds none", () => {
+    const protocol = createExampleProtocol();
+    expect(importProjectsJson(JSON.stringify({ version: 2, projects: ["x", 3, null, protocol] }))).toEqual([protocol]);
+    expect(() => importProjectsJson(JSON.stringify({ projects: ["x", 3] }))).toThrow(ProtocolFileError);
+    expect(importProjectsJson(JSON.stringify({ projects: [] }))).toEqual([]);
+  });
+
+  it("gives a protocol with no id, or an id another one took, an id of its own", () => {
+    const a = createExampleProtocol();
+    const { id: _id, lineageId: _l, ...noId } = createExampleProtocol();
+    const [first, second, third] = importProjectsJson(JSON.stringify([a, { ...a, lineageId: undefined, name: "dup" }, noId]));
+    expect(first.id).toBe(a.id);
+    expect(second.id).not.toBe(a.id);
+    // A repeated id with no lineage is not taken for the first protocol.
+    expect(second.lineageId).not.toBe(a.lineageId);
+    expect(third.id).toEqual(expect.any(String));
+    expect(third.lineageId).toBe(third.id);
+    expect(new Set([first.id, second.id, third.id]).size).toBe(3);
+  });
+
+  it("refuses a backup a later Study Designer wrote", () => {
+    const err = (() => {
+      try {
+        importProjectsJson(JSON.stringify({ version: 99, projects: [createExampleProtocol()] }));
+      } catch (e) {
+        return e;
+      }
+    })();
+    expect(err).toBeInstanceOf(ProtocolFileError);
+    expect(err).toMatchObject({ code: "too-new", detail: "99" });
+  });
+
+  it("repairs a criteria tree the app could not walk: lists, string ids, bad nodes dropped", () => {
+    const protocol = createExampleProtocol();
+    const criteria = {
+      kind: "group",
+      id: 7,
+      children: [
+        { kind: "group", id: "g", label: 3, children: { not: "a list" } },
+        { kind: "criterion", id: "c", type: "text", config: { description: "free" } },
+        { kind: "criterion", id: "c", type: "age" },
+        { kind: "criterion" },
+        "junk",
+        null,
+      ],
+    };
+    const [p] = importProjectsJson(JSON.stringify([{ ...protocol, criteria, texts: { fr: { "criteria.c.description": "libre" } } }]));
+    expect(p.criteria.id).toBe("7");
+    expect(p.criteria.children.map((c) => c.kind)).toEqual(["group", "criterion", "criterion"]);
+    const [group, text, age] = p.criteria.children;
+    expect(group).toMatchObject({ id: "g", children: [] });
+    expect(group).not.toHaveProperty("label");
+    expect(text).toMatchObject({ id: "c", config: { description: "free" } });
+    expect(age.id).not.toBe("c");
+    expect(age).toMatchObject({ config: {} });
+    expect(p.texts?.fr?.["criteria.c.description"]).toBe("libre");
+  });
+
+  it("gives a section of the wrong kind its default", () => {
+    const [p] = importProjectsJson(JSON.stringify([{ ...createExampleProtocol(), generalInfo: "x", variables: { a: 1 }, anchors: [1, null], analysis: { analyses: "no" } }]));
+    expect(p.generalInfo).toMatchObject({ title: "", description: "" });
+    expect(p.variables).toEqual([]);
+    expect(p.anchors).toEqual([]);
+    expect(p.analysis.analyses).toEqual([]);
+  });
+
+  it("keeps an attachment's file name a name alone, unique, with a type, a safe name keeping its own", () => {
+    const base = { size: 3, description: "", createdAt: "" };
+    const [p] = importProjectsJson(JSON.stringify([{
+      ...createExampleProtocol(),
+      attachments: [
+        { ...base, id: "a", fileName: "../../etc/fig 1.png" },
+        { ...base, id: "b", fileName: "fig-1.png", mimeType: "image/png", translations: { en: { description: "Figure" } } },
+        { ...base, id: "a", fileName: "again.pdf" },
+        { ...base, fileName: "no-id.pdf" },
+      ],
+    }]));
+    expect(p.attachments).toEqual([
+      { ...base, id: "a", fileName: "fig-1-2.png", mimeType: "image/png" },
+      { ...base, id: "b", fileName: "fig-1.png", mimeType: "image/png", translations: { en: { description: "Figure" } } },
+    ]);
+  });
 });
 
 describe("local storage", () => {
@@ -172,11 +259,66 @@ describe("local storage", () => {
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).editMode).toBe(true);
   });
 
-  it("falls back to the initial state on corrupt data", () => {
+  it("keeps a stored value that is no state aside, shows no protocols and lets nothing overwrite it", () => {
+    for (const raw of ["{oops", JSON.stringify({ projects: "nope" })]) {
+      localStorage.clear();
+      localStorage.setItem(STORAGE_KEY, raw);
+      const load = readState();
+      expect(load).toMatchObject({ source: "unreadable", raw });
+      expect(load.state.projects).toEqual([]);
+      expect(load.keptAside?.startsWith(CORRUPT_KEY_PREFIX)).toBe(true);
+      expect(localStorage.getItem(load.keptAside!)).toBe(raw);
+      // The stored value itself is untouched, and a second load reuses the copy.
+      expect(localStorage.getItem(STORAGE_KEY)).toBe(raw);
+      expect(readState().keptAside).toBe(load.keptAside);
+      expect(localStorage.length).toBe(2);
+    }
+  });
+
+  it("never lets a state it could neither read nor copy aside be overwritten", () => {
     localStorage.setItem(STORAGE_KEY, "{oops");
-    expect(loadState().projects).toHaveLength(2);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ projects: "nope" }));
-    expect(loadState().projects).toHaveLength(2);
+    const setItem = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = (k: string, v: string) => {
+      if (k.startsWith(CORRUPT_KEY_PREFIX)) throw new Error("QuotaExceededError");
+      setItem(k, v);
+    };
+    const load = readState();
+    expect(load.keptAside).toBeNull();
+    expect(mayOverwriteStored(load)).toBe(false);
+    expect(mayOverwriteStored({ ...load, keptAside: "k" })).toBe(true);
+    expect(mayOverwriteStored({ state: load.state, source: "stored", skipped: 0 })).toBe(true);
+  });
+
+  it("keeps the readable protocols of a stored state when one cannot be read, and copies the state aside", () => {
+    const good = createExampleProtocol();
+    const raw = JSON.stringify({ version: 2, projects: [null, good, "x", { ...createExampleProtocol(), id: "other", criteria: { kind: "group", id: "r", children: "oops" } }] });
+    localStorage.setItem(STORAGE_KEY, raw);
+    const load = readState();
+    expect(load.source).toBe("stored");
+    expect(load.skipped).toBe(2);
+    expect(load.state.projects.map((p) => p.id)).toEqual([good.id, "other"]);
+    // The repaired criteria tree walks.
+    expect(load.state.projects[1].criteria.children).toEqual([]);
+    expect(localStorage.getItem(load.keptAside!)).toBe(raw);
+    expect(mayOverwriteStored(load)).toBe(true);
+  });
+
+  it("keeps a state a later Study Designer wrote aside before reading it", () => {
+    const raw = JSON.stringify({ version: 99, projects: [createExampleProtocol()] });
+    localStorage.setItem(STORAGE_KEY, raw);
+    const load = readState();
+    expect(load.state.projects).toHaveLength(1);
+    expect(localStorage.getItem(load.keptAside!)).toBe(raw);
+  });
+
+  it("says when the browser refuses to save", () => {
+    const state = loadState();
+    expect(saveState(state)).toBe(true);
+    localStorage.setItem = () => {
+      throw new Error("QuotaExceededError");
+    };
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(saveState(state)).toBe(false);
   });
 
   it("reopens on the dashboard with the saved projects", () => {

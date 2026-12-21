@@ -11,14 +11,39 @@ import { adoptLegacyDataModels } from "./data-model-library";
 import { normalizeDataCollection } from "./data-collection";
 import { normalizeScripts } from "./scripts";
 import { isLegacyStudyFile, legacyToProtocol } from "./legacy-import";
+import { normalizeAttachments, protocolObjects, repairCriteriaTree } from "./protocol-shape";
 import { getStudyDesignerLabels } from "@/lib/i18n";
 
 /** Where the protocol app keeps its state (`localStorage`). */
 export const STORAGE_KEY = "linkr-study-designer";
-const CURRENT_VERSION = 2;
+/** The format version of the stored state and of a protocol backup's JSON; a file of a later one is refused. */
+export const CURRENT_VERSION = 2;
 
+/** Why a JSON file gives no protocols: not a backup, or one a later Study Designer wrote (`detail`: its version). */
+export class ProtocolFileError extends Error {
+  readonly code: "invalid" | "too-new";
+  readonly detail?: string;
+
+  constructor(code: "invalid" | "too-new", detail?: string) {
+    super(code === "invalid" ? "Invalid import format" : "too-new");
+    this.name = "ProtocolFileError";
+    this.code = code;
+    this.detail = detail;
+  }
+}
+
+/**
+ * Repairs what the app would trip on (`protocol-shape.ts`), then migrates the protocol saved by
+ * an older version. `p` is an object (`protocolObjects`).
+ */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function migrateProject(p: any): void {
+  if ("criteria" in p) p.criteria = repairCriteriaTree(p.criteria);
+  repairShapes(p);
+  for (const key of ["variables", "conceptSets", "anchors", "references"]) {
+    if (Array.isArray(p[key])) p[key] = p[key].filter(isPlainObject);
+  }
+  if ("attachments" in p) p.attachments = normalizeAttachments(p.attachments);
   // v1 → v2: rename "ethics" key to "regulatory"
   if (p.ethics !== undefined && p.regulatory === undefined) {
     p.regulatory = p.ethics;
@@ -106,6 +131,26 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 }
 
 /**
+ * A section, or a section's list, of another kind than its default (a list where an object is
+ * expected, a text where a list is) is dropped, for `fillMissingFields` to give it its default.
+ */
+function repairShapes(p: Record<string, unknown>): void {
+  const defaults = createDefaultProtocol() as unknown as Record<string, unknown>;
+  for (const [key, value] of Object.entries(defaults)) {
+    const present = p[key];
+    if (key === "id" || key === "lineageId" || present === undefined || present === null) continue;
+    if (Array.isArray(value) !== Array.isArray(present) || isPlainObject(value) !== isPlainObject(present)) {
+      delete p[key];
+      continue;
+    }
+    if (!isPlainObject(value) || !isPlainObject(present)) continue;
+    for (const [field, fieldDefault] of Object.entries(value)) {
+      if (Array.isArray(fieldDefault) && present[field] != null && !Array.isArray(present[field])) delete present[field];
+    }
+  }
+}
+
+/**
  * Gives a protocol saved by an older version the fields added since, with their default
  * value: each missing section, and each missing field of a section. Nothing that is
  * present is changed. The screens tolerate a missing field; the exports do not.
@@ -143,30 +188,108 @@ export function defaultProtocols(): StudyProtocol[] {
 /** A browser's first state: the protocols installed by default. */
 const firstState = () => createInitialState(defaultProtocols());
 
-export function loadState(): StudyDesignerState {
+/** Where a stored state that could not be read whole is copied, before anything is written over it. */
+export const CORRUPT_KEY_PREFIX = `${STORAGE_KEY}.corrupt-`;
+
+/** The stored state, as `readState` found it. */
+export interface StateLoad {
+  state: StudyDesignerState;
+  /**
+   * `default`: nothing stored, the protocols installed by default; `stored`: the stored state,
+   * maybe without some protocols (`skipped`); `unreadable`: a stored value that is no state,
+   * shown as no protocols, and never saved over until the user changes something.
+   */
+  source: "default" | "stored" | "unreadable";
+  /** Stored protocols that could not be read: left out of `state`, kept in the copy. */
+  skipped: number;
+  /** For a state not read whole: the key of its copy, null when the browser refused to keep one. */
+  keptAside?: string | null;
+  /** For a state not read whole: the stored value, for the user to download. */
+  raw?: string;
+}
+
+/**
+ * Copies a stored value aside (`CORRUPT_KEY_PREFIX` and the time), once: a copy already holding
+ * it is reused. Returns its key, or null when the browser refuses.
+ */
+export function keepStoredValueAside(raw: string, now = new Date()): string | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return firstState();
-    const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.projects)) return firstState();
-
-    parsed.view = "dashboard";
-    if (parsed.editMode === undefined) parsed.editMode = false;
-
-    // Run migrations on each project
-    parsed.projects.forEach(migrateProject);
-    // Data models (saved schemas) were kept in this state before they had their own
-    // key (`data-model-library.ts`): moved there, then dropped from it. Kept while the
-    // browser refuses to store them, so nothing is lost. No version bump: the
-    // protocols are unchanged, and the move is decided on the field's presence.
-    if ("customSchemaPresets" in parsed && adoptLegacyDataModels(parsed.customSchemaPresets)) {
-      delete parsed.customSchemaPresets;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(CORRUPT_KEY_PREFIX) && localStorage.getItem(key) === raw) return key;
     }
-
-    return parsed as StudyDesignerState;
+    const key = `${CORRUPT_KEY_PREFIX}${now.toISOString()}`;
+    localStorage.setItem(key, raw);
+    return key;
   } catch {
-    return firstState();
+    return null;
   }
+}
+
+/**
+ * The protocols of a stored state's list, each migrated on its own: one that is no object, or
+ * that its migration cannot read, is left out and counted.
+ */
+export function readStoredProjectList(list: readonly unknown[]): { projects: StudyProtocol[]; skipped: number } {
+  const objects = protocolObjects(list);
+  let skipped = list.length - objects.length;
+  const projects: StudyProtocol[] = [];
+  for (const p of objects) {
+    try {
+      migrateProject(p);
+      projects.push(p as unknown as StudyProtocol);
+    } catch {
+      skipped++;
+    }
+  }
+  return { projects, skipped };
+}
+
+/**
+ * The stored state, read protocol by protocol: nothing stored gives the protocols installed by
+ * default. A value that is no state, or a state some protocols of which cannot be read, is
+ * copied aside first (`keepStoredValueAside`) and reported, so that saving never loses it.
+ */
+export function readState(): StateLoad {
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return { state: firstState(), source: "default", skipped: 0 };
+  }
+  if (!raw) return { state: firstState(), source: "default", skipped: 0 };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = undefined;
+  }
+  if (!isPlainObject(parsed) || !Array.isArray(parsed.projects)) {
+    return { state: createInitialState([]), source: "unreadable", skipped: 0, keptAside: keepStoredValueAside(raw), raw };
+  }
+  const { projects, skipped } = readStoredProjectList(parsed.projects);
+  const state = { ...parsed, projects, view: "dashboard", editMode: parsed.editMode === undefined ? false : parsed.editMode } as StudyDesignerState & { customSchemaPresets?: unknown };
+  // Data models (saved schemas) were kept in this state before they had their own
+  // key (`data-model-library.ts`): moved there, then dropped from it. Kept while the
+  // browser refuses to store them, so nothing is lost. No version bump: the
+  // protocols are unchanged, and the move is decided on the field's presence.
+  if ("customSchemaPresets" in state && adoptLegacyDataModels(state.customSchemaPresets)) {
+    delete state.customSchemaPresets;
+  }
+  // A state a later Study Designer wrote is read as this one can, and kept as it was.
+  const later = typeof parsed.version === "number" && parsed.version > CURRENT_VERSION;
+  if (!skipped && !later) return { state, source: "stored", skipped };
+  return { state, source: "stored", skipped, keptAside: keepStoredValueAside(raw), raw };
+}
+
+/** Whether saving may write over the stored value: never when what it held is neither read nor copied aside. */
+export function mayOverwriteStored(load: StateLoad): boolean {
+  return (load.source !== "unreadable" && !load.skipped) || !!load.keptAside;
+}
+
+/** The stored state's protocols (`readState`); a page that saves them back checks `mayOverwriteStored` first. */
+export function loadState(): StudyDesignerState {
+  return readState().state;
 }
 
 /** Stores the state; throws when the browser refuses (private browsing, quota). */
@@ -174,11 +297,14 @@ export function storeState(state: StudyDesignerState): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, version: CURRENT_VERSION }));
 }
 
-export function saveState(state: StudyDesignerState): void {
+/** Stores the state; false when the browser refuses (private browsing, quota), for the caller to say so. */
+export function saveState(state: StudyDesignerState): boolean {
   try {
     storeState(state);
+    return true;
   } catch (e) {
     console.warn("Failed to save study designer state:", e);
+    return false;
   }
 }
 
@@ -228,22 +354,29 @@ export function exportProjectsJson(projects: StudyProtocol[]): string {
  * protocols, or a file of the previous Study Designer (`legacy-import.ts`), which
  * gives one protocol. `t` labels what that conversion adds (criteria groups, notes,
  * the custom section); French when omitted, the previous version's only language.
+ * Each protocol is checked (`protocol-shape.ts`): ids minted where missing or taken, the
+ * criteria tree and sections repaired. Throws a `ProtocolFileError`: not a backup, or a
+ * backup of a later version.
  */
 export function importProjectsJson(json: string, t?: (key: string) => string): StudyProtocol[] {
   const parsed = JSON.parse(json);
-  let projects: StudyProtocol[];
-  if (parsed && Array.isArray(parsed.projects)) {
-    projects = parsed.projects as StudyProtocol[];
+  let list: unknown[];
+  if (isPlainObject(parsed) && Array.isArray(parsed.projects)) {
+    if (typeof parsed.version === "number" && parsed.version > CURRENT_VERSION) throw new ProtocolFileError("too-new", String(parsed.version));
+    list = parsed.projects;
   } else if (Array.isArray(parsed)) {
-    projects = parsed as StudyProtocol[];
+    list = parsed;
   } else if (isLegacyStudyFile(parsed)) {
     const labels = getStudyDesignerLabels("fr");
-    projects = [legacyToProtocol(parsed, t ?? ((key) => labels[key] ?? key))];
+    list = [legacyToProtocol(parsed, t ?? ((key) => labels[key] ?? key))];
   } else {
-    throw new Error("Invalid import format");
+    throw new ProtocolFileError("invalid");
   }
+  // Anything that is no protocol is dropped; a protocol its migration cannot read makes the file unreadable.
+  const projects = protocolObjects(list);
+  if (list.length && !projects.length) throw new ProtocolFileError("invalid");
   projects.forEach(migrateProject);
-  return projects;
+  return projects as unknown as StudyProtocol[];
 }
 
 export function exportSingleProjectJson(project: StudyProtocol): string {

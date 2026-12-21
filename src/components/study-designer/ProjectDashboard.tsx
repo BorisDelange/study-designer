@@ -9,7 +9,7 @@ import ProjectMenu from "./ProjectMenu";
 import ProjectEditDialog from "./ProjectEditDialog";
 import { StatusPill } from "./ui/StatusPill";
 import { readBackupFile } from "@/lib/study-designer/protocol-backup";
-import { storeAttachmentBytes } from "@/lib/study-designer/archive-store";
+import { localAttachmentIds, storeAttachmentBytes } from "@/lib/study-designer/archive-store";
 import type { StudyProtocol } from "@/lib/study-designer/types";
 import { ClipboardList, MoreHorizontal, Plus, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -73,7 +73,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
   /** A backup: picked, dropped, or a repository's files (`protocol.json` and its attachments). */
   async function importFile(file: File) {
     try {
-      const { projects, files } = await readBackupFile(await file.arrayBuffer(), t);
+      const { projects, files } = await readBackupFile(await file.arrayBuffer(), t, localAttachmentIds(state.projects));
       importedFiles.current = files;
       // A protocol's template the library lacks joins it, so new protocols can use it.
       adoptProtocolTemplates(projects);

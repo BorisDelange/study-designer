@@ -8,7 +8,7 @@ import { loadBadgeCategories, saveBadgeCategories } from "./badge-categories";
 import { loadDataModelLibrary, saveDataModelLibrary } from "./data-model-library";
 import { attachmentIds, protocolAttachments, releasedAttachmentIds } from "./attachments";
 import { deleteAttachmentFiles, getAttachmentFiles, putAttachmentFiles } from "./attachment-store";
-import { loadState, storeState } from "./persistence";
+import { loadState, mayOverwriteStored, readState, storeState } from "./persistence";
 import type { ProtocolAttachment, StudyProtocol } from "./types";
 import { heldAttachmentIds } from "./entity-attachments";
 import { listTemplates, saveTemplates } from "./template-store";
@@ -78,13 +78,36 @@ export async function storeEntityAttachmentBytes(lists: Iterable<readonly Protoc
  * source's files, so a file goes with the last one holding it.
  */
 export async function releaseEntityAttachments(ids: Iterable<string>): Promise<void> {
-  const held = new Set([
-    ...attachmentIds(loadState().projects),
+  const held = localAttachmentIds();
+  // Protocols that could not be read may hold any of them: nothing goes.
+  if (held === "all") return;
+  const gone = [...ids].filter((id) => !held.has(id));
+  if (gone.length) await deleteAttachmentFiles(gone);
+}
+
+/**
+ * Every attachment id something stored here holds (a protocol, a template, a cost table): an
+ * import reads a file's attachments of these under new ids. `open`: the protocols a page holds,
+ * maybe not saved yet. `"all"` when the stored protocols
+ * could not all be read, whose ids are then unknown.
+ */
+export function localAttachmentIds(open: readonly StudyProtocol[] = []): Set<string> | "all" {
+  const load = readState();
+  if (load.source === "unreadable" || load.skipped) return "all";
+  return new Set([
+    ...attachmentIds(open),
+    ...attachmentIds(load.state.projects),
     ...heldAttachmentIds(loadTemplateLibrary().map((e) => e.template.attachments)),
     ...heldAttachmentIds(loadCostLibrary().map((e) => e.table.attachments)),
   ]);
-  const gone = [...ids].filter((id) => !held.has(id));
-  if (gone.length) await deleteAttachmentFiles(gone);
+}
+
+/** Why the protocols of this browser cannot be written: they could not be read, and no copy of them was kept. */
+export class StoredStateUnreadableError extends Error {
+  constructor() {
+    super("stored-state-unreadable");
+    this.name = "StoredStateUnreadableError";
+  }
 }
 
 /** Stores the bytes of these protocols' attachments, from a file just read; others are ignored. */
@@ -102,7 +125,9 @@ export async function storeAttachmentBytes(protocols: readonly StudyProtocol[], 
 /**
  * Writes the elements (same id: replaced, else added), and the bytes of the protocols'
  * attachments from `attachmentFiles`. Files a replaced protocol no longer holds are
- * deleted. Throws when the browser refuses to store.
+ * deleted. Throws when the browser refuses to store, and a `StoredStateUnreadableError`
+ * rather than write protocols over a stored state it could not read whole and could not
+ * copy aside (`readState`).
  */
 export async function writeLocalChanges(
   changes: ArchiveContents,
@@ -110,11 +135,14 @@ export async function writeLocalChanges(
   templateFiles: Map<string, ArrayBuffer> = new Map(),
 ): Promise<void> {
   if (changes.protocols.length) {
+    const load = readState();
+    if (!mayOverwriteStored(load)) throw new StoredStateUnreadableError();
     await storeAttachmentBytes(changes.protocols, attachmentFiles);
-    const state = loadState();
+    const { state } = load;
     const projects = upsertContents({ ...emptyContents(), protocols: state.projects }, changes).protocols;
     storeState({ ...state, projects });
-    await deleteAttachmentFiles(releasedAttachmentIds(state.projects, projects));
+    // A state not read whole: the protocols left out may hold the files, which stay.
+    if (load.source === "stored" && !load.skipped) await deleteAttachmentFiles(releasedAttachmentIds(state.projects, projects));
     // A protocol's template the library lacks joins it.
     adoptProtocolTemplates(changes.protocols);
   }
