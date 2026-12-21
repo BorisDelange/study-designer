@@ -10,7 +10,7 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 | App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); the Vocabularies (`VocabulariesApp`), templates, data models, people directory and versioning pages are islands of their own |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`), OKLCH tokens in `src/styles/global.css`, dark mode via `.dark` on `<html>` |
 | Components | shadcn/ui pattern: Radix primitives + `class-variance-authority` + `cn()` (`src/lib/utils.ts`) |
-| Editors | `@monaco-editor/react` with Monaco bundled, not fetched from its CDN (editor core + SQL only, loaded on demand: `sql/load-monaco.ts`), react-markdown + remark-gfm + rehype-raw |
+| Editors | `@monaco-editor/react` with Monaco bundled, not fetched from its CDN (editor core + SQL only, loaded on demand: `sql/load-monaco.ts`), react-markdown + remark-gfm (no raw HTML: what a remote file or an import writes is shown as Markdown only) |
 | Drag and drop | `@dnd-kit` |
 | Exports | `docx`, `docxtemplater` + `pizzip` (Word templates), ExcelJS, JSZip |
 | Tests | Vitest (unit), Playwright (end-to-end), see [testing.md](testing.md) |
@@ -43,7 +43,7 @@ src/
 │       ├── authors/              # People directory page (its own island), picker, edit dialog
 │       ├── versioning/           # Versioning & export page (its own island): the archive's export and import
 │       ├── schema/               # Mapping view (as Linkr's), summary, applying a model to the protocol
-│       ├── analysis/ sql/ timeline/ ui/
+│       ├── analysis/ sql/ ui/
 └── lib/
     ├── i18n.ts               # Labels (fr, en) and locale helpers
     ├── version.ts            # App version, commit, source URL
@@ -934,7 +934,10 @@ The protocol's concept set picker (`variables/ConceptSetPicker.tsx`, `Dictionary
 lists the installed dictionaries. Adding a set copies it into the protocol, with its resolved
 concepts when the dictionary's GitHub repository publishes them
 (`concept_sets_resolved/<n>.json` at the synced commit, fetched on that click), else its
-expression's items.
+expression's items; when that fetch fails, the set is added with its expression's items and a
+notice says so. The picker (`ConceptSetPicker.tsx`, with `ConceptSetPickerCatalog.tsx` and
+`ConceptSetPickerDetail.tsx`) is a `DialogShell`; its sets and a set's concepts are `DataTable`s,
+and a set's long description is Markdown without raw HTML (`ConceptSetDescription.tsx`).
 
 **OHDSI vocabularies** (`athena.ts`, `zip-reader.ts`, `athena-import.worker.ts`,
 `athena-client.ts`): an ATHENA download, as its ZIP or its CONCEPT and VOCABULARY files (CSV or Parquet). A Web
@@ -963,7 +966,10 @@ protocol's concept dialog uses both to add an imported concept to a set (*Concep
 
 A tree of groups (`AND` / `OR`, each group or criterion can be excluded or disabled) rendered by
 `criteria/CriteriaGroupNodeComponent.tsx`. Criterion types, one form each in
-`criteria/criteria/`: age, sex, death, period, duration, care site, concept, free text.
+`criteria/criteria/`: age, sex, death, period, duration, care site, concept, free text. A concept
+criterion picks one of the protocol's concept sets (`ui/select`); it keeps the set's id, which the
+SQL reads at build time, and a copy of its ids and names, which the Linkr export and the summaries
+read. How each type reaches the SQL: *SQL generation* below.
 
 ## Data collection
 
@@ -1006,7 +1012,12 @@ text, and that text is what the protocol keeps.
   criteria B1–B4 binary, T1–T3 time-to-event, C1–C4 continuous), with the details of its
   supplementary material as the authors' `pmsampsize` package computes them (max(R²_CS),
   continuous criteria). Group comparisons and the precision of a proportion are the textbook
-  normal-approximation formulas (Fleiss; Cohen).
+  normal-approximation formulas (Fleiss; Cohen), except two means, a two-sided t test: the
+  normal formula iterated on Student's t with 2n − 2 degrees of freedom (64 per group for d = 0.5,
+  α 0.05, power 80 %, as G*Power and `pwr.t.test`). Student's quantile is the normal one past
+  1,000 degrees of freedom. One deliberate departure from `pmsampsize`: the MAPE criterion (B2)
+  takes min(φ, 1 − φ), as van Smeden's formula was derived for φ ≤ 0.5 and the error is the
+  same when the outcome's values are swapped; `pmsampsize` puts φ in as given.
 - `lib/study-designer/sample-size-methods.ts`: the method list, the inputs of each, the R²_CS
   sources (Nagelkerke R² × max(R²_CS), an existing model's R²_CS, or its likelihood ratio χ²), and
   the inserted text.
@@ -1315,9 +1326,71 @@ each concept criterion is renamed to the label the new schema gives the same tab
 
 `lib/study-designer/sql-builder.ts` turns a protocol and its schema mapping into three scripts:
 `buildCohortSql` (the `cohort` view from the criteria tree, per statistical unit),
-`buildFilteredViewsSql` (one view per concept set) and `buildWideSql` (one column per variable).
-The SQL is PostgreSQL-flavoured, shown to the user and never executed by the app. Not every
-criterion type reaches the SQL yet (see the planning).
+`buildFilteredViewsSql` (one view per concept set) and `buildWideSql` (`sql-wide.ts`, one column
+per variable); what they share (the mapping read under OMOP's conventions, concepts routed to
+their tables, the plan of the views) is `sql-context.ts`. The SQL is PostgreSQL, shown to the user
+and never executed by the app. The unit tests parse it with PostgreSQL's own parser
+(`libpg-query`, a dev dependency).
+
+**Escaping** (`sql-text.ts`, the contract at the top of `sql-builder.ts`): a mapping's table and
+column names are bare when PostgreSQL reads them so, else quoted (the data model import also
+refuses names that are not plain identifiers or `schema.table`, `linkr-schema.ts`); the builder's
+own names (CTEs, views) are plain identifiers made unique, at most 63 characters, never a reserved
+word nor a table the script reads; a variable's name is a quoted column name; free text (names,
+descriptions, the study's title) goes into line comments only; ids are written only when they are
+whole numbers, other numbers when finite, dates only as days that exist (`DATE 'yyyy-mm-dd'`),
+care site names and a text value as string literals. What cannot be written is said in a
+`-- TODO(sql):` line, never dropped in silence.
+
+**What the SQL computes** (OMOP CDM v5.4):
+
+- *The cohort* has one row per statistical unit: the patient (patients left-joined to their
+  visits), the hospitalization (`visit_id`), or the unit stay (`visit_detail_id`, from
+  `visit_detail`; the *event* unit is written per unit stay). Criteria: age at admission or today
+  (the birth date, else the birth year, `birth_datetime` being optional in OMOP), sex (the mapped
+  gender values), period (admission and discharge days), concepts (below), death (the patient
+  table's death column, else OMOP's `death` table, during the hospitalization or a unit stay), stay
+  length (in days, or in hours from the datetimes), care sites (by `care_site_name`). A free-text
+  criterion, or one the data model cannot express (death, unit stays or care sites outside OMOP),
+  is left out of the `WHERE`, as if absent, with its `TODO` line: an exclusion is not turned into
+  excluding everyone.
+- *Concepts* are read in their domain's table (`DOMAIN_TABLES`: Condition → `condition_occurrence`,
+  Drug → `drug_exposure`, Procedure, Measurement, Observation, Device, Visit, Specimen), found in
+  the mapping by its table, else its label; a concept criterion's own event table, when it names
+  one, takes all its concepts. A set's items follow the OHDSI concept set expression: descendants
+  through `concept_ancestor`, mapped concepts through `concept_relationship` ('Maps to'), excluded
+  items (with theirs) taken out. A concept criterion reads its set as the protocol holds it at
+  build time (`conceptSetId`); one saved with ids only reads those ids. It can filter on the value
+  (`valueOperator`, `valueMin`, `valueMax`, `valueString`) and count occurrences (`minOccurrences`),
+  and is tied to the hospitalization when the unit is finer than the patient.
+- *A filtered view* per set that has a concept the data model reads: its events from every
+  table its concepts route to (`UNION ALL`, in common columns: `patient_id`, `visit_id`,
+  `concept_id`, `event_datetime`, `value_as_number`, `value_as_string`), of the cohort's rows,
+  within its retained values, and in its retained unit (`unit_concept_id` of the UCUM code, on
+  the tables that have one; elsewhere a comment says units may be mixed). Sets whose names write
+  alike get views of their own (`filtered_pao2_fio2`, `filtered_pao2_fio2_2`).
+- *The wide table* has one row per cohort row; each variable is a CTE grouped by the cohort's
+  keys (patient, plus hospitalization and unit stay at those units), joined on them. Events are
+  those of the row's scope (the patient, or its hospitalization at a visit level or finer). An
+  anchor is resolved within it: at a visit level a hospitalization anchor is the row's own; at
+  the patient level *first*, *last* or *each* choose among the patient's hospitalizations; unit
+  stay anchors among the scope's unit stays; an event anchor reads its set's view. The visit
+  concept and care site names of an anchor filter the visits it is chosen from. A window runs
+  from *start* before the anchor to *end* after it (a negative value goes the other way): in
+  hours, times are compared (an OMOP date column's datetime twin, else the day); in days, weeks,
+  months or years, calendar days. Aggregates: first, last (non-empty values), min, max, mean,
+  median, sum, count and presence (0 when nothing is found), duration (days between the first and
+  last events). Computed variables: age at the anchor, sex, the stay's length in days, the unit
+  stay's length. A variable whose set is missing or reads nothing, or a computed one with no kind,
+  is a `NULL` column with a comment.
+
+**What it does not do yet**: events are not read across the patient's other hospitalizations
+at a visit level (no look-back beyond the row's stay); events are not tied to a unit stay (OMOP's
+`visit_detail_id` on events is not mapped), only to its hospitalization; values in other units
+are left out, not converted; windows are not bounded by `observation_period` (on conformant OMOP
+data events lie within one, and whether an absence means *no event* or *not observed* is the
+analyst's choice); a free-text criterion or anchor is to be written by hand; the dialect is
+PostgreSQL only.
 
 ## Backup and exports
 

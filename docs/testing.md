@@ -14,6 +14,12 @@ alias and the build-time constants (`__APP_VERSION__`, `__APP_COMMIT__ = "test"`
 What deserves a unit test: anything in `src/lib/` a user's data goes through. Builders, parsers,
 migrations, exports. React components are not unit-tested; their behaviour is covered by journeys.
 
+- **Generated SQL** (`sql-builder.test.ts`, `sql-text.test.ts`) is parsed by PostgreSQL's own
+  parser (`libpg-query`, WASM, a dev dependency; `await loadModule()` once, then `parseSync`),
+  counting the statements, so a text that ended a comment or a literal shows as a failure. The
+  cases cover quotes, `*/`, newlines and non-integer ids in every text, each statistical unit,
+  each anchor and occurrence, each window unit, every aggregate and computed kind, missing and
+  empty sets, domain routing, descendants and exclusions.
 - **Snapshots** pin long generated outputs: the example study's three SQL scripts
   (`sql-builder.test.ts`) and its Markdown export (`export-markdown.test.ts`), under
   `src/lib/study-designer/__snapshots__/`. A change that moves them shows as a failure; when it is

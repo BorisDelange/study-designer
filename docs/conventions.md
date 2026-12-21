@@ -32,8 +32,8 @@ more than any single rule.
 Keep logic out of components when it can be tested alone: a builder, a parser, a migration, a
 format conversion belongs in `lib/`, where a unit test can reach it.
 
-**File size**: aim under ~600 lines. `ConceptSetPicker.tsx` (~1,000) is above; when changing a
-large file substantially, extract the part you touch rather than growing it.
+**File size**: aim under ~600 lines; when changing a large file substantially, extract the part
+you touch rather than growing it.
 
 ## Components
 
