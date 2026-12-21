@@ -17,10 +17,12 @@ describe("the default template's Word files", () => {
       asked.push(url);
       return new Response(bytes);
     };
-    const [file] = await missingDefaultFiles([], fetchFn);
-    expect(file).toMatchObject({ id: word.id, fileName: word.fileName, size: 4 });
-    expect(asked).toEqual([defaultExportFileUrl(word.id)]);
-    expect(await missingDefaultFiles([{ id: word.id }], fetchFn)).toEqual([]);
+    const files = await missingDefaultFiles([], fetchFn);
+    // The default template's, and the call for projects' installed with it.
+    expect(files.map((f) => f.id)).toEqual([word.id, "application-word"]);
+    expect(files[0]).toMatchObject({ fileName: word.fileName, size: 4 });
+    expect(asked[0]).toBe(defaultExportFileUrl(word.id));
+    expect(await missingDefaultFiles(files, fetchFn)).toEqual([]);
   });
 
   it("are left out when they cannot be read (offline)", async () => {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { getStudyDesignerLabels } from "@/lib/i18n";
 import {
   loadTemplateLibrary,
-  parseTemplateLibrary,
+  templateLibraryOf,
   PROTOCOL_TEMPLATES_CHANGED_EVENT,
   PROTOCOL_TEMPLATES_KEY,
   saveTemplateLibrary,
@@ -12,6 +12,7 @@ import {
 } from "@/lib/study-designer/protocol-template-library";
 import { listTemplates } from "@/lib/study-designer/template-store";
 import { DEFAULT_TEMPLATE } from "@/lib/study-designer/protocol-template";
+import { defaultLibraryTemplates } from "@/lib/study-designer/default-content";
 
 function subscribe(onChange: () => void): () => void {
   const onStorage = (e: StorageEvent) => {
@@ -25,9 +26,11 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
+/** The snapshot of a library never stored: the templates installed by default stand for it. */
+const ABSENT = "\u0000absent";
 const read = () => {
   try {
-    return localStorage.getItem(PROTOCOL_TEMPLATES_KEY) ?? "";
+    return localStorage.getItem(PROTOCOL_TEMPLATES_KEY) ?? ABSENT;
   } catch {
     return "";
   }
@@ -44,8 +47,8 @@ export function moveWordTemplates(): Promise<void> {
   migration ??= (async () => {
     try {
       if (localStorage.getItem(WORD_MIGRATION_KEY)) return;
-      // The default template's own files are no Word template of before.
-      const own = new Set((DEFAULT_TEMPLATE.exports ?? []).map((e) => e.id));
+      // The files of the templates installed by default are no Word templates of before.
+      const own = new Set([DEFAULT_TEMPLATE, ...defaultLibraryTemplates().map((e) => e.template)].flatMap((t) => (t.exports ?? []).map((e) => e.id)));
       const docx = (await listTemplates()).filter((d) => !own.has(d.id));
       const name = { fr: getStudyDesignerLabels("fr")["sd.ptpl.myExports"], en: getStudyDesignerLabels("en")["sd.ptpl.myExports"] };
       const entry = wordTemplatesAsTemplate(docx, name);
@@ -67,7 +70,8 @@ export function moveWordTemplates(): Promise<void> {
  */
 export function useProtocolTemplates(): { templates: LibraryTemplate[]; loaded: boolean; save: (list: LibraryTemplate[]) => void } {
   const raw = useSyncExternalStore<string | null>(subscribe, read, readOnServer);
-  const templates = useMemo(() => parseTemplateLibrary(raw || null), [raw]);
+  // Never stored: the templates installed by default.
+  const templates = useMemo(() => templateLibraryOf(raw === null ? "" : raw === ABSENT ? null : raw), [raw]);
   const save = useCallback((list: LibraryTemplate[]) => saveTemplateLibrary(list), []);
   useEffect(() => {
     void moveWordTemplates();

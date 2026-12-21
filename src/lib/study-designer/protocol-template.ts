@@ -9,8 +9,8 @@ import DEFAULT_TEMPLATE_FILE from "./default-template/template.json" with { type
 
 /**
  * The default template as its repository writes it (`template.json`: the template and its
- * versions), copied here by `scripts/fetch-default-template.mjs` from the tag named in
- * `default-template.config.json`.
+ * versions), copied here by `scripts/fetch-default-content.mjs` from the published Study Designer
+ * named in `default-content.config.json`.
  */
 const DEFAULT_TEMPLATE_JSON: { sections: unknown[] } = (DEFAULT_TEMPLATE_FILE as { template: { sections: unknown[] } }).template;
 import type { ProtocolAttachment, ProtocolLicense, SectionId, StudyProtocol } from "./types";

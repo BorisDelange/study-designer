@@ -3,7 +3,7 @@ import {
   COST_REFERENCES_CHANGED_EVENT,
   COST_REFERENCES_KEY,
   costTableName,
-  parseCostLibrary,
+  costLibraryOf,
   saveCostLibrary,
   type LibraryCostTable,
 } from "@/lib/study-designer/cost-references";
@@ -21,9 +21,11 @@ function subscribe(onChange: () => void): () => void {
 }
 
 // The raw string is the snapshot: it compares equal while nothing changes.
+/** The snapshot of a library never stored: the tables installed by default stand for it. */
+const ABSENT = "\u0000absent";
 const read = () => {
   try {
-    return localStorage.getItem(COST_REFERENCES_KEY) ?? "";
+    return localStorage.getItem(COST_REFERENCES_KEY) ?? ABSENT;
   } catch {
     return "";
   }
@@ -40,7 +42,8 @@ const readOnServer = (): string | null => null;
 export function useCostReferences(locale = "fr"): { tables: LibraryCostTable[]; loaded: boolean; save: (list: LibraryCostTable[]) => void } {
   const raw = useSyncExternalStore<string | null>(subscribe, read, readOnServer);
   const tables = useMemo(
-    () => parseCostLibrary(raw || null).sort((a, b) => costTableName(a.table, locale).localeCompare(costTableName(b.table, locale), locale, { sensitivity: "base" })),
+    // Never stored: the tables installed by default.
+    () => costLibraryOf(raw === null ? "" : raw === ABSENT ? null : raw).sort((a, b) => costTableName(a.table, locale).localeCompare(costTableName(b.table, locale), locale, { sensitivity: "base" })),
     [raw, locale],
   );
   const save = useCallback((list: LibraryCostTable[]) => saveCostLibrary(list), []);

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import JSZip from "jszip";
-import { expect, openApp, test, waitForIsland } from "./fixtures";
+import { expect, openApp, test, waitForIsland, withEmptyLibraries } from "./fixtures";
 
 async function openVersioning(page: Page, path = "/versioning"): Promise<void> {
   await page.goto(path);
@@ -35,6 +35,7 @@ async function importFile(page: Page, file: { name: string; mimeType: string; bu
 }
 
 test("versioning: export an archive with a section left out, restore it in another browser", async ({ page, browser }) => {
+  await withEmptyLibraries(page);
   await newLibraryAuthor(page, "Ada", "Lovelace");
   await page.goto("/templates");
   await waitForIsland(page, "ProtocolTemplatesApp");
@@ -53,7 +54,8 @@ test("versioning: export an archive with a section left out, restore it in anoth
   await expect(page.getByText(/Les vocabulaires et les dictionnaires de données ne sont pas dans l'archive/)).toBeVisible();
 
   // Every section that has something is ticked; an empty one cannot be.
-  const protocols = page.getByRole("checkbox", { name: "Protocoles (1)" });
+  // The protocols installed by default: IMPACT and the call's example.
+  const protocols = page.getByRole("checkbox", { name: "Protocoles (2)" });
   await expect(protocols).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Personnes (1)" })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: "Templates de protocole (1)" })).toBeChecked();
@@ -120,12 +122,15 @@ test("versioning: export an archive with a section left out, restore it in anoth
 });
 
 test("versioning: elements already here are listed with the file, each needing a choice before the import", async ({ page }) => {
+  await withEmptyLibraries(page);
   await openApp(page);
   await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toBeVisible();
   await page.waitForFunction(() => localStorage.getItem("linkr-study-designer") !== null);
   await newLibraryAuthor(page, "Ada", "Lovelace");
 
   await openVersioning(page);
+  // IMPACT alone of the protocols installed by default.
+  await page.getByRole("checkbox", { name: "PREDIRE" }).click();
   const archive = await download(page, () => page.getByRole("button", { name: "Télécharger l'archive" }).click());
 
   // A file the page does not read is refused.
@@ -170,11 +175,12 @@ test("versioning: elements already here are listed with the file, each needing a
   await page.getByRole("button", { name: "Choisir un autre fichier" }).click();
 
   await openApp(page);
-  await expect(page.getByTestId("protocol-card")).toHaveCount(2);
+  await expect(page.getByTestId("protocol-card")).toHaveCount(3);
   await expect(page.getByRole("button", { name: "IMPACT (copie)", exact: true })).toBeVisible();
 });
 
 test("versioning: after a reset, the example protocol of an archive is recognized, not added twice", async ({ page }) => {
+  await withEmptyLibraries(page);
   await openApp(page);
   await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toBeVisible();
   await page.waitForFunction(() => localStorage.getItem("linkr-study-designer") !== null);
@@ -190,17 +196,18 @@ test("versioning: after a reset, the example protocol of an archive is recognize
   await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
   await expect(page.getByRole("status")).toBeVisible();
   await openApp(page);
-  await expect(page.getByTestId("protocol-card")).toHaveCount(1);
+  await expect(page.getByTestId("protocol-card")).toHaveCount(2);
 
   await openVersioning(page);
   await importFile(page, { name: archive.name, mimeType: "application/zip", buffer: archive.bytes });
   await expect(page.getByRole("checkbox", { name: /^IMPACT déjà présent$/ })).toBeChecked();
-  await page.getByTestId("import-conflicts").getByRole("radio", { name: "Remplacer" }).click();
-  await page.getByRole("button", { name: "Importer la sélection (1)" }).click();
-  await expect(page.getByTestId("import-summary")).toContainText("Importé : 1 protocole.");
+  await expect(page.getByRole("checkbox", { name: /^PREDIRE déjà présent$/ })).toBeChecked();
+  await page.getByTestId("import-conflicts").getByRole("button", { name: "Pour tous : Remplacer" }).click();
+  await page.getByRole("button", { name: "Importer la sélection (2)" }).click();
+  await expect(page.getByTestId("import-summary")).toContainText("Importé : 2 protocoles.");
 
   await openApp(page);
-  await expect(page.getByTestId("protocol-card")).toHaveCount(1);
+  await expect(page.getByTestId("protocol-card")).toHaveCount(2);
 });
 
 test("versioning: badge categories travel in the archive, and come back after a reset", async ({ page }) => {
@@ -232,8 +239,8 @@ test("versioning: badge categories travel in the archive, and come back after a 
   await openVersioning(page);
   await importFile(page, { name: archive.name, mimeType: "application/zip", buffer: archive.bytes });
   await expect(page.getByRole("checkbox", { name: "Spécialité · Specialty" })).toBeChecked();
-  // The example protocol is already here: left as it is.
-  await page.getByTestId("import-conflicts").getByRole("radio", { name: "Ne pas importer" }).click();
+  // The content installed by default is already here: left as it is.
+  await page.getByTestId("import-conflicts").getByRole("button", { name: "Pour tous : Ne pas importer" }).click();
   await page.getByRole("button", { name: /^Importer la sélection/ }).click();
   await expect(page.getByTestId("import-summary")).toContainText("1 catégorie de badges");
 

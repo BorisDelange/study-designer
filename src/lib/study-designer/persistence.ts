@@ -3,7 +3,8 @@ import { parseProtocolLicense, parseProtocolTasks } from "./protocol-summary";
 import { readBudget } from "./budget";
 import { migratePerson } from "./person";
 import type { StudyDesignerState, StudyProtocol } from "./types";
-import { createDefaultProtocol, createInitialState } from "./defaults";
+import { createDefaultProtocol, createInitialState, generateId } from "./defaults";
+import { defaultProtocolFiles } from "./default-content";
 import { adoptLegacyDataModels } from "./data-model-library";
 import { normalizeDataCollection } from "./data-collection";
 import { normalizeScripts } from "./scripts";
@@ -118,12 +119,29 @@ export function fillMissingFields(p: any): void {
   }
 }
 
+/**
+ * The protocols installed by default (`default-content.ts`: IMPACT, and the call for projects'
+ * example), read as an imported file is, each under a new local id.
+ */
+export function defaultProtocols(): StudyProtocol[] {
+  return defaultProtocolFiles().flatMap((file) => {
+    try {
+      return importProjectsJson(file).map((p) => ({ ...p, id: generateId() }));
+    } catch {
+      return [];
+    }
+  });
+}
+
+/** A browser's first state: the protocols installed by default. */
+const firstState = () => createInitialState(defaultProtocols());
+
 export function loadState(): StudyDesignerState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createInitialState();
+    if (!raw) return firstState();
     const parsed = JSON.parse(raw);
-    if (!parsed || !Array.isArray(parsed.projects)) return createInitialState();
+    if (!parsed || !Array.isArray(parsed.projects)) return firstState();
 
     parsed.view = "dashboard";
     if (parsed.editMode === undefined) parsed.editMode = false;
@@ -140,7 +158,7 @@ export function loadState(): StudyDesignerState {
 
     return parsed as StudyDesignerState;
   } catch {
-    return createInitialState();
+    return firstState();
   }
 }
 

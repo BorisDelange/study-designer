@@ -18,7 +18,7 @@ InterHop.org, licensed CeCILL v2.1.
 npm install          # also installs the pre-push hook
 npm run dev          # http://localhost:4321
 npm run build        # static site in dist/ (first installs the default template from its repository)
-npm run template:fetch  # the default protocol template, from the tag in default-template.config.json
+npm run content:fetch   # the default content (templates, cost tables, protocols), from the tag in default-content.config.json
 npm run typecheck
 npm test             # unit tests (Vitest)
 npm run test:e2e     # user journeys in Chromium (Playwright), on the production build

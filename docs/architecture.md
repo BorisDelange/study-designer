@@ -333,7 +333,7 @@ own** (decided 2026-12-21): the default template's exports are its repository's,
 template's (its report, paginated, offered as a page and a PDF; its Word file, `exports/word.docx`;
 its Markdown). An app document of before (`builtin`: the report, the Word or Markdown document) is
 read as the default template's export of its format (`readExports`). The default template's Word
-files ship with the app (`default-template/exports/`, copied by `template:fetch`) and are installed
+files ship with the app (`default-template/exports/`, copied by `content:fetch`) and are installed
 in this browser's store of Word files when missing (`default-template-files.ts`, from
 `listTemplates`), so every screen reads them where it reads the others.
 
@@ -1430,14 +1430,28 @@ None at load. Only on a user's action:
   *Install* (a catalog entry's repository) and *Import from Git* (the address the user typed).
 
 **At build time**, not in the browser: `npm run build` first runs
-`scripts/fetch-default-template.mjs` (`npm run template:fetch`), which clones the default
-template's repository (`framagit.org/interhop/linkr/linkr-public-content/protocol-templates/research-study`)
-at the tag named in `default-template.config.json`, as Linkr's `data:fetch` installs its default
-content. The clone is cached in `.cache/default-template/<tag>`; the files land in
-`src/lib/study-designer/default-template/` (`template.json`, its Word exports' files in
-`exports/<id>.docx`, and `source.json`: the URL, tag and commit), committed, so that development and the tests need no network. Without network, the
-build keeps the copy in place if it is that tag's, and fails loudly otherwise; `--offline` never
-calls. A new version of the default template is a new tag there, then that tag here.
+`scripts/fetch-default-content.mjs` (`npm run content:fetch`), as Linkr's `data:fetch` bakes its
+demo workspace. It clones the published Study Designer named in `default-content.config.json`
+(`linkr-public-content/study-designers/demo-study-designer`, at a tag), reads its
+`git-links.json` (the repositories it holds, each at a tag: protocol templates, cost reference
+tables, protocols) and clones each, checking its `entity.json`. The default template (lineage
+`study-designer-default`) lands in `src/lib/study-designer/default-template/` (`template.json`,
+its Word files in `exports/<id>.docx`, `source.json`); the rest in `default-content/`
+(`content.json`, their JSON by kind; the templates' Word files; `source.json`: every URL, tag and
+commit). The copy is committed, so that development and the tests need no network; clones are
+cached in `.cache/default-content/`. Without network, the build keeps the copy in place if it is
+that tag's, and fails loudly otherwise; `--offline` never calls; `SD_CONTENT_MIRROR` reads
+repositories from a local folder (a tag not yet published). A change of content is a new tag of
+its repository, then that tag in `demo-study-designer`'s `git-links.json`, a new tag of it, and
+that tag here.
+
+**Installed, not built in** (`default-content.ts`): a library this browser never stored (or
+reset) is the content's: the call for projects in the templates' library
+(`templateLibraryOf`), the demo cost grid in the cost references (`costLibraryOf`), IMPACT and
+PREDIRE as the first protocols (`defaultProtocols`, each under a new local id); their Word files
+are installed in the store of Word files (`missingDefaultFiles`). Once stored, they change and go
+as any other. IMPACT, the example the templates' previews and the tests read
+(`createExampleProtocol`), is its repository's protocol, not code.
 
 The SQL editor is not one of them: Monaco is part of the site's bundle (`sql/load-monaco.ts`),
 where `@monaco-editor/react` would otherwise fetch it from `cdn.jsdelivr.net`.

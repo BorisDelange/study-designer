@@ -148,9 +148,13 @@ describe("local storage", () => {
   beforeEach(() => vi.stubGlobal("localStorage", memoryStorage()));
   afterEach(() => vi.unstubAllGlobals());
 
-  it("starts with the example study when nothing is stored", () => {
+  it("starts with the protocols installed by default when nothing is stored: IMPACT, then the call's example", () => {
     const state = loadState();
-    expect(state.projects).toHaveLength(1);
+    expect(state.projects.map((p) => p.generalInfo.acronym)).toEqual(["IMPACT", "PREDIRE"]);
+    // Each under a new local id; the call's example on its template, its budget with it.
+    expect(new Set(state.projects.map((p) => p.id)).size).toBe(2);
+    expect(state.projects[1].template?.lineageId).toBe("sd-demo-call-digital-health-2027");
+    expect(state.projects[1].budget?.lines.length).toBeGreaterThan(3);
     expect(state.view).toBe("dashboard");
   });
 
@@ -170,9 +174,9 @@ describe("local storage", () => {
 
   it("falls back to the initial state on corrupt data", () => {
     localStorage.setItem(STORAGE_KEY, "{oops");
-    expect(loadState().projects).toHaveLength(1);
+    expect(loadState().projects).toHaveLength(2);
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ projects: "nope" }));
-    expect(loadState().projects).toHaveLength(1);
+    expect(loadState().projects).toHaveLength(2);
   });
 
   it("reopens on the dashboard with the saved projects", () => {
@@ -180,7 +184,7 @@ describe("local storage", () => {
     saveState({ ...state, view: "editor", projects: [...state.projects, createExampleProtocol()] });
     const reloaded = loadState();
     expect(reloaded.view).toBe("dashboard");
-    expect(reloaded.projects).toHaveLength(2);
+    expect(reloaded.projects).toHaveLength(3);
   });
 
   it("gives a protocol stored before the Data collection page the default columns on load", () => {

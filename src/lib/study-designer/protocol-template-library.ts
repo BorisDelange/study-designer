@@ -7,6 +7,7 @@ import type { Authored } from "@/lib/user-profile";
 import type { DocxTemplate } from "./template-library";
 import type { StudyProtocol } from "./types";
 import { LOCKED_PAGE } from "./template-edit";
+import { defaultLibraryTemplates } from "./default-content";
 import { IDENTITY_BLOCK } from "./template-builtins";
 import { readAttachmentFiles, writeAttachmentFiles, type EntityAttachmentBytes } from "./entity-attachments";
 
@@ -62,9 +63,14 @@ export function parseTemplateLibrary(raw: string | null): LibraryTemplate[] {
   }
 }
 
+/** The library as stored; never stored (or reset), the templates installed by default (`default-content.ts`). */
+export function templateLibraryOf(raw: string | null): LibraryTemplate[] {
+  return raw === null ? defaultLibraryTemplates() : parseTemplateLibrary(raw);
+}
+
 export function loadTemplateLibrary(): LibraryTemplate[] {
   try {
-    return parseTemplateLibrary(localStorage.getItem(PROTOCOL_TEMPLATES_KEY));
+    return templateLibraryOf(localStorage.getItem(PROTOCOL_TEMPLATES_KEY));
   } catch {
     return [];
   }

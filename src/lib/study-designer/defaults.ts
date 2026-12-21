@@ -268,11 +268,11 @@ export function createDefaultProtocol(name?: string): StudyProtocol {
   };
 }
 
-export function createInitialState(): StudyDesignerState {
-  const example = createExampleProtocol();
+/** A browser's first state: the protocols given (the default content's, `persistence.ts`), IMPACT when none. */
+export function createInitialState(projects: StudyProtocol[] = [createExampleProtocol()]): StudyDesignerState {
   return {
-    projects: [example],
-    activeProjectId: example.id,
+    projects,
+    activeProjectId: projects[0]?.id ?? null,
     activeSectionId: "summary",
     sidebarCollapsed: false,
     view: "dashboard",

@@ -22,6 +22,21 @@ export async function openApp(page: Page, path = "/"): Promise<void> {
   await waitForIsland(page, "StudyDesignerApp");
 }
 
+/**
+ * A browser whose template and cost libraries start empty rather than with the content
+ * installed by default (the call for projects, the demo cost grid): for a journey about the
+ * libraries themselves. Set once, on the first page: a later load keeps what the journey stored.
+ */
+export async function withEmptyLibraries(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const empty: [string, string][] = [
+      ["linkr-sd-protocol-templates", JSON.stringify({ version: 1, templates: [] })],
+      ["linkr-sd-cost-references", JSON.stringify({ version: 1, tables: [] })],
+    ];
+    for (const [key, value] of empty) if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+  });
+}
+
 /** Waits until an Astro island (by component file name) has hydrated. */
 export async function waitForIsland(page: Page, component: string): Promise<void> {
   await page.locator(`astro-island[component-url*="${component}"]:not([ssr])`).waitFor({ state: "attached" });

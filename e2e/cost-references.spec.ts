@@ -26,11 +26,12 @@ async function addRow(page: Page, row: { label: string; nature?: "Personnel" | "
   await expect(dialog).toBeHidden();
 }
 
-// Every figure in these journeys is made up: Study Designer ships none.
+// Every figure in these journeys is made up, as the demo grid Study Designer installs is.
 test("cost references: a table of rows made in place, sourced, versioned, exported and imported back", async ({ page }) => {
   await openCosts(page);
   await expect(page.getByTestId("app-sidebar").getByRole("link", { name: "Coûts de référence" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByText("Aucune table de coûts")).toBeVisible();
+  // The demo grid, installed by default.
+  await expect(card(page, "Grille de coûts de démonstration")).toBeVisible();
 
   // New: a name and a currency; the table opens on its rows, empty.
   await page.getByRole("button", { name: "Nouvelle table" }).click();
@@ -143,7 +144,9 @@ test("cost references: a table of rows made in place, sourced, versioned, export
   await card(page, "Grille fictive (copie)").getByRole("button", { name: "Actions" }).click();
   await page.getByRole("menuitem", { name: "Supprimer" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
-  await expect(page.getByTestId("cost-table-card")).toHaveCount(1);
+  // Left: this table and the demo grid.
+  await expect(page.getByTestId("cost-table-card")).toHaveCount(2);
+  await expect(card(page, "Grille fictive (copie)")).toHaveCount(0);
 });
 
 test("cost references: rows moved by their handle (resting while sorted), picked and deleted at once, after asking", async ({ page }) => {

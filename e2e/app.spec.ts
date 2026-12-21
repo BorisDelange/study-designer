@@ -235,7 +235,7 @@ test("export page: a backup that imports back, and a self-contained HTML report"
   await page.getByRole("button", { name: /^Déposez un fichier ici/ }).click();
   await (await chooser).setFiles(await backup.path());
   await page.getByRole("alertdialog", { name: "Ce protocole est déjà présent" }).getByRole("button", { name: "Garder les deux" }).click();
-  await expect(page.getByTestId("protocol-card")).toHaveCount(2);
+  await expect(page.getByTestId("protocol-card")).toHaveCount(3);
   await expect(page.getByRole("button", { name: "IMPACT (copie)", exact: true })).toBeVisible();
 });
 
@@ -260,7 +260,7 @@ test("importing a file that is not a backup shows the error in red", async ({ pa
   expect(r).toBeGreaterThan(b + 40);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  await expect(page.getByTestId("protocol-card")).toHaveCount(1);
+  await expect(page.getByTestId("protocol-card")).toHaveCount(2);
 });
 
 test("a file of the previous Study Designer imports as a protocol", async ({ page }) => {
@@ -269,7 +269,7 @@ test("a file of the previous Study Designer imports as a protocol", async ({ pag
   await page.getByRole("button", { name: "Importer" }).click();
   await page.getByRole("button", { name: /^Déposez un fichier ici/ }).click();
   await (await chooser).setFiles(fileURLToPath(new URL("../src/lib/study-designer/testing/legacy-study-file.json", import.meta.url)));
-  await expect(page.getByTestId("protocol-card")).toHaveCount(2);
+  await expect(page.getByTestId("protocol-card")).toHaveCount(3);
   await page.getByRole("button", { name: "LEGACY-TEST", exact: true }).click();
 
   const sidebar = page.locator("aside");
@@ -433,7 +433,7 @@ test("importing a backup of a renamed protocol recognizes it and can replace it"
   await expect(dialog).toContainText("« RENAMED »");
   await dialog.getByRole("button", { name: "Remplacer" }).click();
 
-  await expect(page.getByTestId("protocol-card")).toHaveCount(1);
+  await expect(page.getByTestId("protocol-card")).toHaveCount(2);
   await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toBeVisible();
 });
 
@@ -1164,7 +1164,7 @@ test("the Summary page, above the protocols, as a Linkr workspace's", async ({ p
   await expect(page.getByRole("heading", { name: "Recherche CHU", level: 1 })).toBeVisible();
   // The latest items and their counts: the example protocol.
   await expect(page.getByRole("region", { name: "Derniers éléments" }).getByRole("link", { name: /IMPACT/ })).toBeVisible();
-  await expect(page.getByTestId("summary-stat").first()).toContainText("1");
+  await expect(page.getByTestId("summary-stat").first()).toContainText("2");
   // Its organization, from the settings.
   await expect(page.getByTestId("summary-organization")).toHaveAttribute("href", "/settings?tab=organization");
   await page.reload();

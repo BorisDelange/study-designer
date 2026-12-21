@@ -29,6 +29,7 @@ import { readAttachmentFiles, readAttachmentList, writeAttachmentFiles, type Ent
 
 export { COST_NATURES, COST_PERIODS, CURRENCIES, type CostNature, type CostPeriod, type Currency } from "./cost-kinds";
 import { COST_PERIODS, CURRENCIES, type CostNature, type CostPeriod, type Currency } from "./cost-kinds";
+import { defaultCostTables } from "./default-content";
 
 export interface CostSource {
   id: string;
@@ -352,9 +353,14 @@ export function serializeCostLibrary(list: LibraryCostTable[]): string {
   return JSON.stringify({ version: LIBRARY_VERSION, tables: list });
 }
 
+/** The library as stored; never stored (or reset), the tables installed by default (`default-content.ts`). */
+export function costLibraryOf(raw: string | null): LibraryCostTable[] {
+  return raw === null ? defaultCostTables() : parseCostLibrary(raw);
+}
+
 export function loadCostLibrary(): LibraryCostTable[] {
   try {
-    return parseCostLibrary(localStorage.getItem(COST_REFERENCES_KEY));
+    return costLibraryOf(localStorage.getItem(COST_REFERENCES_KEY));
   } catch {
     return [];
   }

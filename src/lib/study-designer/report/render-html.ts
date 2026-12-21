@@ -161,7 +161,7 @@ function fieldsPageBody(out: PageOutput): string {
           const label = `<div class="field-k">${esc(f.label)}</div>`;
           if (f.kind === "markdown") return `<div class="field">${label}${md(f.text)}</div>`;
           if (f.kind === "list") return `<div class="field">${label}<ol class="num-list">${f.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></div>`;
-          if (f.kind === "table") return `<div class="field">${label}${tableBlock("", f.headers, f.rows.map((r) => r.map(esc)), { numeric: f.numeric, rowClass: (i) => (f.strong?.includes(i) ? "total" : "") })}</div>`;
+          if (f.kind === "table") return `<div class="field field-table">${label}${tableBlock("", f.headers, f.rows.map((r) => r.map(esc)), { numeric: f.numeric, rowClass: (i) => (f.strong?.includes(i) ? "total" : "") })}</div>`;
           return `<div class="field">${label}<p>${esc(f.text).replace(/\n/g, "<br>")}</p></div>`;
         })
         .join("");

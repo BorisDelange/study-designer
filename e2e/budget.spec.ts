@@ -274,6 +274,9 @@ test("a budget: a section's cap set in the template, warned in the protocol; its
   await page.getByRole("button", { name: "Ajouter une ligne dans Personnel" }).click();
   const line = page.getByRole("dialog", { name: "Nouvelle ligne de budget" });
   await line.getByRole("tab", { name: "Coût" }).click();
+  // Two tables here (the demo grid installed by default, and this one): picked.
+  await line.getByRole("combobox", { name: "Table" }).click();
+  await page.getByRole("option", { name: /^Grille fictive/ }).click();
   await expect(line.getByRole("combobox", { name: "Table" })).toHaveText("Grille fictive");
   await line.getByRole("button", { name: "Ligne", exact: true }).click();
   await page.getByRole("option", { name: /Ingénieur de recherche/ }).click();

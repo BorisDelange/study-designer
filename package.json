@@ -6,8 +6,8 @@
   "license": "CECILL-2.1",
   "scripts": {
     "dev": "astro dev",
-    "build": "node scripts/fetch-default-template.mjs && astro build",
-    "template:fetch": "node scripts/fetch-default-template.mjs",
+    "build": "node scripts/fetch-default-content.mjs && astro build",
+    "content:fetch": "node scripts/fetch-default-content.mjs",
     "preview": "astro preview",
     "astro": "astro",
     "typecheck": "astro sync && tsc --noEmit",

@@ -651,6 +651,8 @@ body:not(.paged) #book { position:absolute; left:-10000px; top:0; visibility:hid
 .field { margin:0 0 14px; }
 .field-k { font-size:11.5px; font-weight:var(--fw-semibold); color:color-mix(in srgb, var(--sec) 80%, black); margin:0 0 4px; }
 .field p { margin:0; }
+/* Study Designer: a table takes the page's width, its label above it. */
+.field.field-table { display:block; }
 .md-compact + .callout-k { margin-top:12px; }
 .md-compact > * { margin-bottom:6px !important; }
 .md-compact > :last-child { margin-bottom:0 !important; }
