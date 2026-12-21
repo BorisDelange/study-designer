@@ -162,7 +162,7 @@ and `en`, colour, `exclusive`) is a naming convention, not a container:
   one the protocol has (`addCategorizedBadge`), and the editor says so before.
 - **Rename** rewrites every stored protocol's badges that use the category, each in the language
   its prefix was written in, after a confirmation that gives the count (`renameBadgeCategory`,
-  through `updateStoredProtocols` in `persistence.ts`: the panel runs outside the protocol app).
+  through `protocolStore.update`, `storage/protocol-store.ts`: the panel runs outside the protocol app).
   **Delete** rewrites nothing: the badges keep their label and lose the two-tone display.
 - Names cannot contain `:` and are unique across both languages of every category, since a
   prefix is looked up in either (`categoryNameError`).
@@ -243,6 +243,38 @@ truth and the URL follows it.
 
 ## Persistence
 
+**Behind interfaces** (`lib/study-designer/storage/`, step 1 of
+[planning/dual-mode-plan.md](planning/dual-mode-plan.md)): no screen reads or writes the browser's
+storage for a kind of data; it goes through that kind's store, asynchronous as a server's API will
+be, so that server mode swaps the implementation and nothing else.
+
+- **`StoredValue<T>`** (`storage/stored-value.ts`) for a kind kept as one value: the people
+  (`authorStore`), the organisations (`organizationStore`), the data models (`dataModelStore`), the
+  cost tables (`costLibraryStore`), the protocol templates (`templateLibraryStore`), the badge
+  categories (`badgeCategoryStore`), this Study Designer's details (`instanceInfoStore`,
+  `instanceOrganizationStore`), the profile (`profileStore`) and the catalogs read
+  (`catalogSettingsStore`). Each is declared in its kind's module, so a page bundles only the kinds
+  it reads. `current()` is a snapshot for `useSyncExternalStore` (undefined until read: the server
+  render shows nothing rather than an empty list), `subscribe` follows this page's writes and the
+  other tabs', `read`, `write` (rejects when refused) and `clear`. A write is seen in `current()` as
+  soon as `write` returns: an edit typed in a field must reach the store within its event, or React
+  moves the caret. The local implementation (`localValue`: a key, a change event, `parse` and
+  `serialize`, `null` from `serialize` removing the key) writes before its promise returns. Screens
+  read it through `useStoredValue` (`hooks/use-stored-value.ts`), which the kinds' hooks wrap.
+- **`ProtocolStore`** (`storage/protocol-store.ts`) for the protocols: `load` (the checks and
+  migrations below, and what could not be read), `save`, `readAll` and `update` for pages outside the
+  app (`hooks/use-stored-protocols.ts`), `watch` (another tab's saves, each protocol read) and
+  `storedText` (the stored data as found, for the error boundary). Its local implementation is
+  `persistence.ts`, as below.
+- **`FileStore`** (`attachmentFileStore`, `attachment-store.ts`) and **`WordFileStore`**
+  (`wordFileStore`, `template-store.ts`) for the bytes, in IndexedDB.
+
+Left in `localStorage` on purpose: the preferences of this browser (theme, widths, columns,
+Simple / Advanced, folded groups, report options, the template last used), the catalogs' last loads
+(a cache of public data), and the moves of data an older version kept (`adoptLegacyDataModels`,
+`moveWordTemplates`). *Reset* (`reset.ts`) clears this browser's keys and databases itself: it is
+client-only. The vocabularies (IndexedDB) are not behind an interface yet: they move with step 10.
+
 `lib/study-designer/persistence.ts` stores the whole state as JSON under `localStorage`
 `linkr-study-designer`, stamped `version: 2`. Saving is debounced by 300 ms and flushed on
 `pagehide`, so a reload right after an edit keeps it. `migrateProject` runs on load and on import:
@@ -303,7 +335,7 @@ installed by default (`defaultProtocols`, see *Network calls*, *Installed, not b
 Data models (see *Data models*) carry the same identity, Linkr's: an `entityId` (readable, the
 name of the exported file) and a `lineageId`. One saved before that takes its `id` as lineage and
 its label as `entityId` on load (`migrateSchemaPresets`, no version bump: added fields). They were
-the state's `customSchemaPresets` until they got their own page: `loadState` moves that list to
+the state's `customSchemaPresets` until they got their own page: `readState` moves that list to
 `linkr-sd-data-models` (`adoptLegacyDataModels`; a library already stored there wins) and drops
 it from the state, unless the browser refuses to store it, so nothing is lost. The data models
 page does the same move on its first visit (`adoptStoredLegacyDataModels`). No version bump: the
@@ -409,7 +441,7 @@ its Markdown). An app document of before (`builtin`: the report, the Word or Mar
 read as the default template's export of its format (`readExports`). The default template's Word
 files ship with the app (`default-template/exports/`, copied by `content:fetch`) and are installed
 in this browser's store of Word files when missing (`default-template-files.ts`, from
-`listTemplates`), so every screen reads them where it reads the others.
+`wordFileStore.list`), so every screen reads them where it reads the others.
 
 **Export tags** (`export-tags.ts`, unit tested) come on two levels: the app's items have theirs,
 named once and for all (a block's: `authors` and `authors_list`, `inclusion_criteria`…; a tied
@@ -681,7 +713,7 @@ for. A muted band says everything stays in this browser; two tabs, in `?tab=` (`
   ends it (what was imported, by kind; what was left as it was).
 
 The page reads and writes every store itself (`lib/study-designer/archive-store.ts`): protocols
-in the app's state (`loadState` / `storeState`), the directory in `linkr-sd-authors` and
+through `protocolStore` (the app's state), the directory in `linkr-sd-authors` and
 `linkr-sd-organizations`, the data
 models in `linkr-sd-data-models`, the badge categories in `linkr-sd-badge-categories`, templates
 in IndexedDB. The default OMOP CDM v5.4 mapping is

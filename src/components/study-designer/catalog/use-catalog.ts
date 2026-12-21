@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   loadCachedCatalog,
-  loadCatalogSettings,
-  saveCatalogSettings,
+  catalogSettingsStore,
   storeCachedCatalog,
   forgetCachedCatalog,
   installableEntries,
@@ -37,7 +36,9 @@ export function useCatalog(): CatalogState {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => setSettings(loadCatalogSettings()), []);
+  useEffect(() => {
+    void catalogSettingsStore.read().then(setSettings);
+  }, []);
 
   const active = settings?.sources.find((s) => s.id === settings.activeId) ?? null;
 
@@ -78,7 +79,8 @@ export function useCatalog(): CatalogState {
     setActive: (id) => {
       if (!settings) return;
       const next = { ...settings, activeId: id };
-      saveCatalogSettings(next);
+      // Refused (private browsing): the change lasts the page's time.
+      catalogSettingsStore.write(next).catch(() => {});
       setSettings(next);
       setError(null);
     },
@@ -86,7 +88,8 @@ export function useCatalog(): CatalogState {
       const removed = settings?.sources.filter((s) => !next.sources.some((n) => n.id === s.id)) ?? [];
       for (const s of removed) forgetCachedCatalog(s.id);
       if (reload) forgetCachedCatalog(reload);
-      saveCatalogSettings(next);
+      // Refused (private browsing): the change lasts the page's time.
+      catalogSettingsStore.write(next).catch(() => {});
       setSettings(next);
       setError(null);
       setCatalogs((c) => {

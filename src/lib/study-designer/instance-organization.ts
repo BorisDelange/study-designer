@@ -1,4 +1,5 @@
 import { cleanOrganizationFields, isNamed, type OrganizationFields } from "./organization-library";
+import { storedValue } from "./storage/stored-value";
 
 /**
  * The organisation this Study Designer belongs to: one, set in Settings. Study Designer stands
@@ -21,14 +22,19 @@ export function parseInstanceOrganization(raw: string | null): OrganizationField
   }
 }
 
-export function loadInstanceOrganization(): OrganizationFields | null {
-  if (typeof localStorage === "undefined") return null;
-  return parseInstanceOrganization(localStorage.getItem(INSTANCE_ORGANIZATION_KEY));
+/** Sent on `window` when the organisation is saved, so the Summary follows. */
+export const INSTANCE_ORGANIZATION_CHANGED_EVENT = "study-designer:instance-organization-changed";
+
+/** The organisation's stored text, cleaned; null (or an unnamed one) removes it. */
+export function serializeInstanceOrganization(fields: OrganizationFields | null): string | null {
+  const clean = fields && cleanOrganizationFields(fields);
+  return !clean || !isNamed(clean) ? null : JSON.stringify(clean);
 }
 
-/** Stores the organisation, cleaned; null (or an unnamed one) removes it. */
-export function saveInstanceOrganization(fields: OrganizationFields | null): void {
-  const clean = fields && cleanOrganizationFields(fields);
-  if (!clean || !isNamed(clean)) localStorage.removeItem(INSTANCE_ORGANIZATION_KEY);
-  else localStorage.setItem(INSTANCE_ORGANIZATION_KEY, JSON.stringify(clean));
-}
+/** The organisation, where this build keeps it. */
+export const instanceOrganizationStore = storedValue<OrganizationFields | null>({
+  key: INSTANCE_ORGANIZATION_KEY,
+  event: INSTANCE_ORGANIZATION_CHANGED_EVENT,
+  parse: parseInstanceOrganization,
+  serialize: serializeInstanceOrganization,
+});

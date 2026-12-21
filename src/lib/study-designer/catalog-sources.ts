@@ -1,4 +1,5 @@
 import { catalogEntriesOf, DEFAULT_CATALOG_BRANCH, DEFAULT_CATALOG_URL, parseGitUrl, TEMPLATE_ENTRY_TYPE, type CatalogEntry } from "./linkr-catalog";
+import { storedValue } from "./storage/stored-value";
 
 /**
  * The catalogs this browser reads, as Linkr's catalog settings: Linkr's community catalog by
@@ -67,24 +68,20 @@ export function serializeCatalogSettings(settings: CatalogSettings): string {
   return JSON.stringify({ version: SOURCES_VERSION, sources: settings.sources, activeId: settings.activeId });
 }
 
-export function loadCatalogSettings(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): CatalogSettings {
-  try {
-    return parseCatalogSettings(storage?.getItem(CATALOG_SOURCES_KEY) ?? null);
-  } catch {
-    return DEFAULT_CATALOG_SETTINGS;
-  }
-}
+/** Sent on `window` when the settings are saved. */
+export const CATALOG_SOURCES_CHANGED_EVENT = "study-designer:catalogs-changed";
 
-/** False when the browser refuses: the change then lasts until the page is left. */
-export function saveCatalogSettings(settings: CatalogSettings, storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage): boolean {
-  try {
-    if (!storage) return false;
-    storage.setItem(CATALOG_SOURCES_KEY, serializeCatalogSettings(settings));
-    return true;
-  } catch {
-    return false;
-  }
-}
+/**
+ * The catalogs read, where this build keeps them. A write the storage refuses leaves the change
+ * for the page's time only. Their last loads are a cache of public data, kept in this browser
+ * whatever the mode (`loadCachedCatalog`).
+ */
+export const catalogSettingsStore = storedValue<CatalogSettings>({
+  key: CATALOG_SOURCES_KEY,
+  event: CATALOG_SOURCES_CHANGED_EVENT,
+  parse: parseCatalogSettings,
+  serialize: serializeCatalogSettings,
+});
 
 /** A repository's address as compared: host and path, lower case, no `.git` nor trailing slash. */
 export function repositoryKey(url: string): string {

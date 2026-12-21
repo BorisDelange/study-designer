@@ -6,14 +6,13 @@ import {
   adoptLegacyDataModels,
   adoptStoredLegacyDataModels,
   isDefaultMapping,
-  loadDataModelLibrary,
+  dataModelStore,
   mappingSummary,
   matchesDataModelSearch,
   newDataModel,
   parseDataModelLibrary,
   protocolDataModel,
   sameMapping,
-  saveDataModelLibrary,
   serializeDataModelLibrary,
   upsertDataModel,
 } from "./data-model-library";
@@ -48,11 +47,11 @@ describe("storage", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("round-trips the library and tells the other screens", () => {
+  it("round-trips the library and tells the other screens", async () => {
     const model = newDataModel("Entrepôt", omop(), []);
-    saveDataModelLibrary([model]);
+    await dataModelStore.write([model]);
     expect(events).toBe(1);
-    expect(loadDataModelLibrary()).toEqual([model]);
+    expect((await dataModelStore.read())).toEqual([model]);
     expect(JSON.parse(localStorage.getItem(DATA_MODEL_LIBRARY_KEY)!).version).toBe(1);
   });
 
@@ -67,9 +66,9 @@ describe("storage", () => {
     expect(m).toMatchObject({ lineageId: "a", entityId: "local-omop" });
   });
 
-  it("reads an older app state's models until they are moved", () => {
+  it("reads an older app state's models until they are moved", async () => {
     localStorage.setItem(APP_STATE_KEY, JSON.stringify({ projects: [], customSchemaPresets: [{ id: "a", label: "Old", mapping: omop() }] }));
-    expect(loadDataModelLibrary().map((m) => m.label)).toEqual(["Old"]);
+    expect((await dataModelStore.read()).map((m) => m.label)).toEqual(["Old"]);
     expect(localStorage.getItem(DATA_MODEL_LIBRARY_KEY)).toBeNull();
     expect(adoptStoredLegacyDataModels()).toBe(true);
     expect(parseDataModelLibrary(localStorage.getItem(DATA_MODEL_LIBRARY_KEY)).map((m) => m.label)).toEqual(["Old"]);
@@ -77,10 +76,10 @@ describe("storage", () => {
     expect(adoptStoredLegacyDataModels()).toBe(false);
   });
 
-  it("adopts nothing over a stored library, and an empty list needs no move", () => {
-    saveDataModelLibrary([]);
+  it("adopts nothing over a stored library, and an empty list needs no move", async () => {
+    await dataModelStore.write([]);
     expect(adoptLegacyDataModels([{ id: "a", label: "Old", mapping: omop() }])).toBe(true);
-    expect(loadDataModelLibrary()).toEqual([]);
+    expect((await dataModelStore.read())).toEqual([]);
     localStorage.clear();
     expect(adoptLegacyDataModels(undefined)).toBe(true);
     expect(adoptLegacyDataModels([])).toBe(true);

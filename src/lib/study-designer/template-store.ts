@@ -52,8 +52,20 @@ async function write(run: (store: IDBObjectStore) => void): Promise<void> {
   });
 }
 
+/**
+ * The Word files of the templates' exports, by export id, whatever holds them: this browser's
+ * IndexedDB today, the server in server mode (docs/planning/dual-mode-plan.md, step 1).
+ */
+export interface WordFileStore {
+  /** Every stored Word file; the default template's are installed first when missing. */
+  list(): Promise<DocxTemplate[]>;
+  /** Adds the files, or replaces the ones with the same id. */
+  put(templates: DocxTemplate[]): Promise<void>;
+  remove(id: string): Promise<void>;
+}
+
 /** Every stored Word file; the default template's are installed first when missing (`missingDefaultFiles`). */
-export async function listTemplates(): Promise<DocxTemplate[]> {
+async function listTemplates(): Promise<DocxTemplate[]> {
   const db = await openDb();
   const stored = await request(db.transaction(STORE, "readonly").objectStore(STORE).getAll() as IDBRequest<DocxTemplate[]>);
   const missing = await missingDefaultFiles(stored);
@@ -63,15 +75,21 @@ export async function listTemplates(): Promise<DocxTemplate[]> {
 }
 
 /** Adds the templates, or replaces the ones with the same id. */
-export function saveTemplates(templates: DocxTemplate[]): Promise<void> {
+function saveTemplates(templates: DocxTemplate[]): Promise<void> {
   return write((store) => {
     for (const t of templates) store.put(t);
   });
 }
 
-export function deleteTemplate(id: string): Promise<void> {
+function deleteTemplate(id: string): Promise<void> {
   return write((store) => store.delete(id));
 }
+
+/**
+ * The Word files for this build. Client-only, IndexedDB.
+ * TODO(server): the API's implementation when `isServerMode()` (dual-mode-plan.md, step 5).
+ */
+export const wordFileStore: WordFileStore = { list: listTemplates, put: saveTemplates, remove: deleteTemplate };
 
 export function getLastUsedTemplateId(): string | null {
   try {

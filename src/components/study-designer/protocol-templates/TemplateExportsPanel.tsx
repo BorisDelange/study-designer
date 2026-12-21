@@ -21,7 +21,7 @@ import { ExportFormDialog, WordExportDialog, type ExportKind } from "./ExportDia
 import PlaceholderPanel from "./PlaceholderPanel";
 import { pickFiles, DOCX_ACCEPT } from "../templates/pick-files";
 import { loadExportFiles, releaseExportFiles, storeExportFiles } from "./template-files";
-import { loadTemplateLibrary } from "@/lib/study-designer/protocol-template-library";
+import { templateLibraryStore } from "@/lib/study-designer/protocol-template-library";
 import { useWorkspace } from "./workspace-context";
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -67,7 +67,7 @@ export default function TemplateExportsPanel() {
   /** A Word export gone from the template: its file is freed once no template or protocol holds it. */
   const release = (gone: ExportTemplate) => {
     if (gone.format !== "docx") return;
-    void releaseExportFiles([{ ...current.current.template, exports: [gone], attachments: undefined }], loadTemplateLibrary()).catch((err) => console.error("Could not free a Word file:", err));
+    void templateLibraryStore.read().then((library) => releaseExportFiles([{ ...current.current.template, exports: [gone], attachments: undefined }], library)).catch((err) => console.error("Could not free a Word file:", err));
   };
   // The tags of the template's own fields: known in its Word files, besides the app's.
   const ownTags = new Set(templateFields(template).flatMap((f) => (f.tag && !f.block && !f.target ? [f.tag] : [])));

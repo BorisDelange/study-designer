@@ -57,12 +57,12 @@ export default function SchemaSection() {
     if (saved) applySchema(mappingOfPreset(saved));
   }
 
-  function saveToLibrary() {
+  async function saveToLibrary() {
     const label = saveName?.trim();
     if (!label) return;
     const model = newDataModel(label, schema, models, "", stampAuthored());
     try {
-      save([...models, model]);
+      await save([...models, model]);
     } catch (err) {
       console.error("Saving the data models failed:", err);
       setStorageError(true);

@@ -1,7 +1,8 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, Download, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { downloadFile, STORAGE_KEY } from "@/lib/study-designer/persistence";
+import { downloadFile } from "@/lib/study-designer/persistence";
+import { protocolStore } from "@/lib/study-designer/storage/protocol-store";
 
 interface StudyDesignerAppErrorBoundaryProps {
   t: (key: string) => string;
@@ -10,15 +11,8 @@ interface StudyDesignerAppErrorBoundaryProps {
 
 interface State {
   failed: boolean;
-}
-
-/** The stored data as it is, or null when the browser holds none (or refuses to read it). */
-function storedData(): string | null {
-  try {
-    return localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
-  }
+  /** The stored data as it is, once read; null when there is none (or it cannot be read). */
+  data: string | null;
 }
 
 /**
@@ -27,20 +21,21 @@ function storedData(): string | null {
  * trips on can still be rescued. Nothing is written to storage from here.
  */
 export default class StudyDesignerAppErrorBoundary extends Component<StudyDesignerAppErrorBoundaryProps, State> {
-  state: State = { failed: false };
+  state: State = { failed: false, data: null };
 
-  static getDerivedStateFromError(): State {
+  static getDerivedStateFromError(): Partial<State> {
     return { failed: true };
   }
 
   componentDidCatch(error: unknown, info: ErrorInfo): void {
     console.error("Study Designer failed to render:", error, info.componentStack);
+    void protocolStore.storedText().then((data) => this.setState({ data }), () => {});
   }
 
   render() {
     if (!this.state.failed) return this.props.children;
     const { t } = this.props;
-    const data = storedData();
+    const { data } = this.state;
     return (
       <div className="flex flex-1 items-center justify-center p-6">
         <div role="alert" className="flex max-w-lg items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4">

@@ -2,6 +2,7 @@ import type { Authored } from "@/lib/user-profile";
 import { createDefaultSchema } from "./defaults";
 import { createSchemaPreset, mappingOfPreset, migrateSchemaPresets } from "./schema-presets";
 import type { SchemaMapping, SchemaPresetSaved } from "./types";
+import { storedValue } from "./storage/stored-value";
 
 /**
  * The user's data models (Linkr's schema presets): where a warehouse keeps patients,
@@ -63,32 +64,22 @@ function readLegacyModels(): unknown {
   }
 }
 
-/** The library as stored; the app state's older list while the move has not happened yet. */
-export function loadDataModelLibrary(): SchemaPresetSaved[] {
-  try {
-    const raw = localStorage.getItem(DATA_MODEL_LIBRARY_KEY);
-    if (raw !== null) return parseDataModelLibrary(raw);
-    const legacy = readLegacyModels();
-    return Array.isArray(legacy) ? migrateSchemaPresets(legacy.filter(isModel)) : [];
-  } catch {
-    return [];
-  }
+/** The models of the app state's older list, while the move has not happened yet. */
+function legacyLibrary(): SchemaPresetSaved[] {
+  const legacy = readLegacyModels();
+  return Array.isArray(legacy) ? migrateSchemaPresets(legacy.filter(isModel)) : [];
 }
 
-/** Throws when the browser refuses to store (private browsing, quota). */
-export function saveDataModelLibrary(models: SchemaPresetSaved[]): void {
-  localStorage.setItem(DATA_MODEL_LIBRARY_KEY, serializeDataModelLibrary(models));
-  window.dispatchEvent(new Event(DATA_MODEL_LIBRARY_CHANGED_EVENT));
-}
+/** The library, where this build keeps it; never stored, the app state's older list. */
+export const dataModelStore = storedValue<SchemaPresetSaved[]>({
+  key: DATA_MODEL_LIBRARY_KEY,
+  event: DATA_MODEL_LIBRARY_CHANGED_EVENT,
+  parse: (raw) => (raw === null ? legacyLibrary() : parseDataModelLibrary(raw)),
+  serialize: serializeDataModelLibrary,
+});
 
-export function clearDataModelLibrary(): void {
-  try {
-    localStorage.removeItem(DATA_MODEL_LIBRARY_KEY);
-    window.dispatchEvent(new Event(DATA_MODEL_LIBRARY_CHANGED_EVENT));
-  } catch {
-    // ignore
-  }
-}
+// The moves below are of data this browser kept before: they read and write `localStorage`
+// themselves, and have nothing to move in server mode.
 
 /**
  * Moves the models of an older app state (`customSchemaPresets`) to the library's own

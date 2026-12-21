@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultCostTables, defaultLibraryTemplates, defaultProtocolFiles } from "./default-content";
 import { defaultContentFileUrl } from "./default-template-files";
-import { costLibraryOf, COST_REFERENCES_KEY, loadCostLibrary, saveCostLibrary } from "./cost-references";
-import { loadTemplateLibrary, PROTOCOL_TEMPLATES_KEY, saveTemplateLibrary, templateLibraryOf } from "./protocol-template-library";
+import { costLibraryOf, costLibraryStore, COST_REFERENCES_KEY } from "./cost-references";
+import { PROTOCOL_TEMPLATES_KEY, templateLibraryOf, templateLibraryStore } from "./protocol-template-library";
 import { budgetUpdates } from "./budget";
 import { defaultProtocols } from "./persistence";
 
@@ -22,17 +22,17 @@ describe("the content installed by default", () => {
     expect(word && defaultContentFileUrl(word.id)).toBeTruthy();
   });
 
-  it("stands for a library never stored, and goes once the library is stored without it", () => {
-    expect(loadCostLibrary().map((e) => e.table.lineageId)).toEqual(["sd-demo-cost-grid"]);
-    expect(loadTemplateLibrary()).toHaveLength(1);
-    saveCostLibrary([]);
-    saveTemplateLibrary([]);
-    expect(loadCostLibrary()).toEqual([]);
-    expect(loadTemplateLibrary()).toEqual([]);
+  it("stands for a library never stored, and goes once the library is stored without it", async () => {
+    expect((await costLibraryStore.read()).map((e) => e.table.lineageId)).toEqual(["sd-demo-cost-grid"]);
+    expect(await templateLibraryStore.read()).toHaveLength(1);
+    await costLibraryStore.write([]);
+    await templateLibraryStore.write([]);
+    expect(await costLibraryStore.read()).toEqual([]);
+    expect(await templateLibraryStore.read()).toEqual([]);
     // Reset: the keys gone, the content is back.
     localStorage.removeItem(COST_REFERENCES_KEY);
     localStorage.removeItem(PROTOCOL_TEMPLATES_KEY);
-    expect(loadCostLibrary()).toHaveLength(1);
+    expect(await costLibraryStore.read()).toHaveLength(1);
     expect(costLibraryOf("")).toEqual([]);
     expect(templateLibraryOf(null)).toHaveLength(1);
   });

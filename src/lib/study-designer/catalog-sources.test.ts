@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CatalogEntry } from "./linkr-catalog";
 import {
   addCatalogSource,
@@ -10,13 +10,12 @@ import {
   DEFAULT_CATALOG_SETTINGS,
   formatCatalogDate,
   loadCachedCatalog,
-  loadCatalogSettings,
+  catalogSettingsStore,
   parseCachedCatalog,
   parseCatalogSettings,
   removeCatalogSource,
   repositoryKey,
   restoreCommunityCatalog,
-  saveCatalogSettings,
   serializeCatalogSettings,
   storeCachedCatalog,
   updateCatalogSource,
@@ -51,24 +50,30 @@ const refusing = {
 };
 
 describe("catalog sources", () => {
-  it("start with Linkr's community catalog, and round-trip under their linkr-sd- key", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("start with Linkr's community catalog, and round-trip under their linkr-sd- key", async () => {
     const storage = memoryStorage();
-    expect(loadCatalogSettings(storage)).toEqual(DEFAULT_CATALOG_SETTINGS);
+    vi.stubGlobal("localStorage", storage);
+    vi.stubGlobal("window", new EventTarget());
+    expect(await catalogSettingsStore.read()).toEqual(DEFAULT_CATALOG_SETTINGS);
     const next = addCatalogSource(DEFAULT_CATALOG_SETTINGS, { name: " CHU ", url: ORG.url, branch: "" }, "org");
     expect(next).toEqual({ sources: [COMMUNITY_CATALOG, ORG], activeId: "org" });
-    expect(saveCatalogSettings(next, storage)).toBe(true);
+    await catalogSettingsStore.write(next);
     expect(JSON.parse(storage.data.get(CATALOG_SOURCES_KEY)!).version).toBe(1);
-    expect(loadCatalogSettings(storage)).toEqual(next);
+    expect(await catalogSettingsStore.read()).toEqual(next);
   });
 
-  it("ignores what cannot be read, keeps a list the user emptied, and drops sources that are not https GitLab repositories", () => {
+  it("ignores what cannot be read, keeps a list the user emptied, and drops sources that are not https GitLab repositories", async () => {
     expect(parseCatalogSettings("{not json")).toEqual(DEFAULT_CATALOG_SETTINGS);
     expect(parseCatalogSettings(JSON.stringify({ version: 2, sources: [], activeId: "" }))).toEqual(DEFAULT_CATALOG_SETTINGS);
     expect(parseCatalogSettings(serializeCatalogSettings({ sources: [], activeId: "" }))).toEqual({ sources: [], activeId: "" });
     const raw = JSON.stringify({ version: 1, sources: [ORG, { ...ORG, id: "bad", url: "http://x.org/a/b" }, null], activeId: "gone" });
     expect(parseCatalogSettings(raw)).toEqual({ sources: [ORG], activeId: "org" });
-    expect(loadCatalogSettings(refusing)).toEqual(DEFAULT_CATALOG_SETTINGS);
-    expect(saveCatalogSettings(DEFAULT_CATALOG_SETTINGS, refusing)).toBe(false);
+    vi.stubGlobal("localStorage", refusing);
+    vi.stubGlobal("window", new EventTarget());
+    expect(await catalogSettingsStore.read()).toEqual(DEFAULT_CATALOG_SETTINGS);
+    await expect(catalogSettingsStore.write(DEFAULT_CATALOG_SETTINGS)).rejects.toThrow("QuotaExceededError");
   });
 
   it("checks a catalog before it is added or edited: a name, a repository address, not one already listed", () => {

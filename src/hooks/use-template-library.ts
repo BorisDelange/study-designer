@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { sortTemplates, type DocxTemplate } from "@/lib/study-designer/template-library";
-import { deleteTemplate, listTemplates, saveTemplates } from "@/lib/study-designer/template-store";
+import { wordFileStore } from "@/lib/study-designer/template-store";
 
 /**
  * The user's Word templates, read from this browser's storage. `templates` is null
@@ -15,7 +15,7 @@ export function useTemplateLibrary(enabled = true) {
 
   const reload = useCallback(async () => {
     try {
-      setTemplates(sortTemplates(await listTemplates()));
+      setTemplates(sortTemplates(await wordFileStore.list()));
     } catch (err) {
       console.error("Reading templates failed:", err);
       setFailed(true);
@@ -29,7 +29,7 @@ export function useTemplateLibrary(enabled = true) {
 
   const save = useCallback(
     async (list: DocxTemplate[]) => {
-      await saveTemplates(list);
+      await wordFileStore.put(list);
       await reload();
     },
     [reload],
@@ -37,7 +37,7 @@ export function useTemplateLibrary(enabled = true) {
 
   const remove = useCallback(
     async (id: string) => {
-      await deleteTemplate(id);
+      await wordFileStore.remove(id);
       await reload();
     },
     [reload],

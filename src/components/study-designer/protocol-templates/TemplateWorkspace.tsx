@@ -77,12 +77,16 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
     );
   }
 
-  const guard = (run: () => void) => {
-    try {
-      run();
-    } catch (err) {
+  // Run at once, not a tick later: an edit typed in a field must reach the store within its event.
+  const guard = (run: () => void | Promise<void>) => {
+    const failed = (err: unknown) => {
       console.error("Template storage failed:", err);
       setError(t("sd.ptpl.storageError"));
+    };
+    try {
+      run()?.catch(failed);
+    } catch (err) {
+      failed(err);
     }
   };
   const ws: Workspace = {
@@ -204,9 +208,9 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() =>
-          guard(() => {
+          guard(async () => {
             const rest = templates.filter((e) => e.template.id !== template.id);
-            save(rest);
+            await save(rest);
             void releaseExportFiles([template], rest);
             goToTemplate(null, "summary", { replace: true });
           })
@@ -221,9 +225,9 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
         open={resetOpen}
         onClose={() => setResetOpen(false)}
         onConfirm={() =>
-          guard(() => {
+          guard(async () => {
             const rest = templates.filter((e) => e.template.id !== DEFAULT_TEMPLATE_ID);
-            save(rest);
+            await save(rest);
             void releaseExportFiles([template], rest);
           })
         }

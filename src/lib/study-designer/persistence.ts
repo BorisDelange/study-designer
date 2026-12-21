@@ -297,16 +297,6 @@ export function storeState(state: StudyDesignerState): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, version: CURRENT_VERSION }));
 }
 
-/** Stores the state; false when the browser refuses (private browsing, quota), for the caller to say so. */
-export function saveState(state: StudyDesignerState): boolean {
-  try {
-    storeState(state);
-    return true;
-  } catch (e) {
-    console.warn("Failed to save study designer state:", e);
-    return false;
-  }
-}
 
 /**
  * The protocols as stored, for a page that does not run the protocol app (the badge

@@ -73,10 +73,10 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
   /** A backup: picked, dropped, or a repository's files (`protocol.json` and its attachments). */
   async function importFile(file: File) {
     try {
-      const { projects, files } = await readBackupFile(await file.arrayBuffer(), t, localAttachmentIds(state.projects));
+      const { projects, files } = await readBackupFile(await file.arrayBuffer(), t, await localAttachmentIds(state.projects));
       importedFiles.current = files;
       // A protocol's template the library lacks joins it, so new protocols can use it.
-      adoptProtocolTemplates(projects);
+      await adoptProtocolTemplates(projects);
       const { fresh, conflicts } = partitionImport(state.projects, projects);
       if (fresh.length) {
         await storeAttachmentBytes(fresh, files);

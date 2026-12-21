@@ -17,7 +17,7 @@ export interface PresetImportNotice {
 interface PresetImportOptions {
   models: SchemaPresetSaved[];
   /** Stores the whole library; throws when the browser refuses. */
-  save: (models: SchemaPresetSaved[]) => void;
+  save: (models: SchemaPresetSaved[]) => Promise<void>;
   /** The browser refused to store. */
   onStorageError: () => void;
   t: (key: string) => string;
@@ -42,9 +42,9 @@ export function usePresetImport({ models, save, onStorageError, t }: PresetImpor
   const current = useRef(models);
   current.current = models;
 
-  function store(next: SchemaPresetSaved[], imported: ImportedPreset, preset: SchemaPresetSaved) {
+  async function store(next: SchemaPresetSaved[], imported: ImportedPreset, preset: SchemaPresetSaved) {
     try {
-      save(next);
+      await save(next);
     } catch (err) {
       console.error("Saving the data models failed:", err);
       onStorageError();

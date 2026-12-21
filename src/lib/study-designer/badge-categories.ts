@@ -1,6 +1,7 @@
 import { BADGE_COLORS, badgeChipClass } from "./badges";
-import { updateStoredProtocols } from "./persistence";
+import { protocolStore } from "./storage/protocol-store";
 import type { BadgeColor, ProtocolBadge, StudyProtocol } from "./types";
+import { storedValue } from "./storage/stored-value";
 
 /**
  * Badge categories, as Linkr's workspaces declare them (GitLab's scoped labels).
@@ -82,19 +83,13 @@ export function serializeBadgeCategories(categories: BadgeCategory[]): string {
   return JSON.stringify({ version: BADGE_CATEGORIES_VERSION, categories });
 }
 
-export function loadBadgeCategories(): BadgeCategory[] {
-  try {
-    return parseBadgeCategories(localStorage.getItem(BADGE_CATEGORIES_KEY));
-  } catch {
-    return [];
-  }
-}
-
-/** Throws when the browser refuses to store (private browsing, quota). */
-export function saveBadgeCategories(categories: BadgeCategory[]): void {
-  localStorage.setItem(BADGE_CATEGORIES_KEY, serializeBadgeCategories(categories));
-  window.dispatchEvent(new Event(BADGE_CATEGORIES_CHANGED_EVENT));
-}
+/** The badge categories, where this build keeps them. */
+export const badgeCategoryStore = storedValue<BadgeCategory[]>({
+  key: BADGE_CATEGORIES_KEY,
+  event: BADGE_CATEGORIES_CHANGED_EVENT,
+  parse: (raw) => parseBadgeCategories(raw),
+  serialize: serializeBadgeCategories,
+});
 
 // --- Names ---
 
@@ -256,17 +251,17 @@ export function renameCategoryInProtocols(
 /**
  * Renames a category for good: the stored protocols' badges first (so none is left
  * on the old prefix), then the categories. Works from a page that does not run the
- * protocol app. Returns how many badges were rewritten; throws when the browser
- * refuses to store.
+ * protocol app. Resolves how many badges were rewritten; rejects when the storage
+ * refuses.
  */
-export function renameBadgeCategory(categories: BadgeCategory[], previous: BadgeCategory, next: BadgeCategory, lang: string): number {
+export async function renameBadgeCategory(categories: BadgeCategory[], previous: BadgeCategory, next: BadgeCategory, lang: string): Promise<number> {
   let changed = 0;
-  updateStoredProtocols((projects) => {
+  await protocolStore.update((projects) => {
     const result = renameCategoryInProtocols(projects, previous, next, lang);
     changed = result.changed;
     return result.changed ? result.projects : projects;
   });
-  saveBadgeCategories(categories.map((c) => (c.id === previous.id ? { ...c, name: next.name } : c)));
+  await badgeCategoryStore.write(categories.map((c) => (c.id === previous.id ? { ...c, name: next.name } : c)));
   return changed;
 }
 

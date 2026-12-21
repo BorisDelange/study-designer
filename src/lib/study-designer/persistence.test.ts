@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { localProtocolStore } from "./storage/protocol-store";
 import { createExampleProtocol } from "./example-study";
 import {
   customSectionsMarkdown,
@@ -11,7 +12,6 @@ import {
   ProtocolFileError,
   readState,
   readStoredProtocols,
-  saveState,
   updateStoredProtocols,
 } from "./persistence";
 import { DATA_MODEL_LIBRARY_KEY, parseDataModelLibrary } from "./data-model-library";
@@ -311,19 +311,18 @@ describe("local storage", () => {
     expect(localStorage.getItem(load.keptAside!)).toBe(raw);
   });
 
-  it("says when the browser refuses to save", () => {
+  it("says when the browser refuses to save", async () => {
     const state = loadState();
-    expect(saveState(state)).toBe(true);
+    await expect(localProtocolStore.save(state)).resolves.toBeUndefined();
     localStorage.setItem = () => {
       throw new Error("QuotaExceededError");
     };
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(saveState(state)).toBe(false);
+    await expect(localProtocolStore.save(state)).rejects.toThrow("QuotaExceededError");
   });
 
-  it("reopens on the dashboard with the saved projects", () => {
+  it("reopens on the dashboard with the saved projects", async () => {
     const state = loadState();
-    saveState({ ...state, view: "editor", projects: [...state.projects, createExampleProtocol()] });
+    await localProtocolStore.save({ ...state, view: "editor", projects: [...state.projects, createExampleProtocol()] });
     const reloaded = loadState();
     expect(reloaded.view).toBe("dashboard");
     expect(reloaded.projects).toHaveLength(3);
@@ -336,7 +335,7 @@ describe("local storage", () => {
     expect(loadState().projects[0].dataCollection.columns).toHaveLength(8);
   });
 
-  it("moves the data models of an older state to their own key, with a lineage and a readable id", () => {
+  it("moves the data models of an older state to their own key, with a lineage and a readable id", async () => {
     const state = loadState();
     const mapping = state.projects[0].schema;
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, customSchemaPresets: [{ id: "old-1", label: "Entrepôt", mapping }] }));
@@ -345,7 +344,7 @@ describe("local storage", () => {
     const [model] = parseDataModelLibrary(localStorage.getItem(DATA_MODEL_LIBRARY_KEY));
     expect(model).toMatchObject({ id: "old-1", label: "Entrepôt", lineageId: "old-1", entityId: "entrepot" });
     // Saved again, the state no longer carries them; the library keeps them.
-    saveState(loaded);
+    await localProtocolStore.save(loaded);
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).customSchemaPresets).toBeUndefined();
     expect(parseDataModelLibrary(localStorage.getItem(DATA_MODEL_LIBRARY_KEY))).toHaveLength(1);
   });

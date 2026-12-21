@@ -36,7 +36,7 @@ export function templateEntryState(templates: LibraryTemplate[], entry: CatalogE
  * Bringing protocol templates in, from a ZIP (picked, a repository's, a catalog entry's): each is
  * added with its Word files, or, when its lineage is here, asked about (Replace or Keep both).
  */
-export function useTemplateImport({ templates, save, t, locale }: { templates: LibraryTemplate[]; save: (list: LibraryTemplate[]) => void; t: (key: string) => string; locale: string }): {
+export function useTemplateImport({ templates, save, t, locale }: { templates: LibraryTemplate[]; save: (list: LibraryTemplate[]) => Promise<void>; t: (key: string) => string; locale: string }): {
   receive: (data: ArrayBuffer) => Promise<void>;
   dialogs: ReactNode;
 } {
@@ -59,7 +59,7 @@ export function useTemplateImport({ templates, save, t, locale }: { templates: L
   async function receive(data: ArrayBuffer) {
     let read: Awaited<ReturnType<typeof unpackTemplates>>;
     try {
-      read = await unpackTemplates(data, localAttachmentIds());
+      read = await unpackTemplates(data, await localAttachmentIds());
     } catch {
       setError(t("sd.ptpl.notATemplate"));
       return;
@@ -73,7 +73,7 @@ export function useTemplateImport({ templates, save, t, locale }: { templates: L
         await storeExportFiles(r.files);
         await storeEntityAttachmentBytes([r.entry.template.attachments], r.attachmentFiles);
       }
-      if (fresh.length) save([...current.current, ...fresh]);
+      if (fresh.length) await save([...current.current, ...fresh]);
       setConflicts(found);
     });
   }
@@ -96,7 +96,7 @@ export function useTemplateImport({ templates, save, t, locale }: { templates: L
         onOverwrite={() => {
           if (conflict)
             void guard(async () => {
-              save(upsertLibraryTemplate(current.current, templateAsReplacement(conflict.incoming, conflict.existing)));
+              await save(upsertLibraryTemplate(current.current, templateAsReplacement(conflict.incoming, conflict.existing)));
               // The files the replaced template's README held and the new one does not.
               await releaseEntityAttachments((conflict.existing.template.attachments ?? []).map((a) => a.id));
             });

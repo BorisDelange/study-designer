@@ -30,6 +30,10 @@ migrations, exports. React components are not unit-tested; their behaviour is co
   …)`, see `persistence.test.ts`) rather than switching the whole suite to a DOM environment. A
   file that needs a real DOM (the HTML sanitizer: `html-sanitize.test.ts`, `export-render.test.ts`,
   `report/render-html.test.ts`) opts in with `// @vitest-environment jsdom` on its first line.
+- **Storage**: `storage/stored-value.test.ts` and `storage/protocol-store.test.ts` pin the contract
+  of the stores every kind goes through (a first visit's value, a write seen at once, a refused
+  write, another tab followed, `pagehide` saves landing): the API's implementation of server mode
+  must pass them too.
 - **Labels**: `src/lib/i18n.test.ts` fails when a key exists in one locale only or a label is empty.
 - **Old files**: `persistence.test.ts` imports full backups written at version 1 (`ethics`) and 2,
   so a migration change cannot break them. It also holds the checks every protocol goes through

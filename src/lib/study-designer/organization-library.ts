@@ -1,4 +1,5 @@
 import { generateId } from "./defaults";
+import { storedValue } from "./storage/stored-value";
 import type { Authored } from "@/lib/user-profile";
 import { localizedText, type LocalizedText } from "./protocol-template";
 import { readAuthorDetails } from "./person";
@@ -184,19 +185,13 @@ export function serializeOrganizationLibrary(list: Organization[]): string {
   return JSON.stringify({ version: ORGANIZATION_LIBRARY_VERSION, organizations: list });
 }
 
-export function loadOrganizationLibrary(): Organization[] {
-  try {
-    return parseOrganizationLibrary(localStorage.getItem(ORGANIZATION_LIBRARY_KEY));
-  } catch {
-    return [];
-  }
-}
-
-/** Throws when the browser refuses to store (private browsing, quota). */
-export function saveOrganizationLibrary(list: Organization[]): void {
-  localStorage.setItem(ORGANIZATION_LIBRARY_KEY, serializeOrganizationLibrary(list));
-  window.dispatchEvent(new Event(ORGANIZATION_LIBRARY_CHANGED_EVENT));
-}
+/** The directory's organisations, where this build keeps them. */
+export const organizationStore = storedValue<Organization[]>({
+  key: ORGANIZATION_LIBRARY_KEY,
+  event: ORGANIZATION_LIBRARY_CHANGED_EVENT,
+  parse: (raw) => parseOrganizationLibrary(raw),
+  serialize: serializeOrganizationLibrary,
+});
 
 // ── Import: conflicts by lineage ──
 

@@ -55,9 +55,9 @@ export default function CostReferencesPage({ t, locale }: { t: (key: string) => 
   const costImport = useCostImport({ tables, save, t, locale });
   const listHref = () => window.location.pathname;
 
-  function store(list: LibraryCostTable[]): boolean {
+  async function store(list: LibraryCostTable[]): Promise<boolean> {
     try {
-      save(list);
+      await save(list);
       return true;
     } catch (err) {
       console.error("Saving the cost references failed:", err);
@@ -73,8 +73,8 @@ export default function CostReferencesPage({ t, locale }: { t: (key: string) => 
   }
 
   function remove(entry: LibraryCostTable) {
-    confirmDelete(costTableName(entry.table, locale), () => {
-      if (!store(tables.filter((e) => e.table.id !== entry.table.id))) return;
+    confirmDelete(costTableName(entry.table, locale), async () => {
+      if (!(await store(tables.filter((e) => e.table.id !== entry.table.id)))) return;
       // Its README's files, once nothing else holds them.
       void releaseEntityAttachments((entry.table.attachments ?? []).map((a) => a.id));
       if (opened?.table.id === entry.table.id) navigate(listHref(), { replace: true });
@@ -91,11 +91,11 @@ export default function CostReferencesPage({ t, locale }: { t: (key: string) => 
           setNewOpen(false);
           setEditing(null);
         }}
-        onSave={(table) => {
+        onSave={async (table) => {
           if (editing) return void store(upsertCostTable(tables, updateCostTable(editing, table)));
           const entry: LibraryCostTable = { table: { ...table, ...stampAuthored() } };
           const list = [...tables, entry];
-          if (store(list)) open(entry, list);
+          if (await store(list)) open(entry, list);
         }}
         organizations={organizations}
         t={t}

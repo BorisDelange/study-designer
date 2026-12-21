@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Building2, Globe, Mail, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -6,7 +6,8 @@ import { ErrorDialog } from "@/components/ui/error-dialog";
 import ConfirmDialog from "@/components/study-designer/ui/ConfirmDialog";
 import OrganizationEditDialog from "@/components/study-designer/authors/OrganizationEditDialog";
 import { localizedText } from "@/lib/study-designer/protocol-template";
-import { loadInstanceOrganization, saveInstanceOrganization } from "@/lib/study-designer/instance-organization";
+import { instanceOrganizationStore } from "@/lib/study-designer/instance-organization";
+import { useStoredValue } from "@/hooks/use-stored-value";
 import type { OrganizationFields } from "@/lib/study-designer/organization-library";
 
 /**
@@ -15,18 +16,16 @@ import type { OrganizationFields } from "@/lib/study-designer/organization-libra
  * Set, edited (Linkr's fields) and removed after asking.
  */
 export default function OrganizationPanel({ t, locale }: { t: (key: string) => string; locale: string }) {
-  const [org, setOrg] = useState<OrganizationFields | null>(null);
+  const { value, save: store } = useStoredValue(instanceOrganizationStore);
+  const org = value ?? null;
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [storageError, setStorageError] = useState(false);
 
-  useEffect(() => setOrg(loadInstanceOrganization()), []);
-
   // A browser that refuses to store (private browsing, quota): the edit is not lost silently.
-  const save = (fields: OrganizationFields | null) => {
+  const save = async (fields: OrganizationFields | null) => {
     try {
-      saveInstanceOrganization(fields);
-      setOrg(loadInstanceOrganization());
+      await store(fields);
     } catch (err) {
       console.error("Saving the organization failed:", err);
       setStorageError(true);

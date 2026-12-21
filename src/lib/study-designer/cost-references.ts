@@ -33,6 +33,7 @@ import { readAuthorDetails } from "./person";
 export { COST_NATURES, COST_PERIODS, CURRENCIES, type CostNature, type CostPeriod, type Currency } from "./cost-kinds";
 import { COST_PERIODS, CURRENCIES, type CostNature, type CostPeriod, type Currency } from "./cost-kinds";
 import { defaultCostTables } from "./default-content";
+import { storedValue } from "./storage/stored-value";
 
 export interface CostSource {
   id: string;
@@ -416,19 +417,13 @@ export function costLibraryOf(raw: string | null): LibraryCostTable[] {
   return raw === null ? defaultCostTables() : parseCostLibrary(raw);
 }
 
-export function loadCostLibrary(): LibraryCostTable[] {
-  try {
-    return costLibraryOf(localStorage.getItem(COST_REFERENCES_KEY));
-  } catch {
-    return [];
-  }
-}
-
-/** Throws when the browser refuses to store (private browsing, quota). */
-export function saveCostLibrary(list: LibraryCostTable[]): void {
-  localStorage.setItem(COST_REFERENCES_KEY, serializeCostLibrary(list));
-  window.dispatchEvent(new Event(COST_REFERENCES_CHANGED_EVENT));
-}
+/** The cost tables, where this build keeps them. */
+export const costLibraryStore = storedValue<LibraryCostTable[]>({
+  key: COST_REFERENCES_KEY,
+  event: COST_REFERENCES_CHANGED_EVENT,
+  parse: costLibraryOf,
+  serialize: serializeCostLibrary,
+});
 
 // ── Files: Linkr's entity tree ──
 

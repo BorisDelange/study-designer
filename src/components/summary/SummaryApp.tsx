@@ -11,7 +11,8 @@ import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
 import { useCostReferences } from "@/hooks/use-cost-references";
 import { useDataModelLibrary } from "@/hooks/use-data-model-library";
 import { cn } from "@/lib/utils";
-import { readStoredProtocols, STORAGE_KEY as PROTOCOLS_KEY } from "@/lib/study-designer/persistence";
+import { useStoredProtocols } from "@/hooks/use-stored-protocols";
+import { useStoredValue } from "@/hooks/use-stored-value";
 import { protocolView } from "@/lib/study-designer/protocol-texts";
 import { projectDisplayName } from "@/lib/study-designer/project-names";
 import { localeBase, protocolPath } from "@/lib/study-designer/routes";
@@ -19,9 +20,8 @@ import { localizedText } from "@/lib/study-designer/protocol-template";
 import { costTableName } from "@/lib/study-designer/cost-references";
 import { costTableHref } from "@/lib/study-designer/cost-reference-routes";
 import { dataModelHref } from "@/lib/study-designer/data-model-routes";
-import { INSTANCE_INFO_KEY, loadInstanceInfo, saveInstanceInfo, type InstanceInfo } from "@/lib/study-designer/instance-info";
-import { INSTANCE_ORGANIZATION_KEY, loadInstanceOrganization } from "@/lib/study-designer/instance-organization";
-import type { OrganizationFields } from "@/lib/study-designer/organization-library";
+import { instanceInfoStore, type InstanceInfo } from "@/lib/study-designer/instance-info";
+import { instanceOrganizationStore } from "@/lib/study-designer/instance-organization";
 import type { StudyProtocol } from "@/lib/study-designer/types";
 import { STATUS_STYLE } from "@/components/study-designer/ui/StatusPill";
 import { EntityReadmePanel } from "@/components/study-designer/ui/EntityReadmePanel";
@@ -55,8 +55,8 @@ interface Group {
 const byUpdated = <T,>(list: T[], at: (x: T) => string | undefined) => [...list].sort((a, b) => (at(b) ?? "").localeCompare(at(a) ?? ""));
 
 /** The stored protocols as a page in `locale` shows them: each free text in its language, else in the other. */
-function protocolsIn(locale: string): StudyProtocol[] {
-  return readStoredProtocols().map((p) => {
+function protocolsIn(stored: readonly StudyProtocol[], locale: string): StudyProtocol[] {
+  return stored.map((p) => {
     try {
       return protocolView(p, locale);
     } catch {
@@ -76,34 +76,21 @@ export default function SummaryApp({ locale }: { locale: string }) {
   const t = useCallback((key: string) => labels[key] || key, [labels]);
   const prefix = localeBase(locale);
   const [tab, setTab] = useUrlTab<Tab>({ key: "summary", tabs: TABS, defaultTab: "overview" });
-  const [info, setInfo] = useState<InstanceInfo | null>(null);
-  const [org, setOrg] = useState<OrganizationFields | null>(null);
-  const [protocols, setProtocols] = useState<StudyProtocol[]>([]);
+  // Followed when another tab changes them (a protocol renamed, this page edited there).
+  const { value: info, save: saveInfo } = useStoredValue(instanceInfoStore);
+  const org = useStoredValue(instanceOrganizationStore).value ?? null;
+  const { protocols: stored } = useStoredProtocols();
+  const protocols = useMemo(() => protocolsIn(stored ?? [], locale), [stored, locale]);
   const [editing, setEditing] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const { templates } = useProtocolTemplates();
   const { tables } = useCostReferences(locale);
   const { models } = useDataModelLibrary();
 
-  // Read once, then again when another tab changes them (a protocol renamed, this page edited there).
-  useEffect(() => {
-    setInfo(loadInstanceInfo());
-    setOrg(loadInstanceOrganization());
-    setProtocols(protocolsIn(locale));
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === null || e.key === PROTOCOLS_KEY) setProtocols(protocolsIn(locale));
-      if (e.key === null || e.key === INSTANCE_INFO_KEY) setInfo(loadInstanceInfo());
-      if (e.key === null || e.key === INSTANCE_ORGANIZATION_KEY) setOrg(loadInstanceOrganization());
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [locale]);
-
   // A browser that refuses to store (private browsing, quota): the edit is not lost silently.
-  const change = (next: InstanceInfo) => {
+  const change = async (next: InstanceInfo) => {
     try {
-      saveInstanceInfo(next);
-      setInfo(loadInstanceInfo());
+      await saveInfo(next);
     } catch (err) {
       console.error("Saving this Study Designer's information failed:", err);
       setStorageError(true);

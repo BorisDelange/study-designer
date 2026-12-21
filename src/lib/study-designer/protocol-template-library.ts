@@ -13,6 +13,7 @@ import { IDENTITY_BLOCK } from "./template-builtins";
 import { readAttachmentFiles, writeAttachmentFiles, type EntityAttachmentBytes, type HeldAttachmentIds } from "./entity-attachments";
 import { readmeWithFiles, writeReadmeFiles } from "./readme";
 import { compareVersions } from "./linkr-format";
+import { storedValue } from "./storage/stored-value";
 
 /**
  * The user's protocol templates, kept in this browser (`localStorage`
@@ -71,19 +72,17 @@ export function templateLibraryOf(raw: string | null): LibraryTemplate[] {
   return raw === null ? defaultLibraryTemplates() : parseTemplateLibrary(raw);
 }
 
-export function loadTemplateLibrary(): LibraryTemplate[] {
-  try {
-    return templateLibraryOf(localStorage.getItem(PROTOCOL_TEMPLATES_KEY));
-  } catch {
-    return [];
-  }
+export function serializeTemplateLibrary(list: LibraryTemplate[]): string {
+  return JSON.stringify({ version: 1, templates: list });
 }
 
-/** Throws when the browser refuses to store (private browsing, quota). */
-export function saveTemplateLibrary(list: LibraryTemplate[]): void {
-  localStorage.setItem(PROTOCOL_TEMPLATES_KEY, JSON.stringify({ version: 1, templates: list }));
-  window.dispatchEvent(new Event(PROTOCOL_TEMPLATES_CHANGED_EVENT));
-}
+/** The user's protocol templates, where this build keeps them. */
+export const templateLibraryStore = storedValue<LibraryTemplate[]>({
+  key: PROTOCOL_TEMPLATES_KEY,
+  event: PROTOCOL_TEMPLATES_CHANGED_EVENT,
+  parse: templateLibraryOf,
+  serialize: serializeTemplateLibrary,
+});
 
 // ── Making and changing ──
 
@@ -491,10 +490,10 @@ export function templatesToAdopt(protocols: readonly StudyProtocol[], library: r
 }
 
 /** Adds to the stored library the templates of these protocols it lacks; how many were added. */
-export function adoptProtocolTemplates(protocols: readonly StudyProtocol[]): number {
-  const library = loadTemplateLibrary();
+export async function adoptProtocolTemplates(protocols: readonly StudyProtocol[]): Promise<number> {
+  const library = await templateLibraryStore.read();
   const adopted = templatesToAdopt(protocols, library);
-  if (adopted.length) saveTemplateLibrary([...library, ...adopted]);
+  if (adopted.length) await templateLibraryStore.write([...library, ...adopted]);
   return adopted.length;
 }
 

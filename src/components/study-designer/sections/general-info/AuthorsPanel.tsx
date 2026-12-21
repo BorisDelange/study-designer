@@ -198,10 +198,10 @@ export default function AuthorsPanel({ authors, onChange, readOnly, locale, t }:
     onChange([...authors, ...entries.map((e) => protocolAuthorFromLibrary(e))]);
   }
 
-  function saveToLibrary(author: Author) {
+  async function saveToLibrary(author: Author) {
     const { entry } = mergeFromProtocolAuthor(library, author, { authored: stampAuthored() });
     try {
-      saveLibrary(upsertLibraryAuthor(library, entry));
+      await saveLibrary(upsertLibraryAuthor(library, entry));
     } catch (err) {
       console.error("Saving the author directory failed:", err);
       return;

@@ -1,5 +1,5 @@
 import { loadEntityAttachmentBytes } from "@/lib/study-designer/archive-store";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Copy, Download, LayoutTemplate, MoreHorizontal, Pencil, Plus, Search, Trash2, Upload, RotateCcw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,9 @@ import { cardMenuTriggerClass } from "@/lib/utils";
 import { stampAuthored } from "@/lib/user-profile";
 import { APP_VERSION } from "@/lib/version";
 import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
-import { downloadBlob, readStoredProtocols } from "@/lib/study-designer/persistence";
+import { downloadBlob } from "@/lib/study-designer/persistence";
+import { useStoredProtocols } from "@/hooks/use-stored-protocols";
+import type { StudyProtocol } from "@/lib/study-designer/types";
 import { DEFAULT_TEMPLATE_ID, localizedText, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
 import {
   currentVersion,
@@ -49,6 +51,8 @@ type T = (key: string) => string;
  * header, a card each, the default template first (built in; changed, it can be reset). A
  * card opens the template; its "…" menu duplicates, exports and deletes.
  */
+const NO_PROTOCOLS: StudyProtocol[] = [];
+
 export default function TemplateList({ t, locale }: { t: T; locale: string }) {
   const { templates, loaded, save } = useProtocolTemplates();
   const [search, setSearch] = useState("");
@@ -58,7 +62,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
   const [importOpen, setImportOpen] = useState(false);
   const templateImport = useTemplateImport({ templates, save, t, locale });
   const [error, setError] = useState<string | null>(null);
-  const protocols = useMemo(() => (loaded ? readStoredProtocols() : []), [loaded]);
+  const protocols = useStoredProtocols().protocols ?? NO_PROTOCOLS;
 
   // The default template first: the app's, or as the user changed it.
   const defaults = defaultTemplateEntry(templates);
@@ -85,7 +89,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
     guard(() => {
       const source = entry ? currentVersion(entry) : template;
       const copy = newLibraryTemplate(source, templateCopyName(templates, template.name, copyLabels()), { authored: stampAuthored(), description: template.description });
-      save([...templates, copy]);
+      return save([...templates, copy]);
     });
   }
 
@@ -229,10 +233,10 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
         onOpenChange={setNewOpen}
         sources={all.map(({ entry, template }) => ({ id: template.id, name: localizedText(template.name, locale), template: entry ? currentVersion(entry) : template }))}
         onCreate={(source, name, description, version) =>
-          guard(() => {
+          guard(async () => {
             const entry = newLibraryTemplate(source, name, { authored: stampAuthored(), description });
             entry.template.version = version;
-            save([...templates, entry]);
+            await save([...templates, entry]);
             goToTemplate(entry.template.id);
           })
         }
@@ -258,7 +262,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
           if (!deleteTarget) return;
           guard(async () => {
             const rest = templates.filter((e) => e.template.id !== deleteTarget.template.id);
-            save(rest);
+            await save(rest);
             await releaseExportFiles([deleteTarget.template], rest);
           });
         }}

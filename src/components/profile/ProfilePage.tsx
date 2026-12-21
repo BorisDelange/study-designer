@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { EMPTY_PROFILE, isValidOrcid, loadProfile, saveProfile, type UserProfile } from "@/lib/user-profile";
+import { EMPTY_PROFILE, isValidOrcid, profileStore, type UserProfile } from "@/lib/user-profile";
 
 const NONE = "__none__";
 
@@ -27,9 +27,10 @@ export default function ProfilePage({ locale }: { locale: string }) {
   const [storageError, setStorageError] = useState(false);
 
   useEffect(() => {
-    const p = loadProfile();
-    setBaseline(p);
-    setDraft(p);
+    void profileStore.read().then((p) => {
+      setBaseline(p);
+      setDraft(p);
+    });
   }, []);
 
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(baseline), [draft, baseline]);
@@ -40,16 +41,17 @@ export default function ProfilePage({ locale }: { locale: string }) {
     setSaved(false);
   }
 
-  function save() {
+  async function save() {
     // A browser that refuses to store (private browsing, quota): the profile stays as typed, and says so.
+    let p: UserProfile;
     try {
-      saveProfile(draft);
+      await profileStore.write(draft);
+      p = await profileStore.read();
     } catch (err) {
       console.error("Saving the profile failed:", err);
       setStorageError(true);
       return;
     }
-    const p = loadProfile();
     setBaseline(p);
     setDraft(p);
     setSaved(true);

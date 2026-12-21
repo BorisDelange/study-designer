@@ -15,7 +15,6 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Question | Effort |
 |---|---|
 | Run the end-to-end journeys in CI (Playwright image, ~1 min), or keep them local and on demand? | S |
-| Server mode: the questions of [dual-mode-plan.md](dual-mode-plan.md) §5 (backend, layout, visibility of a protocol, libraries shared or personal, concurrent edits, vocabularies…), each with a leaning. The version source goes with them: the plan keeps `package.json` for the site, the server having its own, since the server does not read the format | M |
 | Published versions of a protocol (snapshots, history, diff): the proposal below (*Versions*). The archive of everything is built | L |
 | Protocol templates: [protocol-templates-plan.md](protocol-templates-plan.md), its open questions (the rules for a protocol's template on import; an export of another template; which calls first, with their official forms) | S |
 | Budgets: [budget-plan.md](budget-plan.md): currencies, indexation by year, partners | S |
@@ -57,7 +56,6 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 
 | Item | Effort |
 |---|---|
-| Step 1 of [dual-mode-plan.md](dual-mode-plan.md): storage behind one interface per kind, asynchronous, `localStorage` and IndexedDB as the first implementation; the protocols saved one by one rather than the whole state. Needs no server and no decision | L |
 | Steps 2 to 4: the API (`api/`, FastAPI, Alembic, pytest in the hook and CI), accounts, the documents (protocols with a revision, members, library entries, files) | L |
 | Steps 5 and 6: the site in server mode (the API implementation, the auth gate, Users / Roles / Members), concurrent edits merged by section | L |
 | Steps 7 to 10: Docker images and compose, a base path, journeys per mode, the vocabularies on the server (DuckDB over Parquet, as Linkr), the docs and the tutorials | L |

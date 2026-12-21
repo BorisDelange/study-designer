@@ -3,18 +3,20 @@ import { ORGANIZATION_LIBRARY_KEY } from "./organization-library";
 import { INSTANCE_ORGANIZATION_KEY } from "./instance-organization";
 import { INSTANCE_INFO_KEY } from "./instance-info";
 import { DATA_MODEL_LIBRARY_CHANGED_EVENT, DATA_MODEL_LIBRARY_KEY } from "./data-model-library";
-import { COST_REFERENCES_CHANGED_EVENT, COST_REFERENCES_KEY, loadCostLibrary } from "./cost-references";
+import { COST_REFERENCES_CHANGED_EVENT, COST_REFERENCES_KEY, costLibraryStore } from "./cost-references";
 import { CATALOG_CACHE_PREFIX } from "./catalog-sources";
-import { CORRUPT_KEY_PREFIX, readStoredProtocols, STORAGE_KEY as PROTOCOLS_KEY } from "./persistence";
-import { deleteAttachmentFiles } from "./attachment-store";
+import { CORRUPT_KEY_PREFIX, STORAGE_KEY as PROTOCOLS_KEY } from "./persistence";
+import { protocolStore } from "./storage/protocol-store";
+import { attachmentFileStore } from "./attachment-store";
 import { TEMPLATES_DB_NAME } from "./template-store";
-import { loadTemplateLibrary, PROTOCOL_TEMPLATES_KEY, WORD_MIGRATION_KEY } from "./protocol-template-library";
+import { PROTOCOL_TEMPLATES_KEY, templateLibraryStore, WORD_MIGRATION_KEY } from "./protocol-template-library";
 import { VOCAB_DB_NAME } from "./vocabularies/vocab-db";
 import { PROFILE_STORAGE_KEY } from "../user-profile";
 
 /**
- * Resetting what this browser holds, from the Settings page, one kind at a time. Each kind
- * is cleared where it lives: `localStorage` keys, a whole IndexedDB database, or the files of
+ * Resetting what this browser holds, from the Settings page, one kind at a time: client-only
+ * (in server mode a reset is the admin's, dual-mode-plan.md §3.3). Each kind is cleared where it
+ * lives: `localStorage` keys, a whole IndexedDB database, or the files of
  * the attachments' database it alone holds (protocols, templates and cost tables share it).
  */
 export const RESET_SCOPES = ["protocols", "authors", "templates", "dataModels", "costReferences", "vocabularies", "profile", "instance", "preferences"] as const;
@@ -109,14 +111,14 @@ export async function resetData(scopes: readonly ResetScope[]): Promise<void> {
   const stored = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k): k is string => k !== null);
   // Read before the keys go: which attachments each kind holds.
   const attachments = attachmentsToReset(scopes, {
-    protocols: idsOf(readStoredProtocols().map((p) => (p as { attachments?: unknown }).attachments)),
-    templates: idsOf(loadTemplateLibrary().map((e) => e.template.attachments)),
-    costReferences: idsOf(loadCostLibrary().map((e) => e.table.attachments)),
+    protocols: idsOf((await protocolStore.readAll()).map((p) => (p as { attachments?: unknown }).attachments)),
+    templates: idsOf((await templateLibraryStore.read()).map((e) => e.template.attachments)),
+    costReferences: idsOf((await costLibraryStore.read()).map((e) => e.table.attachments)),
   });
   for (const key of keysToReset(scopes, stored)) localStorage.removeItem(key);
   if (scopes.includes("authors")) window.dispatchEvent(new Event(AUTHOR_LIBRARY_CHANGED_EVENT));
   if (scopes.includes("dataModels")) window.dispatchEvent(new Event(DATA_MODEL_LIBRARY_CHANGED_EVENT));
   if (scopes.includes("costReferences")) window.dispatchEvent(new Event(COST_REFERENCES_CHANGED_EVENT));
-  if (attachments.length) await deleteAttachmentFiles(attachments);
+  if (attachments.length) await attachmentFileStore.remove(attachments);
   for (const name of databasesToReset(scopes)) await deleteDatabase(name);
 }

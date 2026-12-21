@@ -1,4 +1,5 @@
 import { generateId } from "./defaults";
+import { storedValue } from "./storage/stored-value";
 import type { Author } from "./types";
 import type { Authored } from "@/lib/user-profile";
 import { readOrganizations, type Organization } from "./organization-library";
@@ -282,19 +283,13 @@ export function serializeAuthorLibrary(authors: LibraryAuthor[]): string {
   return JSON.stringify({ version: AUTHOR_LIBRARY_VERSION, authors });
 }
 
-export function loadAuthorLibrary(): LibraryAuthor[] {
-  try {
-    return parseAuthorLibrary(localStorage.getItem(AUTHOR_LIBRARY_KEY));
-  } catch {
-    return [];
-  }
-}
-
-/** Throws when the browser refuses to store (private browsing, quota). */
-export function saveAuthorLibrary(authors: LibraryAuthor[]): void {
-  localStorage.setItem(AUTHOR_LIBRARY_KEY, serializeAuthorLibrary(authors));
-  window.dispatchEvent(new Event(AUTHOR_LIBRARY_CHANGED_EVENT));
-}
+/** The directory, where this build keeps it. */
+export const authorStore = storedValue<LibraryAuthor[]>({
+  key: AUTHOR_LIBRARY_KEY,
+  event: AUTHOR_LIBRARY_CHANGED_EVENT,
+  parse: (raw) => parseAuthorLibrary(raw),
+  serialize: serializeAuthorLibrary,
+});
 
 // ── The directory file: export and import ──
 

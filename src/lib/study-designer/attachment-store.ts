@@ -58,8 +58,21 @@ async function write(run: (store: IDBObjectStore) => void): Promise<void> {
   });
 }
 
+/**
+ * The bytes of attachments, by id, whatever holds them: this browser's IndexedDB today, the
+ * server in server mode (docs/planning/dual-mode-plan.md, step 1). Protocols, templates and cost
+ * tables share it.
+ */
+export interface FileStore {
+  /** Stores the files, or replaces the ones with the same id. */
+  put(files: Iterable<[string, Blob]>): Promise<void>;
+  /** The files these ids name; an id with no file is left out. */
+  get(ids: Iterable<string>): Promise<Map<string, Blob>>;
+  remove(ids: Iterable<string>): Promise<void>;
+}
+
 /** Stores the files, or replaces the ones with the same id. */
-export function putAttachmentFiles(files: Iterable<[string, Blob]>): Promise<void> {
+function putAttachmentFiles(files: Iterable<[string, Blob]>): Promise<void> {
   const list = [...files];
   if (!list.length) return Promise.resolve();
   return write((store) => {
@@ -68,7 +81,7 @@ export function putAttachmentFiles(files: Iterable<[string, Blob]>): Promise<voi
 }
 
 /** The files these ids name; an id with no file here is left out. */
-export async function getAttachmentFiles(ids: Iterable<string>): Promise<Map<string, Blob>> {
+async function getAttachmentFiles(ids: Iterable<string>): Promise<Map<string, Blob>> {
   const wanted = [...new Set(ids)];
   const out = new Map<string, Blob>();
   if (!wanted.length) return out;
@@ -79,10 +92,16 @@ export async function getAttachmentFiles(ids: Iterable<string>): Promise<Map<str
   return out;
 }
 
-export function deleteAttachmentFiles(ids: Iterable<string>): Promise<void> {
+function deleteAttachmentFiles(ids: Iterable<string>): Promise<void> {
   const list = [...ids];
   if (!list.length) return Promise.resolve();
   return write((store) => {
     for (const id of list) store.delete(id);
   });
 }
+
+/**
+ * The attachments' files for this build. Client-only, IndexedDB.
+ * TODO(server): the API's implementation when `isServerMode()` (dual-mode-plan.md, step 5).
+ */
+export const attachmentFileStore: FileStore = { put: putAttachmentFiles, get: getAttachmentFiles, remove: deleteAttachmentFiles };

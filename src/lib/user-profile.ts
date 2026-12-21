@@ -1,3 +1,4 @@
+import { storedValue } from "@/lib/study-designer/storage/stored-value";
 /**
  * The user's profile and the authoring it puts on what they create, after Linkr
  * (apps/web/src/types/author.ts, lib/user-identity.ts, stores/app-store.ts `stampAuthored`).
@@ -64,21 +65,26 @@ export function parseProfile(raw: string | null): UserProfile {
   }
 }
 
-export function loadProfile(): UserProfile {
-  try {
-    return parseProfile(localStorage.getItem(PROFILE_STORAGE_KEY));
-  } catch {
-    return { ...EMPTY_PROFILE };
-  }
-}
-
-export function saveProfile(profile: UserProfile): void {
+/** The profile's stored text: each field trimmed, the ORCID normalized. */
+export function serializeProfile(profile: UserProfile): string {
   const clean = Object.fromEntries(
     Object.entries(profile).map(([k, v]) => [k, typeof v === "string" ? v.trim() : ""]),
   ) as unknown as UserProfile;
   if (clean.orcid) clean.orcid = normalizeOrcid(clean.orcid);
-  localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(clean));
-  window.dispatchEvent(new Event(PROFILE_CHANGED_EVENT));
+  return JSON.stringify(clean);
+}
+
+/** The user's profile, where this build keeps it. */
+export const profileStore = storedValue<UserProfile>({
+  key: PROFILE_STORAGE_KEY,
+  event: PROFILE_CHANGED_EVENT,
+  parse: parseProfile,
+  serialize: serializeProfile,
+});
+
+/** The profile as last read; empty before (the server render) or when none is stored. */
+export function loadProfile(): UserProfile {
+  return profileStore.current() ?? { ...EMPTY_PROFILE };
 }
 
 export function profileDisplayName(p: Pick<AuthorDetails, "firstName" | "lastName">): string {

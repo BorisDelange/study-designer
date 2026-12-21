@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { newAttachment, protocolAttachments } from "@/lib/study-designer/attachments";
-import { getAttachmentFiles, putAttachmentFiles } from "@/lib/study-designer/attachment-store";
+import { attachmentFileStore } from "@/lib/study-designer/attachment-store";
 import { generateId } from "@/lib/study-designer/defaults";
 import type { ProtocolAttachment } from "@/lib/study-designer/types";
 import { useStudyDesigner } from "./StudyDesignerContext";
@@ -71,7 +71,7 @@ export function AttachmentsStoreProvider({ attachments, onChange, onRemoved, chi
     });
     const missing = [...wanted].filter((id) => !urlsRef.current[id]);
     if (missing.length) {
-      getAttachmentFiles(missing)
+      attachmentFileStore.get(missing)
         .then((blobs) => {
           if (!live || !blobs.size) return;
           const types = new Map(latest.current.attachments.map((a) => [a.id, a.mimeType]));
@@ -107,7 +107,7 @@ export function AttachmentsStoreProvider({ attachments, onChange, onRemoved, chi
         bytes.push([a.id, new Blob([file], { type: a.mimeType })]);
       }
       if (!added.length) return [];
-      await putAttachmentFiles(bytes);
+      await attachmentFileStore.put(bytes);
       setUrls((prev) => ({ ...prev, ...Object.fromEntries(bytes.map(([id, blob]) => [id, URL.createObjectURL(blob)])) }));
       save([...latest.current.attachments, ...added]);
       return added;

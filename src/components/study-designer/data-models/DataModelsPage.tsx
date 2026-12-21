@@ -77,9 +77,9 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
     navigate(dataModelHref(window.location.pathname, model, models));
   }
 
-  function store(next: SchemaPresetSaved[]): boolean {
+  async function store(next: SchemaPresetSaved[]): Promise<boolean> {
     try {
-      save(next);
+      await save(next);
       return true;
     } catch (err) {
       console.error("Saving the data models failed:", err);
@@ -110,12 +110,13 @@ export default function DataModelsPage({ t, locale }: DataModelsPageProps) {
       <ConfirmDialog
         open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
-        onConfirm={() => {
-          if (deleteTarget && store(models.filter((m) => m.id !== deleteTarget.id)) && opened?.id === deleteTarget.id) {
+        onConfirm={async () => {
+          const target = deleteTarget;
+          setDeleteTarget(null);
+          if (target && (await store(models.filter((m) => m.id !== target.id))) && opened?.id === target.id) {
             lastOpenedId.current = null;
             navigate(listHref(), { replace: true });
           }
-          setDeleteTarget(null);
         }}
         title={t("sd.dataModels.deleteTitle")}
         message={t("sd.dataModels.deleteMessage").replace("{name}", deleteTarget?.label ?? "")}

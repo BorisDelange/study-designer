@@ -1,7 +1,7 @@
 # Dual mode: client-only and server
 
-Status: plan for phase 3, nothing built. §5 lists what needs a decision. Each one has a leaning,
-so step 1 can start before they are settled. Linkr 2.4.7 (`../linkr`) was read for this on
+Status: plan for phase 3. Step 1 built 2026-12-21 (see *Persistence* in architecture.md); the rest is not. The questions of §5 were
+decided on 2026-12-21, each as its leaning. Linkr 2.4.7 (`../linkr`) was read for this on
 2026-12-21.
 
 ## 1. Goal
@@ -197,7 +197,7 @@ vocabulary, imported once by someone allowed to, read by everyone.
 - **Reading:** `GET /vocabularies` (the inventory), `GET /concepts?q=…&vocabulary=…&domain=…`
   (search, paged), `GET /concepts/{id}` (details, relationships, ancestors once imported). The
   concept pickers and the Vocabularies page call these instead of IndexedDB, behind the same
-  interface as the rest (step 1 puts the vocabulary store behind one too).
+  interface as the rest (the vocabularies' store, not behind one yet, gets its interface then).
 - **Data dictionaries** (GitHub repositories today) are installed on the server the same way.
   In an SPE with no internet, they arrive as a ZIP.
 - **What it brings:** the relationships, ancestors and synonyms that client-only mode leaves out
@@ -229,7 +229,7 @@ Each step leaves both modes working, and is merged into `dev` once its tests pas
 
 | # | Step | Needs | Effort |
 |---|---|---|---|
-| 1 | **Storage behind interfaces, client-only.** One interface per kind (`ProtocolStore`, `EntryStore<kind>`, `FileStore`), asynchronous, holding a snapshot that `useSyncExternalStore` reads (the hooks do not change shape: `loaded` already exists). The protocol app saves the protocols that changed one by one, not the whole state. The local implementation writes the same keys as today, with the same fallbacks (copy aside, refused save, two tabs). `archive-store.ts` and `reset.ts` go through the interfaces. Nothing changes for users; the persistence and `tab-sync` tests carry over, plus contract tests run against each implementation. | nothing | L |
+| 1 | **Storage behind interfaces, client-only.** *Built 2026-12-21.* `StoredValue<T>` for each kind kept as one value, `ProtocolStore` for the protocols, `FileStore` and `WordFileStore` for the bytes; asynchronous, a snapshot for `useSyncExternalStore`, a write seen at once (a field keeps its caret). The local implementation writes the same keys as before, with the same fallbacks. Contract tests in `storage/*.test.ts`. As built, `ProtocolStore.save` takes the whole state: the API's implementation sends the protocols that changed since its last save, one by one. | nothing | L |
 | 2 | **API skeleton:** `api/`, config, SQLite or PostgreSQL, Alembic and its test against the models, `/health`, pytest, the pre-push hook (pytest when `api/` changes), the CI `test` stage. | §5 questions 1 and 2 | M |
 | 3 | **Accounts:** setup, login, refresh, logout, change password, users, roles in code, trusted header, API keys; the account's profile. | 2 | L |
 | 4 | **Documents:** `protocols` (summaries, document, revision, `409`), `protocol_members`, `entries` per kind, `files` (upload, hash, read, garbage collection of orphans), `instance_settings`, the activity log. | 3 | L |
@@ -253,7 +253,9 @@ Once the server exists (already in the [planner](README.md), *Phase 3*):
 - **OIDC,** an **MCP** on the API (Linkr's `linkr-mcp`), an **export of everything** on the server
   side.
 
-## 5. To decide
+## 5. Decided
+
+Decided 2026-12-21: each as its leaning, the vocabularies on the server (question 9).
 
 | # | Question | Options | Leaning |
 |---|---|---|---|

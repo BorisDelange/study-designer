@@ -29,7 +29,7 @@ export function costEntryState(tables: LibraryCostTable[], entry: CatalogEntry):
  * Bringing cost tables in from a ZIP (picked, a repository's, a catalog entry's): each added, or,
  * when its lineage is here, asked about (Replace or Keep both).
  */
-export function useCostImport({ tables, save, t, locale }: { tables: LibraryCostTable[]; save: (list: LibraryCostTable[]) => void; t: (key: string) => string; locale: string }): {
+export function useCostImport({ tables, save, t, locale }: { tables: LibraryCostTable[]; save: (list: LibraryCostTable[]) => Promise<void>; t: (key: string) => string; locale: string }): {
   receive: (data: ArrayBuffer) => Promise<void>;
   fail: (message: string) => void;
   dialogs: ReactNode;
@@ -40,9 +40,9 @@ export function useCostImport({ tables, save, t, locale }: { tables: LibraryCost
   current.current = tables;
   const conflict = conflicts[0];
 
-  function store(list: LibraryCostTable[]) {
+  async function store(list: LibraryCostTable[]) {
     try {
-      save(list);
+      await save(list);
     } catch (err) {
       console.error("Saving the cost references failed:", err);
       setError(t("sd.cost.storageError"));
@@ -52,7 +52,7 @@ export function useCostImport({ tables, save, t, locale }: { tables: LibraryCost
   async function receive(data: ArrayBuffer) {
     let read: ReadCostTable[];
     try {
-      read = await unpackCostTables(data, localAttachmentIds());
+      read = await unpackCostTables(data, await localAttachmentIds());
     } catch {
       setError(t("sd.cost.notACostTable"));
       return;

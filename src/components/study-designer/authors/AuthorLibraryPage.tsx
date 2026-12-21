@@ -89,9 +89,9 @@ export default function AuthorLibraryPage({ t, locale }: AuthorLibraryPageProps)
   const orgs = organizations.filter((o) => matchesOrganizationSearch(o, search));
 
   /** Stores a list; a refusal of the browser is shown in a dialog. */
-  function guarded(run: () => void) {
+  async function guarded(run: () => Promise<void>) {
     try {
-      run();
+      await run();
     } catch (err) {
       console.error("Saving the people directory failed:", err);
       setError("storage");

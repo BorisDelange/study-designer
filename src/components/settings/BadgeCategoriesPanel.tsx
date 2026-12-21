@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Check, Plus, Tag, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,7 +21,7 @@ import {
   type CategoryNameError,
 } from "@/lib/study-designer/badge-categories";
 import { generateId } from "@/lib/study-designer/defaults";
-import { STORAGE_KEY, readStoredProtocols } from "@/lib/study-designer/persistence";
+import { useStoredProtocols } from "@/hooks/use-stored-protocols";
 import type { BadgeColor, StudyProtocol } from "@/lib/study-designer/types";
 import { cn } from "@/lib/utils";
 import ConfirmDialog from "@/components/study-designer/ui/ConfirmDialog";
@@ -42,21 +42,6 @@ const NAME_ERROR: Record<Exclude<CategoryNameError, null> | "required", string> 
   required: "sd.badgeCategories.nameRequired",
 };
 
-/** The protocols as stored, followed across tabs: the panel runs outside the protocol app. */
-function useStoredProtocols(): { projects: StudyProtocol[]; reload: () => void } {
-  const [projects, setProjects] = useState<StudyProtocol[]>([]);
-  const reload = useCallback(() => setProjects(readStoredProtocols()), []);
-  useEffect(() => {
-    reload();
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY) reload();
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [reload]);
-  return { projects, reload };
-}
-
 /**
  * The badge categories of this browser, Linkr's workspace badge categories: each
  * with a sample chip, its colour, its name in French and English, how many badges
@@ -64,16 +49,19 @@ function useStoredProtocols(): { projects: StudyProtocol[]; reload: () => void }
  * rewrites the protocols' badges after a confirmation that gives their count.
  * Works outside the protocol app: it reads and writes the stored protocols itself.
  */
+const NO_PROTOCOLS: StudyProtocol[] = [];
+
 export default function BadgeCategoriesPanel({ t, locale }: BadgeCategoriesPanelProps) {
   const { categories, loaded, save } = useBadgeCategories();
-  const { projects, reload } = useStoredProtocols();
+  const { protocols, reload } = useStoredProtocols();
+  const projects = protocols ?? NO_PROTOCOLS;
   const [toRename, setToRename] = useState<{ previous: BadgeCategory; next: BadgeCategory; lang: BadgeCategoryLanguage; count: number } | null>(null);
   const [toDelete, setToDelete] = useState<BadgeCategory | null>(null);
   const [failed, setFailed] = useState(false);
 
-  function store(list: BadgeCategory[]): boolean {
+  async function store(list: BadgeCategory[]): Promise<boolean> {
     try {
-      save(list);
+      await save(list);
       return true;
     } catch {
       setFailed(true);
@@ -85,9 +73,9 @@ export default function BadgeCategoriesPanel({ t, locale }: BadgeCategoriesPanel
     store(categories.map((c) => (c.id === id ? { ...c, ...changes } : c)));
   }
 
-  function applyRename(previous: BadgeCategory, next: BadgeCategory) {
+  async function applyRename(previous: BadgeCategory, next: BadgeCategory) {
     try {
-      renameBadgeCategory(categories, previous, next, locale);
+      await renameBadgeCategory(categories, previous, next, locale);
     } catch {
       setFailed(true);
     }
@@ -305,7 +293,7 @@ function NameField({ id, label, value, error, onCommit, t }: NameFieldProps) {
   );
 }
 
-function AddCategoryForm({ categories, t, onAdd }: { categories: BadgeCategory[]; t: (key: string) => string; onAdd: (category: BadgeCategory) => boolean }) {
+function AddCategoryForm({ categories, t, onAdd }: { categories: BadgeCategory[]; t: (key: string) => string; onAdd: (category: BadgeCategory) => Promise<boolean> }) {
   const ids = useId();
   const [names, setNames] = useState<Record<BadgeCategoryLanguage, string>>({ fr: "", en: "" });
   const [color, setColor] = useState<BadgeColor>("blue");
@@ -314,7 +302,9 @@ function AddCategoryForm({ categories, t, onAdd }: { categories: BadgeCategory[]
 
   function add() {
     if (!canAdd) return;
-    if (onAdd(newBadgeCategory(generateId(), names, color))) setNames({ fr: "", en: "" });
+    void onAdd(newBadgeCategory(generateId(), names, color)).then((added) => {
+      if (added) setNames({ fr: "", en: "" });
+    });
   }
 
   return (

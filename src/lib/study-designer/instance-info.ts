@@ -2,6 +2,7 @@ import { parseProtocolLicense } from "./protocol-summary";
 import type { ProtocolLicense } from "./types";
 import { readReadme, type Readme } from "./readme";
 import type { LocalizedText } from "./protocol-template";
+import { storedValue } from "./storage/stored-value";
 
 /**
  * What this Study Designer is, shown on its Summary page as a Linkr workspace's: its name and a
@@ -10,6 +11,8 @@ import type { LocalizedText } from "./protocol-template";
  * `instance-organization.ts`). Kept in `localStorage`; pure besides `load` and `save`.
  */
 export const INSTANCE_INFO_KEY = "linkr-sd-instance";
+/** Sent on `window` when the details are saved, so every screen of the page follows. */
+export const INSTANCE_INFO_CHANGED_EVENT = "study-designer:instance-changed";
 
 export interface InstanceInfo {
   /** Empty: the page says "Study Designer". */
@@ -48,14 +51,16 @@ export function parseInstanceInfo(raw: string | null): InstanceInfo {
   }
 }
 
-export function loadInstanceInfo(): InstanceInfo {
-  if (typeof localStorage === "undefined") return { name: {}, description: {} };
-  return parseInstanceInfo(localStorage.getItem(INSTANCE_INFO_KEY));
+/** The stored text of these details, cleaned; null when there is nothing to keep. */
+export function serializeInstanceInfo(info: InstanceInfo): string | null {
+  const clean = parseInstanceInfo(JSON.stringify(info));
+  return isEmpty(clean.name) && isEmpty(clean.description) && !clean.readme && !clean.license ? null : JSON.stringify(clean);
 }
 
-/** Throws when the browser refuses to store (private browsing, quota). */
-export function saveInstanceInfo(info: InstanceInfo): void {
-  const clean = parseInstanceInfo(JSON.stringify(info));
-  if (isEmpty(clean.name) && isEmpty(clean.description) && !clean.readme && !clean.license) localStorage.removeItem(INSTANCE_INFO_KEY);
-  else localStorage.setItem(INSTANCE_INFO_KEY, JSON.stringify(clean));
-}
+/** What this Study Designer is, where this build keeps it. */
+export const instanceInfoStore = storedValue<InstanceInfo>({
+  key: INSTANCE_INFO_KEY,
+  event: INSTANCE_INFO_CHANGED_EVENT,
+  parse: parseInstanceInfo,
+  serialize: serializeInstanceInfo,
+});

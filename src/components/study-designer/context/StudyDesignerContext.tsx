@@ -1,10 +1,11 @@
 import { uiLabel } from "@/lib/ui-labels";
 import { createContext, useContext, useReducer, useEffect, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import type { StudyDesignerState, StudyDesignerAction, StudyProtocol } from "@/lib/study-designer/types";
-import { downloadFile, mayOverwriteStored, readState, readStoredProjectList, saveState, STORAGE_KEY, type StateLoad } from "@/lib/study-designer/persistence";
+import { downloadFile, mayOverwriteStored, type StateLoad } from "@/lib/study-designer/persistence";
+import { protocolStore } from "@/lib/study-designer/storage/protocol-store";
 import { releasedAttachmentIds } from "@/lib/study-designer/attachments";
 import { firstSection } from "@/lib/study-designer/protocol-template";
-import { deleteAttachmentFiles } from "@/lib/study-designer/attachment-store";
+import { attachmentFileStore } from "@/lib/study-designer/attachment-store";
 import { applyRoute, localeBase, parseRoute, pathForState, takeRedirectedPath, type Route } from "@/lib/study-designer/routes";
 import { navigate } from "@/hooks/use-location";
 import { reduceInLanguage, stateInLanguage } from "@/lib/study-designer/protocol-texts";
@@ -91,8 +92,8 @@ export function StudyDesignerProvider({
   // The stored protocols as this tab last read or wrote them: the base of a merge with another tab.
   const syncBase = useRef<StudyProtocol[]>([]);
 
-  // Load persisted state from localStorage after mount (client-only)
-  // and open what the URL names (see routes.ts). Whatever fails, the app hydrates.
+  // Load the stored protocols after mount (client-only) and open what the URL names (see
+  // routes.ts). Whatever fails, the app hydrates.
   useEffect(() => {
     try {
       // Arriving through the 404 page: put the protocol URL back in the address bar.
@@ -101,18 +102,26 @@ export function StudyDesignerProvider({
     } catch {
       // An address that cannot be read: the one the browser shows stays.
     }
-    let load: StateLoad;
+    let cancelled = false;
+    void loadStored().then((load) => {
+      if (!cancelled) hydrate(load);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [base]);
+
+  /** The stored protocols, or, when they cannot be read at all, none and the stored data as found. */
+  async function loadStored(): Promise<StateLoad> {
     try {
-      load = readState();
+      return await protocolStore.load();
     } catch {
-      let raw: string | undefined;
-      try {
-        raw = localStorage.getItem(STORAGE_KEY) ?? undefined;
-      } catch {
-        raw = undefined;
-      }
-      load = { state: { projects: [], activeProjectId: null, activeSectionId: "summary", sidebarCollapsed: false, view: "dashboard", editMode: false }, source: "unreadable", skipped: 0, keptAside: null, raw };
+      const raw = (await protocolStore.storedText().catch(() => null)) ?? undefined;
+      return { state: { projects: [], activeProjectId: null, activeSectionId: "summary", sidebarCollapsed: false, view: "dashboard", editMode: false }, source: "unreadable", skipped: 0, keptAside: null, raw };
     }
+  }
+
+  function hydrate(load: StateLoad) {
     foundRaw.current = load.raw;
     syncBase.current = load.state.projects;
     if (load.source === "unreadable") unsavedFallback.current = load.state.projects;
@@ -120,7 +129,7 @@ export function StudyDesignerProvider({
     if (load.raw !== undefined) setLoadNotice({ source: load.source, skipped: load.skipped, keptAside: load.keptAside, newer: load.source === "stored" && !load.skipped });
     dispatch({ type: "LOAD_STATE", state: applyRoute(load.state, safeRoute(window.location.pathname, base)) });
     setHydrated(true);
-  }, [base]);
+  }
 
   // The URL follows the state: a page change adds a Back step; the first sync only
   // corrects the address (a protocol not found, a section left out).
@@ -141,7 +150,7 @@ export function StudyDesignerProvider({
     return () => window.removeEventListener("popstate", onPop);
   }, [base]);
 
-  // Auto-save to localStorage (skip until hydrated to avoid overwriting with initial state).
+  // Auto-save (skip until hydrated to avoid overwriting with initial state).
   // Never over a stored value that could not be read and was not kept (`savingBlocked`), nor
   // the empty state shown for an unreadable one until the user changes something. A refused
   // save is said, and tried again on the next change.
@@ -151,9 +160,16 @@ export function StudyDesignerProvider({
     if (unsavedFallback.current === stored.projects) return;
     unsavedFallback.current = null;
     const save = () => {
-      const ok = saveState(stored);
-      if (ok) syncBase.current = stored.projects;
-      setSaveFailed(!ok);
+      protocolStore.save(stored).then(
+        () => {
+          syncBase.current = stored.projects;
+          setSaveFailed(false);
+        },
+        (err: unknown) => {
+          console.warn("Failed to save study designer state:", err);
+          setSaveFailed(true);
+        },
+      );
     };
     clearTimeout(saveTimeoutRef.current);
     saveTimeoutRef.current = setTimeout(save, 300);
@@ -169,33 +185,16 @@ export function StudyDesignerProvider({
     };
   }, [stored, hydrated, savingBlocked]);
 
-  // Another tab saved: its protocols are merged into this tab's (`tab-sync.ts`), so that the
-  // next save here does not erase its edits. A reset of the protocols there removes the key.
+  // Saved elsewhere (another tab): those protocols are merged into this tab's (`tab-sync.ts`), so
+  // that the next save here does not erase their edits. A reset of the protocols there removes them.
   useEffect(() => {
     if (!hydrated) return;
-    const onStorage = (e: StorageEvent) => {
-      if (e.storageArea !== localStorage || (e.key !== STORAGE_KEY && e.key !== null)) return;
-      let theirs: StudyProtocol[] = [];
-      if (e.key !== null && e.newValue !== null) {
-        try {
-          const parsed: unknown = JSON.parse(e.newValue);
-          const list = parsed && typeof parsed === "object" && Array.isArray((parsed as { projects?: unknown }).projects) ? (parsed as { projects: unknown[] }).projects : null;
-          if (!list) return;
-          theirs = readStoredProjectList(list).projects;
-        } catch {
-          return;
-        }
-      } else if (e.key === null) {
-        // The whole storage cleared: the protocols with it.
-        theirs = [];
-      }
+    return protocolStore.watch((theirs) => {
       dispatch({ type: "MERGE_STORED", theirs, base: syncBase.current });
       syncBase.current = theirs;
       // What this tab could not read is no longer stored: nothing left to protect.
       setSavingBlocked(false);
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    });
   }, [hydrated]);
 
   // An attachment's bytes go once no protocol holds it: the attachment or its protocol
@@ -207,7 +206,7 @@ export function StudyDesignerProvider({
     heldProjects.current = stored.projects;
     if (!before) return;
     const released = releasedAttachmentIds(before, stored.projects);
-    if (released.length) deleteAttachmentFiles(released).catch(() => {});
+    if (released.length) attachmentFileStore.remove(released).catch(() => {});
   }, [hydrated, stored.projects]);
 
   const t = useCallback((key: string) => labels[key] || key, [labels]);

@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
-import { readStoredProtocols } from "@/lib/study-designer/persistence";
+import { useStoredProtocols } from "@/hooks/use-stored-protocols";
 import { localizedText, pageFields, templateNav } from "@/lib/study-designer/protocol-template";
 import { protocolsUsing } from "@/lib/study-designer/protocol-template-library";
 import { localeBase, protocolPath } from "@/lib/study-designer/routes";
@@ -108,10 +108,11 @@ export default function TemplateSummary() {
 function Overview({ onViewReadme }: { onViewReadme: () => void }) {
   const ws = useWorkspace();
   const { template, t } = ws;
+  const { protocols: stored } = useStoredProtocols();
   const { protocols, all } = useMemo(() => {
-    const stored = readStoredProtocols();
-    return { protocols: protocolsUsing(template.lineageId, stored), all: stored };
-  }, [template.lineageId]);
+    const all = stored ?? [];
+    return { protocols: protocolsUsing(template.lineageId, all), all };
+  }, [template.lineageId, stored]);
   const readme = readmeText(template.readme, ws.locale).trim();
   // Another page of the site: a plain link, loaded in full.
   const protocolHref = (p: (typeof all)[number]) => protocolPath(localeBase(ws.locale), p, all, "summary");

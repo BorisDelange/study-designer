@@ -12,13 +12,12 @@ import {
   countCategoryBadges,
   describeBadge,
   joinBadgeLabel,
-  loadBadgeCategories,
   newBadgeCategory,
   parseBadgeCategories,
   renameBadgeCategory,
   renameCategoryInLabel,
   renameCategoryInProtocols,
-  saveBadgeCategories,
+  badgeCategoryStore,
   splitBadgeLabel,
   type BadgeCategory,
 } from "./badge-categories";
@@ -186,10 +185,10 @@ describe("storage", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("round-trips the categories, versioned, and tells the other screens", () => {
-    saveBadgeCategories(categories);
+  it("round-trips the categories, versioned, and tells the other screens", async () => {
+    await badgeCategoryStore.write(categories);
     expect(events).toBe(1);
-    expect(loadBadgeCategories()).toEqual(categories);
+    expect(await badgeCategoryStore.read()).toEqual(categories);
     expect(JSON.parse(localStorage.getItem(BADGE_CATEGORIES_KEY)!).version).toBe(1);
   });
 
@@ -201,21 +200,21 @@ describe("storage", () => {
     ]);
   });
 
-  it("renames for good: the stored protocols' badges, then the category", () => {
+  it("renames for good: the stored protocols' badges, then the category", async () => {
     const state = { version: 2, projects: [withBadges("a", [badge("1", "Specialty::Neurology"), badge("2", "ICU")])], activeProjectId: "a" };
     localStorage.setItem("linkr-study-designer", JSON.stringify(state));
-    saveBadgeCategories(categories);
+    await badgeCategoryStore.write(categories);
     const next = { ...specialty, name: { fr: "Spécialité", en: "Field" } };
-    expect(renameBadgeCategory(categories, specialty, next, "en")).toBe(1);
+    expect(await renameBadgeCategory(categories, specialty, next, "en")).toBe(1);
     expect(readStoredProtocols()[0].badges!.map((b) => b.label)).toEqual(["Field::Neurology", "ICU"]);
     expect(JSON.parse(localStorage.getItem("linkr-study-designer")!).activeProjectId).toBe("a");
-    expect(loadBadgeCategories().find((c) => c.id === "c2")!.name).toEqual({ fr: "Spécialité", en: "Field" });
+    expect((await badgeCategoryStore.read()).find((c) => c.id === "c2")!.name).toEqual({ fr: "Spécialité", en: "Field" });
   });
 
-  it("renames with no protocol stored", () => {
-    saveBadgeCategories(categories);
-    expect(renameBadgeCategory(categories, frOnly, { ...frOnly, name: { fr: "Bailleur", en: "Funder" } }, "fr")).toBe(0);
+  it("renames with no protocol stored", async () => {
+    await badgeCategoryStore.write(categories);
+    expect(await renameBadgeCategory(categories, frOnly, { ...frOnly, name: { fr: "Bailleur", en: "Funder" } }, "fr")).toBe(0);
     expect(localStorage.getItem("linkr-study-designer")).toBeNull();
-    expect(categoryName(loadBadgeCategories()[2], "en")).toBe("Funder");
+    expect(categoryName((await badgeCategoryStore.read())[2], "en")).toBe("Funder");
   });
 });

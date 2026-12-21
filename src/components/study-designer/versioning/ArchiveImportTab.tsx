@@ -91,7 +91,7 @@ export default function ArchiveImportTab({ local, t, locale, onImported, onError
     setReading(true);
     setSummary(null);
     try {
-      const imported = await readImportFile({ name: picked.name, data: await picked.arrayBuffer() }, { lang: locale, authored: stampAuthored(), held: localAttachmentIds() });
+      const imported = await readImportFile({ name: picked.name, data: await picked.arrayBuffer() }, { lang: locale, authored: stampAuthored(), held: await localAttachmentIds() });
       const readable = totalCount(imported.contents) > 0;
       setFile(readable ? { name: picked.name, imported } : null);
       setSelection(readable ? selectAll(imported.contents) : null);
