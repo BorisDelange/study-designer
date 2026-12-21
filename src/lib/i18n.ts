@@ -4952,6 +4952,10 @@ export function labelsFromPage(page: PageLabels | null, locale: string): Record<
   return { ...page.labels, ...page.other };
 }
 
+// Vite makes `import.meta.env.SSR` a constant of each build (optional chaining included); code
+// that plain Node runs, outside Vite (the end-to-end journeys), has no `import.meta.env`.
+const ON_SERVER: boolean = import.meta.env?.SSR ?? true;
+
 let fromPage: { page: PageLabels | null; other?: Record<string, string> } | null = null;
 
 function browserLabels(locale: string): Record<string, string> {
@@ -4978,6 +4982,6 @@ function browserLabels(locale: string): Record<string, string> {
  * the table with the branch that reads it.
  */
 export function getStudyDesignerLabels(locale: Locale | string): Record<string, string> {
-  if (import.meta.env.SSR) return ui[asLocale(locale)];
+  if (ON_SERVER) return ui[asLocale(locale)];
   return browserLabels(locale);
 }
