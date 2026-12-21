@@ -73,6 +73,8 @@ describe("the HTML and Markdown exports", () => {
     const { source, style } = starterHtml(DEFAULT_TEMPLATE, t, "fr");
     // The report's stylesheet, and each section's body a placeholder the report fills.
     expect(style).toContain(".cover");
+    // The sheet is centred: the body is not held to the plain export's width.
+    expect(style).toMatch(/body \{ max-width:none; \}/);
     expect(source).toContain("[[report.criteria]]");
     expect(source).toContain("[[report.toc]]");
     const html = renderHtmlExport(source, style, data, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => `<div class="md">${md.length}</div>` });

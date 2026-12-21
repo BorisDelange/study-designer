@@ -141,7 +141,9 @@ ${sections.join("\n")}`;
 }
 
 /** What the report's script did that a stylesheet does here: the sections' numbers. */
-const STARTER_STYLE = `/* Study Designer: the export is not paginated by a script, so its sections are numbered here. */
+const STARTER_STYLE = `/* Study Designer: the page holds its own A4 sheet, centred; the body takes the window's width. */
+body { max-width:none; }
+/* Study Designer: the export is not paginated by a script, so its sections are numbered here. */
 main.rpt { counter-reset: sec; }
 main.rpt > section:not(.annex) > h2 > span:last-child::before { counter-increment: sec; content: counter(sec) ". "; }
 `;
