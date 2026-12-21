@@ -27,6 +27,7 @@ const MAX_32 = 0xffffffff;
 export const ZIP_ERRORS = {
   notZip: "sd.vocabularies.errors.notZip",
   unsupported: "sd.vocabularies.errors.zipMethod",
+  damaged: "sd.vocabularies.errors.zipDamaged",
 } as const;
 
 async function view(blob: Blob, start: number, end: number): Promise<DataView> {
@@ -35,6 +36,16 @@ async function view(blob: Blob, start: number, end: number): Promise<DataView> {
 
 /** The archive's files (folders left out). */
 export async function listZipEntries(blob: Blob): Promise<ZipEntry[]> {
+  try {
+    return await readCentralDirectory(blob);
+  } catch (err) {
+    // A directory whose offsets or lengths point outside the file reads out of bounds.
+    if (err instanceof RangeError) throw new Error(ZIP_ERRORS.notZip);
+    throw err;
+  }
+}
+
+async function readCentralDirectory(blob: Blob): Promise<ZipEntry[]> {
   const tailSize = Math.min(blob.size, 22 + 0xffff);
   const tailStart = blob.size - tailSize;
   const tail = await view(blob, tailStart, blob.size);
@@ -60,6 +71,7 @@ export async function listZipEntries(blob: Blob): Promise<ZipEntry[]> {
     }
   }
 
+  if (cdOffset + cdSize > blob.size) throw new Error(ZIP_ERRORS.notZip);
   const cd = await view(blob, cdOffset, cdOffset + cdSize);
   const decoder = new TextDecoder();
   const entries: ZipEntry[] = [];
@@ -73,6 +85,7 @@ export async function listZipEntries(blob: Blob): Promise<ZipEntry[]> {
     const extraLength = cd.getUint16(p + 30, true);
     const commentLength = cd.getUint16(p + 32, true);
     let localHeaderOffset = cd.getUint32(p + 42, true);
+    if (p + 46 + nameLength + extraLength + commentLength > cd.byteLength) throw new Error(ZIP_ERRORS.notZip);
     const name = decoder.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nameLength));
 
     // ZIP64 extra field: the 64-bit values of the fields set to 0xFFFFFFFF, in this order.
@@ -90,21 +103,40 @@ export async function listZipEntries(blob: Blob): Promise<ZipEntry[]> {
       e += 4 + length;
     }
 
+    if (localHeaderOffset + 30 + compressedSize > blob.size) throw new Error(ZIP_ERRORS.notZip);
     if (!name.endsWith("/")) entries.push({ name, method, compressedSize, size, localHeaderOffset });
     p = extraEnd + commentLength;
   }
   return entries;
 }
 
-/** The entry's content as a byte stream. */
+/**
+ * The entry's content as a byte stream, exactly the size the directory gives it: a
+ * deflated entry that inflates to more (or less) fails with `ZIP_ERRORS.damaged`, so
+ * an archive cannot make the reader hold more than it announced.
+ */
 export async function openZipEntry(blob: Blob, entry: ZipEntry): Promise<ReadableStream<Uint8Array>> {
   const local = await view(blob, entry.localHeaderOffset, entry.localHeaderOffset + 30);
-  if (local.getUint32(0, true) !== LOCAL_HEADER) throw new Error(ZIP_ERRORS.notZip);
+  if (local.byteLength < 30 || local.getUint32(0, true) !== LOCAL_HEADER) throw new Error(ZIP_ERRORS.notZip);
   const start = entry.localHeaderOffset + 30 + local.getUint16(26, true) + local.getUint16(28, true);
   const data = blob.slice(start, start + entry.compressedSize).stream();
-  if (entry.method === 0) return data;
-  if (entry.method === 8) return data.pipeThrough(new DecompressionStream("deflate-raw"));
+  if (entry.method === 0) return data.pipeThrough(sizeCheck(entry.size));
+  if (entry.method === 8) return data.pipeThrough(new DecompressionStream("deflate-raw")).pipeThrough(sizeCheck(entry.size));
   throw new Error(ZIP_ERRORS.unsupported);
+}
+
+function sizeCheck(size: number): TransformStream<Uint8Array, Uint8Array> {
+  let total = 0;
+  return new TransformStream({
+    transform(chunk, controller) {
+      total += chunk.byteLength;
+      if (total > size) controller.error(new Error(ZIP_ERRORS.damaged));
+      else controller.enqueue(chunk);
+    },
+    flush(controller) {
+      if (total !== size) controller.error(new Error(ZIP_ERRORS.damaged));
+    },
+  });
 }
 
 export function isZipName(name: string): boolean {

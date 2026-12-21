@@ -46,7 +46,7 @@ async function findTables(files: File[]): Promise<{ concept: TableSource | null;
     if (isZipName(file.name)) {
       for (const entry of await listZipEntries(file)) {
         const open = () => openZipEntry(file, entry);
-        take({ name: entry.name, size: entry.size, open, parquet: isParquetName(entry.name) ? async () => bufferOfStream(await open()) : undefined });
+        take({ name: entry.name, size: entry.size, open, parquet: isParquetName(entry.name) ? async () => bufferOfStream(await open(), entry.size) : undefined });
       }
     } else {
       take({ name: file.name, size: file.size, open: async () => file.stream(), parquet: isParquetName(file.name) ? async () => asyncBufferFromBlob(file) : undefined });
