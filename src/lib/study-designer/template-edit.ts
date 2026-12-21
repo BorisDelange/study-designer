@@ -66,10 +66,15 @@ export function updateGroup(t: ProtocolTemplate, id: string, changes: Partial<Om
   return next;
 }
 
-/** Removes a group that holds no page; one that does stays (its pages go first). */
+/** Whether these fields hold the export block, which every template keeps. */
+const holdsExport = (fields: readonly TemplateField[]): boolean => fields.some((f) => f.block === EXPORT_BLOCK);
+
+/** Whether a page is the locked page or holds the export block, wherever a file placed it. */
+const keepsExport = (page: TemplateSection): boolean => page.id === LOCKED_PAGE || holdsExport(pageFields(page));
+
 /**
- * Deletes a group and every page in it. Not the last group, nor the one holding the locked page
- * (*Backup & export*, every template's).
+ * Deletes a group and every page in it. Not the last group, nor one holding the locked page
+ * (*Backup & export*, every template's) or the export block.
  */
 export function removeGroup(t: ProtocolTemplate, id: string): ProtocolTemplate {
   if (!canRemoveGroup(t, id)) return t;
@@ -80,7 +85,7 @@ export function removeGroup(t: ProtocolTemplate, id: string): ProtocolTemplate {
 }
 
 export function canRemoveGroup(t: ProtocolTemplate, id: string): boolean {
-  return t.groups.length > 1 && !t.sections.some((s) => s.group === id && s.id === LOCKED_PAGE);
+  return t.groups.length > 1 && !t.sections.some((s) => s.group === id && keepsExport(s));
 }
 
 export function moveGroup(t: ProtocolTemplate, id: string, toIndex: number): ProtocolTemplate {
@@ -183,9 +188,15 @@ export function updatePage(t: ProtocolTemplate, id: string, changes: Partial<Omi
   return next;
 }
 
-/** Removes a page; *Backup & export* stays. */
+/** Whether a page can go: not *Backup & export*, nor a page holding the export block. */
+export function canRemovePage(t: ProtocolTemplate, id: string): boolean {
+  const page = t.sections.find((s) => s.id === id);
+  return !!page && !keepsExport(page);
+}
+
+/** Removes a page; *Backup & export*, and any page holding the export block, stay. */
 export function removePage(t: ProtocolTemplate, id: string): ProtocolTemplate {
-  if (id === LOCKED_PAGE) return t;
+  if (!canRemovePage(t, id)) return t;
   const next = clone(t);
   next.sections = next.sections.filter((s) => s.id !== id);
   return next;
@@ -248,8 +259,15 @@ export function updateTab(t: ProtocolTemplate, pageId: string, tabId: string, ch
   });
 }
 
-/** Removes a tab and its fields. The last tab left gives its fields back to the page. */
+/** Whether a tab can go: not one holding the export block. */
+export function canRemoveTab(t: ProtocolTemplate, pageId: string, tabId: string): boolean {
+  const tab = fieldsPage(t, pageId)?.tabs?.find((x) => x.id === tabId);
+  return !!tab && !holdsExport(tab.fields);
+}
+
+/** Removes a tab and its fields, unless it holds the export block. The last tab left gives its fields back to the page. */
 export function removeTab(t: ProtocolTemplate, pageId: string, tabId: string): ProtocolTemplate {
+  if (!canRemoveTab(t, pageId, tabId)) return t;
   return editPage(t, pageId, (page) => {
     if (!page.tabs) return;
     page.tabs = page.tabs.filter((x) => x.id !== tabId);

@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { generateId } from "@/lib/study-designer/defaults";
 import { EXAMPLE_ROW_COUNT, dataCollectionTableColumns } from "@/lib/study-designer/data-collection";
+import { pageHolding, protocolTemplate } from "@/lib/study-designer/protocol-template";
+import { EXPORT_BLOCK } from "@/lib/study-designer/template-builtins";
 import type { DataCollectionColumn } from "@/lib/study-designer/types";
 import type { ColumnVisibility } from "@/lib/data-table";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
@@ -42,11 +44,15 @@ export default function DataCollectionSection() {
   if (!activeProject) return null;
   const project = activeProject;
   const variableColumns = tableColumns.filter((c) => c.kind === "variable");
+  // The pages the template places the variables and the export on, if it has them.
+  const template = protocolTemplate(project);
+  const variablesPage = pageHolding(template, { block: "variables" });
+  const exportPage = pageHolding(template, { block: EXPORT_BLOCK });
 
-  // To the Variables page, on its Variables tab.
-  function openVariables() {
+  // To the variables' page, on its Variables tab.
+  function openVariables(page: string) {
     presetTab(`variables:${project.id}`, "variables");
-    dispatch({ type: "SET_ACTIVE_SECTION", sectionId: "variables" });
+    dispatch({ type: "SET_ACTIVE_SECTION", sectionId: page });
   }
   const readOnly = !state.editMode;
   const columns = project.dataCollection?.columns ?? [];
@@ -117,11 +123,13 @@ export default function DataCollectionSection() {
         <section className="mt-8 space-y-3" aria-labelledby="sd-dc-variables-title">
           <div className="flex items-center justify-between gap-3">
             <SubsectionHeader id="sd-dc-variables-title" title={t("sd.dataCollection.variablesTitle")} description={t("sd.dataCollection.variablesDesc")} />
-            <Button variant="outline" size="sm" onClick={openVariables}>
-              <Variable size={14} />
-              {t("sd.dataCollection.manageVariables")}
-              <ArrowRight size={14} />
-            </Button>
+            {variablesPage && (
+              <Button variant="outline" size="sm" onClick={() => openVariables(variablesPage)}>
+                <Variable size={14} />
+                {t("sd.dataCollection.manageVariables")}
+                <ArrowRight size={14} />
+              </Button>
+            )}
           </div>
           <DataCollectionVariableList columns={variableColumns} t={t} />
         </section>
@@ -136,16 +144,18 @@ export default function DataCollectionSection() {
               {t("sd.dataCollection.exampleBadge")}
             </Badge>
             {/* The workbook is written on the export page, with the rest of the protocol. */}
-            <Button
-              variant="outline"
-              size="sm"
-              className="ml-auto"
-              onClick={() => dispatch({ type: "SET_ACTIVE_SECTION", sectionId: "export" })}
-            >
-              <FileSpreadsheet size={14} />
-              {t("sd.dataCollection.goToExport")}
-              <ArrowRight size={14} />
-            </Button>
+            {exportPage && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="ml-auto"
+                onClick={() => dispatch({ type: "SET_ACTIVE_SECTION", sectionId: exportPage })}
+              >
+                <FileSpreadsheet size={14} />
+                {t("sd.dataCollection.goToExport")}
+                <ArrowRight size={14} />
+              </Button>
+            )}
           </div>
           <p className="text-xs text-muted-foreground">
             {t("sd.dataCollection.exampleNote").replace("{count}", String(EXAMPLE_ROW_COUNT))}

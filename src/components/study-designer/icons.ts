@@ -39,6 +39,7 @@ import {
   CircleDot,
   Tag,
   CalendarRange,
+  Wallet,
   Wrench,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -85,5 +86,6 @@ export const LUCIDE_ICONS: Record<string, LucideIcon> = {
   CircleDot,
   Tag,
   CalendarRange,
+  Wallet,
   Wrench,
 };

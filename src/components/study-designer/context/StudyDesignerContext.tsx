@@ -17,7 +17,7 @@ import type {
 } from "@/lib/study-designer/types";
 import { loadState, saveState } from "@/lib/study-designer/persistence";
 import { releasedAttachmentIds } from "@/lib/study-designer/attachments";
-import { firstSection, protocolTemplate } from "@/lib/study-designer/protocol-template";
+import { firstSection } from "@/lib/study-designer/protocol-template";
 import { deleteAttachmentFiles } from "@/lib/study-designer/attachment-store";
 import { clearDataModelLibrary } from "@/lib/study-designer/data-model-library";
 import { copyAcronym } from "@/lib/study-designer/project-names";
@@ -55,7 +55,7 @@ function studyDesignerReducer(
         ...state,
         projects: [...state.projects, action.project],
         activeProjectId: action.project.id,
-        activeSectionId: firstSection(protocolTemplate(action.project)),
+        activeSectionId: firstSection(),
         view: "editor",
         editMode: true,
       };
@@ -137,7 +137,7 @@ function studyDesignerReducer(
           ...state,
           projects: action.projects,
           activeProjectId: first?.id || null,
-          activeSectionId: firstSection(protocolTemplate(first)),
+          activeSectionId: firstSection(),
         };
       }
       return {

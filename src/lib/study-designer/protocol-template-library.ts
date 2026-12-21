@@ -87,7 +87,6 @@ export function saveTemplateLibrary(list: LibraryTemplate[]): void {
 
 const stamp = (now: Date) => now.toISOString();
 
-/** The template with a new identity, made from `source` (the default, or another): recorded as its parent. */
 /**
  * What a template started empty is made from: the two pages every template needs, the study's
  * identity (its acronym and title, `IDENTITY_BLOCK`, alone on its page) and *Backup & export*
@@ -106,6 +105,7 @@ export function emptyTemplateSource(): ProtocolTemplate {
   return { ...rest, id: "", lineageId: "", description: {}, groups, sections, exports: [] };
 }
 
+/** The template with a new identity, made from `source` (the default, or another): recorded as its parent. */
 export function newLibraryTemplate(
   source: ProtocolTemplate,
   name: LocalizedText,
