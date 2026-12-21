@@ -5,7 +5,7 @@ import { dataCollectionTableColumns, toSqlId } from "./data-collection";
 import { localizedLabel } from "./localized-labels";
 import { protocolTemplate, ownFieldsPage } from "./protocol-template";
 import { fieldsPageOutput, type PageOutput } from "./fields-output";
-import { stripMarkdown } from "./export-data";
+import { stripMarkdown } from "./markdown-blocks";
 import { protocolView } from "./protocol-texts";
 
 const HEADER_FILL = {
@@ -14,7 +14,7 @@ const HEADER_FILL = {
   fgColor: { argb: "FFE8E0F0" },
 };
 
-function styleHeader(sheet: any) {
+function styleHeader(sheet: ExcelJS.Worksheet) {
   sheet.getRow(1).font = { bold: true };
   sheet.getRow(1).fill = HEADER_FILL;
 }
@@ -33,7 +33,6 @@ export async function exportToExcel(
 
   const { generalInfo: gi, objectives, variables, analysis, timeline, conceptSets, anchors, criteria } = protocol;
 
-  // Helper: resolve anchor name from anchor ID
   const anchorName = (id: string) => {
     const a = anchors.find((x) => x.id === id);
     return (a && localizedLabel(a, "name", locale)) || id;

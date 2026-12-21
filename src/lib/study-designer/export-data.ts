@@ -1,19 +1,4 @@
-import type {
-  StudyProtocol,
-  CriteriaGroupNode,
-  CriteriaTreeNode,
-  CriterionNode,
-  AgeCriteriaConfig,
-  SexCriteriaConfig,
-  DeathCriteriaConfig,
-  PeriodCriteriaConfig,
-  DurationCriteriaConfig,
-  CareSiteCriteriaConfig,
-  ConceptCriteriaConfig,
-  TextCriteriaConfig,
-  TemporalAnchor,
-  VariableDefinition,
-} from "./types";
+import type { StudyProtocol, CriteriaGroupNode, TemporalAnchor, VariableDefinition, ConceptSet } from "./types";
 import { personAffiliation } from "./person";
 import { formatReferenceCitation } from "./reference-utils";
 import { localizedLabel } from "./localized-labels";
@@ -23,130 +8,31 @@ import { fieldsPageOutput, type PageOutput } from "./fields-output";
 import { budgetTables } from "./budget-output";
 import { BUDGET_BLOCK } from "./template-builtins";
 import { protocolView } from "./protocol-texts";
+import { stripMarkdown } from "./markdown-blocks";
+import { criteriaLines } from "./report/describe-criteria";
+import { getConceptSetName } from "./concept-sets";
 
+export { stripMarkdown };
 
-// ── Markdown stripping ──
+// ── Criteria → plain text ──
 
-export function stripMarkdown(text: string): string {
-  return text
-    .replace(/^#{1,6}\s+/gm, "")
-    .replace(/\*\*\*(.+?)\*\*\*/g, "$1")
-    .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/\*(.+?)\*/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .trim();
-}
-
-// ── Criteria tree → plain text ──
-
-function criterionDetailText(
-  node: CriterionNode,
-  t: (key: string) => string,
-): string {
-  const c = node.config;
-  switch (node.type) {
-    case "age": {
-      const cfg = c as AgeCriteriaConfig;
-      const parts: string[] = [];
-      if (cfg.min != null) parts.push(`≥ ${cfg.min}`);
-      if (cfg.max != null) parts.push(`≤ ${cfg.max}`);
-      const ref = cfg.ageReference === "admission"
-        ? t("sd.criteria.ageAdmission")
-        : t("sd.criteria.ageCurrent");
-      return parts.length > 0 ? `${parts.join(", ")} (${ref})` : ref;
-    }
-    case "sex": {
-      const cfg = c as SexCriteriaConfig;
-      return cfg.values.join(", ");
-    }
-    case "death": {
-      const cfg = c as DeathCriteriaConfig;
-      const status = cfg.isDead ? t("sd.criteria.deathDeceased") : t("sd.criteria.deathAlive");
-      const ref = cfg.deathReference === "visit_detail" ? t("sd.criteria.deathVisitDetail") : t("sd.criteria.deathVisit");
-      return `${status} (${ref.toLowerCase()})`;
-    }
-    case "period": {
-      const cfg = c as PeriodCriteriaConfig;
-      const parts: string[] = [];
-      if (cfg.startDate) parts.push(cfg.startDate);
-      if (cfg.endDate) parts.push(cfg.endDate);
-      return parts.join(" → ");
-    }
-    case "duration": {
-      const cfg = c as DurationCriteriaConfig;
-      const parts: string[] = [];
-      const u = cfg.durationUnit === "hours" ? "h" : "j";
-      if (cfg.minDays != null) parts.push(`≥ ${cfg.minDays}${u}`);
-      if (cfg.maxDays != null) parts.push(`≤ ${cfg.maxDays}${u}`);
-      return parts.join(", ");
-    }
-    case "care_site": {
-      const cfg = c as CareSiteCriteriaConfig;
-      const items = cfg.items ?? [];
-      return items.map((i) => i.label).join(", ");
-    }
-    case "concept": {
-      const cfg = c as ConceptCriteriaConfig;
-      const name = cfg.conceptSetName || cfg.eventTableLabel || "";
-      const count = cfg.conceptIds.length;
-      const suffix = count > 0 ? ` (${count})` : "";
-      return `${name}${suffix}`;
-    }
-    case "text": {
-      const cfg = c as TextCriteriaConfig;
-      return cfg.description || "";
-    }
-    default:
-      return "";
-  }
-}
-
-function criteriaTreeToText(
-  node: CriteriaTreeNode,
-  t: (key: string) => string,
-  depth: number,
-): string {
-  const indent = "  ".repeat(depth);
-
-  if (node.kind === "group") {
-    const group = node as CriteriaGroupNode;
-    if (group.children.length === 0) return "";
-    if (!group.enabled) return "";
-
-    const label = group.label ? ` (${group.label})` : "";
-    const prefix = group.exclude ? "NOT " : "";
-    const header = depth > 0 ? `${indent}${prefix}${group.operator}${label}:` : "";
-    const childLines = group.children
-      .map((child) => criteriaTreeToText(child, t, depth > 0 ? depth + 1 : depth))
-      .filter(Boolean);
-    return header ? [header, ...childLines].join("\n") : childLines.join("\n");
-  } else {
-    const c = node as CriterionNode;
-    if (!c.enabled) return "";
-    const prefix = c.exclude ? "NOT: " : "";
-    const typeLabel = t(`sd.criteria.type.${c.type}`);
-    const detail = criterionDetailText(c, t);
-    return `${indent}- ${prefix}${typeLabel}${detail ? ": " + detail : ""}`;
-  }
-}
-
-function getInclusionCriteriaText(tree: CriteriaGroupNode, t: (key: string) => string): string {
-  const inclusionChildren = tree.children.filter((c) => !c.exclude);
-  if (inclusionChildren.length === 0) return "";
-  return inclusionChildren
-    .map((child) => criteriaTreeToText(child, t, 0))
-    .filter(Boolean)
+/**
+ * The criteria a list holds as plain text, as the report writes them (`describeCriterion`): the
+ * top-level ones that exclude (`exclusion`) or not, each group with its criteria indented under
+ * it. What is turned off is left out; the list's own title says which it is, so its first level
+ * carries no NOT.
+ */
+function criteriaText(tree: CriteriaGroupNode, t: (key: string) => string, exclusion: boolean): string {
+  const nodes = tree.children.filter((c) => c.exclude === exclusion);
+  return criteriaLines(nodes, t, { skipDisabled: true, plainTop: exclusion })
+    .map((l) => `${"  ".repeat(l.depth)}- ${l.text}${l.group ? t("sd.report.colon").trimEnd() : ""}`)
     .join("\n");
 }
 
-function getExclusionCriteriaText(tree: CriteriaGroupNode, t: (key: string) => string): string {
-  const exclusionChildren = tree.children.filter((c) => c.exclude);
-  if (exclusionChildren.length === 0) return "";
-  return exclusionChildren
-    .map((child) => criteriaTreeToText(child, t, 0))
-    .filter(Boolean)
-    .join("\n");
+/** A concept as the documents list it: its name, and its vocabulary and code when it has one. */
+export function conceptLine(concept: ConceptSet["expression"]["items"][number]["concept"]): string {
+  const code = concept.conceptCode ? `${concept.vocabularyId ? `${concept.vocabularyId}: ` : ""}${concept.conceptCode}` : concept.vocabularyId ?? "";
+  return code ? `${concept.conceptName} (${code})` : concept.conceptName;
 }
 
 // ── Variables / anchors → plain text ──
@@ -239,11 +125,11 @@ export function buildTemplateData(
       const items = cs.expression.items
         .map(
           (item) =>
-            `  - ${item.concept.conceptName} (${item.concept.vocabularyId}: ${item.concept.conceptCode})`,
+            `  - ${conceptLine(item.concept)}`,
         )
         .join("\n");
       const desc = cs.metadata?.description ? `\n  ${cs.metadata.description}` : "";
-      return `- ${cs.name}${desc}${items ? "\n" + items : ""}`;
+      return `- ${getConceptSetName(cs, locale) || cs.name}${desc}${items ? "\n" + items : ""}`;
     })
     .join("\n\n");
 
@@ -280,8 +166,8 @@ export function buildTemplateData(
       .join("\n"),
 
     // Complex structures
-    inclusion_criteria: getInclusionCriteriaText(criteria, t),
-    non_inclusion_criteria: getExclusionCriteriaText(criteria, t),
+    inclusion_criteria: criteriaText(criteria, t, false),
+    non_inclusion_criteria: criteriaText(criteria, t, true),
     anchors: anchorsToText(anchors, locale),
     variables: variablesToText(variables, anchors, t, locale),
 

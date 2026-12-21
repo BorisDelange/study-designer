@@ -1,6 +1,6 @@
 import { formatReferenceCitation } from "./reference-utils";
 import { documentLabels, documentProtocol } from "./document-view";
-import type { StudyProtocol, ReferenceItem } from "./types";
+import type { StudyProtocol, CriteriaGroupNode } from "./types";
 import { localizedLabel } from "./localized-labels";
 import { attachmentMarkdown, formatFileSize, protocolAttachments } from "./attachments";
 import { licenseName, licenseUrl } from "./protocol-summary";
@@ -8,6 +8,10 @@ import { personAffiliation, professionLabel } from "./person";
 import { fieldsPagesPlacement, protocolTemplate } from "./protocol-template";
 import { fieldsPageOutput, type PageOutput } from "./fields-output";
 import { protocolView } from "./protocol-texts";
+import { toSqlId } from "./data-collection";
+import { getConceptSetName } from "./concept-sets";
+import { conceptLine } from "./export-data";
+import { criteriaLines } from "./report/describe-criteria";
 
 /** The built-in sections the Markdown writes, in its order: the template's own pages go among them. */
 const MARKDOWN_SECTIONS = ["general-info", "context", "objectives", "data-sources", "criteria", "concept-sets", "variables", "sample-size", "missing-data", "analysis", "timeline", "regulatory", "references", "attachments"];
@@ -37,24 +41,13 @@ function writeFieldsPage(out: PageOutput, lines: string[]): void {
   }
 }
 
-function toSqlId(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_|_$/g, "");
-}
-
-
 export function exportToMarkdown(
   source: StudyProtocol,
   appT: (key: string) => string,
   /** The language of the labels written in each language (a variable's name). */
   locale = "fr",
 ): string {
-  // Its free texts in that language (`protocol-texts.ts`).
-  return writeMarkdown(protocolView(source, locale), appT, locale).lines.join("\n");
+  return writeMarkdown(source, appT, locale).lines.join("\n");
 }
 
 /** The report section a part of the Markdown fills, as an export's placeholder (`reportSectionTag`). */
@@ -84,8 +77,8 @@ function writeMarkdown(source: StudyProtocol, appT: (key: string) => string, loc
   // Where each part starts, for `markdownFragments`; a key starting with "_" is no part.
   const marks: [string, number][] = [];
   const begin = (key: string) => marks.push([key, lines.length]);
-  // What the protocol's template holds, under the names it gives (`document-view.ts`).
-  const protocol = documentProtocol(source);
+  // Its free texts in that language (`protocol-texts.ts`); what its template holds, under the names it gives (`document-view.ts`).
+  const protocol = documentProtocol(protocolView(source, locale));
   const t = documentLabels(appT, protocolTemplate(protocol), locale);
   const lines: string[] = [];
   const { generalInfo: gi, context, objectives, criteria, variables, analysis, timeline, dataSources, regulatory, sampleSize, missingData, references, anchors, conceptSets } = protocol;
@@ -128,7 +121,7 @@ function writeMarkdown(source: StudyProtocol, appT: (key: string) => string, loc
   begin("_toc");
   lines.push("---");
   lines.push("");
-  lines.push("## Table of contents");
+  lines.push(`## ${t("sd.export.toc")}`);
   lines.push("");
   // The template's own pages, each after the built-in section before it in the template.
   const placement = fieldsPagesPlacement(protocolTemplate(protocol), MARKDOWN_SECTIONS);
@@ -184,7 +177,7 @@ function writeMarkdown(source: StudyProtocol, appT: (key: string) => string, loc
     tocWithPages.push(...pagesAfter(id).map((o) => o.title));
   });
   tocWithPages.forEach((title) => {
-    const anchor = title.toLowerCase().replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, "-");
+    const anchor = title.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, "").trim().replace(/\s+/g, "-");
     lines.push(`- [${title}](#${anchor})`);
   });
   lines.push("");
@@ -266,7 +259,7 @@ function writeMarkdown(source: StudyProtocol, appT: (key: string) => string, loc
   if (criteria.children.length > 0) {
     lines.push(`## ${t("sd.nav.criteria")}`);
     lines.push("");
-    renderCriteriaTree(criteria, lines, t, 0);
+    writeCriteria(criteria, lines, t);
     lines.push("");
   }
 
@@ -278,14 +271,14 @@ function writeMarkdown(source: StudyProtocol, appT: (key: string) => string, loc
     lines.push(`## ${t("sd.nav.conceptSets")}`);
     lines.push("");
     conceptSets.forEach((cs) => {
-      lines.push(`### ${cs.name}`);
+      lines.push(`### ${getConceptSetName(cs, locale) || cs.name}`);
       lines.push("");
       if (cs.metadata?.description) {
         lines.push(cs.metadata.description);
         lines.push("");
       }
       cs.expression.items.forEach((item) => {
-        lines.push(`- ${item.concept.conceptName} (${item.concept.vocabularyId}: ${item.concept.conceptCode})`);
+        lines.push(`- ${conceptLine(item.concept)}`);
       });
       lines.push("");
     });
@@ -426,26 +419,12 @@ function writeMarkdown(source: StudyProtocol, appT: (key: string) => string, loc
   return { lines, marks };
 }
 
-function renderCriteriaTree(
-  node: { kind: string; operator?: string; children?: unknown[]; label?: string; exclude?: boolean; enabled?: boolean; type?: string; config?: unknown },
-  lines: string[],
-  t: (key: string) => string,
-  depth: number,
-) {
-  const indent = "  ".repeat(depth);
-  if (node.kind === "group") {
-    const group = node as { operator: string; children: unknown[]; exclude: boolean; label?: string };
-    if (group.children.length === 0) return;
-    const label = group.label ? ` (${group.label})` : "";
-    lines.push(`${indent}- **${group.exclude ? "NOT " : ""}${group.operator}**${label}:`);
-    (group.children as unknown[]).forEach((child) =>
-      renderCriteriaTree(child as typeof node, lines, t, depth + 1),
-    );
-  } else {
-    const c = node as { type: string; exclude: boolean; enabled: boolean };
-    const prefix = c.exclude ? "NOT: " : "";
-    const disabled = !c.enabled ? " ~~(disabled)~~" : "";
-    const typeLabel = t(`sd.criteria.type.${c.type}`);
-    lines.push(`${indent}- ${prefix}${typeLabel}${disabled}`);
+/** The criteria as the report words them (`criteriaLines`): the tree's sentence, then each group and criterion as a nested list, what is turned off struck through. */
+function writeCriteria(root: CriteriaGroupNode, lines: string[], t: (key: string) => string): void {
+  for (const line of criteriaLines([root], t)) {
+    const text = line.group ? `**${line.text}**${t("sd.report.colon").trimEnd()}` : line.text;
+    const shown = line.enabled ? text : `~~${text}~~`;
+    if (line.depth === 0) lines.push(shown, "");
+    else lines.push(`${"  ".repeat(line.depth - 1)}- ${shown}`);
   }
 }

@@ -1,9 +1,11 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`exportToMarkdown > renders the example study stably 1`] = `
+exports[`exportToMarkdown > renders the default template's Markdown export of the example study stably 1`] = `
 "# IMPACT — ICU Mortality Prediction And Clinical Trajectories
 
+
 > Retrospective ICU cohort: predict in-hospital mortality from the demographic and physiological data collected during the first 24 hours of admission.
+
 
 **Study type**: Retrospective cohort
 **Study objective**: Predictive (machine learning)
@@ -13,13 +15,13 @@ exports[`exportToMarkdown > renders the example study stably 1`] = `
 
 ---
 
-## Table of contents
+## Contents
 
 - [Context & Rationale](#context-rationale)
 - [Objectives](#objectives)
 - [Data Source](#data-source)
-- [Population & Criteria](#population-criteria)
 - [Concept Sets](#concept-sets)
+- [Population & Criteria](#population-criteria)
 - [Variables & Anchors](#variables-anchors)
 - [Sample Size](#sample-size)
 - [Missing Data](#missing-data)
@@ -30,6 +32,8 @@ exports[`exportToMarkdown > renders the example study stably 1`] = `
 
 ---
 
+
+
 ## Context & Rationale
 
 In-hospital mortality remains a major challenge in intensive care units (ICUs). Early identification of patients at high risk of death could enable timely interventions and improve resource allocation. The MIMIC-IV database [1] provides de-identified clinical data from Beth Israel Deaconess Medical Center (Boston, USA), mapped to the OMOP Common Data Model v5.4, enabling standardized and reproducible research.
@@ -39,6 +43,8 @@ Numerous scoring systems (APACHE, SAPS, SOFA) have been developed, but machine l
 This study uses the MIMIC-IV Demo dataset [1] as a proof-of-concept to build a mortality prediction model from the first 24 hours of ICU admission data. By focusing on measurements available early in the ICU stay, the model aims to support clinical decision-making at a time when interventions can have the greatest impact [2].
 
 Previous work has demonstrated that machine learning models can outperform traditional severity scores for ICU mortality prediction [3]. Using standardized OMOP concept sets from the INDICATE data dictionary ensures that the approach is reproducible across different OMOP-compliant data sources.
+
+
 
 ## Objectives
 
@@ -62,6 +68,8 @@ Develop and evaluate a predictive model for **in-hospital mortality** among ICU 
 - Model calibration (Hosmer-Lemeshow test, calibration plot)
 - Feature importance ranking
 
+
+
 ## Data Source
 
 **Study design**: Monocentric
@@ -72,12 +80,7 @@ The data is mapped to the **OMOP Common Data Model v5.4** and includes the follo
 
 Concept sets are sourced from the **INDICATE Data Dictionary**, a standardized ICU variable catalog developed by the INDICATE consortium (EU-funded federated ICU data infrastructure).
 
-## Population & Criteria
 
-- **AND**:
-  - Age
-  - Length of stay
-  - Free text
 
 ## Concept Sets
 
@@ -175,6 +178,18 @@ Concept sets are sourced from the **INDICATE Data Dictionary**, a standardized I
 - Oxygen [Partial pressure] adjusted to patient's actual temperature in Arterial blood (LOINC: 19255-9)
 - Oxygen [Partial pressure] in Arterial cord blood (LOINC: 28648-4)
 
+
+
+## Population & Criteria
+
+**All of the following**:
+
+- Age: ≥ 18 years (at admission)
+- Length of stay: ≥ 1 days (hospitalization)
+- Free text: At least one numeric measurement recorded during the first 24 hours of admission (H0–H24)
+
+
+
 ## Variables & Anchors
 
 | Identifier | Variable name | Data type | Unit (variable) | Temporal anchor | Time window | Aggregate function |
@@ -200,11 +215,16 @@ Concept sets are sourced from the **INDICATE Data Dictionary**, a standardized I
 | pao2_first | PaO2 (first) | Continuous | mmHg | Hospital admission | 0 → 24 hours | First |
 | lactate_max_h0_h6_after_first | Lactate (max, H0–H6 after first) | Continuous | mmol/L | First arterial lactate | 0 → 6 hours | Maximum |
 
+
+
+
 ## Sample Size
 
 The MIMIC-IV Demo dataset contains **100 unique patients** and **242 ICU visits**. The observed mortality rate is approximately **5.4%** (13 deaths).
 
 This sample size is sufficient for a demonstration project but would need to be expanded for a production model. The full MIMIC-IV database (~70,000 ICU stays) could be used for validation.
+
+
 
 ## Missing Data
 
@@ -214,6 +234,8 @@ Missing data is expected for laboratory values not routinely measured in all pat
 2. Assess whether missingness is associated with the outcome (MNAR analysis)
 3. Use **multiple imputation** (MICE) as the primary strategy for handling missing data
 4. Perform a **complete case analysis** as sensitivity analysis
+
+
 
 ## Statistical Analyses
 
@@ -238,6 +260,8 @@ Multivariable logistic regression predicting in-hospital mortality from first 24
 
 **Python** (≥ 3.10) with scikit-learn, pandas, matplotlib
 
+
+
 ## Timeline
 
 | Phase name | Start date | End date | Description |
@@ -247,16 +271,24 @@ Multivariable logistic regression predicting in-hospital mortality from first 24
 | Statistical analysis | 2027-02-01 | 2027-04-30 | Descriptive analysis, model development and internal validation. |
 | Writing and dissemination | 2027-05-01 | 2027-06-30 | Manuscript, report to the data warehouse committee and release of the code. |
 
+
+
 ## Regulatory
 
 This study uses the **MIMIC-IV Demo** dataset, which contains de-identified data and is publicly available under the PhysioNet Credentialed Health Data Use Agreement.
 
 No ethics committee approval is required for research using this de-identified, publicly available dataset. The original MIMIC-IV study was approved by the IRB of Beth Israel Deaconess Medical Center.
 
+
+
 ## References
 
 1. Johnson AEW, Bulgarelli L, Shen L, et al. MIMIC-IV, a freely accessible electronic health record dataset. Scientific Data. 2023;10(1):1. doi:10.1038/s41597-022-01899-x.
 2. Hyland SL, Faltys M, Hüser M, et al. Early prediction of circulatory failure in the intensive care unit using machine learning. Nature Medicine. 2020;26(3):364-373. doi:10.1038/s41591-020-0789-4.
 3. Pirracchio R, Petersen ML, Carone M, et al. Mortality prediction in intensive care units with the Super ICU Learner Algorithm (SICULA): a population-based study. The Lancet Respiratory Medicine. 2015;3(1):42-52. doi:10.1016/S2213-2600(14)70239-5.
+
+
+
+
 "
 `;
