@@ -50,9 +50,6 @@ export const BLOCK_TAGS: Partial<Record<BlockId, readonly string[]>> = {
   references: ["references", "references_list"],
 };
 
-/** The tags written in Markdown (rendered in an HTML export, as written in a Markdown one). */
-export const MARKDOWN_TAGS = new Set(["context", "primary_objective", "primary_endpoint", "software", "sample_size", "missing_data", "regulatory", "data_sources", "readme"]);
-
 /** The app's tags: never a field's. Each loop's item tags too, so that a field's tag never hides one inside a loop. */
 export const RESERVED_TAGS: ReadonlySet<string> = new Set<string>([
   ...TEMPLATE_PLACEHOLDERS.map((p) => p.tag),

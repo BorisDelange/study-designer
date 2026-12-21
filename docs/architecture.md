@@ -384,14 +384,15 @@ page's language) and its format: **HTML, PDF, Word, Markdown**, or a Word file o
 - **Word starts as the app's Word document** (`buildWordStarter`, `export-word.ts`): its title page,
   its contents, then a heading per section (`wordSlots`) above `[[@report.<key>]]`, alone in its
   paragraph. Filling it (`exportFromTemplate`), the app's document is cut into its sections
-  (`wordContent`, the content `exportToWord` packs) and each section's OOXML written there
+  (`wordContent`, the protocol in the export's language, `protocolView`) and each section's OOXML written there
   (`wordFragments`, docxtemplater's raw XML); each is packed by the same frame, so its lists
   (numbering 1) and styles are the starter's. A missing value writes nothing (`nullGetter`).
 - **Markdown starts as the app's Markdown** (`starterMarkdown`): its title, description and facts
   (`[[report.description]]`, `[[report.badges]]`), a contents list (`[[report.toc]]`, the `##`
   headings written after it), then a heading per section (`reportSlots`, the appendix aside) above
   `[[report.<id>]]`. In a Markdown export these values are the app's Markdown cut into its parts
-  (`markdownFragments`, `export-markdown.ts`, marked as `exportToMarkdown` writes them).
+  (`markdownFragments`, `export-markdown.ts`, in the export's language, marked as `writeMarkdown`
+  writes them).
 
 A protocol's *Backup & export* page offers its template's exports, one card each (an HTML one per
 output, named with its format), then *Word from a template* (the Word files of the other templates)
@@ -494,9 +495,13 @@ template*: the protocol template's Word documents first, then the other template
 Markdown are filled by `export-render.ts` (unit tested): `[[tag]]`, `[[#tag]]…[[/tag]]` (a block
 shown when written, or repeated over `authors_list`, `references_list`,
 `secondary_objectives_list`), `[[^tag]]…[[/tag]]` (shown when empty). In HTML the values are
-escaped and the long texts rendered from their Markdown; the template's body and stylesheet are
-sanitized (no script, frame, form or event attribute, no `javascript:` address, nothing fetched
-from another site), as the result opens in the app's origin.
+escaped and the long texts rendered from their Markdown. The template is stored as written; its
+export is made safe when filled (`renderHtmlExport`): the filled body goes through an allow-list
+sanitizer (`html-sanitize.ts`, DOMPurify: no script, frame, form, event attribute or style element,
+links only to web, mail or in-page addresses, images only as `data:`), the stylesheet through a CSS
+sanitizer (no `url()` but `data:image/`, no `@import` nor unknown at-rule, no `image-set()`), and
+the page carries a Content-Security-Policy that runs only the app's own scripts (their hashes) and
+fetches nothing. The PDF is printed from a sandboxed frame (see *Backup and exports*).
 
 **Import and catalogs.** *Import* opens the import dialog (see *Catalog*): a ZIP, a git
 repository, or a catalog's entries of type `protocol-template`; each adds the template as a picked
@@ -680,9 +685,11 @@ it from this browser's copy.
   editor's paperclip opens `AttachmentPickerDialog`: a file dropped or chosen there joins the
   protocol and goes in at the cursor, or one already attached is inserted. A file pasted or
   dropped on the text does the same. Its preview and read view resolve `attachments/…` images
-  and links (`MarkdownImage`, `MarkdownLink`); one not found shows its text.
+  and links (`MarkdownImage`, `MarkdownLink`); one not found shows its text. An image by its web
+  address is shown as a link to it, never fetched (also in a concept set's description,
+  `ConceptSetDescription`); a link opens in a new tab.
 - **Exports**: the backup and the archive carry the files (see *Backup and exports*). The HTML and
-  PDF report embed the attached images a text shows (`ReportOptions.attachmentUrls`, `data:`
+  PDF exports embed the attached images a text shows (`buildExportData(…, { images })`, `data:`
   addresses, through `markdownToHtml`'s `urlTransform`) and list every attachment in an
   *Attachments* section. The Markdown export lists them with links and, when there are any, is a
   ZIP with the text and its `attachments/` folder. The Word export, the Word template export and
@@ -1340,30 +1347,36 @@ The page is split in two, and the UI keeps the words apart:
   too, and the archive of everything (*Versioning & export*, below) holds one per protocol.
 - **Exports**: documents for people and other software, never read back.
 
-The protocol report (`lib/study-designer/report/`) is one self-contained HTML file: inline CSS
-and script, Linkr's logo and the icons inlined, no network request. `report-template.ts` holds the
+The protocol report is the default template's paginated HTML export (`lib/study-designer/report/`
+for its parts): one self-contained HTML file, inline CSS and script, Linkr's logo and the icons
+inlined, no network request. `report-template.ts` holds the
 stylesheet and the pagination script of the A4 report template the Rennes CDC reports use (the
 design Linkr's cohort report follows), kept close to verbatim; its header comment lists Study
 Designer's changes. The script paginates the document into A4 sheets with a header, page numbers
 and a table of contents with page numbers, then sets `body[data-ready]`. `render-html.ts` builds
-the report from the protocol (pure, unit tested; rich text through `markdown-html.ts`, which
-escapes raw HTML; criteria as sentences through `describe-criteria.ts`). The **PDF** is the same
-HTML printed: `print.ts` loads it in an off-screen A4 frame, waits for `data-ready`, and opens the
-print dialog, where the user picks "Save as PDF" (Linkr's approach). For the time of the dialog,
-the frame's and the page's titles are the file name, which browsers suggest for the PDF.
+the report's parts from the protocol (`reportFragments`, pure, unit tested; its blocks in
+`report-blocks.ts`; rich text through `markdown-html.ts`, which escapes raw HTML; criteria as
+sentences through `describe-criteria.ts`, whose `criteriaLines` the Word and Markdown exports
+share). The **PDF** is the same HTML printed: `print.ts` loads it in an off-screen A4 frame,
+sandboxed (`allow-scripts allow-modals`, not the app's origin), and talks to it by messages
+(`PRINT_SCRIPT`): the frame says it is ready once paginated (or after 8 s), the app sends the
+title and the frame opens the print dialog, where the user picks "Save as PDF" (Linkr's approach);
+the frame is removed on `afterprint`, or after two minutes when a browser never sends it. For the
+time of the dialog, the frame's and the page's titles are the file name, which browsers suggest
+for the PDF.
 
-**Export options.** The PDF and HTML cards open a dialog first (`export/ReportOptionsDialog.tsx`):
+**Export options.** The cards of a paginated HTML or PDF export open a dialog first (`export/ReportOptionsDialog.tsx`):
 start each section on a new page; put wide elements on landscape pages (a folding list of the
 protocol's eligible elements, *check all / uncheck all*); and the file name with no date, the
 date (`ases-2026-11-03`) or the date and local time (`ases-2026-11-03_23-32-12`). Logic in
 `report/report-options.ts` (unit tested): the eligible elements (`LANDSCAPE_ELEMENTS`, by key:
 concept sets table, variables table, anchor timeline figures, data collection table, Gantt chart,
 Appendix A; `landscapeCandidates` lists those this protocol has), the defaults (sections flowing,
-all portrait, no date), the file names, and storage: `localStorage` `linkr-sd-report-options`,
+all portrait, no date), the file names, and storage (the options of protocols deleted since are dropped on save): `localStorage` `linkr-sd-report-options`,
 `{ version: 1, last, projects: { [protocolId]: options } }`. A protocol with no stored options
 starts from `last`, the options of the latest export on any protocol. Landscape picks are keys; a
 key the protocol no longer has is kept and ignored, so the pick comes back with the element.
-`renderProtocolHtml` takes them as `layout`: every section gets `class="new"`, and a picked
+`buildExportData` takes them as `layout`: every section gets `class="new"`, and a picked
 element's blocks are marked `data-landscape="<key>"`.
 
 **Landscape pages.** The pagination script places a group holding a `data-landscape` block on
@@ -1458,6 +1471,9 @@ None at load. Only on a user's action:
 - a repository's files: `<host>/api/v4/projects/…/repository/tree`, then each file's
   `…/repository/files/…/raw` (`git-import.ts`), on
   *Install* (a catalog entry's repository) and *Import from Git* (the address the user typed).
+
+An image a text names by its web address is never fetched: the editor, a concept set's description
+and the exports show it as a link (an HTML export's policy fetches nothing either).
 
 **At build time**, not in the browser: `npm run build` first runs
 `scripts/fetch-default-content.mjs` (`npm run content:fetch`), as Linkr's `data:fetch` bakes its

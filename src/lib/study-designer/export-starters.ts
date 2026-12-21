@@ -1,6 +1,4 @@
-import { itemTags, LOOP_TAGS, MARKDOWN_TAGS } from "./export-tags";
-import { localizedText, pageFields, type ProtocolTemplate } from "./protocol-template";
-import { TEMPLATE_PLACEHOLDERS } from "./template-placeholders";
+import type { ProtocolTemplate } from "./protocol-template";
 import { reportSlots } from "./report/render-html";
 import { LINKR_LOGO_SVG, REPORT_STYLE } from "./report/report-template";
 import { OTHER_PAGES_TAG } from "./export-render";
@@ -11,62 +9,6 @@ import { OTHER_PAGES_TAG } from "./export-render";
  * the report itself through `report.<id>`), its text and order free to change. Word: the app's
  * Word document the same way (`template-starter.ts`). Markdown: the app's Markdown, the same way. Pure.
  */
-
-/** Tags shown as one line each in the title block, never repeated in a page. */
-const TITLE_TAGS = ["acronym", "title"];
-const FACT_TAGS = new Set(["version", "status", "study_type", "start_date", "end_date"]);
-
-export interface OutlineItem {
-  tag: string;
-  label: string;
-  kind: "markdown" | "text" | "fact" | "loop";
-}
-
-export interface OutlinePage {
-  title: string;
-  items: OutlineItem[];
-}
-
-const tagLabel = (tag: string, t: (key: string) => string) => {
-  const known = TEMPLATE_PLACEHOLDERS.find((p) => p.tag === tag);
-  return known ? t(known.descKey) : tag;
-};
-
-/**
- * The template's pages and what each writes. `loops`: a list goes as its loop (HTML and Markdown,
- * `authors_list`), else as its plain text (Word, `authors`).
- */
-export function exportOutline(template: ProtocolTemplate, t: (key: string) => string, locale: string, loops: boolean): OutlinePage[] {
-  const pages: OutlinePage[] = [];
-  for (const page of template.sections) {
-    const items: OutlineItem[] = [];
-    for (const field of pageFields(page)) {
-      const tags = itemTags(field).filter((tag) => !TITLE_TAGS.includes(tag));
-      // A list and its loop: one of the two.
-      const kept = tags.filter((tag) => (loops ? !tags.includes(`${tag}_list`) : !(tag in LOOP_TAGS)));
-      const own = localizedText(field.label, locale) || (field.block ? t(`sd.block.${field.block}`) : "");
-      for (const tag of kept) {
-        const markdown = MARKDOWN_TAGS.has(tag) || (!field.block && !field.target && field.type === "markdown");
-        items.push({
-          tag,
-          // One tag: the item's name; several (a block's): each tag's.
-          label: kept.length === 1 && own ? own : tagLabel(tag, t),
-          kind: tag in LOOP_TAGS ? "loop" : FACT_TAGS.has(tag) ? "fact" : markdown ? "markdown" : "text",
-        });
-      }
-    }
-    if (items.length) pages.push({ title: localizedText(page.label, locale) || page.id, items });
-  }
-  return pages;
-}
-
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-const HTML_LOOPS: Record<string, string> = {
-  authors_list: `<ul class="authors">[[#authors_list]]<li><strong>[[name]]</strong>[[#role]] — [[role]][[/role]][[#affiliations]]<br><span class="muted">[[affiliations]]</span>[[/affiliations]]</li>[[/authors_list]]</ul>`,
-  references_list: `<ol>[[#references_list]]<li>[[citation]]</li>[[/references_list]]</ol>`,
-  secondary_objectives_list: `<ul>[[#secondary_objectives_list]]<li>[[text]]</li>[[/secondary_objectives_list]]</ul>`,
-};
 
 /**
  * A whole HTML export laid out as the app's report: its stylesheet, its page header, its cover
