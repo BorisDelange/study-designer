@@ -114,8 +114,9 @@ export default function ScriptsSection({ locale: _locale }: { locale: string }) 
       }),
     [projectId],
   );
-  // Cmd/Ctrl+S in Monaco saves the file open at that moment.
-  const saveActiveRef = useRef<() => void>(() => {});
+  // Cmd/Ctrl+S in Monaco saves the file open at that moment, as the editor holds it: the
+  // last keys typed may not have reached the drafts yet.
+  const saveActiveRef = useRef<(text: string) => void>(() => {});
   const { confirmDelete, dialog: deleteDialog } = useConfirmDelete(t);
   const renameRef = useRef<HTMLInputElement>(null);
 
@@ -133,7 +134,7 @@ export default function ScriptsSection({ locale: _locale }: { locale: string }) 
   }, []);
 
   const handleMount = useCallback((editor: any, monaco: any) => {
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveActiveRef.current());
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveActiveRef.current(editor.getValue()));
   }, []);
 
   // Leaving the site with a file unsaved asks first, as the browser does.
@@ -153,7 +154,7 @@ export default function ScriptsSection({ locale: _locale }: { locale: string }) 
   const byId = new Map(scripts.map((s) => [s.id, s]));
   const tabs = openTabs.filter((id) => byId.has(id));
   const activeScript = byId.get(activeTab) && tabs.includes(activeTab) ? byId.get(activeTab)! : undefined;
-  const dirty = (s: ProtocolScript) => isScriptDirty(drafts[s.id], s, generated);
+  const dirty = (s: ProtocolScript, text: string | undefined = drafts[s.id]) => isScriptDirty(text, s, generated);
   const shownSql = (s: ProtocolScript) => drafts[s.id] ?? scriptSql(s, generated);
   const dropDraft = (id: string) =>
     setDrafts((prev) => {
@@ -171,14 +172,14 @@ export default function ScriptsSection({ locale: _locale }: { locale: string }) 
     setActiveTab(id);
   }
 
-  function saveFile(id: string) {
+  function saveFile(id: string, text: string | undefined = drafts[id]) {
     const script = byId.get(id);
-    if (!script || !dirty(script)) return;
-    save(setScriptSql(scripts, id, drafts[id]));
+    if (!script || text === undefined || !dirty(script, text)) return;
+    save(setScriptSql(scripts, id, text));
     dropDraft(id);
   }
-  saveActiveRef.current = () => {
-    if (activeScript) saveFile(activeScript.id);
+  saveActiveRef.current = (text) => {
+    if (activeScript) saveFile(activeScript.id, text);
   };
 
   /** Closing a tab with unsaved edits asks whether to save them. */
