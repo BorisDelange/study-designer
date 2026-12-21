@@ -879,6 +879,23 @@ language; the report puts the whole protocol in its language first (`protocolInL
 the anchor timeline and the Gantt chart read `name` as they did. SQL comments keep `name`, the
 labels' fallback. The example protocol's anchors, analyses and phases are written in both.
 
+**A protocol's free texts** are in each language too (`protocol-texts.ts`, unit tested): its title,
+description and the study type's and objective's *other*, every text and list tied to its data
+(context, objectives, data sources, sample size, missing data, regulatory), its criteria groups'
+names and free-text criteria, its budget lines' notes, and its template's own text, Markdown and
+list fields. Not the codes, numbers, dates, SQL, concepts, references or the acronym. The protocol
+keeps each where the app reads it, the English text else the French one, and beside them `texts`
+(`{ fr, en }`, by key: `context.content`, `criteria.<id>.label`, `fields.<id>`). The app's reducer
+runs on the stored protocols (`reduceInLanguage`): the page shows each in its language
+(`stateInLanguage`, `protocolView`: a text not written in it shows the other language's), a section
+the page changes runs on that view and what it changed is written in the page's language
+(`commitView`); a protocol made on a page has its texts in that language (`writtenIn`); an import,
+a duplicate and a replacement by a file (`REPLACE_PROJECT` with `asStored`) are stored as they are.
+A text of before, with no language, stands for both; once one is written, it is kept as the other
+language's. A text written empty is empty, no longer the other language's. A page names, under its
+title, its texts that show the other language (`fallbackTexts`, *Not written in English yet, shown in
+French: …*). The exports, given the page's view, are in its language.
+
 ## Vocabularies
 
 `/vocabularies` (`/en/vocabularies`) holds the reference terminologies a protocol draws on, on

@@ -265,7 +265,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
           if (!conflict) return;
           const replacement = asReplacement(conflict.incoming, conflict.existing);
           void storeAttachmentBytes([replacement], importedFiles.current)
-            .then(() => dispatch({ type: "REPLACE_PROJECT", project: replacement }))
+            .then(() => dispatch({ type: "REPLACE_PROJECT", project: replacement, asStored: true }))
             .catch(() => setImportError(true));
         }}
       />

@@ -5,6 +5,7 @@ import {
   useReducer,
   useEffect,
   useCallback,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -22,6 +23,7 @@ import { clearDataModelLibrary } from "@/lib/study-designer/data-model-library";
 import { copyAcronym } from "@/lib/study-designer/project-names";
 import { applyRoute, localeBase, parseRoute, pathForState, takeRedirectedPath } from "@/lib/study-designer/routes";
 import { navigate } from "@/hooks/use-location";
+import { reduceInLanguage, stateInLanguage } from "@/lib/study-designer/protocol-texts";
 import {
   createInitialState,
   generateId,
@@ -178,8 +180,11 @@ export function StudyDesignerProvider({
   locale: string;
 }) {
   const base = localeBase(locale);
+  // The protocols as stored, each text in each language; the page shows and edits them in its
+  // own (`protocol-texts.ts`): `state` is their view, and an edit is written in that language.
+  const reducer = useCallback((s: StudyDesignerState, a: StudyDesignerAction) => reduceInLanguage(studyDesignerReducer, s, a, locale), [locale]);
   // Start with empty state (matches SSR), then hydrate from localStorage
-  const [state, dispatch] = useReducer(studyDesignerReducer, {
+  const [stored, dispatch] = useReducer(reducer, {
     projects: [],
     activeProjectId: null,
     activeSectionId: "summary",
@@ -188,6 +193,7 @@ export function StudyDesignerProvider({
     editMode: false,
   });
   const [hydrated, setHydrated] = useState(false);
+  const state = useMemo(() => stateInLanguage(stored, locale), [stored, locale]);
 
   // Load persisted state from localStorage after mount (client-only)
   // and open what the URL names (see routes.ts).
@@ -224,18 +230,18 @@ export function StudyDesignerProvider({
   useEffect(() => {
     if (!hydrated) return;
     clearTimeout(saveTimeoutRef.current);
-    saveTimeoutRef.current = setTimeout(() => saveState(state), 300);
+    saveTimeoutRef.current = setTimeout(() => saveState(stored), 300);
     // A reload or a closed tab inside the debounce window would otherwise lose the last edit.
     const flush = () => {
       clearTimeout(saveTimeoutRef.current);
-      saveState(state);
+      saveState(stored);
     };
     window.addEventListener("pagehide", flush);
     return () => {
       clearTimeout(saveTimeoutRef.current);
       window.removeEventListener("pagehide", flush);
     };
-  }, [state, hydrated]);
+  }, [stored, hydrated]);
 
   // An attachment's bytes go once no protocol holds it: the attachment or its protocol
   // deleted, a protocol replaced by an import. A duplicate shares its source's.
@@ -243,11 +249,11 @@ export function StudyDesignerProvider({
   useEffect(() => {
     if (!hydrated) return;
     const before = heldProjects.current;
-    heldProjects.current = state.projects;
+    heldProjects.current = stored.projects;
     if (!before) return;
-    const released = releasedAttachmentIds(before, state.projects);
+    const released = releasedAttachmentIds(before, stored.projects);
     if (released.length) deleteAttachmentFiles(released).catch(() => {});
-  }, [hydrated, state.projects]);
+  }, [hydrated, stored.projects]);
 
   const t = useCallback((key: string) => labels[key] || key, [labels]);
 

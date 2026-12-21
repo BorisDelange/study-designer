@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest";
+import { createDefaultProtocol } from "./defaults";
+import { exportProjectsJson, importProjectsJson } from "./persistence";
+import { commitView, fallbackTexts, protocolView, readProtocolTexts, reduceInLanguage, stateInLanguage, textEntries, writtenIn } from "./protocol-texts";
+import type { StudyDesignerAction, StudyDesignerState } from "./types";
+import type { StudyProtocol } from "./types";
+
+/** A protocol written before texts had languages: one value each. */
+function legacy(): StudyProtocol {
+  const p = createDefaultProtocol();
+  return { ...p, generalInfo: { ...p.generalInfo, title: "Mortalité en réanimation" }, context: { content: "Le contexte." } };
+}
+
+/** What a page in `locale` does: edit the view, then store what it changed. */
+function edit(p: StudyProtocol, locale: string, change: (view: StudyProtocol) => StudyProtocol): StudyProtocol {
+  const view = protocolView(p, locale);
+  return commitView(p, view, change(view), locale);
+}
+
+const withContext = (content: string) => (v: StudyProtocol): StudyProtocol => ({ ...v, context: { content } });
+
+describe("a protocol's free texts in each language", () => {
+  it("lists its texts, not its codes: titles, sections' texts, criteria, budget notes, the template's text fields", () => {
+    const p = createDefaultProtocol();
+    const keys = textEntries(p).map((e) => e.key);
+    expect(keys).toEqual(expect.arrayContaining(["generalInfo.title", "generalInfo.description", "context.content", "objectives.secondaryObjectives", "regulatory.regulatoryProcedures", `criteria.${p.criteria.id}.label`]));
+    expect(keys).not.toContain("generalInfo.acronym");
+    expect(keys).not.toContain("analysis.software");
+  });
+
+  it("shows a text of before in both languages, and keeps it as the other language once one is written", () => {
+    const p = legacy();
+    expect(protocolView(p, "en")).toBe(p);
+    const fr = edit(p, "fr", withContext("Le contexte, précisé."));
+    expect(fr.texts).toEqual({ fr: { "context.content": "Le contexte, précisé." }, en: { "context.content": "Le contexte." } });
+    expect(protocolView(fr, "fr").context.content).toBe("Le contexte, précisé.");
+    expect(protocolView(fr, "en").context.content).toBe("Le contexte.");
+    // Untouched texts keep their single value.
+    expect(fr.generalInfo.title).toBe("Mortalité en réanimation");
+    expect(fr.texts?.fr).not.toHaveProperty("generalInfo.title");
+  });
+
+  it("writes each language on its own; the protocol keeps the English text for software", () => {
+    let p = writtenIn(withContext("Le contexte.")(createDefaultProtocol()), "fr");
+    expect(p.texts).toEqual({ fr: { "context.content": "Le contexte." } });
+    p = edit(p, "en", withContext("The context."));
+    expect(p.context.content).toBe("The context.");
+    expect(protocolView(p, "fr").context.content).toBe("Le contexte.");
+    expect(protocolView(p, "en").context.content).toBe("The context.");
+    // Edited again in French: the English one is untouched.
+    p = edit(p, "fr", withContext("Le contexte, revu."));
+    expect(p.texts).toEqual({ fr: { "context.content": "Le contexte, revu." }, en: { "context.content": "The context." } });
+    expect(p.context.content).toBe("The context.");
+  });
+
+  it("shows the other language where one is not written, and says which fields", () => {
+    const p = writtenIn(withContext("Le contexte.")(createDefaultProtocol()), "fr");
+    expect(protocolView(p, "en").context.content).toBe("Le contexte.");
+    expect(fallbackTexts(p, "en")).toEqual([{ holder: "target:context.content", labelKey: undefined }]);
+    expect(fallbackTexts(p, "fr")).toEqual([]);
+    // A block's text is named on its own.
+    const titled = writtenIn({ ...p, generalInfo: { ...p.generalInfo, title: "Sédation" } }, "fr");
+    expect(fallbackTexts(titled, "en")).toContainEqual({ holder: "block:identity", labelKey: "sd.generalInfo.studyTitle" });
+    // Written empty in English, it is empty, no longer the French one.
+    const emptied = edit(p, "en", withContext(""));
+    expect(protocolView(emptied, "en").context.content).toBe("");
+    expect(fallbackTexts(emptied, "en")).toEqual([]);
+  });
+
+  it("keeps a list of texts per language, and a criterion's note by its id", () => {
+    let p = createDefaultProtocol();
+    p = edit(p, "fr", (v) => ({ ...v, objectives: { ...v.objectives, secondaryObjectives: ["Décrire", "Comparer"] } }));
+    p = edit(p, "en", (v) => ({ ...v, objectives: { ...v.objectives, secondaryObjectives: ["Describe"] } }));
+    expect(protocolView(p, "fr").objectives.secondaryObjectives).toEqual(["Décrire", "Comparer"]);
+    expect(protocolView(p, "en").objectives.secondaryObjectives).toEqual(["Describe"]);
+    p = edit(p, "fr", (v) => ({ ...v, criteria: { ...v.criteria, label: "Inclusion" } }));
+    expect(p.texts?.fr?.[`criteria.${p.criteria.id}.label`]).toBe("Inclusion");
+  });
+
+  it("forgets the texts of what is gone, and leaves the other fields as the page set them", () => {
+    let p = createDefaultProtocol();
+    p = { ...p, budget: { lines: [{ id: "l1", label: { fr: "Ingénieur" }, sectionId: "s", nature: "personnel", amount: 100, per: "month", quantity: 1, organizations: [] }], rates: {} } } as StudyProtocol;
+    p = edit(p, "fr", (v) => ({ ...v, budget: { ...v.budget!, lines: v.budget!.lines.map((l) => ({ ...l, note: "À temps plein" })) } }));
+    expect(p.texts?.fr?.["budget.l1.note"]).toBe("À temps plein");
+    p = edit(p, "en", (v) => ({ ...v, budget: { ...v.budget!, lines: [] }, generalInfo: { ...v.generalInfo, startDate: "2027-01-01" } }));
+    expect(p.texts).toBeUndefined();
+    expect(p.generalInfo.startDate).toBe("2027-01-01");
+  });
+
+  it("travels with the backup; what is not a text is dropped", () => {
+    const p = writtenIn(withContext("Le contexte.")(createDefaultProtocol()), "fr");
+    const [back] = importProjectsJson(exportProjectsJson([p]));
+    expect(back.texts).toEqual(p.texts);
+    expect(readProtocolTexts({ fr: { a: "x", b: 3, c: ["y", 2] }, de: { a: "z" } })).toEqual({ fr: { a: "x" } });
+    expect(readProtocolTexts({ fr: {} })).toBeUndefined();
+  });
+});
+
+describe("the app's state in a page's language", () => {
+  // The app's reducer, as far as these actions go.
+  const reducer = (state: StudyDesignerState, action: StudyDesignerAction): StudyDesignerState => {
+    if (action.type === "UPDATE_SECTION") return { ...state, projects: state.projects.map((p) => (p.id === action.projectId ? { ...p, [action.section]: action.data } : p)) };
+    if (action.type === "REPLACE_PROJECT") return { ...state, projects: state.projects.map((p) => (p.id === action.project.id ? action.project : p)) };
+    if (action.type === "CREATE_PROJECT") return { ...state, projects: [...state.projects, action.project] };
+    return state;
+  };
+  const start = (p: StudyProtocol): StudyDesignerState => ({ projects: [p], activeProjectId: p.id, activeSectionId: "context", sidebarCollapsed: false, view: "editor", editMode: true });
+
+  it("writes a section the page changed in its language, and shows each language its own", () => {
+    const p = writtenIn(withContext("Le contexte.")(createDefaultProtocol()), "fr");
+    const s = reduceInLanguage(reducer, start(p), { type: "UPDATE_SECTION", projectId: p.id, section: "context", data: { content: "The context." } }, "en");
+    expect(stateInLanguage(s, "en").projects[0].context.content).toBe("The context.");
+    expect(stateInLanguage(s, "fr").projects[0].context.content).toBe("Le contexte.");
+  });
+
+  it("stores an imported protocol as it is, and a new one in the page's language", () => {
+    const p = createDefaultProtocol();
+    const imported = { ...withContext("Imported.")(p), texts: { fr: { "context.content": "Importé." } } };
+    const s = reduceInLanguage(reducer, start(p), { type: "REPLACE_PROJECT", project: imported, asStored: true }, "en");
+    expect(s.projects[0]).toBe(imported);
+    const made = withContext("Nouveau.")(createDefaultProtocol());
+    const t = reduceInLanguage(reducer, start(p), { type: "CREATE_PROJECT", project: made }, "fr");
+    expect(t.projects[1].texts).toEqual({ fr: { "context.content": "Nouveau." } });
+  });
+});

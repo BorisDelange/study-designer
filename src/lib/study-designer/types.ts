@@ -1,6 +1,7 @@
 import type { LabelTranslations } from "./localized-labels";
 import type { ProtocolTemplate } from "./protocol-template";
 import type { Readme } from "./readme";
+import type { ProtocolTexts } from "./protocol-texts";
 import type { PersonAffiliation } from "./person";
 import type { Authored, AuthorDetails } from "@/lib/user-profile";
 // ── Section identifiers ──
@@ -710,6 +711,8 @@ export interface StudyProtocol {
   template?: ProtocolTemplate;
   /** The Summary's README in each language: what the protocol is for, how to read it (Markdown, with attachments; `readme.ts`). */
   readme?: Readme;
+  /** Its free texts in each language (`protocol-texts.ts`); absent: one value each, for both. */
+  texts?: ProtocolTexts;
   /** Under which terms the protocol may be reused; absent: none given (all rights reserved). */
   license?: ProtocolLicense;
   /**
@@ -805,7 +808,8 @@ export type StudyDesignerAction =
   | { type: "DUPLICATE_PROJECT"; projectId: string; copyLabel: string; open?: boolean; authored?: Authored }
   | { type: "UPDATE_SECTION"; projectId: string; section: keyof StudyProtocol; data: unknown }
   | { type: "IMPORT_PROJECTS"; projects: StudyProtocol[]; replace: boolean }
-  | { type: "REPLACE_PROJECT"; project: StudyProtocol }
+  /** `asStored`: the protocol as stored (an import), not as a page in one language changed it (`protocol-texts.ts`). */
+  | { type: "REPLACE_PROJECT"; project: StudyProtocol; asStored?: boolean }
   | { type: "SET_VIEW"; view: "dashboard" | "editor" }
   | { type: "TOGGLE_EDIT_MODE" }
   | { type: "LOAD_STATE"; state: StudyDesignerState };

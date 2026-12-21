@@ -1,5 +1,6 @@
 import { parseProtocolTemplate } from "./protocol-template";
 import { appendToReadmes, readReadme } from "./readme";
+import { readProtocolTexts } from "./protocol-texts";
 import { parseProtocolLicense, parseProtocolTasks } from "./protocol-summary";
 import { readBudget } from "./budget";
 import { migratePerson } from "./person";
@@ -55,6 +56,12 @@ function migrateProject(p: any): void {
     const readme = readReadme(p.readme);
     if (readme) p.readme = readme;
     else delete p.readme;
+  }
+  // Its free texts in each language (`protocol-texts.ts`).
+  if (isPlainObject(p) && "texts" in p) {
+    const texts = readProtocolTexts(p.texts);
+    if (texts) p.texts = texts;
+    else delete p.texts;
   }
   // Custom sections went once templates could add pages: their text joins the README.
   if (isPlainObject(p) && "customSections" in p) {

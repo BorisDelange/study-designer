@@ -6,6 +6,7 @@ import { fieldsPage, localizedText, pageFields, pageWholeBlock, protocolFieldVal
 import { blockSpec, targetUpdate } from "@/lib/study-designer/template-builtins";
 import { fieldsCompletion, listFills, type FieldValue, type TemplateField } from "@/lib/study-designer/template-fields";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
+import { fallbackTexts, fieldHolderKey } from "@/lib/study-designer/protocol-texts";
 import { PageHeaderContext, PageTabsContext, SectionHeader } from "../ui/SectionHeader";
 import { TemplateFieldInput } from "../fields/TemplateFieldInput";
 import { BlockView } from "../blocks/BlockView";
@@ -32,11 +33,22 @@ export default function FieldsSection({ pageId }: { pageId: string }) {
   const project = activeProject;
   const title = localizedText(page.label, locale) || page.id;
   const help = localizedText(page.help, locale) || undefined;
+  // The page's texts not written in this language show the other one's: the page names them.
+  const fieldsHere = new Map(pageFields(page).map((f) => [fieldHolderKey(f), f]));
+  const fallbackNames = [
+    ...new Set(
+      fallbackTexts(project, locale).flatMap(({ holder, labelKey }) => {
+        const field = fieldsHere.get(holder);
+        return field ? [labelKey ? t(labelKey) : localizedText(field.label, locale) || field.id] : [];
+      }),
+    ),
+  ];
+  const note = fallbackNames.length ? t("sd.texts.otherLanguage").replace("{fields}", fallbackNames.join(", ")) : undefined;
 
   const whole = pageWholeBlock(page);
   if (whole) {
     return (
-      <PageHeaderContext.Provider value={{ title, description: help }}>
+      <PageHeaderContext.Provider value={{ title, description: help, note }}>
         <BlockView block={whole} locale={locale} field={pageFields(page)[0]} />
       </PageHeaderContext.Provider>
     );
@@ -123,7 +135,7 @@ export default function FieldsSection({ pageId }: { pageId: string }) {
   return (
     <PageTabsContext.Provider value={{ showTarget }}>
       <div className={cn("space-y-6", pageFills && "flex flex-1 flex-col")}>
-        <SectionHeader title={title} description={help} />
+        <SectionHeader title={title} description={help} note={note} />
         {/* What is left to fill: for writing, so not in read mode. */}
         {!readOnly && (completion.required > 0 || completion.problems.length > 0) && (
           <div
