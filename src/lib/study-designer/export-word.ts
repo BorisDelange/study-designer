@@ -174,10 +174,11 @@ function headerCell(text: string, width?: number): TableCell {
   });
 }
 
-function dataCell(text: string, width?: number): TableCell {
+function dataCell(text: string, width?: number, style: { bold?: boolean; right?: boolean } = {}): TableCell {
   return new TableCell({
     children: [new Paragraph({
-      children: [new TextRun({ text, font: FONT, size: 20 })],
+      children: [new TextRun({ text, font: FONT, size: 20, bold: style.bold })],
+      alignment: style.right ? AlignmentType.RIGHT : undefined,
       spacing: { before: 30, after: 30 },
     })],
     width: width ? { size: width, type: WidthType.DXA } : undefined,
@@ -199,7 +200,10 @@ function writeFieldsPage(out: PageOutput, children: (Paragraph | Table | TableOf
       else if (f.kind === "list") f.items.forEach((x) => children.push(bulletItem(x)));
       else if (f.kind === "table") {
         children.push(new Table({
-          rows: [new TableRow({ children: f.headers.map((h) => headerCell(h)) }), ...f.rows.map((r) => new TableRow({ children: r.map((c) => dataCell(c)) }))],
+          rows: [
+            new TableRow({ children: f.headers.map((h) => headerCell(h)) }),
+            ...f.rows.map((r, i) => new TableRow({ children: r.map((c, j) => dataCell(c, undefined, { bold: f.strong?.includes(i), right: f.numeric?.includes(j) })) })),
+          ],
           width: { size: 100, type: WidthType.PERCENTAGE },
         }));
         children.push(emptyParagraph());
@@ -366,7 +370,7 @@ function wordContent(
   const placement = fieldsPagesPlacement(protocolTemplate(protocol), WORD_SECTIONS);
   const emitPages = (anchor: string) =>
     (placement.get(anchor) ?? []).forEach((p) => {
-      const out = fieldsPageOutput(p, protocol.fields, t, locale);
+      const out = fieldsPageOutput(p, protocol.fields, t, locale, protocol.budget);
       if (!out) return;
       begin(`page.${p.id}`, out.title);
       writeFieldsPage(out, children);

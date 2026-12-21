@@ -427,7 +427,20 @@ function TotalsCard({ layout, ownRules, budget, totals, editable, onRates, onAdd
           return (
             <div key={rule.id} className={row} data-testid="budget-rule">
               <span className="min-w-0 flex-1">
-                <span className="block truncate">{name}</span>
+                {/* The protocol's own percentage is edited beside its name: the amounts stay aligned at the right. */}
+                <span className="flex min-w-0 items-center gap-1">
+                  <span className="truncate">{name}</span>
+                  {editable && own && (
+                    <span className="flex shrink-0 items-center">
+                      <Button variant="ghost" size="icon-xs" aria-label={t("sd.budget.editRuleNamed").replace("{name}", name)} className="text-muted-foreground hover:text-foreground" onClick={() => onEditRule(rule)}>
+                        <Pencil />
+                      </Button>
+                      <Button variant="ghost" size="icon-xs" aria-label={t("sd.budget.removeRule").replace("{name}", name)} className="text-muted-foreground hover:text-destructive" onClick={() => onRemoveRule(rule)}>
+                        <Trash2 />
+                      </Button>
+                    </span>
+                  )}
+                </span>
                 <span className="block truncate text-xs text-muted-foreground">{t("sd.budget.ruleBase").replace("{base}", ruleBaseText(rule, layout.sections, t, locale))}</span>
               </span>
               {editable && rule.editable && !own ? (
@@ -436,27 +449,12 @@ function TotalsCard({ layout, ownRules, budget, totals, editable, onRates, onAdd
                 <span className="text-xs text-muted-foreground tabular-nums">{formatRate(rate, locale)}</span>
               )}
               <span className="w-32 text-right tabular-nums">{money(amount)}</span>
-              {editable && (
-                <span className="flex w-14 justify-end gap-0.5">
-                  {own && (
-                    <>
-                      <Button variant="ghost" size="icon-xs" aria-label={t("sd.budget.editRuleNamed").replace("{name}", name)} className="text-muted-foreground hover:text-foreground" onClick={() => onEditRule(rule)}>
-                        <Pencil />
-                      </Button>
-                      <Button variant="ghost" size="icon-xs" aria-label={t("sd.budget.removeRule").replace("{name}", name)} className="text-muted-foreground hover:text-destructive" onClick={() => onRemoveRule(rule)}>
-                        <Trash2 />
-                      </Button>
-                    </>
-                  )}
-                </span>
-              )}
             </div>
           );
         })}
         <div className="flex items-center gap-3 border-t-2 pt-2 text-base font-semibold">
           <span className="min-w-0 flex-1">{t("sd.budget.total")}</span>
           <span className="tabular-nums">{money(totals.total)}</span>
-          {editable && <span className="w-14" />}
         </div>
       </div>
       {showOrgs && (

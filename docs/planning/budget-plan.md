@@ -72,8 +72,11 @@ A **Budget field of the app** (decided 2026-12-15), configured in the template:
 
 ## Exports
 
-The report and Word / Markdown templates get the budget's tables and totals (placeholders per
-category, partner, line). A budget sheet usually has to be the funder's own Excel file: the
+*Built 2026-12-21*: the documents (report, Word, Markdown, Excel's fields sheet, the HTML,
+Word and Markdown exports of a template through `report.page.<id>`, `pages.<id>` and
+`fields.<id>`) write the budget on its template page as tables (`budget-output.ts`): one per
+section holding lines, named by its path, its total in bold; the totals; the split per
+organisation. *Left*: placeholders per category, partner or line. A budget sheet usually has to be the funder's own Excel file: the
 template plan's export formats gain **Excel (`.xlsx`)**, a workbook with placeholders filled
 (ExcelJS is in the bundle). The current Excel export gains a Budget sheet.
 
@@ -87,7 +90,7 @@ template plan's export formats gain **Excel (`.xlsx`)**, a workbook with placeho
    kind. M.
 2. **The Budget field** (*built 2026-12-16*; *left*: *Update* to a cost table's newer version, limits): sections, lines, organisations and their shares, computation (pure, tested), totals, copied values. L.
 3. **Template settings** (*built 2026-12-16* but limits): sections, rules in percent, limits. M.
-4. **Exports**: report, Word, Markdown, the Excel export's sheet; the `.xlsx` export template. M.
+4. **Exports** (*built 2026-12-21*: report, Word, Markdown, the Excel fields sheet; *left*: a Budget sheet of its own, placeholders per category, the `.xlsx` export template). M.
 5. **Catalogs**, with the template plan's step 8.
 
 ## Official sources for French grids (found 2026-12-12, nothing shipped)

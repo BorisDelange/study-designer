@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { expect, openApp, test, waitForIsland } from "./fixtures";
 
@@ -181,7 +182,24 @@ test("a budget: set up in a template (sections nested, a rule in percent), fille
   await expect(page.getByTestId("budget-total")).toHaveText(/37\s842,00\s€/);
   await expect(operating.first()).toContainText("Ordinateur");
   await expect(titles).toHaveText(["Personnel", "Permanents", "Fonctionnement"]);
+
+  await page.locator("aside").first().getByRole("button", { name: "Sauvegarde et export" }).click();
+  // In the documents: the Markdown and the HTML report write its tables, their totals in bold.
+  const md = await download(page, () => page.getByRole("button", { name: /^Markdown/ }).click());
+  expect(md).toContain("**Personnel › Permanents**");
+  expect(md).toMatch(/\| \*\*Total\*\* \|  \| \*\*37\s842,00\s€\*\* \|/);
+  expect(md).toMatch(/Frais de dossier \(Sur : le total, pourcentages au-dessus compris\) \| 2\s% \| 742,00\s€/);
+  await page.getByRole("button", { name: /^Rapport HTML/ }).click();
+  const html = await download(page, () => page.getByRole("dialog", { name: "Exporter le rapport HTML" }).getByRole("button", { name: "Exporter" }).click());
+  expect(html).toMatch(/<tr class="total"><td>Total<\/td><td class="num"><\/td><td class="num">37\s842,00\s€<\/td><\/tr>/);
 });
+
+/** Clicks what triggers a download and returns the file's text. */
+async function download(page: Page, trigger: () => Promise<void>): Promise<string> {
+  const pending = page.waitForEvent("download");
+  await trigger();
+  return readFileSync((await (await pending).path())!, "utf8");
+}
 
 /** A handle dragged with the mouse onto another's place. */
 async function drag(page: Page, handle: Locator, target: Locator) {

@@ -210,6 +210,8 @@ table.rpt-table th.num {
    une colonne se révèle trop étroite pour son en-tête. */
 table.rpt-table th, table.rpt-table td { overflow:hidden; }
 table.rpt-table thead tr { background:var(--blue-050); }
+/* Une ligne de total (un budget) : en gras, sous un filet. */
+table.rpt-table tr.total td { font-weight:600; border-top:1.5px solid var(--blue-800); }
 table.rpt-table th {
   text-align:left; font-size:10.5px; text-transform:uppercase;
   letter-spacing:0.08em; color:var(--blue-800);

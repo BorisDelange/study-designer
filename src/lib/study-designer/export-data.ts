@@ -20,6 +20,8 @@ import { localizedLabel } from "./localized-labels";
 import { pageFields, protocolTemplate, protocolFieldValues } from "./protocol-template";
 import { fieldValueText, readFieldValue, tableCellText, type TableRow } from "./template-fields";
 import { fieldsPageOutput, type PageOutput } from "./fields-output";
+import { budgetTables } from "./budget-output";
+import { BUDGET_BLOCK } from "./template-builtins";
 
 
 // ── Markdown stripping ──
@@ -299,6 +301,8 @@ export function fieldsData(protocol: StudyProtocol, t: (key: string) => string, 
   const values = protocolFieldValues(template, protocol);
   for (const page of template.sections) {
     for (const field of pageFields(page)) {
+      // The budget: its tables as text, each under its name.
+      if (field.block === BUDGET_BLOCK) out[`fields.${field.id}`] = budgetTables(field.id, field.budget, protocol.budget, t, locale).map((x) => [x.label, x.headers.join(" | "), ...x.rows.map((r) => r.join(" | "))].join("\n")).join("\n\n");
       if (field.type === "block") continue;
       const value = readFieldValue(field, values[field.id]);
       if (field.type === "table") {
@@ -315,7 +319,7 @@ export function fieldsData(protocol: StudyProtocol, t: (key: string) => string, 
       // Its tag, when the template gave it one (`export-tags.ts`): the same value.
       if (field.tag && !field.target) out[field.tag] = out[`fields.${field.id}`];
     }
-    const written = fieldsPageOutput(page, values, t, locale);
+    const written = fieldsPageOutput(page, values, t, locale, protocol.budget);
     out[`pages.${page.id}`] = written ? pageOutputText(written) : "";
   }
   return out;

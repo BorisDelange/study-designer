@@ -2,7 +2,7 @@ import { getStudyDesignerLabels } from "@/lib/i18n";
 import { LABEL_LANGUAGES, type LabelLanguage } from "./localized-labels";
 import { BUILTIN_SECTIONS, GROUP_HUES, isBuiltinSectionId, isGroupHue, type GroupHue } from "./sections-config";
 import { FIELD_ID, fieldsCompletion, fieldText, hasLocalizedText, isOwnField, parseTemplateFields, readLocalizedText, type Completion, type TemplateField, type TemplateTab } from "./template-fields";
-import { blockSpec, RETIRED_BLOCKS, targetSpec, targetUpdate, targetValue, type BlockId, type FieldTarget } from "./template-builtins";
+import { BUDGET_BLOCK, blockSpec, RETIRED_BLOCKS, targetSpec, targetUpdate, targetValue, type BlockId, type FieldTarget } from "./template-builtins";
 
 const targetSection = (target: FieldTarget): SectionId => targetSpec(target).section;
 import DEFAULT_TEMPLATE_FILE from "./default-template/template.json" with { type: "json" };
@@ -394,13 +394,16 @@ export function fieldsPagesPlacement(template: ProtocolTemplate, emitted: readon
   return out;
 }
 
-/** The page with its fields of its own only; null when it has none. */
+/** A field the documents write on its template page: one of the template's own, or the Budget block (no section of the app writes it). */
+const writtenOnPage = (f: TemplateField) => isOwnField(f) || f.block === BUDGET_BLOCK;
+
+/** The page with what the documents write on it only (its fields of its own, the budget); null when it has none. */
 export function ownFieldsPage(page: FieldsTemplateSection): FieldsTemplateSection | null {
   if (page.tabs) {
-    const tabs = page.tabs.map((tab) => ({ ...tab, fields: tab.fields.filter(isOwnField) })).filter((tab) => tab.fields.length > 0);
+    const tabs = page.tabs.map((tab) => ({ ...tab, fields: tab.fields.filter(writtenOnPage) })).filter((tab) => tab.fields.length > 0);
     return tabs.length ? { ...page, tabs } : null;
   }
-  const fields = (page.fields ?? []).filter(isOwnField);
+  const fields = (page.fields ?? []).filter(writtenOnPage);
   return fields.length ? { ...page, fields } : null;
 }
 

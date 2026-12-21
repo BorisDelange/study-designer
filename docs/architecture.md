@@ -1142,8 +1142,11 @@ no figures**: tables come from the documents the user or a funder provides, each
 
 A template adds the protocol's budget as one of the app's blocks (`budget`, `BUDGET_BLOCK`), which
 no template starts with: *+ Field* offers it among the app's items (`unusedAppItems`), with its
-default settings (no section, no rule). It is on no page of the app (`BlockSpec.section` unset),
-and in no document yet (the report, Word and Markdown leave it out).
+default settings (no section, no rule). It is on no page of the app (`BlockSpec.section` unset):
+the documents write it on its template page, as a field of the template's own (`ownFieldsPage`
+keeps it), as tables (`budget-output.ts`: a table per section holding lines, named by its path,
+its total in bold; the totals; the split per organisation). A table's `strong` rows are written
+in bold and its `numeric` columns at the right in the report, Word and Markdown.
 
 **Its settings**, on the template's field (`TemplateField.budget`, `BudgetConfig`, read by
 `readBudgetConfig`), set up from the block's settings in a dialog (`BudgetSettingsDialog`): the

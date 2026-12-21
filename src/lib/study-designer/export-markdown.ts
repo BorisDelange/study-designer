@@ -27,8 +27,9 @@ function writeFieldsPage(out: PageOutput, lines: string[]): void {
       else if (f.kind === "table") {
         const cell = (c: string) => c.replace(/\|/g, "\\|").replace(/\n/g, " ");
         lines.push(`| ${f.headers.map(cell).join(" | ")} |`);
-        lines.push(`|${f.headers.map(() => "---").join("|")}|`);
-        for (const r of f.rows) lines.push(`| ${r.map(cell).join(" | ")} |`);
+        lines.push(`|${f.headers.map((_, j) => (f.numeric?.includes(j) ? "---:" : "---")).join("|")}|`);
+        // A total in bold.
+        f.rows.forEach((r, i) => lines.push(`| ${r.map((c) => (f.strong?.includes(i) && c ? `**${cell(c)}**` : cell(c))).join(" | ")} |`));
       } else lines.push(f.text);
       lines.push("");
     }
@@ -130,7 +131,7 @@ function writeMarkdown(source: StudyProtocol, appT: (key: string) => string, loc
   // The template's own pages, each after the built-in section before it in the template.
   const placement = fieldsPagesPlacement(protocolTemplate(protocol), MARKDOWN_SECTIONS);
   const pagesAfter = (anchor: string) =>
-    (placement.get(anchor) ?? []).map((p) => fieldsPageOutput(p, protocol.fields, t, locale)).filter((o): o is PageOutput => o !== null);
+    (placement.get(anchor) ?? []).map((p) => fieldsPageOutput(p, protocol.fields, t, locale, protocol.budget)).filter((o): o is PageOutput => o !== null);
   const emitPages = (anchor: string) =>
     pagesAfter(anchor).forEach((out) => {
       begin(`page.${out.id}`);

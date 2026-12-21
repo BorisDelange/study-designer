@@ -107,19 +107,20 @@ function tableBlock(
   note: string,
   head: string[],
   rows: string[][],
-  opts: { dense?: boolean; widths?: number[]; cls?: string; rowClass?: (i: number) => string; detail?: (i: number) => string; landscape?: string } = {},
+  opts: { dense?: boolean; widths?: number[]; cls?: string; rowClass?: (i: number) => string; detail?: (i: number) => string; landscape?: string; numeric?: number[] } = {},
 ): string {
+  const num = (j: number) => (opts.numeric?.includes(j) ? ' class="num"' : "");
   const cols = opts.widths ? `<colgroup>${opts.widths.map((w) => `<col style="width:${w}%">`).join("")}</colgroup>` : "";
   const body = rows
     .map((r, i) => {
       const detail = opts.detail?.(i) ?? "";
       const cls = [opts.rowClass?.(i) ?? "", detail ? "has-detail" : ""].filter(Boolean).join(" ");
-      const row = `<tr${cls ? ` class="${cls}"` : ""}>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`;
+      const row = `<tr${cls ? ` class="${cls}"` : ""}>${r.map((c, j) => `<td${num(j)}>${c}</td>`).join("")}</tr>`;
       return detail ? `${row}<tr class="detail"><td colspan="${head.length}">${detail}</td></tr>` : row;
     })
     .join("");
   return `<div class="table-block${opts.cls ? ` ${opts.cls}` : ""}"${landscapeAttr(opts.landscape)}>${note ? `<p class="table-note">${esc(note)}</p>` : ""}<table class="rpt-table${opts.dense ? " dense" : ""}">${cols}<thead><tr>${head
-    .map((h) => `<th>${esc(h)}</th>`)
+    .map((h, j) => `<th${num(j)}>${esc(h)}</th>`)
     .join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
@@ -137,7 +138,7 @@ function placeFieldsPages(sections: Section[], protocol: StudyProtocol, t: T, la
   const anchorOf = (s: Section) => (s.id === "authors" ? "general-info" : s.id);
   const placement = fieldsPagesPlacement(template, sections.map(anchorOf));
   const page = (p: FieldsTemplateSection): Section[] => {
-    const out = fieldsPageOutput(p, protocol.fields, t, lang);
+    const out = fieldsPageOutput(p, protocol.fields, t, lang, protocol.budget);
     return out ? [{ id: out.id, title: out.title, icon: "document", body: fieldsPageBody(out), own: true }] : [];
   };
   const placed: Section[] = (placement.get("") ?? []).flatMap(page);
@@ -160,7 +161,7 @@ function fieldsPageBody(out: PageOutput): string {
           const label = `<div class="field-k">${esc(f.label)}</div>`;
           if (f.kind === "markdown") return `<div class="field">${label}${md(f.text)}</div>`;
           if (f.kind === "list") return `<div class="field">${label}<ol class="num-list">${f.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></div>`;
-          if (f.kind === "table") return `<div class="field">${label}${tableBlock("", f.headers, f.rows.map((r) => r.map(esc)))}</div>`;
+          if (f.kind === "table") return `<div class="field">${label}${tableBlock("", f.headers, f.rows.map((r) => r.map(esc)), { numeric: f.numeric, rowClass: (i) => (f.strong?.includes(i) ? "total" : "") })}</div>`;
           return `<div class="field">${label}<p>${esc(f.text).replace(/\n/g, "<br>")}</p></div>`;
         })
         .join("");

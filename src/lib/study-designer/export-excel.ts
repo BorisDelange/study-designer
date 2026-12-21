@@ -148,7 +148,7 @@ export async function exportToExcel(
   // ── The template's own fields (the app's data has its own sheets): a row per written field ──
   const pages = protocolTemplate(protocol)
     .sections.map((s) => ownFieldsPage(s))
-    .map((s) => (s ? fieldsPageOutput(s, protocol.fields, t, locale) : null))
+    .map((s) => (s ? fieldsPageOutput(s, protocol.fields, t, locale, protocol.budget) : null))
     .filter((o): o is PageOutput => o !== null);
   if (pages.length) {
     const sheet = wb.addWorksheet(t("sd.export.excelFields").slice(0, 31));

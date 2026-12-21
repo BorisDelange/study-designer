@@ -86,18 +86,17 @@ export function BudgetRuleDialog({ rule, isNew, sections, onClose, onSave, t, lo
         <FieldLabel label={t("sd.budget.ruleName")} htmlFor="sd-budget-rule-name" required />
         <Input id="sd-budget-rule-name" data-autofocus value={draft.label[l] ?? ""} placeholder={t("sd.budget.feePlaceholder")} onChange={(e) => setDraft((d) => ({ ...d, label: withText(d.label, l, e.target.value) }))} />
       </div>
-      <div className="grid grid-cols-[8rem_1fr] gap-3">
-        <div className="space-y-1.5">
-          <FieldLabel label={t("sd.budget.rate")} htmlFor="sd-budget-rule-rate" required />
-          <span className="flex items-center gap-1">
-            <Input id="sd-budget-rule-rate" inputMode="decimal" className="text-right tabular-nums" value={rate} onChange={(e) => setRate(e.target.value)} aria-invalid={(rate.trim() !== "" && bp === null) || undefined} />
-            <span className="text-sm text-muted-foreground">%</span>
-          </span>
-        </div>
-        <div className="min-w-0 space-y-1.5">
-          <FieldLabel label={t("sd.budget.base")} info={t("sd.budget.baseInfo")} />
-          <RuleBaseField rule={draft} sections={sections} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} t={t} locale={locale} />
-        </div>
+      <div className="w-32 space-y-1.5">
+        <FieldLabel label={t("sd.budget.rate")} htmlFor="sd-budget-rule-rate" required />
+        <span className="flex items-center gap-1">
+          <Input id="sd-budget-rule-rate" inputMode="decimal" className="text-right tabular-nums" value={rate} onChange={(e) => setRate(e.target.value)} aria-invalid={(rate.trim() !== "" && bp === null) || undefined} />
+          <span className="text-sm text-muted-foreground">%</span>
+        </span>
+      </div>
+      {/* The field's width: its options read whole without opening it. */}
+      <div className="space-y-1.5">
+        <FieldLabel label={t("sd.budget.base")} info={t("sd.budget.baseInfo")} />
+        <RuleBaseField rule={draft} sections={sections} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} t={t} locale={locale} />
       </div>
     </DialogShell>
   );

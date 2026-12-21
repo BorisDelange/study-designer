@@ -56,7 +56,7 @@ export function documentProtocol(protocol: StudyProtocol): StudyProtocol {
   const hasBlock = (block: BlockId) => items.some((f) => f.block === block);
   const holds = (section: Parameters<typeof holdsAppSection>[1]) => holdsAppSection(template, section);
   // Every block and tied field held (the default template): the protocol as it is.
-  // (The budget is no part of the documents yet: a template holding it or not changes nothing.)
+  // (The budget is written on its template page, as a field of the template's own: a template holding it or not changes nothing here.)
   if (BLOCK_IDS.every((b) => b === BUDGET_BLOCK || hasBlock(b)) && FIELD_TARGET_IDS.every((target) => items.some((f) => f.target === target))) return protocol;
   let out: StudyProtocol = protocol;
   const patch = (changes: Partial<StudyProtocol>) => (out = { ...out, ...changes });
