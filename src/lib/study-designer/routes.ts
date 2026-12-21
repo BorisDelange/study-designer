@@ -33,7 +33,13 @@ export function localeBase(locale: string): string {
 export function parseRoute(pathname: string, base: string): Route {
   let path = pathname;
   if (base && (path === base || path.startsWith(`${base}/`))) path = path.slice(base.length);
-  const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
+  let parts: string[];
+  try {
+    parts = path.split("/").filter(Boolean).map(decodeURIComponent);
+  } catch {
+    // A malformed escape (`%E0`) names no page.
+    return { view: "dashboard" };
+  }
   if (parts[0] === "protocols" && parts[1]) {
     // A built-in page, or one of a template's own (checked against the protocol's template).
     const sectionId = isBuiltinSectionId(parts[2]) || PAGE_ID.test(parts[2] ?? "") ? parts[2] : null;
@@ -55,14 +61,25 @@ export function resolveProtocol(projects: StudyProtocol[], param: string): Study
   return resolveByIdPrefix(projects, param, (p) => p.id);
 }
 
+/** Stands for the page's own origin: only whether a path stays on it matters. */
+const SAME_ORIGIN = "https://same-origin.invalid";
+
 /**
  * The path the 404 page carried over in `?p=`, if this page load is one of those
- * redirects; only same-site paths are accepted.
+ * redirects. Only a path that resolves on the page's own origin is returned (the
+ * browser reads `\` as `/`, so a text starting with `/` may still name another host):
+ * `history.replaceState` refuses any other, which would leave the app blank.
  */
 export function takeRedirectedPath(search: string): string | null {
   const p = new URLSearchParams(search).get("p");
-  if (!p || !p.startsWith("/") || p.startsWith("//")) return null;
-  return p;
+  if (!p || !p.startsWith("/")) return null;
+  try {
+    const url = new URL(p, SAME_ORIGIN);
+    if (url.origin !== SAME_ORIGIN) return null;
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return null;
+  }
 }
 
 /**
