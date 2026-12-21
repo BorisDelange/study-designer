@@ -196,6 +196,13 @@ header:has(#sd-header-slot:not(:empty)) [data-site-menu] {
   display: none;
 }
 
+/* A protocol's address being opened (BaseLayout): the site's page list and page name wait,
+   hidden, for the protocol's own (AppContent), instead of showing for a moment. */
+html[data-sd-opening] [data-sd-site-nav],
+html[data-sd-opening] [data-header-title] {
+  visibility: hidden;
+}
+
 /* A native <select> (criteria, timeline, dialogs) shows Linkr's SelectTrigger chevron, muted,
    instead of the system's arrow. Unlayered, so it wins over a field's padding utilities:
    the chevron always has its room. */

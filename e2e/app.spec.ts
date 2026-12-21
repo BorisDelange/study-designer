@@ -40,9 +40,11 @@ test("settings and about: at the bottom of the sidebar, badge categories, reset 
   await expect(page.getByRole("menuitem", { name: "Sauvegarder tous les protocoles" })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  // About, then Settings, at the bottom of the sidebar.
+  // About in the header, between Docs and the language; Settings at the bottom of the sidebar.
   const sidebar = page.locator("aside").first();
-  await sidebar.getByRole("link", { name: "À propos" }).click();
+  await expect(sidebar.getByRole("link", { name: "À propos" })).toHaveCount(0);
+  await page.getByRole("banner").getByRole("link", { name: "À propos" }).click();
+  await expect(page.getByRole("banner").getByRole("link", { name: "À propos" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "À propos", level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Pourquoi cet outil ?" })).toBeVisible();
   await sidebar.getByRole("link", { name: "Paramètres" }).click();
@@ -635,6 +637,8 @@ test("every page and tab has its URL: reload, Back, a shared link through the 40
   await page.getByRole("button", { name: "Passer en anglais" }).click();
   await expect(page).toHaveURL(`/en/protocols/${short}/context`);
   await expect(page.getByRole("heading", { name: "Context & Rationale", level: 2 })).toBeVisible();
+  // Opened, the page list hidden while it opened is free to show again (here, the protocol's own).
+  await expect(page.locator("html")).not.toHaveAttribute("data-sd-opening");
 });
 
 test("a protocol this browser does not hold leads to the dashboard", async ({ page }) => {

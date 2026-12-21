@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BookOpen, Languages, Moon, Sun, UserRound } from "lucide-react";
+import { BookOpen, Info, Languages, Moon, Sun, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -11,9 +11,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { profileDisplayName, profileInitials } from "@/lib/user-profile";
 import { useProfile } from "@/hooks/use-profile";
+import { cn } from "@/lib/utils";
 
 export interface HeaderActionsLabels {
   docs: string;
+  about: string;
   docsShort: string;
   switchLanguage: string;
   toggleTheme: string;
@@ -25,16 +27,19 @@ export interface HeaderActionsLabels {
 interface Props {
   locale: string;
   docsHref: string;
+  aboutHref: string;
+  /** On the About page: its button is shown as the current page. */
+  aboutActive?: boolean;
   profileHref: string;
   labels: HeaderActionsLabels;
 }
 
 /**
  * The right of the header, in Linkr's order and styles (apps/web/src/components/layout/Header.tsx):
- * Docs as an amber button, the language, the theme, then the user's avatar whose menu holds
- * the profile. Settings are the sidebar's bottom entry.
+ * Docs as an amber button, About, the language, the theme, then the user's avatar whose menu
+ * holds the profile. Settings are the sidebar's bottom entry.
  */
-export default function HeaderActions({ locale, docsHref, profileHref, labels }: Props) {
+export default function HeaderActions({ locale, docsHref, aboutHref, aboutActive, profileHref, labels }: Props) {
   const profile = useProfile();
   const [dark, setDark] = useState(false);
 
@@ -48,11 +53,14 @@ export default function HeaderActions({ locale, docsHref, profileHref, labels }:
   }
 
   // The app changes the address as you move around (a protocol, a section, a tab):
-  // switch language on the page you are on, not the one the site was built for.
+  // switch language on the page you are on, not the one the site was built for. A protocol's
+  // address has no file behind it: go straight to the app page with it, as the 404 page would
+  // send it (`404.astro`), rather than through that page.
   function switchLanguage() {
     const path = window.location.pathname;
-    const target = locale === "fr" ? `/en${path === "/" ? "/" : path}` : path.replace(/^\/en/, "") || "/";
-    window.location.href = target + window.location.search;
+    const target = (locale === "fr" ? `/en${path === "/" ? "/" : path}` : path.replace(/^\/en/, "") || "/") + window.location.search;
+    const protocol = target.match(/^(\/en)?\/protocols\//);
+    window.location.href = protocol ? `${protocol[1] ?? ""}/?p=${encodeURIComponent(target)}` : target;
   }
 
   const name = profileDisplayName(profile);
@@ -73,7 +81,13 @@ export default function HeaderActions({ locale, docsHref, profileHref, labels }:
         </a>
       </Button>
 
-      <Button variant="ghost" size="sm" className="ml-1 gap-1.5 text-xs" onClick={switchLanguage} aria-label={labels.switchLanguage} title={labels.switchLanguage}>
+      <Button variant="ghost" size="icon-sm" asChild className={cn("ml-1", aboutActive && "bg-accent text-accent-foreground")} title={labels.about}>
+        <a href={aboutHref} aria-label={labels.about} aria-current={aboutActive ? "page" : undefined}>
+          <Info size={15} />
+        </a>
+      </Button>
+
+      <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={switchLanguage} aria-label={labels.switchLanguage} title={labels.switchLanguage}>
         <Languages size={14} />
         {locale.toUpperCase()}
       </Button>

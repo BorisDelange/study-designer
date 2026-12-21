@@ -124,7 +124,8 @@ export default function FieldsSection({ pageId }: { pageId: string }) {
     <PageTabsContext.Provider value={{ showTarget }}>
       <div className={cn("space-y-6", pageFills && "flex flex-1 flex-col")}>
         <SectionHeader title={title} description={help} />
-        {(completion.required > 0 || completion.problems.length > 0) && (
+        {/* What is left to fill: for writing, so not in read mode. */}
+        {!readOnly && (completion.required > 0 || completion.problems.length > 0) && (
           <div
             role="status"
             className={cn(

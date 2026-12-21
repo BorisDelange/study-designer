@@ -41,18 +41,18 @@ const navItems: AppNavItem[] = [
   { key: "catalog", label: l["sd.nav.catalog"], href: `${prefix}/catalog` },
   { key: "versioning", label: l["sd.nav.versioning"], href: `${prefix}/versioning` },
 ];
-const bottomItems: AppNavItem[] = [
-  { key: "about", label: l["sd.nav.about"], href: `${prefix}/about` },
-  { key: "settings", label: l["sd.nav.settings"], href: `${prefix}/settings` },
-];
+const bottomItems: AppNavItem[] = [{ key: "settings", label: l["sd.nav.settings"], href: `${prefix}/settings` }];
+// About is a button of the header, between Docs and the language; its page is still named.
+const aboutItem: AppNavItem = { key: "about", label: l["sd.nav.about"], href: `${prefix}/about` };
+const pages = [...navItems, ...bottomItems, aboutItem];
 
 // The sidebar entry this page belongs to, from its path (the app's protocol URLs are Protocols).
 const path = Astro.url.pathname.replace(/^\/en(?=\/|$)/, "").replace(/\/$/, "") || "/";
 const active: AppNavKey | null =
   path === "/" || path.startsWith("/protocols")
     ? "protocols"
-    : ([...navItems, ...bottomItems].find((i) => i.key !== "protocols" && path.startsWith(`/${i.key}`))?.key ?? null);
-const headerTitle = heading ?? [...navItems, ...bottomItems].find((i) => i.key === active)?.label ?? "";
+    : (pages.find((i) => i.key !== "protocols" && path.startsWith(`/${i.key}`))?.key ?? null);
+const headerTitle = heading ?? pages.find((i) => i.key === active)?.label ?? "";
 ---
 
 <!doctype html>
@@ -68,6 +68,15 @@ const headerTitle = heading ?? [...navItems, ...bottomItems].find((i) => i.key =
       const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
       if (stored === "dark" || (!stored && prefersDark)) {
         document.documentElement.classList.add("dark");
+      }
+    </script>
+    <script is:inline>
+      // A protocol's address (or the app page the 404 page sends it to): the app opens it once
+      // loaded. Until then the sidebar's page list and the header's page name stay hidden, rather
+      // than showing the protocols' page for a moment (AppContent clears it; at worst, a timeout).
+      if (/^(\/en)?\/protocols\//.test(location.pathname) || new URLSearchParams(location.search).has("p")) {
+        document.documentElement.setAttribute("data-sd-opening", "");
+        setTimeout(function () { document.documentElement.removeAttribute("data-sd-opening"); }, 3000);
       }
     </script>
     <script

@@ -124,6 +124,16 @@ function tableBlock(
     .join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
+/**
+ * A numeric cell. An amount per something (a budget line's "€2,000.00 / attendance") writes what
+ * it is per on a line under it: a numeric cell never wraps, and in a narrow column the end of the
+ * line was cut off.
+ */
+export function numericCell(text: string): string {
+  const i = text.indexOf(" / ");
+  return i < 0 ? esc(text) : `${esc(text.slice(0, i))}<div class="cell-sub">${esc(text.slice(i + 1))}</div>`;
+}
+
 /** Marks a block for a landscape page of its own; the pagination script reads it. */
 function landscapeAttr(key: string | undefined): string {
   return key ? ` data-landscape="${esc(key)}"` : "";
@@ -161,7 +171,7 @@ function fieldsPageBody(out: PageOutput): string {
           const label = `<div class="field-k">${esc(f.label)}</div>`;
           if (f.kind === "markdown") return `<div class="field">${label}${md(f.text)}</div>`;
           if (f.kind === "list") return `<div class="field">${label}<ol class="num-list">${f.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ol></div>`;
-          if (f.kind === "table") return `<div class="field field-table">${label}${tableBlock("", f.headers, f.rows.map((r) => r.map(esc)), { numeric: f.numeric, rowClass: (i) => (f.strong?.includes(i) ? "total" : "") })}</div>`;
+          if (f.kind === "table") return `<div class="field field-table">${label}${tableBlock("", f.headers, f.rows.map((r) => r.map((c, j) => (f.numeric?.includes(j) ? numericCell(c) : esc(c)))), { numeric: f.numeric, rowClass: (i) => (f.strong?.includes(i) ? "total" : "") })}</div>`;
           return `<div class="field">${label}<p>${esc(f.text).replace(/\n/g, "<br>")}</p></div>`;
         })
         .join("");

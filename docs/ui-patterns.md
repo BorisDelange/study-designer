@@ -65,7 +65,8 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
   violet for protocols, and on the export page one hue per format.
 - Status pills are Linkr's project-status palette (amber draft, blue submitted, emerald approved,
   slate archived), with a dot.
-- Never `focus:ring-violet-*` on a control: focus rings come from the primitive (`ring-ring`).
+- Never `focus:ring-violet-*` on a control: focus rings come from the primitive (`ring-ring`). A tab has none
+  (`ui/tabs.tsx`): its background, or its underline, marks the chosen one.
 
 ## Components in this repo
 
@@ -249,7 +250,7 @@ General information is the model for a section page:
   *Edit*), then opens the new protocol.
 - **App-level actions**: backing up and restoring everything is the *Versioning & export* page
   (Linkr's versioning page, Export and Import tabs), and nowhere else. Resetting is a tab of
-  *Settings*, the sidebar's last entry, under *About*.
+  *Settings*, the sidebar's last entry (*About* is an icon of the header).
 - **A long list in a card** scrolls inside the card, not the page: `PageContainer fill`, the
   card `h-full`, its content `min-h-0 flex-1 overflow-y-auto` (the archive export).
 - **Where the data lives** is said once, on *Versioning & export*, in an orange band
@@ -259,8 +260,8 @@ General information is the model for a section page:
   the browser's storage. A list that comes from it renders nothing until it is read (a store's
   `loaded`, or `null` state for IndexedDB), never its empty state first: that would flash
   "nothing here" before the cards.
-- **Header**: the right side is Linkr's: *Docs* (amber `ghost` button), language, theme
-  (`icon-sm`), the avatar. See `HeaderActions.tsx`.
+- **Header**: the right side is Linkr's: *Docs* (amber `ghost` button), *About* (`icon-sm`),
+  language, theme (`icon-sm`), the avatar. See `HeaderActions.tsx`.
 - **Footer**: `StatusBar`, Linkr's layout: product and version linked to its commit, deployment
   mode badge (Client / Server, with a tooltip), *Source code* (opens the Framagit / GitHub dialog).
 - **Add buttons**: the main *Add …* of a list is a filled `Button size="sm"` with `Plus size={14}`,

@@ -45,7 +45,7 @@ const NAV_ICONS: Record<AppNavKey, { icon: ComponentType<{ className?: string }>
 interface AppSidebarProps {
   homeHref: string;
   items: AppNavItem[];
-  /** The entries pinned at the bottom (About, Settings). */
+  /** The entries pinned at the bottom (Settings). */
   bottomItems: AppNavItem[];
   active: AppNavKey | null;
   labels: { menu: string; collapse: string; expand: string };
@@ -53,7 +53,7 @@ interface AppSidebarProps {
 
 /**
  * The app's sidebar, Linkr's layout: the full height of the window on the left,
- * the logo and the collapse button at the top, the site's pages below, About at
+ * the logo and the collapse button at the top, the site's pages below, Settings at
  * the bottom. Drag its edge to resize it; narrow enough, it is an icon rail.
  *
  * Inside a protocol (`mode: "project"`, set by the protocol app), the page list
@@ -161,7 +161,7 @@ export default function AppSidebar({ homeHref, items, bottomItems, active, label
         </div>
 
         {mode === "app" && (
-          <nav aria-label={labels.menu} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
+          <nav data-sd-site-nav aria-label={labels.menu} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
             {!rail && <SidebarGroupLabel>{labels.menu}</SidebarGroupLabel>}
             <SidebarMenuList rail={rail}>{items.map(renderItem)}</SidebarMenuList>
           </nav>
@@ -170,7 +170,7 @@ export default function AppSidebar({ homeHref, items, bottomItems, active, label
         <div id={SIDEBAR_SLOT_ID} className={cn("min-h-0 flex-1 flex-col overflow-hidden", mode === "project" ? "flex" : "hidden")} />
 
         {mode === "app" && bottomItems.length > 0 && (
-          <div className="shrink-0 border-t border-sidebar-border p-2">
+          <div data-sd-site-nav className="shrink-0 border-t border-sidebar-border p-2">
             <SidebarMenuList rail={rail}>{bottomItems.map(renderItem)}</SidebarMenuList>
           </div>
         )}

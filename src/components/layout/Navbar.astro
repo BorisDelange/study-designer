@@ -19,6 +19,7 @@ const l = getStudyDesignerLabels(locale);
 const headerLabels = {
   docs: l["sd.header.docs"],
   docsShort: l["sd.header.docsShort"],
+  about: l["sd.nav.about"],
   switchLanguage: l["sd.header.switchLanguage"],
   toggleTheme: l["sd.header.toggleTheme"],
   userMenu: l["sd.header.userMenu"],
@@ -31,7 +32,7 @@ const docsHref = "https://linkr.interhop.org/resources/#theme/sdTutorials";
 ---
 
 <!--
-  Linkr's header (Header.tsx): 48px, the page's name at the left, Docs, language,
+  Linkr's header (Header.tsx): 48px, the page's name at the left, Docs, About, language,
   theme and the user menu at the right. Inside a protocol, the app renders its
   breadcrumb and actions into the slot, which hides the page name (global.css).
 -->
@@ -46,6 +47,8 @@ const docsHref = "https://linkr.interhop.org/resources/#theme/sdTutorials";
       client:load
       locale={locale}
       docsHref={docsHref}
+      aboutHref={`${prefix}/about`}
+      aboutActive={active === "about"}
       profileHref={`${prefix}/profile`}
       labels={headerLabels}
     />

@@ -28,6 +28,14 @@ export default function AppContent({ locale }: { locale: string }) {
     setSidebarState({ mode: inProject ? "project" : "app" });
   }, [inProject]);
 
+  // Loaded, the protocol (or the dashboard) shows: the site's page list may show again (hidden
+  // while a protocol's address opens, BaseLayout), once the sidebar has taken its mode.
+  useEffect(() => {
+    if (!hydrated) return;
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.removeAttribute("data-sd-opening")));
+    return () => cancelAnimationFrame(id);
+  }, [hydrated]);
+
   // Nothing until the saved protocols are loaded: the server-rendered state is empty,
   // and showing it would flash an empty dashboard before a protocol URL opens.
   if (!hydrated) return null;

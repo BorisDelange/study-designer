@@ -6,7 +6,7 @@ import { createExampleProtocol } from "../example-study";
 import { newBadgeCategory } from "../badge-categories";
 import type { CriterionNode } from "../types";
 import { describeCriterion } from "./describe-criteria";
-import { renderProtocolHtml } from "./render-html";
+import { numericCell, renderProtocolHtml } from "./render-html";
 import { protocolInLanguage } from "../localized-labels";
 import { anchorTimelineFigures, anchorTimelineSvgs, ROWS_PER_FIGURE, ROWS_PER_FIGURE_LANDSCAPE, TIMELINE_WIDTH_LANDSCAPE, windowText } from "./anchor-timeline";
 import { LANDSCAPE_ELEMENTS, landscapeCandidates } from "./report-options";
@@ -279,5 +279,13 @@ describe("report: attachments", () => {
     expect(html).toContain("<strong>flow.png</strong> (2 Ko) : Diagramme de flux");
     // The next report, without images, does not keep this one's.
     expect(renderProtocolHtml(p, t, opts)).not.toContain(png);
+  });
+});
+
+describe("report: numeric cells", () => {
+  it("write what an amount is per under it, so a narrow column does not cut it off", () => {
+    expect(numericCell("€2,000.00 / attendance")).toBe('€2,000.00<div class="cell-sub">/ attendance</div>');
+    expect(numericCell("€4,000.00")).toBe("€4,000.00");
+    expect(numericCell("<b> / x")).toBe('&lt;b&gt;<div class="cell-sub">/ x</div>');
   });
 });

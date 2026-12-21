@@ -85,6 +85,8 @@ test("a template's own page: its fields edited in tabs, read back, kept on reloa
   await page.reload();
   await page.getByRole("banner").getByRole("button", { name: "Lecture", exact: true }).click();
   await expect(page.getByRole("cell", { name: "Ingénieur" })).toBeVisible();
+  // What is left to fill is for writing: not shown in read mode.
+  await expect(page.getByRole("status").filter({ hasText: "champs obligatoires remplis" })).toHaveCount(0);
   await expect(page.getByRole("cell", { name: "45 000" })).toBeVisible();
   await page.getByRole("tab", { name: "Projet" }).click();
   await expect(page.locator('[data-field="duration"]')).toContainText("24");

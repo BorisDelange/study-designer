@@ -62,7 +62,7 @@ scrolls inside its own panes. Inline scripts apply the theme (`localStorage.them
 
 **Sidebar** (`layout/AppSidebar.tsx`, an island on every page): the logo and the collapse button
 (Linkr's `PanelLeft`) at the top, the site's pages (Protocols, Authors, Vocabularies, Templates, Data models, Versioning & export)
-under a *Menu* label, About then Settings at the bottom. Its rows and label are Linkr's (`layout/sidebar-parts.tsx`,
+under a *Menu* label, Settings at the bottom (About is in the header). Its rows and label are Linkr's (`layout/sidebar-parts.tsx`,
 shared with the protocol's sections and the mobile menus; see ui-patterns.md). It can be
 dragged from 52 px (an icon rail, labels in tooltips) to 440 px; released under 180 px it snaps to
 the rail; the width is kept in `localStorage` `linkr-sd-sidebar-width` and is the same on every
@@ -74,7 +74,12 @@ Linkr's sidebar. Its actions are in the header's chip. The app
 portals only once the sidebar has hydrated (`ready`), so React never hydrates over it. Below
 `lg` the sidebar is hidden: the header's menu button lists the pages; inside a protocol the
 protocol's own menu button takes its place (`global.css` hides the site's) and opens the sections
-in a panel sliding from the left (`StudyDesignerMobileSidebar`).
+in a panel sliding from the left (`StudyDesignerMobileSidebar`). A protocol's address loading (a
+reload, a link, the language switch) shows neither the site's page list nor the page's name before
+the app opens the protocol: an inline script of `BaseLayout` marks the page (`data-sd-opening`,
+`global.css` hides `[data-sd-site-nav]` and `[data-header-title]`), `AppContent` clears the mark
+once loaded. The language switch goes to the app page with the protocol's address in `?p=`
+directly, not through the 404 page.
 
 **Header** (`layout/Navbar.astro`), Linkr's `Header.tsx`: 48 px, the page's name at the left in
 `text-[13px] font-medium`; inside a protocol the app renders into the header's slot
@@ -83,7 +88,8 @@ the read / edit switch with the save state, which hides the page's name (`global
 is Linkr's header entity chip: a click (or a right click) opens the protocol's menu
 (`ProjectMenu`, the same as on its dashboard card: edit, duplicate, download a backup, delete). On the
 right, in Linkr's order and styles (`HeaderActions.tsx`): *Docs* as an amber button to the
-tutorials, the language, the theme, then the user's avatar, whose menu holds the Profile.
+tutorials, *About* (an `Info` icon to the About page, shown as current there), the language, the
+theme, then the user's avatar, whose menu holds the Profile.
 
 **Summary** (`/summary`, `components/summary/SummaryApp.tsx`, first in the sidebar, above the
 protocols): Study Designer's page, as a Linkr workspace's Summary (Study Designer stands where a
