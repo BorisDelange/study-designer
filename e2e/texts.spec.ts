@@ -40,3 +40,52 @@ test("a protocol's texts in each language: written in the page's, the other's sh
   await waitForIsland(page, "StudyDesignerApp");
   await expect(page.getByRole("textbox", { name: "Titre complet de l'étude" })).toHaveValue("Sédation en réanimation");
 });
+
+test("a template's default written in both languages: a protocol made in French reads it in English too", async ({ page }) => {
+  await page.goto("/templates");
+  await waitForIsland(page, "ProtocolTemplatesApp");
+  await page.getByRole("button", { name: "Nouveau template" }).click();
+  const create = page.getByRole("dialog", { name: "Nouveau template" });
+  await create.getByLabel("Nom").fill("Bilingue");
+  await create.getByRole("button", { name: "Créer" }).click();
+  const outline = page.getByRole("navigation", { name: "Structure du template" });
+  await outline.getByRole("button", { name: "Ajouter une page ou un groupe" }).click();
+  await page.getByRole("menuitem", { name: "Nouvelle page…" }).click();
+  const pageDialog = page.getByRole("dialog", { name: "Nouvelle page" });
+  await pageDialog.getByLabel("Nom de la page").fill("Accueil");
+  await pageDialog.getByRole("button", { name: "Créer" }).click();
+  await page.getByRole("button", { name: "Ajouter un champ" }).click();
+  const add = page.getByRole("dialog", { name: "Ajouter un champ" });
+  await add.getByRole("button", { name: /^Texte court/ }).click();
+  await add.getByLabel("Libellé", { exact: true }).fill("Salutation");
+  await add.getByLabel("Valeur par défaut").fill("Bonjour");
+  await add.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await expect(add).toBeHidden();
+
+  // Its default written in English, on the English page of the same template.
+  await page.goto(`/en/templates${new URL(page.url()).search}`);
+  await waitForIsland(page, "ProtocolTemplatesApp");
+  await page.getByRole("textbox", { name: "Salutation" }).click();
+  const settings = page.getByRole("complementary", { name: "Settings" });
+  await expect(settings.getByLabel("Default value")).toHaveAttribute("placeholder", "Bonjour");
+  await settings.getByLabel("Default value").fill("Hello");
+
+  // A protocol made in French on that template: the default in French here, in English there.
+  await openApp(page);
+  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouveau protocole" });
+  await dialog.getByLabel("Sigle").fill("BILINGUE");
+  await dialog.getByRole("combobox", { name: "Template" }).click();
+  await page.getByRole("option", { name: "Bilingue · v1.0.0" }).click();
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Accueil" }).click();
+  const edit = page.getByRole("banner").getByRole("button", { name: "Modifier", exact: true });
+  if (await edit.isVisible()) await edit.click();
+  await expect(page.getByRole("textbox", { name: "Salutation" })).toHaveValue("Bonjour");
+  await page.getByRole("button", { name: "Passer en anglais" }).click();
+  await waitForIsland(page, "StudyDesignerApp");
+  const englishEdit = page.getByRole("banner").getByRole("button", { name: "Edit", exact: true });
+  if (await englishEdit.isVisible()) await englishEdit.click();
+  await expect(page.getByRole("textbox", { name: "Salutation" })).toHaveValue("Hello");
+  await expect(page.getByText(/Not written in English yet/)).toHaveCount(0);
+});

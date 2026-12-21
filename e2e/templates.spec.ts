@@ -125,7 +125,7 @@ test("templates: the default one installed, edited from its card, changed then r
   // A field is set up in its dialog: its kind, a preview to try, its settings, before it is added.
   await page.getByRole("button", { name: "Ajouter un champ" }).click();
   let addDialog = page.getByRole("dialog", { name: "Ajouter un champ" });
-  await addDialog.getByRole("option", { name: /^Texte court/ }).click();
+  await addDialog.getByRole("button", { name: /^Texte court/ }).click();
   await addDialog.getByLabel("Libellé", { exact: true }).fill("Titre court");
   await addDialog.getByLabel("Caractères max.").fill("20");
   await addDialog.getByRole("region", { name: "Aperçu" }).getByRole("textbox", { name: "Titre court" }).fill("ABC");
@@ -135,7 +135,7 @@ test("templates: the default one installed, edited from its card, changed then r
   await expect(settings(page).getByLabel("Libellé", { exact: true })).toHaveValue("Titre court");
   await page.getByRole("button", { name: "Ajouter un champ" }).click();
   addDialog = page.getByRole("dialog", { name: "Ajouter un champ" });
-  await addDialog.getByRole("option", { name: /^Choix unique/ }).click();
+  await addDialog.getByRole("button", { name: /^Choix unique/ }).click();
   await addDialog.getByLabel("Libellé", { exact: true }).fill("Appel");
   await addDialog.getByRole("button", { name: "Ajouter", exact: true }).click();
   // In the preview, the field selected is not outlined: the page shows as a protocol will.
@@ -184,7 +184,7 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   // A text field with a default value: a new protocol starts with it.
   await page.getByRole("button", { name: "Ajouter un champ" }).click();
   const add = page.getByRole("dialog", { name: "Ajouter un champ" });
-  await add.getByRole("option", { name: /^Texte court/ }).click();
+  await add.getByRole("button", { name: /^Texte court/ }).click();
   await add.getByLabel("Libellé", { exact: true }).fill("Organisme");
   await add.getByLabel("Valeur par défaut").fill("CHU de Rennes");
   await add.getByRole("button", { name: "Ajouter", exact: true }).click();
@@ -489,4 +489,77 @@ test("a template started empty; its groups: a page added from a group's +, a gro
   await confirm.getByRole("button", { name: "Supprimer" }).click();
   await expect(outline(page).getByRole("group", { name: "Budget" })).toHaveCount(0);
   await expect(outline(page).getByRole("button", { name: "Dépenses", exact: true })).toHaveCount(0);
+});
+
+test("a template's page designed: fields reordered by drag, a tab removed, a field's id renamed, its width and required mark in a protocol", async ({ page }) => {
+  await openTemplates(page);
+  await newTemplate(page, "Conception");
+  await addFieldsPage(page, "Dossier");
+  for (const label of ["Alpha", "Bêta"]) {
+    await page.getByRole("button", { name: "Ajouter un champ" }).click();
+    const add = page.getByRole("dialog", { name: "Ajouter un champ" });
+    await add.getByRole("button", { name: /^Texte court/ }).click();
+    await add.getByLabel("Libellé", { exact: true }).fill(label);
+    await add.getByRole("button", { name: "Ajouter", exact: true }).click();
+    await expect(add).toBeHidden();
+  }
+  const fields = page.getByTestId("template-field");
+  await expect(fields).toHaveCount(2);
+  await expect(fields.first()).toContainText("Alpha");
+
+  // Bêta dragged by its handle above Alpha.
+  const handle = page.getByLabel("Déplacer Bêta");
+  await fields.last().hover();
+  const from = (await handle.boundingBox())!;
+  const to = (await fields.first().boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, from.y - 10, { steps: 5 });
+  await page.mouse.move(from.x + from.width / 2, to.y + 4, { steps: 10 });
+  await page.mouse.up();
+  await expect(fields.first()).toContainText("Bêta");
+  await expect(fields.last()).toContainText("Alpha");
+
+  // A tab added puts the fields in the first one; removed, after asking, they are the page's again.
+  await page.getByRole("button", { name: "Ajouter un onglet" }).click();
+  await expect(page.getByRole("tab", { name: "Nouvel onglet" })).toBeVisible();
+  await expect(settings(page).getByLabel("Nom de l'onglet")).toHaveValue("Nouvel onglet");
+  await settings(page).getByRole("button", { name: "Supprimer l'onglet" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(fields).toHaveCount(2);
+
+  // Alpha: half a line, required, its id renamed (one already taken is refused).
+  await page.getByRole("textbox", { name: "Alpha" }).click();
+  await settings(page).getByRole("tab", { name: "Avancé" }).click();
+  await settings(page).getByLabel("Largeur").selectOption({ label: "1/2 ligne" });
+  await settings(page).getByRole("checkbox", { name: "Obligatoire" }).check();
+  const id = settings(page).getByLabel("Identifiant", { exact: true });
+  await id.fill("beta");
+  await expect(settings(page).getByText("Identifiant déjà pris, ou invalide")).toBeVisible();
+  await expect(settings(page).getByRole("button", { name: "Appliquer" })).toBeDisabled();
+  await id.fill("alpha-court");
+  await settings(page).getByRole("button", { name: "Appliquer" }).click();
+  await expect(settings(page).getByText("[[fields.alpha-court]]")).toBeVisible();
+  await expect(settings(page).getByLabel("Identifiant", { exact: true })).toHaveValue("alpha-court");
+
+  // A protocol on that template: the page says what is required, Alpha takes half the line.
+  await openApp(page);
+  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouveau protocole" });
+  await dialog.getByLabel("Sigle").fill("CONCEPT");
+  await dialog.getByRole("combobox", { name: "Template" }).click();
+  await page.getByRole("option", { name: "Conception · v1.0.0" }).click();
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Dossier" }).click();
+  const edit = page.getByRole("banner").getByRole("button", { name: "Modifier", exact: true });
+  if (await edit.isVisible()) await edit.click();
+  await expect(page.getByRole("status").filter({ hasText: "0 / 1 champs obligatoires remplis" })).toBeVisible();
+  const alpha = page.locator('[data-field="alpha-court"]');
+  const beta = page.locator('[data-field="beta"]');
+  const alphaWidth = (await alpha.boundingBox())!.width;
+  const betaWidth = (await beta.boundingBox())!.width;
+  expect(alphaWidth).toBeLessThan(betaWidth * 0.6);
+  await page.getByRole("textbox", { name: "Alpha" }).fill("Rempli");
+  await expect(page.getByRole("status").filter({ hasText: "1 / 1 champs obligatoires remplis" })).toBeVisible();
 });

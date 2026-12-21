@@ -70,10 +70,19 @@ and exporting, an address naming a model this browser does not hold, a new proto
 demand), then picking a model (the summary, the downloaded SQL reading its tables) and taking a
 later version of it imported with *Replace* (*Update*), a protocol saved
 on a removed built-in model (OMOP CDM v5.3) keeping its mapping and saving it to the user's
-models, the English page. `e2e/templates.spec.ts`: Word templates created,
-imported several at once, edited, exported as one file and restored (conflicts included), and the
-export page (cards of one height, the Linkr format badge at the right) filling a stored template (the dialog sends to the templates page when there is none) and
-the placeholder list copied from the templates page. `e2e/vocabularies.spec.ts`: the Vocabularies page's
+models, the English page. `e2e/templates.spec.ts`: protocol templates: the
+default one installed, edited and reset; a new one designed in place (a page, a group, fields set
+up in *Add a field*, the check), exported as a ZIP and imported back; a protocol taking a template
+(its page, a field's default value, its HTML and Word exports, its newer version offered); the Word
+templates of before moved into a template; a template imported from its repository or the
+catalog; one started empty, its groups dragged and deleted with their pages; a page designed
+(fields reordered by drag, a tab removed, a field's id renamed, one taken refused, its width and
+*required* read in a protocol's banner). `e2e/template-fields.spec.ts`: a template's own page in a
+protocol (a field of each type in tabs, a written table row removed only after asking, read back
+after a reload, the file among the attachments), and its text, Markdown and list fields written in
+each language (the other's shown and named until written). `e2e/texts.spec.ts`: a protocol's texts
+in each language, and a template's default written in both read in each by a protocol made in
+French. `e2e/vocabularies.spec.ts`: the Vocabularies page's
 sections and tabs in the URL, a data dictionary from a ZIP (preview, add, browse, picked in a
 protocol, delete) and an ATHENA download (import in the worker, search, remove), all from files
 built in the test, with no network. `e2e/data-collection.spec.ts`: the Data collection page (add

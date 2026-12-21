@@ -444,8 +444,12 @@ tabs (Overview, Exports, Readme, Licence); the Overview is a Linkr project's: th
 whole height at the left, the protocols that follow the template at the right, each a link.
 
 A text or Markdown field may have a **default value** (`defaultValue`, in each language): a new
-protocol, or one that changes template, starts with it in the fields still empty, its own or tied
-(`withFieldDefaults`, unit tested). In the editor's settings, a field's are on two tabs, General
+protocol, or one that changes template, starts with it in the fields still empty, its own or tied,
+written in each language the default has (`texts.fr` and `texts.en`, under `fields.<id>` or the
+target, `protocol-texts.ts`), so the protocol reads it in either; a default in one language only
+shows as the other's in the other (`withFieldDefaults`, unit tested). A field already written in a
+language is left alone. Changing a text field to another type drops its default value and, but
+for Markdown, its hidden label. In the editor's settings, a field's are on two tabs, General
 (type, texts, default value, choices) and Advanced (width, required, limits, id, place); the default
 value opens large (*Enlarge*: a Markdown one beside its rendering). A page with something left to
 complete has an amber dot in the sidebar; its tooltip lists what.
@@ -456,25 +460,31 @@ screen does, an MCP tool could do the same way. In the sidebar, *+* beside the t
 adds a page (an empty one, or one of the default template's not used yet) or a group, each in its dialog
 (`StructureDialogs`: a page's name, help, icon, group and mode; a group's name and colour); a
 group's name, lit on hover as a page is, has its own *+* (a page in that group) and a handle that
-drags it among the groups; a page is dragged within its group; a page's or a group's menu (a right
-click) edits, moves or deletes it. A group goes with its pages, the dialog naming them
-(`removeGroup`), except the last group and the one holding *Backup & export*. The page open is
+drags it among the groups; a page is dragged within its group; a page's menu (a right click)
+edits or deletes it, a group's edits, moves it up or down, or deletes it. A group goes with its
+pages, the dialog naming them (`removeGroup`), except the last group and one holding *Backup &
+export*. The export block stays wherever the template placed it: a page, a tab or a group that
+holds it cannot be removed (`canRemovePage`, `canRemoveTab`, `canRemoveGroup`), nor the block
+itself. The page open is
 scrolled into sight, a page just added included. *New template* starts from another template or
 empty (`emptyTemplateSource`: the identity's page and *Backup & export*, which every template
 needs, no export). On the page, drawn as the protocol will show it (the fields filled for the preview only, each
 block a card naming what it holds), what can be configured glows under the pointer: a click on the
-title edits the page, on a field, a block or a tab selects it; a handle moves it; *+ Tab* adds a
+title edits the page, on a field, a block or a tab selects it (a field also when the keyboard's
+focus enters it); a handle moves it; *+ Tab* adds a
 tab, and *+ Field* opens a large dialog (`AddFieldDialog`): every kind of field at the left (the
 types, each with a line on what it is for, then the app's tied fields and blocks the template does
-not hold yet), the one picked drawn as the protocol will show it (to try; nothing is kept), and
-its settings at the right (`FieldForm`, shared with the settings panel), set before it is added. The settings of the element selected are at the right (`TemplateSettingsPanel`, always
+not hold yet; buttons, the one picked pressed, under a heading per kind), the one picked drawn as
+the protocol will show it (to try; nothing is kept), and its settings at the right (`FieldForm`,
+`FieldForm.tsx`, shared with the settings panel), set before it is added. The settings of the element selected are at the right (`TemplateSettingsPanel`, always
 there while a page is designed, its width dragged and remembered): texts in the page's language,
 a tab's name and icon, a field's type (fixed for a tied field), help, placeholder, required,
 hidden label, width, limits, choices or columns, and its id (`[[fields.<id>]]`); a block's width,
 and for a fact of the study its own name and help.
 *Backup & export* stays, last. `checkTemplate` lists what to review (the header's check button):
-*Backup & export* and *General information* missing, a page id that cannot be one, a choice field
-with no choice (blocking), a name not written in one language, an empty group.
+the export block (*Backup & export*) or the identity block (the acronym and title) missing, a page
+id that cannot be one, a choice field with no choice (blocking), a name not written in one
+language, an empty group, a field of its own with no export tag.
 
 **A protocol and its template.** A new protocol picks its template (the dialog's *Template*, when
 the library has any) and keeps a copy of its current version (`protocol.template`; none for the
@@ -695,7 +705,8 @@ The pages the app knows are listed in `lib/study-designer/sections-config.ts`
 
 Which pages a protocol has, in which groups and order, under which names, and what each page
 holds, is its **template's** choice (`lib/study-designer/protocol-template.ts`, unit tested):
-`protocol.template`, absent on every protocol today, which then follows `DEFAULT_TEMPLATE`, the
+`protocol.template`, present when the protocol uses a template other than the default; absent, it
+follows `DEFAULT_TEMPLATE`, the
 structure below (five groups: Study, Population and data, Analysis, Conduct, Outputs, one hue
 each from `GROUP_HUES`). The sidebar (`templateNav`), the header (`templateSection`), the routes
 (a protocol opens on its Summary, `firstSection`, from the dashboard and from a URL naming no page or a page its template lacks) and the report's colours
@@ -703,7 +714,10 @@ each from `GROUP_HUES`). The sidebar (`templateNav`), the header (`templateSecti
 (`parseProtocolTemplate`, in `migrateProject`): an unknown section or hue, a repeated group or
 section is dropped; one left with no group or section leaves the protocol on the default. A page
 written as an app page of before (`kind: "builtin"`) is read as the default template's page of
-that id, with the name, help, group and mode it was given. What
+that id, with the name, help, group and mode it was given. A link from one page to another (Data
+collection to the variables and to the export, an attachment to where it is used) goes to the
+page of the protocol's template that holds what it points at (`pageHolding`: a block, a tied
+field, or any of an app page's), and is left out when the template has none. What
 comes next (calls for projects, catalogs):
 [planning/protocol-templates-plan.md](planning/protocol-templates-plan.md).
 
@@ -747,7 +761,9 @@ language, *required*, a width (a quarter, a third, a half or the whole line, on 
 (characters or words, shown as a counter). Values live in `protocol.fields[fieldId]`, kept as
 written: a field the template no longer has keeps its value, and every reader goes through
 `readFieldValue`, which keeps only a value of the field's type. The page is
-`sections/FieldsSection.tsx` (its tab in the URL), each field `fields/TemplateFieldInput.tsx`.
+`sections/FieldsSection.tsx` (its tab in the URL), each field `fields/TemplateFieldInput.tsx` (a
+table, people and files in `TableField`, `PeopleField`, `FileField`: a row, a person or a file with
+something written is removed after asking).
 The report, Word and Markdown exports write the app's data themselves, as the protocol's template
 holds it (`document-view.ts`, unit tested): a section the template leaves out is not written
 (`documentProtocol` empties it, but never what another part points to: the references, the

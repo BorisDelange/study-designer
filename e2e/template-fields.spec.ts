@@ -1,4 +1,4 @@
-import { expect, openApp, test } from "./fixtures";
+import { expect, openApp, test, waitForIsland } from "./fixtures";
 import { FIELDS_TEMPLATE_JSON } from "../src/lib/study-designer/testing/fields-template";
 
 /** A protocol whose template adds a page of its own, "Dossier de financement", made of fields. */
@@ -72,6 +72,12 @@ test("a template's own page: its fields edited in tabs, read back, kept on reloa
   await page.getByRole("spinbutton", { name: "Montant (€) 1" }).fill("45000");
   await page.getByRole("button", { name: "Retirer la ligne 2" }).click();
   await expect(page.getByRole("textbox", { name: "Poste 2" })).toHaveCount(0);
+  // A row with something written asks first; cancelled, it stays.
+  await page.getByRole("button", { name: "Retirer la ligne 1" }).click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("Ingénieur");
+  await ask.getByRole("button", { name: "Annuler" }).click();
+  await expect(page.getByRole("textbox", { name: "Poste 1" })).toHaveValue("Ingénieur");
 
   // An expected file: it joins the protocol's attachments.
   const filePicker = page.waitForEvent("filechooser");
@@ -99,4 +105,47 @@ test("a template's own page: its fields edited in tabs, read back, kept on reloa
   // The attachments page says where the file is given.
   await page.locator("aside").first().getByRole("button", { name: "Pièces jointes" }).click();
   await expect(page.getByRole("listitem").filter({ hasText: "devis.pdf" })).toContainText("Dossier de financement");
+});
+
+test("a template's own text, Markdown and list fields: written in each language, the other's shown and named until written", async ({ page }) => {
+  await openApp(page);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Importer" }).click();
+  await page.getByRole("button", { name: /^Déposez un fichier ici/ }).click();
+  await (await chooser).setFiles({ name: "fund.json", mimeType: "application/json", buffer: Buffer.from(BACKUP) });
+  await page.getByRole("button", { name: "FUND", exact: true }).click();
+  await page.locator("aside").first().getByRole("button", { name: "Dossier de financement" }).click();
+  const edit = page.getByRole("banner").getByRole("button", { name: "Modifier", exact: true });
+  if (await edit.isVisible()) await edit.click();
+
+  // Written in French.
+  await page.getByRole("textbox", { name: "Titre court" }).fill("Essai");
+  await page.getByRole("textbox", { name: "Résumé" }).fill("Un résumé.");
+  await page.getByRole("button", { name: "Ajouter un élément" }).click();
+  await page.getByRole("textbox", { name: "Mots-clés 1" }).fill("santé");
+
+  // In English: the French ones shown, the page naming them.
+  await page.getByRole("button", { name: "Passer en anglais" }).click();
+  await waitForIsland(page, "StudyDesignerApp");
+  const englishEdit = page.getByRole("banner").getByRole("button", { name: "Edit", exact: true });
+  if (await englishEdit.isVisible()) await englishEdit.click();
+  const note = page.getByText(/^Not written in English yet, shown in French: /);
+  await expect(note).toContainText("Summary");
+  await expect(note).toContainText("Short title");
+  await expect(note).toContainText("Keywords");
+  await expect(page.getByRole("textbox", { name: "Short title" })).toHaveValue("Essai");
+  await expect(page.getByRole("textbox", { name: "Keywords 1" })).toHaveValue("santé");
+  // Written in English, they are no longer named.
+  await page.getByRole("textbox", { name: "Short title" }).fill("Trial");
+  await page.getByRole("textbox", { name: "Summary" }).fill("A summary.");
+  await page.getByRole("textbox", { name: "Keywords 1" }).fill("health");
+  await expect(page.getByText(/Not written in English yet/)).toHaveCount(0);
+
+  // Back in French, the French texts, kept apart.
+  await page.getByRole("button", { name: "Switch to French" }).click();
+  await waitForIsland(page, "StudyDesignerApp");
+  await expect(page.getByRole("textbox", { name: "Titre court" })).toHaveValue("Essai");
+  await expect(page.getByRole("textbox", { name: "Résumé" })).toHaveValue("Un résumé.");
+  await expect(page.getByRole("textbox", { name: "Mots-clés 1" })).toHaveValue("santé");
+  await expect(page.getByText(/Pas encore écrits en français/)).toHaveCount(0);
 });

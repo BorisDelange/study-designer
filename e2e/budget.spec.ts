@@ -35,7 +35,7 @@ test("a budget: set up in a template (sections nested, a rule in percent), fille
   await pageDialog.getByRole("button", { name: "Créer" }).click();
   await page.getByRole("button", { name: "Ajouter un champ" }).click();
   const add = page.getByRole("dialog", { name: "Ajouter un champ" });
-  await add.getByRole("option", { name: /^Budget/ }).click();
+  await add.getByRole("button", { name: /^Budget/ }).click();
   await add.getByRole("button", { name: "Ajouter", exact: true }).click();
 
   // Its settings: no section to start with; Personnel (with Permanents under it) and Operating costs, a rule of 10 % on Personnel, capped at 12 %, set by the protocol.
@@ -242,7 +242,7 @@ test("a budget: a section's cap set in the template, warned in the protocol; its
   await pageDialog.getByRole("button", { name: "Créer" }).click();
   await page.getByRole("button", { name: "Ajouter un champ" }).click();
   const add = page.getByRole("dialog", { name: "Ajouter un champ" });
-  await add.getByRole("option", { name: /^Budget/ }).click();
+  await add.getByRole("button", { name: /^Budget/ }).click();
   await add.getByRole("button", { name: "Ajouter", exact: true }).click();
   await page.getByRole("complementary", { name: "Réglages" }).getByRole("button", { name: "Configurer le budget…" }).click();
   const setup = page.getByRole("dialog", { name: "Réglages du budget" });
