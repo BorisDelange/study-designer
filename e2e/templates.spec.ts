@@ -434,7 +434,7 @@ test("the default template: edited from its chip, its menu Edit and Reset only, 
   await expect(card(page, "Template par défaut")).toContainText("v1.2.0");
   await cardMenu(page, "Template par défaut", "Réinitialiser");
   await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
-  await expect(card(page, "Template par défaut")).toContainText("v1.1.0");
+  await expect(card(page, "Template par défaut")).toContainText("v1.1.1");
   // Nothing was fetched.
   expect(requests).toEqual([]);
 });

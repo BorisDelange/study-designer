@@ -16,6 +16,7 @@ import { EntityReadmePanel } from "../ui/EntityReadmePanel";
 import { EntityLicensePanel } from "../ui/EntityLicensePanel";
 import TemplateExportsPanel from "./TemplateExportsPanel";
 import { useWorkspace } from "./workspace-context";
+import { readmeText } from "@/lib/study-designer/readme";
 
 const TABS = ["overview", "exports", "readme", "license"] as const;
 type Tab = (typeof TABS)[number];
@@ -86,7 +87,7 @@ export default function TemplateSummary() {
             // After the template is saved without it: its bytes go once nothing holds them.
             onRemoved={(id) => setTimeout(() => void releaseEntityAttachments([id]))}
           >
-            <EntityReadmePanel value={template.readme ?? ""} onSave={(readme) => ws.change({ ...template, readme: readme || undefined })} placeholder={t("sd.ptpl.readmePlaceholder")} emptyText={t("sd.readme.empty")} editable={editable} />
+            <EntityReadmePanel value={template.readme} onSave={(readme) => ws.change({ ...template, readme })} placeholder={t("sd.ptpl.readmePlaceholder")} emptyText={t("sd.readme.empty")} editable={editable} />
           </AttachmentsStoreProvider>
         </TabsContent>
         <TabsContent value="license" className="flex min-h-0 flex-1 flex-col">
@@ -112,7 +113,7 @@ function Overview({ onViewReadme }: { onViewReadme: () => void }) {
     const stored = readStoredProtocols();
     return { protocols: protocolsUsing(template.lineageId, stored), all: stored };
   }, [template.lineageId]);
-  const readme = template.readme?.trim() ?? "";
+  const readme = readmeText(template.readme, ws.locale).trim();
   // Another page of the site: a plain link, loaded in full.
   const protocolHref = (p: (typeof all)[number]) => protocolPath(localeBase(ws.locale), p, all, "summary");
 

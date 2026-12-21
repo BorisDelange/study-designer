@@ -31,9 +31,9 @@ describe("a protocol's licence", () => {
   });
 
   it("travels with the backup, with the README; a malformed one is dropped", () => {
-    const p = { ...createExampleProtocol(), readme: "# IMPACT\n\nWhat it is for.", license: { id: "CC-BY-4.0" as const } };
+    const p = { ...createExampleProtocol(), readme: { en: "# IMPACT\n\nWhat it is for.", fr: "# IMPACT\n\nÀ quoi il sert." }, license: { id: "CC-BY-4.0" as const } };
     const [back] = importProjectsJson(exportProjectsJson([p]));
-    expect(back.readme).toBe(p.readme);
+    expect(back.readme).toEqual(p.readme);
     expect(back.license).toEqual({ id: "CC-BY-4.0" });
     const bad = { ...createExampleProtocol(), readme: 42, license: { id: "GPL" } } as unknown as typeof p;
     const [cleaned] = importProjectsJson(exportProjectsJson([bad]));

@@ -25,6 +25,7 @@ import { EntityReadmePanel } from "@/components/study-designer/ui/EntityReadmePa
 import { EntityLicensePanel } from "@/components/study-designer/ui/EntityLicensePanel";
 import { MarkdownPreview } from "@/components/study-designer/ui/MarkdownEditor";
 import { FormField } from "@/components/study-designer/ui/FormField";
+import { readmeText } from "@/lib/study-designer/readme";
 
 const TABS = ["overview", "readme", "license"] as const;
 type Tab = (typeof TABS)[number];
@@ -202,7 +203,7 @@ export default function SummaryApp({ labels, locale }: { labels: Record<string, 
                   <ArrowUpRight size={12} />
                 </Button>
               </div>
-              <div className="mt-3 min-h-0 flex-1 overflow-y-auto">{info.readme.trim() ? <MarkdownPreview content={info.readme} className="px-0" /> : <p className="text-xs text-muted-foreground">{t("sd.home.readmeEmpty")}</p>}</div>
+              <div className="mt-3 min-h-0 flex-1 overflow-y-auto">{readmeText(info.readme, locale).trim() ? <MarkdownPreview content={readmeText(info.readme, locale)} className="px-0" /> : <p className="text-xs text-muted-foreground">{t("sd.home.readmeEmpty")}</p>}</div>
             </section>
             <section aria-label={t("sd.home.recent")} className="flex min-h-0 flex-col gap-4 overflow-auto rounded-xl border bg-card p-5 shadow-sm">
               {groups.map((g) => (

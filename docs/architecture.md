@@ -502,7 +502,7 @@ folder to commit by hand.
 
 **Files.** A template travels as a ZIP in Linkr's entity tree (`study-designer-template-<slug>.zip`):
 `entity.json` (`type: "protocol-template"`, entity id, names, lineage, version, licence,
-authorship, app version), `template.json` (the template), `README.md`, and its Word
+authorship, app version), `template.json` (the template), `README.md` and `README.fr.md`, and its Word
 files in `exports/<id>.docx`, its README's files in `attachments/<fileName>`. Importing one whose
 lineage is here asks: Replace or Keep both.
 
@@ -606,13 +606,13 @@ manifest.json                { format: "study-designer-archive", version: 3, cre
                                appVersion, contents: { protocols | authors | templates | schemas
                                | badgeCategories: [{ name, lineageId, path }] } }
 protocols/<acronym>/         one protocol backup each, unzipped (protocol-backup.ts):
-  protocol.json                the protocol, and its attached files in attachments/.
+  protocol.json                the protocol, its README in README.md and README.fr.md, and its attached files in attachments/.
   attachments/<fileName>       Version 1 had protocols/<acronym>.json alone, still read
 authors/<first-last>.json    one author directory file each, a single entry (exportAuthorLibrary)
 organizations/<name>.json    one organisation each, in its stored format; absent from older
                                archives, left aside by an older Study Designer
 cost-references/<slug>/      one cost table each, as its page exports it (entity.json,
-                               cost-table.json, README.md, attachments/); absent from older archives
+                               cost-table.json, README.md, README.fr.md, attachments/); absent from older archives
 templates/<slug>/            one protocol template each, as the Templates page exports it
   entity.json, template.json   (writeTemplateFolder), its Word files in exports/<id>.docx, its README's files in attachments/.
   exports/<id>.docx            Version 2 held the Word library (templates/manifest.json and the
@@ -1100,7 +1100,13 @@ Exchange with Linkr (`lib/study-designer/linkr-*.ts`):
 ### README and licence
 
 Protocols, templates and cost tables, the entities that are shared, each have a **README** and a
-**Licence** tab, as Linkr's. A template's and a cost table's README hold files as a protocol's does
+**Licence** tab, as Linkr's. A README is in each language, as Linkr's (`{ en, fr }`, `readme.ts`,
+unit tested): the JSON holds both, an entity's folder has each as its file (`README.md` the English
+one, `README.fr.md` the French one, `writeReadmeFiles`); the panel shows the app's language, else the
+other one with a line saying so, and *Edit* writes the app's language only (from the text shown,
+named above the editor). A README of before, a bare string, stands for both languages (`readReadme`,
+as Linkr backfills one); the export placeholder `readme` is the app's language. This Study Designer's
+own README (its Summary page) is the same. A template's and a cost table's README hold files as a protocol's does
 (`attachments` on the entity, the bytes in the attachments' IndexedDB, `AttachmentsStoreProvider`;
 `entity-attachments.ts`, unit tested): their ZIP, the archive and a catalog install carry them in
 `attachments/<fileName>`; a file goes from IndexedDB once no protocol, template or cost table holds it

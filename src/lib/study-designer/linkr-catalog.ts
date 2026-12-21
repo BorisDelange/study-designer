@@ -12,6 +12,8 @@
  * with no server. Nothing is fetched until the user asks (a button).
  */
 
+import { README_FILES } from "./readme";
+
 /** Linkr's `LocalizedString` (`{ en, fr }`), or a plain string in older entries. */
 export type LocalizedValue = Record<string, string> | string;
 
@@ -142,7 +144,7 @@ async function fetchBytes(source: GitSource, file: string, fetchFn: Fetch): Prom
 
 /**
  * A protocol template's files from its repository, as the Templates page exports them:
- * `template.json` (required), `entity.json`, `README.md`, and the Word files its exports name
+ * `template.json` (required), `entity.json`, `README.md` and `README.fr.md`, and the Word files its exports name
  * (`exports/<id>.docx`; one the repository lacks is left out, and reported by the reader).
  */
 export async function fetchTemplateFiles(entry: CatalogEntry, fetchFn: Fetch = (u) => fetch(u)): Promise<Record<string, string | ArrayBuffer>> {
@@ -156,9 +158,14 @@ export async function fetchTemplateFiles(entry: CatalogEntry, fetchFn: Fetch = (
     });
   const structure = await fetchText(source, `${prefix}template.json`, fetchFn);
   const out: Record<string, string | ArrayBuffer> = { "template.json": structure };
-  const [entity, readme] = await Promise.all([optional(fetchText(source, `${prefix}entity.json`, fetchFn)), optional(fetchText(source, `${prefix}README.md`, fetchFn))]);
+  const [entity, readme, readmeFr] = await Promise.all([
+    optional(fetchText(source, `${prefix}entity.json`, fetchFn)),
+    optional(fetchText(source, `${prefix}${README_FILES.en}`, fetchFn)),
+    optional(fetchText(source, `${prefix}${README_FILES.fr}`, fetchFn)),
+  ]);
   if (entity !== undefined) out["entity.json"] = entity;
-  if (readme !== undefined) out["README.md"] = readme;
+  if (readme !== undefined) out[README_FILES.en] = readme;
+  if (readmeFr !== undefined) out[README_FILES.fr] = readmeFr;
   let ids: string[] = [];
   let attachments: string[] = [];
   try {

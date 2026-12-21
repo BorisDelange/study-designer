@@ -10,6 +10,7 @@ import { LOCKED_PAGE } from "./template-edit";
 import { defaultLibraryTemplates } from "./default-content";
 import { IDENTITY_BLOCK } from "./template-builtins";
 import { readAttachmentFiles, writeAttachmentFiles, type EntityAttachmentBytes } from "./entity-attachments";
+import { writeReadmeFiles } from "./readme";
 
 /**
  * The user's protocol templates, kept in this browser (`localStorage`
@@ -280,7 +281,8 @@ export function templateZipName(template: ProtocolTemplate): string {
 
 /**
  * Writes a template under `root` as Linkr's entity tree: `entity.json` (type, identity,
- * version, authorship), `template.json` (the template), `README.md`, each Word export's file
+ * version, authorship), `template.json` (the template), its README in each language (`README.md`,
+ * `README.fr.md`), each Word export's file
  * in `exports/` (from `files`, by export id) and its README's files in `attachments/` (from
  * `attachmentBytes`, by attachment id; one missing is left out). Returns the ids of the Word
  * files it lacked.
@@ -313,7 +315,7 @@ export function writeTemplateFolder(zip: JSZip, root: string, entry: LibraryTemp
     ),
   );
   zip.file(`${root}${TEMPLATE_STRUCTURE_FILE}`, JSON.stringify({ template: t }, null, 2));
-  if (t.readme?.trim()) zip.file(`${root}README.md`, t.readme);
+  writeReadmeFiles(zip, root, t.readme);
   for (const id of docxExportIds(libraryTemplateList([entry]))) {
     const bytes = files.get(id);
     if (bytes) zip.file(`${root}exports/${id}.docx`, bytes);

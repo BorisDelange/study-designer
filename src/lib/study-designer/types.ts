@@ -1,5 +1,6 @@
 import type { LabelTranslations } from "./localized-labels";
 import type { ProtocolTemplate } from "./protocol-template";
+import type { Readme } from "./readme";
 import type { PersonAffiliation } from "./person";
 import type { Authored, AuthorDetails } from "@/lib/user-profile";
 // ── Section identifiers ──
@@ -707,8 +708,8 @@ export interface StudyProtocol {
    * (`protocol-template.ts`). Absent: the default template, today's structure.
    */
   template?: ProtocolTemplate;
-  /** The Summary's README: what the protocol is for, how to read it (Markdown, with attachments). */
-  readme?: string;
+  /** The Summary's README in each language: what the protocol is for, how to read it (Markdown, with attachments; `readme.ts`). */
+  readme?: Readme;
   /** Under which terms the protocol may be reused; absent: none given (all rights reserved). */
   license?: ProtocolLicense;
   /**

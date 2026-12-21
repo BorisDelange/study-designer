@@ -249,7 +249,7 @@ describe("the template library", () => {
 
   it("travels as a ZIP in Linkr's entity tree, its Word files with it, and is recognized by its lineage", async () => {
     let e = made();
-    e = { ...e, template: { ...e.template, readme: "# CHU", exports: [...(e.template.exports ?? []), { id: "w1", format: "docx", name: { fr: "CPP" }, fileName: "cpp.docx", size: 3 }] } };
+    e = { ...e, template: { ...e.template, readme: { fr: "# CHU", en: "# Hospital" }, exports: [...(e.template.exports ?? []), { id: "w1", format: "docx", name: { fr: "CPP" }, fileName: "cpp.docx", size: 3 }] } };
     const bytes = new Uint8Array([1, 2, 3]).buffer;
     // The default template's Word file goes along with its copy's.
     const { data, missing } = await packTemplate(e, new Map([["w1", bytes], ["word", bytes]]), "1.1.0");
@@ -257,7 +257,8 @@ describe("the template library", () => {
     const zip = await JSZip.loadAsync(data);
     const entity = JSON.parse(await zip.file("entity.json")!.async("string"));
     expect(entity).toMatchObject({ type: "protocol-template", entityId: "university-hospital", lineageId: e.template.lineageId, version: "1.0.0", appVersion: "1.1.0" });
-    expect(await zip.file("README.md")!.async("string")).toBe("# CHU");
+    expect(await zip.file("README.md")!.async("string")).toBe("# Hospital");
+    expect(await zip.file("README.fr.md")!.async("string")).toBe("# CHU");
 
     const [read] = await unpackTemplates(data);
     expect(read.entry.template.lineageId).toBe(e.template.lineageId);

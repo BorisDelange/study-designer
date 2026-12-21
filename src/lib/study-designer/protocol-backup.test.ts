@@ -22,7 +22,7 @@ describe("protocol backup", () => {
     );
     expect(missing).toEqual([]);
     const zip = await JSZip.loadAsync(data);
-    expect(Object.keys(zip.files).filter((f) => !zip.files[f].dir).sort()).toEqual(["attachments/avis.pdf", "attachments/chart.png", PROTOCOL_FILE]);
+    expect(Object.keys(zip.files).filter((f) => !zip.files[f].dir).sort()).toEqual(["README.fr.md", "README.md", "attachments/avis.pdf", "attachments/chart.png", PROTOCOL_FILE]);
 
     const read = await readBackupFile(data);
     expect(read.projects.map((x) => [x.lineageId, x.context.content])).toEqual([[p.lineageId, p.context.content]]);

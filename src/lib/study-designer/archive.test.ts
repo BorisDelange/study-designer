@@ -97,7 +97,11 @@ describe("archive: writing and reading back", () => {
       "cost-references/platforms/entity.json",
       "manifest.json",
       "organizations/chu-de-rennes.json",
+      "protocols/etude-b/README.fr.md",
+      "protocols/etude-b/README.md",
       "protocols/etude-b/protocol.json",
+      "protocols/impact/README.fr.md",
+      "protocols/impact/README.md",
       "protocols/impact/protocol.json",
       "schemas/local-omop/entity.json",
       "schemas/local-omop/mapping.json",
@@ -245,6 +249,8 @@ describe("archive: manifest", () => {
     const data = await buildArchive({ ...emptyContents(), protocols: [p] }, { attachmentFiles: new Map([["att-1", new Uint8Array([1, 2, 3])]]) });
     const zip = await JSZip.loadAsync(data);
     expect(Object.keys(zip.files).filter((f) => f.startsWith("protocols/") && !zip.files[f].dir).sort()).toEqual([
+      "protocols/impact/README.fr.md",
+      "protocols/impact/README.md",
       "protocols/impact/attachments/flow-chart.png",
       "protocols/impact/protocol.json",
     ]);

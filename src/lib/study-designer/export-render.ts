@@ -9,6 +9,7 @@ import { PAGINATE_SCRIPT, TOOLTIP_SCRIPT } from "./report/report-template";
 import type { ReportLayout } from "./report/report-options";
 import { markdownFragments } from "./export-markdown";
 import { APP_VERSION } from "../version";
+import { readmeText } from "./readme";
 
 /**
  * The HTML and Markdown exports of a template (docs/planning/protocol-templates-plan.md,
@@ -71,7 +72,7 @@ export function buildExportData(protocol: StudyProtocol, t: (key: string) => str
     missing_data: protocol.missingData.content ?? "",
     regulatory: protocol.regulatory.regulatoryProcedures ?? "",
     data_sources: protocol.dataSources.description ?? "",
-    readme: protocol.readme ?? "",
+    readme: readmeText(protocol.readme, locale),
   };
   const template = protocolTemplate(protocol);
   const values = protocolFieldValues(template, protocol);

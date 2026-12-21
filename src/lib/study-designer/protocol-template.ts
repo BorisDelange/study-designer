@@ -1,5 +1,6 @@
 import { getStudyDesignerLabels } from "@/lib/i18n";
 import { LABEL_LANGUAGES, type LabelLanguage } from "./localized-labels";
+import { readReadme, type Readme } from "./readme";
 import { BUILTIN_SECTIONS, GROUP_HUES, isBuiltinSectionId, isGroupHue, type GroupHue } from "./sections-config";
 import { FIELD_ID, fieldsCompletion, fieldText, hasLocalizedText, isOwnField, parseTemplateFields, readLocalizedText, type Completion, type TemplateField, type TemplateTab } from "./template-fields";
 import { BUDGET_BLOCK, blockSpec, RETIRED_BLOCKS, targetSpec, targetUpdate, targetValue, type BlockId, type FieldTarget } from "./template-builtins";
@@ -153,7 +154,7 @@ export interface ProtocolTemplate {
   groups: TemplateGroup[];
   sections: TemplateSection[];
   /** The template's README (Markdown) and licence, as a protocol's Summary has them. */
-  readme?: string;
+  readme?: Readme;
   license?: ProtocolLicense;
   /** The files its README shows or cites (`entity-attachments.ts`); their bytes in IndexedDB. */
   attachments?: ProtocolAttachment[];
@@ -541,7 +542,8 @@ export function parseProtocolTemplate(raw: unknown): ProtocolTemplate | null {
     sections,
   };
   if (str(raw.parentLineageId)) template.parentLineageId = str(raw.parentLineageId);
-  if (str(raw.readme)) template.readme = str(raw.readme);
+  const readme = readReadme(raw.readme);
+  if (readme) template.readme = readme;
   const attachments = readAttachmentList(raw.attachments);
   if (attachments) template.attachments = attachments;
   const license = parseProtocolLicense(raw.license);

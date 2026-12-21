@@ -2,11 +2,13 @@ import JSZip from "jszip";
 import { ATTACHMENTS_FOLDER, protocolAttachments } from "./attachments";
 import { exportSingleProjectJson, importProjectsJson } from "./persistence";
 import type { StudyProtocol } from "./types";
+import { writeReadmeFiles } from "./readme";
 
 /**
  * A protocol's backup: one ZIP, the same whether or not the protocol has attachments.
  *
  *   protocol.json                 the protocol (`{ version, projects: [protocol] }`)
+ *   README.md, README.fr.md       its README in English and in French, as it holds them
  *   attachments/<fileName>        each attached file, as the protocol's Markdown names it
  *
  * The archive of everything holds one such folder per protocol (`protocols/<acronym>/`).
@@ -19,7 +21,8 @@ export const PROTOCOL_FILE = "protocol.json";
 export type AttachmentBytes = Map<string, Uint8Array | ArrayBuffer>;
 
 /**
- * Writes the protocol and its attachments under `folder` (`""` or ending with `/`).
+ * Writes the protocol, its README in each language (`README.md`, `README.fr.md`) and its
+ * attachments under `folder` (`""` or ending with `/`).
  * An attachment whose bytes are not given is left out of the protocol too, so the file
  * never names one it lacks. Returns the names left out.
  */
@@ -36,6 +39,7 @@ export function writeProtocolFolder(zip: JSZip, folder: string, protocol: StudyP
   });
   const written = protocol.attachments ? { ...protocol, attachments: kept } : protocol;
   zip.file(`${folder}${PROTOCOL_FILE}`, exportSingleProjectJson(written));
+  writeReadmeFiles(zip, folder, protocol.readme);
   return missing;
 }
 

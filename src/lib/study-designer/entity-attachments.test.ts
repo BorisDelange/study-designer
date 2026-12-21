@@ -28,7 +28,7 @@ describe("an entity's README files", () => {
 
   it("travel with a template's ZIP", async () => {
     const entry = newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "CHU" });
-    entry.template.readme = "![logo](attachments/logo.png)";
+    entry.template.readme = { en: "![logo](attachments/logo.png)" };
     entry.template.attachments = [file("logo", "logo.png")];
     const { data } = await packTemplate(entry, new Map(), "", new Map([["logo", new Uint8Array([4, 2])]]));
     const [read] = await unpackTemplates(data);

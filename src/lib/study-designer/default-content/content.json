@@ -6,7 +6,7 @@
         "template": {
           "id": "call-digital-health-2027",
           "lineageId": "sd-demo-call-digital-health-2027",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "name": {
             "fr": "Appel Santé numérique 2027 (démo)",
             "en": "Digital health call 2027 (demo)"
@@ -732,7 +732,10 @@
               ]
             }
           ],
-          "readme": "# Appel à projets Santé numérique 2027 (démo)\n\nLe dossier d'un appel à projets **fictif**, celui de la *Fondation Exemple pour la santé numérique* (qui n'existe pas), pour montrer ce qu'un template de Study Designer peut demander :\n\n- un résumé limité en mots, des mots-clés, la durée du projet ;\n- l'équipe (un champ Personnes, avec ses rôles) et les organisations partenaires ;\n- un budget en sections (personnel, fonctionnement, équipement), plafonné, avec des frais de gestion de 8 % des coûts directs ;\n- le calendrier, les références, les pièces jointes (la lettre d'engagement de chaque partenaire).\n\nLe protocole *READMIT* (dépôt `protocols/demo-readmit`) le remplit.\n\n---\n\n# Digital health call for projects 2027 (demo)\n\nThe application form of a **fictional** call for projects, the *Example Digital Health Foundation*'s (which does not exist), to show what a Study Designer template can ask: a summary limited in words, the team and its organisations, a budget in sections with caps and an 8 % management fee, the schedule and the expected attachments. The *READMIT* protocol (`protocols/demo-readmit`) fills it in.\n",
+          "readme": {
+            "en": "# Digital health call for projects 2027 (demo)\n\nThe application form of a **fictional** call for projects, the *Example Digital Health Foundation*'s (which does not exist), to show what a [Study Designer](https://framagit.org/interhop/linkr/study-designer) template can ask:\n\n- a summary limited in words, keywords, the project's duration;\n- the team (a People field, with their roles) and the partner organisations;\n- a budget in sections (staff, running costs, equipment), capped, with a management fee of 8 % of the direct costs;\n- the schedule, the references, the attachments (each partner's letter of commitment).\n\nIts exports: the application laid out on A4 sheets (to print as PDF), a Word document and a Markdown text.\n\nThe *READMIT* protocol (repository `protocols/demo-readmit`) fills it in.\n",
+            "fr": "# Appel à projets Santé numérique 2027 (démo)\n\nLe dossier d'un appel à projets **fictif**, celui de la *Fondation Exemple pour la santé numérique* (qui n'existe pas), pour montrer ce qu'un template de [Study Designer](https://framagit.org/interhop/linkr/study-designer) peut demander :\n\n- un résumé limité en mots, des mots-clés, la durée du projet ;\n- l'équipe (un champ Personnes, avec ses rôles) et les organisations partenaires ;\n- un budget en sections (personnel, fonctionnement, équipement), plafonné, avec des frais de gestion de 8 % des coûts directs ;\n- le calendrier, les références, les pièces jointes (la lettre d'engagement de chaque partenaire).\n\nSes exports : le dossier mis en page sur des feuilles A4 (à imprimer en PDF), un document Word et un texte Markdown.\n\nLe protocole *READMIT* (dépôt `protocols/demo-readmit`) le remplit.\n"
+          },
           "options": {
             "modes": false
           },
@@ -789,7 +792,7 @@
         "table": {
           "id": "demo-cost-grid",
           "lineageId": "sd-demo-cost-grid",
-          "version": "1.0.0",
+          "version": "1.0.1",
           "name": {
             "fr": "Grille de coûts de démonstration",
             "en": "Demo cost grid"
@@ -815,7 +818,10 @@
               "date": "2026-12-21"
             }
           ],
-          "readme": "# Grille de coûts de démonstration\n\nUne grille de coûts **fictive**, pour essayer le budget d'un protocole dans [Study Designer](https://study-designer.interhop.org/) : les montants, l'établissement (l'hôpital de Northfield) et la source sont inventés. Ne l'utilisez pas pour un vrai dossier.\n\nLes coûts de personnel sont mensuels et chargés ; les autres sont par mois, par an, par unité ou forfaitaires.\n\n---\n\n# Demo cost grid\n\nA **fictional** cost grid, to try a protocol's budget in Study Designer: the amounts, the institution (Northfield Hospital) and the source are made up. Do not use it for a real application.\n",
+          "readme": {
+            "en": "# Demo cost grid\n\nA **fictional** cost grid, to try a protocol's budget in [Study Designer](https://framagit.org/interhop/linkr/study-designer): the amounts, the institution (Northfield Hospital) and the source are made up. Do not use it for a real application.\n\nStaff costs are monthly and include employer contributions; the others are per month, per year, per unit or flat.\n",
+            "fr": "# Grille de coûts de démonstration\n\nUne grille de coûts **fictive**, pour essayer le budget d'un protocole dans [Study Designer](https://framagit.org/interhop/linkr/study-designer) : les montants, l'établissement (l'hôpital de Northfield) et la source sont inventés. Ne l'utilisez pas pour un vrai dossier.\n\nLes coûts de personnel sont mensuels et chargés ; les autres sont par mois, par an, par unité ou forfaitaires.\n"
+          },
           "rows": [
             {
               "id": "research-engineer",
@@ -1029,7 +1035,7 @@
               "studyObjectiveOther": "",
               "startDate": "2026-09-01",
               "endDate": "2027-06-30",
-              "version": "1.0.0",
+              "version": "1.0.1",
               "status": "draft"
             },
             "context": {
@@ -3149,6 +3155,10 @@
                   "builtIn": "unitDischargeDatetime"
                 }
               ]
+            },
+            "readme": {
+              "en": "# IMPACT\n\nThe example protocol of [Study Designer](https://framagit.org/interhop/linkr/study-designer): a retrospective ICU cohort on MIMIC-IV Demo mapped to OMOP, predicting in-hospital mortality from the data of the first 24 hours. Its concept sets come from the INDICATE data dictionary.\n",
+              "fr": "# IMPACT\n\nLe protocole d'exemple de [Study Designer](https://framagit.org/interhop/linkr/study-designer) : une cohorte rétrospective de réanimation sur MIMIC-IV Demo aligné sur OMOP, qui prédit la mortalité hospitalière à partir des données des 24 premières heures. Ses jeux de concepts viennent du dictionnaire de données INDICATE.\n"
             }
           }
         ]
@@ -3176,7 +3186,7 @@
               "studyObjectiveOther": "",
               "startDate": "2027-09-01",
               "endDate": "2029-08-31",
-              "version": "1.0.0",
+              "version": "1.0.1",
               "status": "draft"
             },
             "context": {
@@ -3372,14 +3382,17 @@
                 }
               ]
             },
-            "readme": "# READMIT\n\nUn dossier de candidature **fictif**, pour montrer Study Designer : le projet *READMIT* répond à l'appel à projets *Santé numérique 2027* de la Fondation Exemple pour la santé numérique, qui n'existe pas (template `protocol-templates/demo-call-for-projects`). Les établissements (les hôpitaux de Northfield et de Southport, l'université de Northfield), les villes, les personnes et les montants sont inventés.\n\nSon budget vient de la grille de coûts de démonstration (`cost-references/demo-cost-grid`).\n\n---\n\n# READMIT\n\nA **fictional** application, to show Study Designer: the *READMIT* project answers the fictional *Digital health 2027* call for projects. Its institutions, cities, people and amounts are made up.\n",
+            "readme": {
+              "en": "# READMIT\n\nA **fictional** application, to show [Study Designer](https://framagit.org/interhop/linkr/study-designer): the *READMIT* project answers the *Digital health 2027* call for projects of the Example Digital Health Foundation, which does not exist (template `protocol-templates/demo-call-for-projects`). The institutions (Northfield and Southport hospitals, Northfield University), the cities, the people and the amounts are made up.\n\nIts budget comes from the demo cost grid (`cost-references/demo-cost-grid`).\n",
+              "fr": "# READMIT\n\nUn dossier de candidature **fictif**, pour montrer [Study Designer](https://framagit.org/interhop/linkr/study-designer) : le projet *READMIT* répond à l'appel à projets *Santé numérique 2027* de la Fondation Exemple pour la santé numérique, qui n'existe pas (template `protocol-templates/demo-call-for-projects`). Les établissements (les hôpitaux de Northfield et de Southport, l'université de Northfield), les villes, les personnes et les montants sont inventés.\n\nSon budget vient de la grille de coûts de démonstration (`cost-references/demo-cost-grid`).\n"
+            },
             "license": {
               "id": "CC-BY-4.0"
             },
             "template": {
               "id": "call-digital-health-2027",
               "lineageId": "sd-demo-call-digital-health-2027",
-              "version": "1.0.0",
+              "version": "1.0.1",
               "name": {
                 "fr": "Appel Santé numérique 2027 (démo)",
                 "en": "Digital health call 2027 (demo)"
@@ -4105,7 +4118,10 @@
                   ]
                 }
               ],
-              "readme": "# Appel à projets Santé numérique 2027 (démo)\n\nLe dossier d'un appel à projets **fictif**, celui de la *Fondation Exemple pour la santé numérique* (qui n'existe pas), pour montrer ce qu'un template de Study Designer peut demander :\n\n- un résumé limité en mots, des mots-clés, la durée du projet ;\n- l'équipe (un champ Personnes, avec ses rôles) et les organisations partenaires ;\n- un budget en sections (personnel, fonctionnement, équipement), plafonné, avec des frais de gestion de 8 % des coûts directs ;\n- le calendrier, les références, les pièces jointes (la lettre d'engagement de chaque partenaire).\n\nLe protocole *READMIT* (dépôt `protocols/demo-readmit`) le remplit.\n\n---\n\n# Digital health call for projects 2027 (demo)\n\nThe application form of a **fictional** call for projects, the *Example Digital Health Foundation*'s (which does not exist), to show what a Study Designer template can ask: a summary limited in words, the team and its organisations, a budget in sections with caps and an 8 % management fee, the schedule and the expected attachments. The *READMIT* protocol (`protocols/demo-readmit`) fills it in.\n",
+              "readme": {
+                "en": "# Digital health call for projects 2027 (demo)\n\nThe application form of a **fictional** call for projects, the *Example Digital Health Foundation*'s (which does not exist), to show what a [Study Designer](https://framagit.org/interhop/linkr/study-designer) template can ask:\n\n- a summary limited in words, keywords, the project's duration;\n- the team (a People field, with their roles) and the partner organisations;\n- a budget in sections (staff, running costs, equipment), capped, with a management fee of 8 % of the direct costs;\n- the schedule, the references, the attachments (each partner's letter of commitment).\n\nIts exports: the application laid out on A4 sheets (to print as PDF), a Word document and a Markdown text.\n\nThe *READMIT* protocol (repository `protocols/demo-readmit`) fills it in.\n",
+                "fr": "# Appel à projets Santé numérique 2027 (démo)\n\nLe dossier d'un appel à projets **fictif**, celui de la *Fondation Exemple pour la santé numérique* (qui n'existe pas), pour montrer ce qu'un template de [Study Designer](https://framagit.org/interhop/linkr/study-designer) peut demander :\n\n- un résumé limité en mots, des mots-clés, la durée du projet ;\n- l'équipe (un champ Personnes, avec ses rôles) et les organisations partenaires ;\n- un budget en sections (personnel, fonctionnement, équipement), plafonné, avec des frais de gestion de 8 % des coûts directs ;\n- le calendrier, les références, les pièces jointes (la lettre d'engagement de chaque partenaire).\n\nSes exports : le dossier mis en page sur des feuilles A4 (à imprimer en PDF), un document Word et un texte Markdown.\n\nLe protocole *READMIT* (dépôt `protocols/demo-readmit`) le remplit.\n"
+              },
               "options": {
                 "modes": false
               },
@@ -4250,7 +4266,7 @@
                   ],
                   "source": {
                     "tableLineageId": "sd-demo-cost-grid",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "rowId": "data-scientist",
                     "copied": {
                       "amount": 510000,
@@ -4281,7 +4297,7 @@
                   ],
                   "source": {
                     "tableLineageId": "sd-demo-cost-grid",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "rowId": "biostatistician",
                     "copied": {
                       "amount": 500000,
@@ -4312,7 +4328,7 @@
                   ],
                   "source": {
                     "tableLineageId": "sd-demo-cost-grid",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "rowId": "project-manager",
                     "copied": {
                       "amount": 530000,
@@ -4343,7 +4359,7 @@
                   ],
                   "source": {
                     "tableLineageId": "sd-demo-cost-grid",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "rowId": "data-manager",
                     "copied": {
                       "amount": 420000,
@@ -4375,7 +4391,7 @@
                   ],
                   "source": {
                     "tableLineageId": "sd-demo-cost-grid",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "rowId": "hosting",
                     "copied": {
                       "amount": 45000,
@@ -4415,7 +4431,7 @@
                   ],
                   "source": {
                     "tableLineageId": "sd-demo-cost-grid",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "rowId": "congress",
                     "copied": {
                       "amount": 200000,
@@ -4453,7 +4469,7 @@
                   ],
                   "source": {
                     "tableLineageId": "sd-demo-cost-grid",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "rowId": "open-access",
                     "copied": {
                       "amount": 250000,
@@ -4491,7 +4507,7 @@
                   ],
                   "source": {
                     "tableLineageId": "sd-demo-cost-grid",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "rowId": "steering",
                     "copied": {
                       "amount": 40000,
@@ -4525,7 +4541,7 @@
                   ],
                   "source": {
                     "tableLineageId": "sd-demo-cost-grid",
-                    "version": "1.0.0",
+                    "version": "1.0.1",
                     "rowId": "laptop",
                     "copied": {
                       "amount": 150000,

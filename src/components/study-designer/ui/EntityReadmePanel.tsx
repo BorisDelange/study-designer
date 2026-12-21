@@ -3,8 +3,10 @@ import { Check, Paperclip, Pencil, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ReferenceItem } from "@/lib/study-designer/types";
+import { asLabelLanguage } from "@/lib/study-designer/localized-labels";
+import { readmeShownLanguage, readmeText, withReadme, type Readme } from "@/lib/study-designer/readme";
 import { useAttachments } from "../context/AttachmentsContext";
-import { useLabels } from "../context/StudyDesignerContext";
+import { useLabels, useLocale } from "../context/StudyDesignerContext";
 import { AttachmentsManagerDialog } from "./AttachmentsManagerDialog";
 import { MarkdownEditor, MarkdownPreview } from "./MarkdownEditor";
 
@@ -23,6 +25,9 @@ export function PanelButton({ icon, label, onClick, disabled, primary }: { icon:
  * rendered in one card); at the top right *Attachments* (when the entity holds files) and
  * *Edit*. Editing, the text and its rendering side by side, *Cancel* and *Save* (or Cmd/Ctrl+S);
  * nothing is kept until saved. Used by protocols, templates and cost tables.
+ *
+ * The README is in each language, as Linkr's (`readme.ts`): the page shows the app's, else the
+ * other one, saying so; editing writes the app's language only, from the text shown.
  */
 export function EntityReadmePanel({
   value,
@@ -33,8 +38,8 @@ export function EntityReadmePanel({
   editable = true,
   className,
 }: {
-  value: string;
-  onSave: (value: string) => void;
+  value: Readme | undefined;
+  onSave: (value: Readme | undefined) => void;
   placeholder?: string;
   /** Shown read when there is no README yet. */
   emptyText: string;
@@ -43,18 +48,22 @@ export function EntityReadmePanel({
   className?: string;
 }) {
   const t = useLabels();
+  const locale = useLocale();
   const attachments = useAttachments();
+  const shown = readmeText(value, locale);
+  const fallback = readmeShownLanguage(value, locale) !== undefined && readmeShownLanguage(value, locale) !== asLabelLanguage(locale);
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
+  const [draft, setDraft] = useState(shown);
   const [attachOpen, setAttachOpen] = useState(false);
-  const changed = draft !== value;
+  // Shown from the other language, the text is this language's once saved, even unchanged.
+  const changed = draft !== shown || (fallback && !!draft.trim());
 
   const save = () => {
-    if (changed) onSave(draft);
+    if (changed) onSave(withReadme(value, locale, draft));
     setEditing(false);
   };
   const cancel = () => {
-    setDraft(value);
+    setDraft(shown);
     setEditing(false);
   };
 
@@ -73,6 +82,7 @@ export function EntityReadmePanel({
   return (
     <section aria-label={t("sd.summary.tabReadme")} className={cn("flex min-h-[28rem] flex-1 flex-col gap-2", className)}>
       <div className="flex items-center justify-end gap-1">
+        {(editing || fallback) && <p className="mr-auto text-xs text-muted-foreground">{editing ? t("sd.readme.writingLanguage") : t("sd.readme.otherLanguage")}</p>}
         {attachments && <PanelButton icon={<Paperclip size={12} />} label={t("sd.attachments.title")} onClick={() => setAttachOpen(true)} disabled={!editable} />}
         {editing ? (
           <>
@@ -85,7 +95,7 @@ export function EntityReadmePanel({
               icon={<Pencil size={12} />}
               label={t("sd.readme.edit")}
               onClick={() => {
-                setDraft(value);
+                setDraft(shown);
                 setEditing(true);
               }}
             />
@@ -95,8 +105,8 @@ export function EntityReadmePanel({
       <div className={cn("flex min-h-0 flex-1 flex-col rounded-xl border bg-card shadow-sm", !editing && "overflow-y-auto")}>
         {editing ? (
           <MarkdownEditor label={t("sd.summary.tabReadme")} hideLabel value={draft} onChange={setDraft} placeholder={placeholder} references={references} fill split className="flex-1 [&>div]:rounded-xl [&>div]:border-0" />
-        ) : value.trim() ? (
-          <MarkdownPreview content={value} className="px-6 py-5" />
+        ) : shown.trim() ? (
+          <MarkdownPreview content={shown} className="px-6 py-5" />
         ) : (
           <p className="p-6 text-sm text-muted-foreground">{emptyText}</p>
         )}

@@ -1,4 +1,5 @@
 import { parseProtocolTemplate } from "./protocol-template";
+import { appendToReadmes, readReadme } from "./readme";
 import { parseProtocolLicense, parseProtocolTasks } from "./protocol-summary";
 import { readBudget } from "./budget";
 import { migratePerson } from "./person";
@@ -49,10 +50,15 @@ function migrateProject(p: any): void {
     else delete p.template;
   }
   // The Summary's README and licence, once written (added fields, no version bump).
-  if (isPlainObject(p) && "readme" in p && typeof p.readme !== "string") delete p.readme;
+  // Each language its own since READMEs have languages; one of before stands for both (`readme.ts`).
+  if (isPlainObject(p) && "readme" in p) {
+    const readme = readReadme(p.readme);
+    if (readme) p.readme = readme;
+    else delete p.readme;
+  }
   // Custom sections went once templates could add pages: their text joins the README.
   if (isPlainObject(p) && "customSections" in p) {
-    const readme = appendToReadme(typeof p.readme === "string" ? p.readme : "", customSectionsMarkdown(p.customSections));
+    const readme = appendToReadmes(readReadme(p.readme), customSectionsMarkdown(p.customSections));
     if (readme) p.readme = readme;
     delete p.customSections;
   }
@@ -86,12 +92,6 @@ export function customSectionsMarkdown(raw: unknown): string {
     .sort((a, b) => a.order - b.order)
     .map((s) => [s.title ? `## ${s.title}` : "", s.content].filter(Boolean).join("\n\n"))
     .join("\n\n");
-}
-
-/** A README with a text added at its end, a blank line between. */
-export function appendToReadme(readme: string, text: string): string {
-  if (!text) return readme;
-  return readme.trim() ? `${readme.trimEnd()}\n\n${text}` : text;
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {

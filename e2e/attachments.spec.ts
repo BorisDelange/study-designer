@@ -41,7 +41,7 @@ test("attachments: added to the protocol, shown in a text, carried by its backup
   const [backup] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Télécharger une sauvegarde" }).click()]);
   expect(backup.suggestedFilename()).toBe("study-designer-impact.zip");
   const zip = await JSZip.loadAsync(readFileSync(await backup.path()));
-  expect(Object.keys(zip.files).filter((f) => !zip.files[f].dir).sort()).toEqual(["attachments/Flow-chart.png", "protocol.json"]);
+  expect(Object.keys(zip.files).filter((f) => !zip.files[f].dir).sort()).toEqual(["README.fr.md", "README.md", "attachments/Flow-chart.png", "protocol.json"]);
 
   // Deleted, then imported back: the protocol comes back with its file.
   await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();

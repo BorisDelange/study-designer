@@ -66,7 +66,7 @@ describe("linkrProjectFiles", () => {
       createdAt: p.createdAt,
       lineageId: p.lineageId,
       parentLineageId: null,
-      version: "1.0.0",
+      version: p.generalInfo.version,
       appVersion: LINKR_TARGET_VERSION,
       minAppVersion: "2.4.6",
     });

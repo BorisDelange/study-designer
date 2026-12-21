@@ -4,6 +4,7 @@ import { fileSlug } from "./backup";
 import { generateId } from "./defaults";
 import { localizedText, type LocalizedText } from "./protocol-template";
 import { parseProtocolLicense } from "./protocol-summary";
+import { readReadme, writeReadmeFiles, type Readme } from "./readme";
 import type { ProtocolAttachment, ProtocolLicense } from "./types";
 import { readAttachmentFiles, readAttachmentList, writeAttachmentFiles, type EntityAttachmentBytes } from "./entity-attachments";
 
@@ -70,7 +71,7 @@ export interface CostTable extends Authored {
   /** Whether the unit costs include VAT. */
   vatIncluded?: boolean;
   sources: CostSource[];
-  readme?: string;
+  readme?: Readme;
   license?: ProtocolLicense;
   /** The files its README shows or cites (`entity-attachments.ts`); their bytes in IndexedDB. */
   attachments?: ProtocolAttachment[];
@@ -318,7 +319,7 @@ export function readCostTable(raw: unknown, now = stamp(new Date())): CostTable 
     ...(org && Object.keys(org.name).length ? { organization: org } : {}),
     ...(raw.vatIncluded === true ? { vatIncluded: true } : {}),
     sources: (Array.isArray(raw.sources) ? raw.sources : []).map(readSource).filter((s): s is CostSource => s !== null),
-    ...optional("readme", str(raw.readme)),
+    ...(readReadme(raw.readme) ? { readme: readReadme(raw.readme) } : {}),
     ...(license ? { license } : {}),
     ...(attachments ? { attachments } : {}),
     rows: Array.isArray(raw.rows) ? raw.rows.filter(isObj).map(readRow) : legacyRows(raw),
@@ -388,7 +389,7 @@ export function costTableZipName(table: CostTable): string {
 
 /**
  * Writes a table under `root`: `entity.json` (type, identity, version, licence, authorship),
- * `cost-table.json` (the table), `README.md`, and its README's files in `attachments/` (from
+ * `cost-table.json` (the table), its README in each language (`README.md`, `README.fr.md`), and its README's files in `attachments/` (from
  * `attachmentBytes`, by attachment id; one missing is left out).
  */
 export function writeCostTableFolder(zip: JSZip, root: string, entry: LibraryCostTable, appVersion = "", attachmentBytes: EntityAttachmentBytes = new Map()): void {
@@ -417,7 +418,7 @@ export function writeCostTableFolder(zip: JSZip, root: string, entry: LibraryCos
     ),
   );
   zip.file(`${root}${COST_TABLE_FILE}`, JSON.stringify({ table: t }, null, 2));
-  if (t.readme?.trim()) zip.file(`${root}README.md`, t.readme);
+  writeReadmeFiles(zip, root, t.readme);
 }
 
 export async function packCostTable(entry: LibraryCostTable, appVersion = "", attachmentBytes: EntityAttachmentBytes = new Map()): Promise<ArrayBuffer> {

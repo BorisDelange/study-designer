@@ -6,10 +6,10 @@ describe("the Study Designer's own information", () => {
     expect(parseInstanceInfo(JSON.stringify({ name: " Recherche CHU ", description: "Les protocoles du CHU", readme: "# Bienvenue", license: { id: "CC-BY-4.0" }, x: 1 }))).toEqual({
       name: "Recherche CHU",
       description: "Les protocoles du CHU",
-      readme: "# Bienvenue",
+      readme: { fr: "# Bienvenue", en: "# Bienvenue" },
       license: { id: "CC-BY-4.0" },
     });
-    expect(parseInstanceInfo("nope")).toEqual({ name: "", description: "", readme: "" });
-    expect(parseInstanceInfo(JSON.stringify({ name: 3, license: { id: "MIT" } }))).toEqual({ name: "", description: "", readme: "" });
+    expect(parseInstanceInfo("nope")).toEqual({ name: "", description: "" });
+    expect(parseInstanceInfo(JSON.stringify({ name: 3, license: { id: "MIT" } }))).toEqual({ name: "", description: "" });
   });
 });

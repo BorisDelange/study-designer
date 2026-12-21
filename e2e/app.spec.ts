@@ -1058,7 +1058,7 @@ test("version: major, minor and patch buttons show the version they give", async
   await page.getByRole("button", { name: "Lecture" }).or(page.getByRole("button", { name: "Modifier" })).first().waitFor();
   const version = page.getByRole("textbox", { name: "Version" });
   if (!(await version.isVisible())) await page.getByRole("banner").getByRole("button", { name: "Modifier" }).click();
-  await expect(version).toHaveValue("1.0.0");
+  await expect(version).toHaveValue("1.0.1");
   await page.getByRole("button", { name: /Mineur\s*1\.1\.0/ }).click();
   await expect(version).toHaveValue("1.1.0");
   await page.getByRole("button", { name: /Patch\s*1\.1\.1/ }).click();
@@ -1074,7 +1074,7 @@ test("a protocol opens on its Summary: README and to-do list side by side, licen
   await expect(nav.getByRole("button", { name: "Résumé" })).toHaveAttribute("aria-current", "page");
   // Its name and description on top, as a Linkr project's.
   await expect(page.getByRole("heading", { name: "IMPACT", level: 2 })).toBeVisible();
-  await expect(page.getByText("Template par défaut · v1.1.0")).toBeVisible();
+  await expect(page.getByText("Template par défaut · v1.1.1")).toBeVisible();
 
   // Tasks: added in edit mode, then ticked from the overview.
   await page.getByRole("tab", { name: "Tâches" }).click();
@@ -1086,7 +1086,10 @@ test("a protocol opens on its Summary: README and to-do list side by side, licen
   // The README, as Linkr's: read by default; Edit shows the text beside its rendering, Save keeps it.
   await page.getByRole("tab", { name: "Readme" }).click();
   const readme = page.getByRole("region", { name: "Readme" });
+  // In each language, as Linkr's: the app's one shown, the one written named while editing.
+  await expect(readme).toContainText("Le protocole d'exemple de Study Designer");
   await readme.getByRole("button", { name: "Modifier" }).click();
+  await expect(readme.getByText("Version française du README")).toBeVisible();
   await readme.getByRole("textbox", { name: "Readme" }).fill("## Pourquoi\n\nPrédire la mortalité.");
   await expect(readme.getByTestId("markdown-split-preview").getByRole("heading", { name: "Pourquoi" })).toBeVisible();
   await readme.getByRole("button", { name: "Enregistrer" }).click();

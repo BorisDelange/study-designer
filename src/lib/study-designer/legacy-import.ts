@@ -27,6 +27,7 @@ import type {
   VariableDefinition,
 } from "./types";
 import { createDefaultProtocol, generateId } from "./defaults";
+import { readReadme } from "./readme";
 
 type T = (key: string) => string;
 type Obj = Record<string, unknown>;
@@ -665,7 +666,7 @@ export function legacyToProtocol(data: unknown, t: T): StudyProtocol {
   fallback.push(...leftovers(meta, METADATA_KEYS));
   fallback.push(...legacy.extra.map(([k, v]) => `${k}${colon}${show(v)}`));
   if (fallback.length) {
-    protocol.readme = joinParagraphs(`## ${t("sd.legacyImport.sectionTitle")}`, t("sd.legacyImport.sectionIntro"), fallback.map((line) => `- ${line.replace(/\n+/g, " ")}`).join("\n"));
+    protocol.readme = readReadme(joinParagraphs(`## ${t("sd.legacyImport.sectionTitle")}`, t("sd.legacyImport.sectionIntro"), fallback.map((line) => `- ${line.replace(/\n+/g, " ")}`).join("\n")));
   }
   return protocol;
 }

@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createExampleProtocol } from "./example-study";
 import {
-  appendToReadme,
   customSectionsMarkdown,
   exportProjectsJson,
   exportSingleProjectJson,
@@ -65,13 +64,14 @@ describe("import / export", () => {
     };
     const [p] = importProjectsJson(JSON.stringify({ projects: [old] }));
     expect(p).not.toHaveProperty("customSections");
-    expect(p.readme).toBe("# Study\n\n## Data management plan\n\nSee ![plan](attachments/plan.png).\n\n## Dissemination\n\nArticles.");
+    // A README of before stands for both languages: the sections join each.
+    const joined = "# Study\n\n## Data management plan\n\nSee ![plan](attachments/plan.png).\n\n## Dissemination\n\nArticles.";
+    expect(p.readme).toEqual({ fr: joined, en: joined });
     // Empty ones leave the README as it was, or without one.
     const [q] = importProjectsJson(JSON.stringify({ projects: [{ ...createExampleProtocol(), customSections: [{ id: "c", title: "", content: " ", order: 0 }] }] }));
     expect(q).not.toHaveProperty("customSections");
-    expect(q.readme).toBe(createExampleProtocol().readme);
+    expect(q.readme).toEqual(createExampleProtocol().readme);
     expect(customSectionsMarkdown([{ title: "", content: "Untitled text" }, "x"])).toBe("Untitled text");
-    expect(appendToReadme("", "Text")).toBe("Text");
   });
 
   it("gives protocols saved before the description field an empty one", () => {

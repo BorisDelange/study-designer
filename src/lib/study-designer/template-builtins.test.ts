@@ -118,7 +118,7 @@ describe("the default template, as this browser has it", () => {
     const { BUILT_IN_ENTRY, defaultTemplateEntry, newLibraryTemplate, ownTemplates, updateDraft } = await import("./protocol-template-library");
     const mine = newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "Mien" });
     expect(defaultTemplateEntry([mine])).toEqual({ entry: BUILT_IN_ENTRY, changed: false, edited: false });
-    const changed = updateDraft(BUILT_IN_ENTRY, { ...DEFAULT_TEMPLATE, readme: "Nos règles" });
+    const changed = updateDraft(BUILT_IN_ENTRY, { ...DEFAULT_TEMPLATE, readme: { fr: "Nos règles" } });
     const library = [mine, changed];
     expect(defaultTemplateEntry(library)).toEqual({ entry: changed, changed: true, edited: true });
     expect(ownTemplates(library)).toEqual([mine]);
@@ -128,7 +128,7 @@ describe("the default template, as this browser has it", () => {
 describe("a template made from the default one", () => {
   it("leaves out its README, which speaks of the default template's repository", async () => {
     const { newLibraryTemplate } = await import("./protocol-template-library");
-    expect(DEFAULT_TEMPLATE.readme).toContain("Study Designer");
+    expect(DEFAULT_TEMPLATE.readme?.en).toContain("Study Designer");
     expect(newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "Mien" }).template).not.toHaveProperty("readme");
   });
 });

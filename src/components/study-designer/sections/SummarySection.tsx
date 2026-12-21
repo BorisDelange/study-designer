@@ -24,6 +24,7 @@ import { EntityReadmePanel } from "../ui/EntityReadmePanel";
 import ChangeTemplateDialog from "../ChangeTemplateDialog";
 import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
 import { newerVersion, orphanFieldIds } from "@/lib/study-designer/protocol-template-library";
+import { readmeText } from "@/lib/study-designer/readme";
 
 const SUMMARY_TABS = ["overview", "readme", "license", "tasks"] as const;
 type SummaryTab = (typeof SUMMARY_TABS)[number];
@@ -114,7 +115,7 @@ export default function SummarySection() {
         </TabsContent>
 
         <TabsContent value="readme" className="flex min-h-0 flex-1 flex-col">
-          <EntityReadmePanel value={project.readme ?? ""} onSave={(v) => update("readme", v)} placeholder={t("sd.summary.readmePlaceholder")} emptyText={t("sd.summary.readmeEmpty")} references={project.references} />
+          <EntityReadmePanel value={project.readme} onSave={(v) => update("readme", v)} placeholder={t("sd.summary.readmePlaceholder")} emptyText={t("sd.summary.readmeEmpty")} references={project.references} />
         </TabsContent>
 
         <TabsContent value="license" className="flex min-h-0 flex-1 flex-col">
@@ -211,8 +212,8 @@ function CardTitle({ title, extra, onViewFull }: { title: string; extra?: React.
 }
 
 function ReadmePreview({ project, onViewFull }: { project: StudyProtocol; onViewFull: () => void }) {
-  const { t } = useStudyDesigner();
-  const readme = project.readme?.trim() ?? "";
+  const { t, locale } = useStudyDesigner();
+  const readme = readmeText(project.readme, locale).trim();
   return (
     <section className={CARD} aria-label={t("sd.summary.tabReadme")}>
       <CardTitle title={t("sd.summary.tabReadme")} onViewFull={onViewFull} />

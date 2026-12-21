@@ -147,7 +147,7 @@ export default function CostTablePage({ entry, listHref, onBack, onChange, onExp
                 // After the table is saved without it: its bytes go once nothing holds them.
                 onRemoved={(id) => setTimeout(() => void releaseEntityAttachments([id]))}
               >
-                <EntityReadmePanel value={table.readme ?? ""} onSave={(readme) => onChange({ ...table, readme: readme || undefined })} placeholder={t("sd.cost.readmePlaceholder")} emptyText={t("sd.readme.empty")} />
+                <EntityReadmePanel value={table.readme} onSave={(readme) => onChange({ ...table, readme })} placeholder={t("sd.cost.readmePlaceholder")} emptyText={t("sd.readme.empty")} />
               </AttachmentsStoreProvider>
             </TabsContent>
             <TabsContent value="license" className="flex min-h-[70vh] flex-col pt-4">
