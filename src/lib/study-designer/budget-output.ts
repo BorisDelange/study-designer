@@ -1,4 +1,4 @@
-import { budgetLayout, budgetTotals, countsPeriods, defaultBudgetConfig, flatSections, lineTotal, readBudget, ruleRate, sectionIds, type BudgetConfig, type BudgetLine, type BudgetRule, type BudgetSection } from "./budget";
+import { appliesToSections, budgetLayout, budgetTotals, countsPeriods, defaultBudgetConfig, flatSections, lineTotal, readBudget, ruleRate, sectionIds, type BudgetConfig, type BudgetLine, type BudgetRule, type BudgetSection } from "./budget";
 import { formatAmount, formatRate } from "./cost-references";
 import { localizedText } from "./protocol-template";
 
@@ -16,15 +16,21 @@ type T = (key: string) => string;
 
 const decimal = (n: number, locale: string) => new Intl.NumberFormat(locale === "en" ? "en-GB" : "fr-FR", { maximumFractionDigits: 2 }).format(n);
 
-/** What a line's amount is per, in words. */
-const perText = (l: Pick<BudgetLine, "per" | "unit">, t: T, locale: string) => (l.per === "unit" ? localizedText(l.unit, locale) || t("sd.cost.per.unit") : t(`sd.cost.per.${l.per}`));
+/** What an amount (a line's, a cost row's) is per, in words: "mois", "patient" (a unit named), "forfait (une fois)". */
+export function perText(l: Pick<BudgetLine, "per" | "unit">, t: T, locale: string): string {
+  return l.per === "unit" ? localizedText(l.unit, locale) || t("sd.cost.per.unit") : t(`sd.cost.per.${l.per}`);
+}
 
-/** What a rule applies to, in words. */
-function baseText(rule: Pick<BudgetRule, "base" | "onTotal">, sections: readonly BudgetSection[], t: T, locale: string): string {
+/**
+ * What a rule applies to, in words: the total so far, the direct costs, or the sections it names
+ * that the layout has; a rule on sections none of which is left says that it applies to nothing.
+ */
+export function baseText(rule: Pick<BudgetRule, "base" | "onTotal" | "onSections">, sections: readonly BudgetSection[], t: T, locale: string): string {
   if (rule.onTotal) return t("sd.budget.onTotalBase");
-  if (!rule.base.length) return t("sd.budget.wholeBudget");
-  const names = new Map(flatSections(sections).map((x) => [x.section.id, localizedText(x.section.label, locale) || x.section.id]));
-  return rule.base.map((id) => names.get(id) ?? id).join(", ");
+  if (!appliesToSections(rule)) return t("sd.budget.wholeBudget");
+  const names = new Map(flatSections(sections).map((x) => [x.section.id, localizedText(x.section.label, locale) || t("sd.budget.unnamedSection")]));
+  const named = rule.base.filter((id) => names.has(id));
+  return named.length ? named.map((id) => names.get(id)!).join(", ") : t("sd.budget.noBaseSection");
 }
 
 /**

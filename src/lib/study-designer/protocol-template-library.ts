@@ -11,6 +11,7 @@ import { defaultLibraryTemplates } from "./default-content";
 import { IDENTITY_BLOCK } from "./template-builtins";
 import { readAttachmentFiles, writeAttachmentFiles, type EntityAttachmentBytes } from "./entity-attachments";
 import { writeReadmeFiles } from "./readme";
+import { compareVersions } from "./linkr-format";
 
 /**
  * The user's protocol templates, kept in this browser (`localStorage`
@@ -424,13 +425,8 @@ export function templateAsCopy(incoming: LibraryTemplate, list: LibraryTemplate[
 
 // ── A protocol and its template ──
 
-/** -1, 0 or 1 as version `a` is older than, the same as, or newer than `b` (major.minor.patch). */
-export function compareVersions(a: string, b: string): number {
-  const pa = a.split(".").map((n) => Number.parseInt(n, 10) || 0);
-  const pb = b.split(".").map((n) => Number.parseInt(n, 10) || 0);
-  for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) < (pb[i] ?? 0) ? -1 : 1;
-  return 0;
-}
+/** -1, 0 or 1 as version `a` is older than, the same as, or newer than `b`: the one comparison of versions (`linkr-format.ts`). */
+export { compareVersions };
 
 /** A newer version of the protocol's template in the library (a higher number), if there is one. */
 export function newerVersion(protocolTemplate: ProtocolTemplate | undefined, library: readonly LibraryTemplate[]): ProtocolTemplate | null {

@@ -1,8 +1,8 @@
 import { generateId } from "./defaults";
 import type { Author } from "./types";
-import type { AuthorDetails, Authored } from "@/lib/user-profile";
+import type { Authored } from "@/lib/user-profile";
 import { readOrganizations, type Organization } from "./organization-library";
-import { affiliationsKey, cleanAffiliations, cleanPersonTranslations, readPersonAffiliations, type PersonAffiliation, type PersonTranslations } from "./person";
+import { affiliationsKey, cleanAffiliations, cleanPersonTranslations, readAuthorDetails, readPersonAffiliations, type PersonAffiliation, type PersonTranslations } from "./person";
 
 /**
  * The app's author directory: people the user adds to protocols, kept in this browser
@@ -228,16 +228,6 @@ export function protocolAuthorFromLibrary(entry: LibraryAuthor, id = generateId(
 
 // ── Storage ──
 
-function authorDetails(value: unknown): AuthorDetails | undefined {
-  if (!value || typeof value !== "object") return undefined;
-  const v = value as Record<string, unknown>;
-  const details: AuthorDetails = {};
-  for (const key of ["firstName", "lastName", "email", "affiliation", "profession", "orcid"] as const) {
-    const s = str(v[key]);
-    if (s) details[key] = s;
-  }
-  return Object.keys(details).length ? details : undefined;
-}
 
 /** One entry read from outside data (storage or a file); null when it is not one. */
 function readEntry(raw: unknown, now: string): LibraryAuthor | null {
@@ -251,7 +241,7 @@ function readEntry(raw: unknown, now: string): LibraryAuthor | null {
   const notes = str(e.notes)?.trim();
   if (!libraryAuthorName(fields) && !fields.email) return null;
   const createdBy = str(e.createdBy);
-  const createdByDetails = authorDetails(e.createdByDetails);
+  const createdByDetails = readAuthorDetails(e.createdByDetails);
   const parentLineageId = str(e.parentLineageId);
   const organizations = Array.isArray(e.organizations) ? [...new Set(e.organizations.filter((o): o is string => typeof o === "string" && o !== ""))] : [];
   return {

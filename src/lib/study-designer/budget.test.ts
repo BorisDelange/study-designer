@@ -130,8 +130,8 @@ describe("budget totals", () => {
     const before = 6110000 + 600000 + 305500;
     expect(totals.rules.map((r) => r.rule.id)).toEqual(["fees", "overheads", "file"]);
     expect(totals.rules[2].base).toBe(before);
-    // 2 % of each organisation's total so far, rounded per organisation.
-    expect(Math.abs(totals.rules[2].amount - Math.round(before * 0.02))).toBeLessThanOrEqual(totals.organizations.length);
+    // 2 % of the total so far, rounded once, shared among the organisations.
+    expect(totals.rules[2].amount).toBe(Math.round(before * 0.02));
     expect(totals.total).toBe(before + totals.rules[2].amount);
     expect(totals.organizations.reduce((n, o) => n + o.total, 0)).toBe(totals.total);
   });
@@ -283,5 +283,151 @@ describe("updates from the cost references", () => {
     const [gone] = budgetUpdates(b, [{ lineageId: "grid", version: "2.0.0", rows: [] }]);
     expect(gone.row).toBeNull();
     expect(applyBudgetUpdates(b, [gone])).toEqual(b);
+  });
+});
+
+describe("a rule whose sections are removed", () => {
+  const titleOnly: BudgetConfig = { ...CONFIG, rules: [{ id: "fees", label: { fr: "Frais de gestion" }, rate: 1000, base: ["t1"] }] };
+
+  it("applies to nothing once its only section is gone, never to every line", async () => {
+    const { removeBudgetSection, removeProtocolSection, appliesToSections } = await import("./budget");
+    const removed = removeBudgetSection(titleOnly, "t1");
+    expect(removed.rules[0]).toMatchObject({ base: [], onSections: true });
+    expect(appliesToSections(removed.rules[0])).toBe(true);
+    expect(budgetTotals(removed, budget).rules[0]).toMatchObject({ base: 0, amount: 0 });
+    // The same for a protocol's own rule.
+    const own: ProtocolBudget = { ...budget, rules: [{ id: "x", label: {}, rate: 100, base: ["t2"] }] };
+    const after = removeProtocolSection(CONFIG, own, "t2");
+    expect(after.rules![0]).toMatchObject({ base: [], onSections: true });
+    expect(budgetTotals(CONFIG, after).rules.at(-1)).toMatchObject({ amount: 0 });
+    // A rule naming another section left keeps applying to it.
+    expect(removeBudgetSection({ ...CONFIG, rules: [{ ...titleOnly.rules[0], base: ["t1", "t2"] }] }, "t1").rules[0]).toEqual({ ...titleOnly.rules[0], base: ["t2"] });
+  });
+
+  it("is read back as it was: on no section, not on the direct costs", () => {
+    expect(readBudgetConfig({ sections: [], rules: [{ id: "r", rate: 100, base: ["gone"] }] }).rules[0]).toMatchObject({ base: [], onSections: true });
+    expect(readBudgetConfig({ sections: [], rules: [{ id: "r", rate: 100, base: [], onSections: true }] }).rules[0]).toMatchObject({ onSections: true });
+    // A rule on the direct costs stays one.
+    expect(readBudgetConfig({ sections: [], rules: [{ id: "r", rate: 100, base: [] }] }).rules[0]).not.toHaveProperty("onSections");
+    expect(readBudget({ lines: [], rates: {}, rules: [{ id: "x", rate: 100, base: [], onSections: true }] }).rules![0]).toMatchObject({ onSections: true });
+  });
+
+  it("says so in the documents", async () => {
+    const { baseText } = await import("./budget-output");
+    const t = (k: string) => k;
+    expect(baseText({ base: [], onSections: true }, CONFIG.sections, t, "fr")).toBe("sd.budget.noBaseSection");
+    expect(baseText({ base: ["gone"] }, CONFIG.sections, t, "fr")).toBe("sd.budget.noBaseSection");
+    expect(baseText({ base: [] }, CONFIG.sections, t, "fr")).toBe("sd.budget.wholeBudget");
+    expect(baseText({ base: ["t1", "gone"] }, CONFIG.sections, t, "fr")).toBe("Titre I");
+  });
+});
+
+describe("a rule's amount", () => {
+  it("is its rate on the whole base rounded once, shared among the organisations without a cent lost", () => {
+    // Three organisations, 5 cents each, at 10 %: 1,5 cents rounds to 2, not to 3 halves rounded up.
+    const orgs = ["a", "b", "c"].map((k) => ({ lineageId: k, name: { fr: k } }));
+    const b: ProtocolBudget = { rates: {}, lines: orgs.map((o) => line({ sectionId: "t2", amount: 5, organizations: [o] })) };
+    const config: BudgetConfig = { ...CONFIG, rules: [{ id: "r", label: {}, rate: 1000, base: ["t2"] }, { id: "w", label: {}, rate: 1000, base: [], onTotal: true }] };
+    const totals = budgetTotals(config, b);
+    expect(totals.rules[0]).toMatchObject({ base: 15, amount: 2 });
+    expect(totals.rules[1]).toMatchObject({ base: 17, amount: 2 });
+    expect(totals.organizations.reduce((n, o) => n + o.rules, 0)).toBe(4);
+    expect(totals.organizations.reduce((n, o) => n + o.total, 0)).toBe(totals.total);
+  });
+});
+
+describe("splitting an amount", () => {
+  it("follows typed shares over 100 % or all under it in proportion, and gives nothing of nothing", () => {
+    expect(splitAmount(1000, [{ share: 8000 }, { share: 8000 }])).toEqual([500, 500]);
+    expect(splitAmount(1000, [{ share: 3000 }, { share: 1000 }])).toEqual([750, 250]);
+    // Typed over 100 %, the open one gets nothing.
+    expect(splitAmount(1000, [{ share: 6000 }, { share: 6000 }, {}])).toEqual([500, 500, 0]);
+    expect(splitAmount(0, [{}, { share: 5000 }])).toEqual([0, 0]);
+    expect(splitAmount(1000, [{ share: 0 }, { share: 0 }])).toEqual([0, 0]);
+  });
+});
+
+describe("a line's duration when its period changes", () => {
+  const monthly = { id: "r1", label: { fr: "Ingénieur" }, nature: "personnel" as const, amount: 500000, per: "month" as const };
+
+  it("is counted in the new period where that is exact, else set as a new line's and pointed out", async () => {
+    const { budgetUpdates, convertDuration, durationForPeriod } = await import("./budget");
+    expect(convertDuration(12, "month", "year")).toBe(1);
+    expect(convertDuration(2, "year", "month")).toBe(24);
+    expect(convertDuration(3, "day", "day")).toBe(3);
+    expect(convertDuration(1, "month", "day")).toBeNull();
+    expect(convertDuration(8, "hour", "day")).toBeNull();
+    expect(durationForPeriod({ per: "once" }, { nature: "other", per: "month" })).toEqual({ duration: 1, reset: true });
+    expect(durationForPeriod({ per: "month", duration: 6 }, { nature: "other", per: "unit" })).toEqual({ reset: false });
+
+    // Twelve months of an engineer, the table now giving the cost a year: one year, not twelve.
+    const taken = lineFromCostRow(monthly, { lineageId: "grid", version: "1.0.0" }, "t1-perm");
+    const [u] = budgetUpdates({ lines: [taken] }, [{ lineageId: "grid", version: "1.1.0", rows: [{ ...monthly, amount: 6000000, per: "year" }] }]);
+    expect(u.next).toMatchObject({ per: "year", duration: 1, amount: 6000000 });
+    expect(lineTotal(u.next)).toBe(lineTotal(taken));
+    expect(u.changes).toEqual(["amount", "per", "duration"]);
+    expect(u.durationReset).toBe(false);
+    // A month in days does not convert: a new line's duration, to check.
+    const [days] = budgetUpdates({ lines: [taken] }, [{ lineageId: "grid", version: "1.1.0", rows: [{ ...monthly, amount: 30000, per: "day" }] }]);
+    expect(days.next).toMatchObject({ per: "day", duration: 1 });
+    expect(days.durationReset).toBe(true);
+  });
+});
+
+describe("currency and VAT of the lines copied", () => {
+  const row = { id: "r1", label: { fr: "Stockage" }, nature: "other" as const, amount: 1000, per: "unit" as const };
+  const table = { lineageId: "grid", version: "1.0.0", currency: "EUR" as const, rows: [row] };
+
+  it("are kept with the line's source and read back", () => {
+    const l = lineFromCostRow(row, { ...table, vatIncluded: true }, "t2");
+    expect(l.source).toMatchObject({ currency: "EUR", vatIncluded: true });
+    expect(readBudget(JSON.parse(JSON.stringify({ lines: [l], rates: {} }))).lines[0].source).toEqual(l.source);
+    expect(readBudget({ lines: [{ source: { tableLineageId: "g", rowId: "r", currency: "GBP", vatIncluded: "yes" } }] }).lines[0].source).not.toHaveProperty("currency");
+  });
+
+  it("block an update from a table in another currency, and show a change of VAT", async () => {
+    const { budgetUpdates, applyBudgetUpdates } = await import("./budget");
+    const b: ProtocolBudget = { rates: {}, lines: [lineFromCostRow(row, table, "t2")] };
+    const [usd] = budgetUpdates(b, [{ ...table, currency: "USD" }], "EUR");
+    expect(usd.blocked).toBe("currency");
+    expect(applyBudgetUpdates(b, [usd])).toEqual(b);
+    // The budget's currency changed since: the table's amounts are no longer in it.
+    expect(budgetUpdates(b, [{ ...table, version: "2.0.0", rows: [{ ...row, amount: 1200 }] }], "USD")[0].blocked).toBe("currency");
+    const [vat] = budgetUpdates(b, [{ ...table, vatIncluded: true }], "EUR");
+    expect(vat.blocked).toBeUndefined();
+    expect(vat.changes).toEqual(["vat"]);
+    expect(applyBudgetUpdates(b, [vat]).lines[0].source?.vatIncluded).toBe(true);
+  });
+
+  it("say which lines come from a table in another currency, and when VAT-included and VAT-excluded costs mix", async () => {
+    const { linesInOtherCurrency, mixesVat } = await import("./budget");
+    const ht = lineFromCostRow(row, table, "t2");
+    const ttc = lineFromCostRow(row, { ...table, vatIncluded: true }, "t2");
+    const typed = line({});
+    expect(linesInOtherCurrency({ lines: [ht, typed] }, "USD")).toEqual([ht]);
+    expect(linesInOtherCurrency({ lines: [ht, typed] }, "EUR")).toEqual([]);
+    expect(mixesVat({ lines: [ht, typed] })).toBe(false);
+    expect(mixesVat({ lines: [ht, ttc] })).toBe(true);
+  });
+});
+
+describe("a table at an older version than the line's", () => {
+  it("is offered as the table edited, said older, and not offered when its values are the same", async () => {
+    const { budgetUpdates } = await import("./budget");
+    const row = { id: "r1", label: { fr: "x" }, nature: "other" as const, amount: 1000, per: "once" as const };
+    const b = { lines: [lineFromCostRow(row, { lineageId: "grid", version: "2.0.0" }, "t2")] };
+    expect(budgetUpdates(b, [{ lineageId: "grid", version: "1.0.0", rows: [row] }])).toEqual([]);
+    const [u] = budgetUpdates(b, [{ lineageId: "grid", version: "1.0.0", rows: [{ ...row, amount: 900 }] }]);
+    expect(u).toMatchObject({ older: true, changes: ["amount"] });
+    expect(budgetUpdates(b, [{ lineageId: "grid", version: "1.0.0", rows: [] }])).toEqual([]);
+  });
+});
+
+describe("a budget's line ids", () => {
+  it("are made unique when read: a duplicate gets a new one", () => {
+    const read = readBudget({ lines: [{ id: "a", amount: 1 }, { id: "a", amount: 2 }, { amount: 3 }], rates: {} });
+    expect(read.lines[0].id).toBe("a");
+    expect(new Set(read.lines.map((l) => l.id)).size).toBe(3);
+    expect(read.lines.map((l) => l.amount)).toEqual([1, 2, 3]);
   });
 });

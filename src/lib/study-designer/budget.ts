@@ -43,11 +43,19 @@ export interface BudgetRule {
   max?: number;
   /** Whether a protocol sets its own rate (up to `max`); else the template's applies. */
   editable?: boolean;
-  /** The sections whose totals it applies to (their sub-sections' included); empty: every line. */
+  /** The sections whose totals it applies to (their sub-sections' included); empty: every line, unless `onSections`. */
   base: string[];
   /** Applies to the total so far instead (every line and the rules before it): a fee on the whole. */
   onTotal?: boolean;
+  /**
+   * Applies to the sections of `base` only, even when it names none (they were removed, or none is
+   * picked yet): then to nothing, never to every line.
+   */
+  onSections?: boolean;
 }
+
+/** Whether a rule applies to sections (the ones `base` names, maybe none) rather than to every line or to the total. */
+export const appliesToSections = (rule: Pick<BudgetRule, "base" | "onTotal" | "onSections">): boolean => !rule.onTotal && (rule.onSections === true || rule.base.length > 0);
 
 export interface BudgetConfig {
   currency: Currency;
@@ -84,21 +92,26 @@ export interface BudgetLine {
 }
 
 /**
- * The cost reference row a line's values were copied from: its table (lineage, version), the
- * row, and the row's values as they were copied, so that a change of the table shows even when
- * its version stays the same (and a change made to the line itself is not taken for one).
+ * The cost reference row a line's values were copied from: its table (lineage, version, currency,
+ * whether its costs include VAT), the row, and the row's values as they were copied, so that a
+ * change of the table shows even when its version stays the same (and a change made to the line
+ * itself is not taken for one).
  */
 export interface BudgetSource {
   tableLineageId: string;
   version: string;
   rowId: string;
   copied?: CopiedRow;
+  /** The table's currency when copied (none: a line copied before it was kept). */
+  currency?: Currency;
+  /** Whether the table's costs included VAT when copied (none: a line copied before it was kept). */
+  vatIncluded?: boolean;
 }
 
 /** What a line copies from a cost row. */
 export type CopiedRow = Pick<CostRow, "amount" | "per" | "nature" | "unit">;
 
-const copiedOf = (row: CopiedRow): CopiedRow => ({ amount: row.amount, per: row.per, nature: row.nature, ...(row.per === "unit" && row.unit ? { unit: { ...row.unit } } : {}) });
+const copiedOf = (row: CopiedRow): CopiedRow => ({ amount: row.amount, per: row.per, nature: row.nature, ...(row.per === "unit" && row.unit && Object.keys(row.unit).length ? { unit: { ...row.unit } } : {}) });
 
 export interface ProtocolBudget {
   lines: BudgetLine[];
@@ -175,14 +188,19 @@ function readRules(raw: unknown, ids?: Set<string>): BudgetRule[] {
     if (!isObj(r) || !ID.test(str(r.id)) || rules.some((x) => x.id === r.id)) continue;
     const max = int(r.max);
     const onTotal = r.onTotal === true;
+    const named = Array.isArray(r.base) ? r.base : [];
+    const base = onTotal ? [] : named.filter((b): b is string => typeof b === "string" && (ids ? ids.has(b) : ID.test(b)));
+    // A rule naming sections none of which is left applies to nothing, not to every line (the flag is kept only then).
+    const onSections = !onTotal && base.length === 0 && (r.onSections === true || named.length > 0);
     rules.push({
       id: str(r.id),
       label: text(r.label),
       rate: Math.max(0, int(r.rate) ?? 0),
       ...(max !== undefined && max >= 0 ? { max } : {}),
       ...(r.editable === true ? { editable: true } : {}),
-      base: onTotal ? [] : (Array.isArray(r.base) ? r.base : []).filter((b): b is string => typeof b === "string" && (ids ? ids.has(b) : ID.test(b))),
+      base,
       ...(onTotal ? { onTotal: true } : {}),
+      ...(onSections ? { onSections: true } : {}),
     });
   }
   return rules;
@@ -203,21 +221,33 @@ function readSource(raw: Obj): BudgetSource {
     c && per && int(c.amount) !== undefined
       ? copiedOf({ amount: Math.max(0, int(c.amount)!), per, nature: (COST_NATURES as readonly string[]).includes(str(c.nature)) ? (c.nature as CostNature) : "other", unit: text(c.unit) })
       : undefined;
-  return { tableLineageId: str(raw.tableLineageId), version: str(raw.version), rowId: str(raw.rowId), ...(copied ? { copied } : {}) };
+  const currency = (CURRENCIES as readonly string[]).includes(str(raw.currency)) ? (raw.currency as Currency) : undefined;
+  return {
+    tableLineageId: str(raw.tableLineageId),
+    version: str(raw.version),
+    rowId: str(raw.rowId),
+    ...(copied ? { copied } : {}),
+    ...(currency ? { currency } : {}),
+    ...(typeof raw.vatIncluded === "boolean" ? { vatIncluded: raw.vatIncluded } : {}),
+  };
 }
 
-/** A protocol's budget from storage or a file, made safe. */
+/** A protocol's budget from storage or a file, made safe; its lines' ids unique (a duplicate gets a new one). */
 export function readBudget(raw: unknown): ProtocolBudget {
   if (!isObj(raw)) return emptyBudget();
   const lines: BudgetLine[] = [];
+  const ids = new Set<string>();
   for (const l of Array.isArray(raw.lines) ? raw.lines : []) {
     if (!isObj(l)) continue;
+    let id = str(l.id);
+    while (!id || ids.has(id)) id = generateId();
+    ids.add(id);
     const per = (COST_PERIODS as readonly string[]).includes(str(l.per)) ? (l.per as CostPeriod) : "month";
     const unit = text(l.unit);
     const duration = num(l.duration);
     const source = isObj(l.source) && str(l.source.tableLineageId) && str(l.source.rowId) ? readSource(l.source) : undefined;
     lines.push({
-      id: str(l.id) || generateId(),
+      id,
       sectionId: str(l.sectionId),
       label: text(l.label),
       nature: (COST_NATURES as readonly string[]).includes(str(l.nature)) ? (l.nature as CostNature) : "other",
@@ -274,8 +304,23 @@ export function lineTotal(line: Pick<BudgetLine, "amount" | "quantity" | "durati
   return Math.round(line.amount * line.quantity * periods);
 }
 
+/** A cost table as a line copying one of its rows records it. */
+export type SourceTable = { lineageId: string; version: string; currency?: Currency; vatIncluded?: boolean };
+
+/** The duration a new line of this row starts with: a year of a monthly job, else one period. */
+export const defaultDuration = (row: Pick<CostRow, "nature" | "per">): number => (row.nature === "personnel" && row.per === "month" ? 12 : 1);
+
+const sourceOf = (row: CostRow, table: SourceTable): BudgetSource => ({
+  tableLineageId: table.lineageId,
+  version: table.version,
+  rowId: row.id,
+  copied: copiedOf(row),
+  ...(table.currency ? { currency: table.currency } : {}),
+  ...(table.currency ? { vatIncluded: table.vatIncluded === true } : {}),
+});
+
 /** A line made from a cost reference row: its values copied, and where they come from. */
-export function lineFromCostRow(row: CostRow, table: { lineageId: string; version: string }, sectionId: string): BudgetLine {
+export function lineFromCostRow(row: CostRow, table: SourceTable, sectionId: string): BudgetLine {
   return {
     id: generateId(),
     sectionId,
@@ -285,10 +330,38 @@ export function lineFromCostRow(row: CostRow, table: { lineageId: string; versio
     per: row.per,
     ...(row.per === "unit" && row.unit ? { unit: { ...row.unit } } : {}),
     quantity: 1,
-    ...(countsPeriods(row.per) ? { duration: row.nature === "personnel" && row.per === "month" ? 12 : 1 } : {}),
+    ...(countsPeriods(row.per) ? { duration: defaultDuration(row) } : {}),
     organizations: [],
-    source: { tableLineageId: table.lineageId, version: table.version, rowId: row.id, copied: copiedOf(row) },
+    source: sourceOf(row, table),
   };
+}
+
+/** How many months a period is, where that is exact: a year is 12 months; a day or an hour is no exact part of either. */
+const MONTHS: Partial<Record<CostPeriod, number>> = { month: 1, year: 12 };
+
+/**
+ * A duration in `from` periods counted in `to` periods: the same span (12 months are 1 year).
+ * Null when the two do not convert exactly (a month in days, a day in hours).
+ */
+export function convertDuration(duration: number, from: CostPeriod, to: CostPeriod): number | null {
+  if (from === to) return duration;
+  const a = MONTHS[from];
+  const b = MONTHS[to];
+  return a !== undefined && b !== undefined ? (duration * a) / b : null;
+}
+
+/**
+ * A line's duration once its period becomes `row`'s: its own, counted in the new period where
+ * that is exact (12 months, 1 year); else the one a new line of the row has, `reset` so that it
+ * is pointed out. None when the new period counts no periods.
+ */
+export function durationForPeriod(line: Pick<BudgetLine, "per" | "duration">, row: Pick<CostRow, "nature" | "per">): { duration?: number; reset: boolean } {
+  if (!countsPeriods(row.per)) return { reset: false };
+  if (line.duration !== undefined && countsPeriods(line.per)) {
+    const converted = convertDuration(line.duration, line.per, row.per);
+    if (converted !== null) return { duration: converted, reset: false };
+  }
+  return { duration: defaultDuration(row), reset: true };
 }
 
 /**
@@ -334,7 +407,7 @@ const orgKey = (o: Pick<BudgetShare, "lineageId" | "name">) => o.lineageId ?? `n
 export interface BudgetTotals {
   /** Each section's total, its sub-sections' included. */
   sections: Map<string, number>;
-  /** The lines in no section the template has (one it removed). */
+  /** The lines in no section of the budget's layout (the protocol's, else the template's): one removed. */
   unsorted: number;
   /** Every line together. */
   direct: number;
@@ -349,7 +422,8 @@ export interface BudgetTotals {
  * The budget's totals, in its layout (`budgetLayout`): each section's, every line's, each rule's
  * (its rate on the lines of the sections it applies to, or on the total so far), the whole, and
  * each organisation's (its share of each line, and of each rule on those lines). A rule's amount
- * is the sum of its parts per organisation, so the organisations' totals add up to the whole,
+ * is its rate on its whole base, rounded once, then split among the organisations in proportion
+ * to their part of the base (`splitAmount`), so the organisations' totals add up to the whole,
  * cent for cent.
  */
 export function budgetTotals(template: BudgetConfig, budget: ProtocolBudget): BudgetTotals {
@@ -386,37 +460,29 @@ export function budgetTotals(template: BudgetConfig, budget: ProtocolBudget): Bu
   });
   parts.forEach((ps) => ps.forEach((p) => (org(p.key, p.name).direct += p.amount)));
 
+  // A rule's amount on its whole base, rounded once, shared among the organisations as their bases are.
+  const apply = (rule: BudgetRule, rate: number, perOrg: Map<string, number>) => {
+    const keys = [...perOrg.keys()];
+    const base = keys.reduce((n, k) => n + perOrg.get(k)!, 0);
+    const amount = Math.round((base * rate) / 10000);
+    splitAmount(amount, keys.map((k) => ({ share: perOrg.get(k)! }))).forEach((part, i) => {
+      const o = orgs.get(keys[i]);
+      if (o) o.rules += part;
+    });
+    return { rule, rate, base, amount };
+  };
   const rules = config.rules.map((rule) => {
     const rate = ruleRate(rule, budget);
-    if (rule.onTotal) {
-      // Each organisation's total so far: its lines and its parts of the rules before.
-      let amount = 0;
-      let baseTotal = 0;
-      for (const o of orgs.values()) {
-        const b = o.direct + o.rules;
-        const part = Math.round((b * rate) / 10000);
-        baseTotal += b;
-        amount += part;
-        o.rules += part;
-      }
-      return { rule, rate, base: baseTotal, amount };
-    }
-    const base = new Set(rule.base.length ? rule.base.flatMap((id) => [...withDescendants(config.sections, id)]) : [...known, ...budget.lines.filter((l) => !known.has(l.sectionId)).map((l) => l.sectionId)]);
+    // On the total so far: each organisation's lines and its parts of the rules before.
+    if (rule.onTotal) return apply(rule, rate, new Map([...orgs.values()].map((o) => [o.key, o.direct + o.rules])));
+    const all = !appliesToSections(rule);
+    const base = new Set(rule.base.flatMap((id) => [...withDescendants(config.sections, id)]));
     const perOrg = new Map<string, number>();
     budget.lines.forEach((line, i) => {
-      if (!base.has(line.sectionId)) return;
+      if (!all && !base.has(line.sectionId)) return;
       for (const p of parts[i]) perOrg.set(p.key, (perOrg.get(p.key) ?? 0) + p.amount);
     });
-    let amount = 0;
-    let baseTotal = 0;
-    for (const [key, b] of perOrg) {
-      const part = Math.round((b * rate) / 10000);
-      baseTotal += b;
-      amount += part;
-      const o = orgs.get(key);
-      if (o) o.rules += part;
-    }
-    return { rule, rate, base: baseTotal, amount };
+    return apply(rule, rate, perOrg);
   });
   for (const o of orgs.values()) o.total = o.direct + o.rules;
   const total = direct + rules.reduce((n, r) => n + r.amount, 0);
@@ -459,10 +525,22 @@ export function renameBudgetSection(sections: readonly BudgetSection[], id: stri
   return mapTree(sections, (s) => (s.id === id ? { ...s, label } : s));
 }
 
-/** A section and its sub-sections removed; the rules no longer name them. */
+/**
+ * The rules once these sections are gone: they no longer name them. A rule left naming none
+ * applies to nothing (`onSections`), never to every line in their place.
+ */
+function withoutSections(rules: readonly BudgetRule[], gone: Set<string>): BudgetRule[] {
+  return rules.map((r) => {
+    if (!r.base.some((b) => gone.has(b))) return r;
+    const base = r.base.filter((b) => !gone.has(b));
+    return base.length ? { ...r, base } : { ...r, base, onSections: true };
+  });
+}
+
+/** A section and its sub-sections removed; the rules no longer name them (one naming none of the others applies to nothing). */
 export function removeBudgetSection(config: BudgetConfig, id: string): BudgetConfig {
   const gone = withDescendants(config.sections, id);
-  return { ...config, sections: mapTree(config.sections, (s) => (s.id === id ? null : s)), rules: config.rules.map((r) => ({ ...r, base: r.base.filter((b) => !gone.has(b)) })) };
+  return { ...config, sections: mapTree(config.sections, (s) => (s.id === id ? null : s)), rules: withoutSections(config.rules, gone) };
 }
 
 /** A section moved to where `overId`, one of its siblings, is (a drag); unchanged when they are not siblings. */
@@ -482,7 +560,8 @@ export function moveBudgetSectionTo(sections: readonly BudgetSection[], id: stri
 
 /**
  * A section of a protocol's budget removed, its sub-sections and their lines with it; the
- * protocol's rules no longer name them. The protocol's sections from then on.
+ * protocol's rules no longer name them (one naming none of the others applies to nothing). The
+ * protocol's sections from then on.
  */
 export function removeProtocolSection(template: BudgetConfig, budget: ProtocolBudget, id: string): ProtocolBudget {
   const sections = budget.sections ?? template.sections;
@@ -491,7 +570,7 @@ export function removeProtocolSection(template: BudgetConfig, budget: ProtocolBu
     ...budget,
     sections: mapTree(sections, (s) => (s.id === id ? null : s)),
     lines: budget.lines.filter((l) => !gone.has(l.sectionId)),
-    ...(budget.rules ? { rules: budget.rules.map((r) => ({ ...r, base: r.base.filter((b) => !gone.has(b)) })) } : {}),
+    ...(budget.rules ? { rules: withoutSections(budget.rules, gone) } : {}),
   };
 }
 
@@ -561,33 +640,43 @@ export function budgetCapChecks(template: BudgetConfig, budget: ProtocolBudget, 
 
 // ── Updates from the cost references ──
 
-/** A cost table as the updates read it. */
-export type CostTableVersion = { lineageId: string; version: string; rows: readonly CostRow[] };
+/** A cost table as the updates read it: its currency and VAT, when known (a `CostTable` has them). */
+export type CostTableVersion = SourceTable & { rows: readonly CostRow[] };
+
+export type BudgetLineChange = "amount" | "per" | "nature" | "duration" | "vat";
 
 export interface BudgetLineUpdate {
   line: BudgetLine;
   table: CostTableVersion;
-  /** The row in the newer version; null when the newer version no longer has it. */
+  /** The row in the table as it is now; null when the newer version no longer has it. */
   row: CostRow | null;
-  /** The line as the update would make it (the line itself when there is no row). */
+  /** The line as the update would make it (the line itself when there is no row, or it is blocked). */
   next: BudgetLine;
-  /** What the update changes: its amount, its period, its nature (its label, quantity, duration and organisations are kept). */
-  changes: ("amount" | "per" | "nature")[];
+  /** What the update changes: its amount, its period, its nature, its duration (counted in the new period), whether its cost includes VAT; its label, quantity and organisations are kept. */
+  changes: BudgetLineChange[];
+  /** The table is at a version older than the one the line was copied from (another one imported over it). */
+  older: boolean;
+  /** The duration could not be counted in the new period (a month in days): set as a new line's, to check. */
+  durationReset: boolean;
+  /** Not to apply: the table's amounts are in another currency than the budget's. */
+  blocked?: "currency";
 }
 
-/** A line taken from a cost row, its values from a newer version of the row: its amount, period and nature; the rest kept. */
-export function updateLineFromRow(line: BudgetLine, row: CostRow, table: Pick<CostTableVersion, "lineageId" | "version">): BudgetLine {
-  const { unit: _u, duration, ...rest } = line;
-  const periods = countsPeriods(row.per);
+/**
+ * A line taken from a cost row, its values from the row as the table has it now: its amount,
+ * period and nature, its duration counted in the new period (`durationForPeriod`); the rest kept.
+ */
+export function updateLineFromRow(line: BudgetLine, row: CostRow, table: SourceTable): BudgetLine {
+  const { unit: _u, duration: _d, ...rest } = line;
+  const { duration } = durationForPeriod(line, row);
   return {
     ...rest,
     nature: row.nature,
     amount: row.amount,
     per: row.per,
     ...(row.per === "unit" && row.unit ? { unit: { ...row.unit } } : {}),
-    // A duration where the new period counts periods: the line's, else one as a new line has.
-    ...(periods ? { duration: duration ?? (row.nature === "personnel" && row.per === "month" ? 12 : 1) } : {}),
-    source: { tableLineageId: table.lineageId, version: table.version, rowId: row.id, copied: copiedOf(row) },
+    ...(duration !== undefined ? { duration } : {}),
+    source: sourceOf(row, table),
   };
 }
 
@@ -596,30 +685,64 @@ const differs = (a: CopiedRow, b: CopiedRow) => a.amount !== b.amount || a.per !
 
 /**
  * The lines taken from a cost table that changed since: its row's values no longer those the line
- * copied (the table edited, its version the same or not), or the table at a newer version. What
+ * copied (the table edited, its version the same or not; another version of it imported, older
+ * included), its currency or VAT no longer the ones copied, or the table at a newer version. What
  * an update would change. A line copied before the copied values were kept compares with its own.
+ * An update from a table in another currency than the budget's (`currency`; the line's own when
+ * not given) is listed but blocked: its amounts would be read in the wrong currency.
  */
-export function budgetUpdates(budget: Pick<ProtocolBudget, "lines">, tables: readonly CostTableVersion[]): BudgetLineUpdate[] {
+export function budgetUpdates(budget: Pick<ProtocolBudget, "lines">, tables: readonly CostTableVersion[], currency?: Currency): BudgetLineUpdate[] {
   const out: BudgetLineUpdate[] = [];
   for (const line of budget.lines) {
-    if (!line.source) continue;
-    const table = tables.find((x) => x.lineageId === line.source!.tableLineageId);
+    const source = line.source;
+    if (!source) continue;
+    const table = tables.find((x) => x.lineageId === source.tableLineageId);
     if (!table) continue;
-    const newer = compareVersions(table.version, line.source.version) > 0;
-    const row = table.rows.find((r) => r.id === line.source!.rowId) ?? null;
+    const order = compareVersions(table.version, source.version);
+    const newer = order > 0;
+    const row = table.rows.find((r) => r.id === source.rowId) ?? null;
+    // Currency and VAT are compared once both the line and the table say them.
+    const currencyChanged = !!source.currency && !!table.currency && table.currency !== source.currency;
+    const vatChanged = source.vatIncluded !== undefined && !!table.currency && (table.vatIncluded === true) !== source.vatIncluded;
     // A row gone is said once the table has a newer version: an update can do nothing for it.
-    if (!row ? !newer : !newer && !differs(row, line.source.copied ?? line)) continue;
-    const next = row ? updateLineFromRow(line, row, table) : line;
-    const changes = row ? (["amount", "per", "nature"] as const).filter((k) => next[k] !== line[k] || (k === "per" && unitKey(next.unit) !== unitKey(line.unit))) : [];
-    out.push({ line, table, row, next, changes: [...changes] });
+    if (!row ? !newer : !newer && !currencyChanged && !vatChanged && !differs(row, source.copied ?? line)) continue;
+    const wanted = currency ?? source.currency;
+    const blocked = !!row && !!table.currency && !!wanted && table.currency !== wanted;
+    const next = row && !blocked ? updateLineFromRow(line, row, table) : line;
+    const changes: BudgetLineChange[] = row ? (["amount", "per", "nature"] as const).filter((k) => next[k] !== line[k] || (k === "per" && unitKey(next.unit) !== unitKey(line.unit))) : [];
+    if (row && !blocked && next.duration !== line.duration && countsPeriods(next.per)) changes.push("duration");
+    if (row && vatChanged) changes.push("vat");
+    out.push({
+      line,
+      table,
+      row,
+      next,
+      changes,
+      older: order < 0,
+      durationReset: !!row && !blocked && next.per !== line.per && durationForPeriod(line, row).reset,
+      ...(blocked ? { blocked: "currency" as const } : {}),
+    });
   }
   return out;
 }
 
 const unitKey = (t: LocalizedText | undefined) => `${t?.fr ?? ""}|${t?.en ?? ""}`;
 
-/** The updates picked applied: each line as `next` says. */
+/** The updates picked applied: each line as `next` says (a blocked one, or one with no row, left as it is). */
 export function applyBudgetUpdates(budget: ProtocolBudget, updates: readonly BudgetLineUpdate[]): ProtocolBudget {
-  const next = new Map(updates.filter((u) => u.row).map((u) => [u.line.id, u.next]));
+  const next = new Map(updates.filter((u) => u.row && !u.blocked).map((u) => [u.line.id, u.next]));
   return { ...budget, lines: budget.lines.map((l) => next.get(l.id) ?? l) };
+}
+
+// ── Currency and VAT of the lines copied ──
+
+/** The lines copied from a table in another currency than the budget's: their amounts are read in the budget's. */
+export function linesInOtherCurrency(budget: Pick<ProtocolBudget, "lines">, currency: Currency): BudgetLine[] {
+  return budget.lines.filter((l) => l.source?.currency !== undefined && l.source.currency !== currency);
+}
+
+/** Whether the budget holds lines copied from tables whose costs include VAT beside lines from tables whose costs do not. */
+export function mixesVat(budget: Pick<ProtocolBudget, "lines">): boolean {
+  const flags = new Set(budget.lines.map((l) => l.source?.vatIncluded).filter((v): v is boolean => v !== undefined));
+  return flags.size > 1;
 }

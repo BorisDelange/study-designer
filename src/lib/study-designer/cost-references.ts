@@ -7,6 +7,7 @@ import { parseProtocolLicense } from "./protocol-summary";
 import { readReadme, writeReadmeFiles, type Readme } from "./readme";
 import type { ProtocolAttachment, ProtocolLicense } from "./types";
 import { readAttachmentFiles, readAttachmentList, writeAttachmentFiles, type EntityAttachmentBytes } from "./entity-attachments";
+import { readAuthorDetails } from "./person";
 
 /**
  * Cost references (plan: `docs/planning/budget-plan.md`): the tables a budget takes its costs
@@ -97,18 +98,79 @@ const date = (v: unknown): string | undefined => (typeof v === "string" && /^\d{
 // ── Money and rates ──
 
 /**
- * An amount typed by a user, in cents: "1 234,56", "1234.56", "1,234.56", "1 234 €". Null when it
- * is not a number. A comma or a dot followed by one or two digits at the end is the decimal mark.
+ * A number typed in either language, split into its whole digits and its decimal digits. Its
+ * marks: a space (a non-breaking one included), a dot or a comma groups thousands, in real groups
+ * of three whose first is not "0" ("1 234", "1.234.567", "1,234"); the other mark, or a mark that
+ * comes once and is not a group, is the decimal one ("1 234,5", "1,234.5", "0,5", ".5"). With
+ * `loneThree: "group"` a lone mark followed by three digits groups them ("1.234" is 1234, as an
+ * amount has no third decimal); with `"decimal"` it is the decimal mark ("0,125"). Null when it
+ * is not a number (letters, a minus sign, groups of another size, two decimal marks).
+ */
+function numberParts(text: string, loneThree: "group" | "decimal"): { whole: string; fraction: string } | null {
+  const s = text.replace(/[\u00a0\u202f]/g, " ").trim();
+  if (!/^[\d .,]+$/.test(s) || !/\d/.test(s)) return null;
+  const dots = s.split(".").length - 1;
+  const commas = s.split(",").length - 1;
+  let mark: "." | "," | null = null;
+  if (dots && commas) mark = s.lastIndexOf(".") > s.lastIndexOf(",") ? "." : ",";
+  else if (dots + commas === 1) {
+    const lone = dots ? "." : ",";
+    mark = loneThree === "group" && /^\d{3}$/.test(s.slice(s.indexOf(lone) + 1)) && /^\d/.test(s) ? null : lone;
+  }
+  let whole = s;
+  let fraction = "";
+  if (mark) {
+    const i = s.lastIndexOf(mark);
+    whole = s.slice(0, i);
+    fraction = s.slice(i + 1);
+    if (!/^\d*$/.test(fraction)) return null;
+  }
+  if (/^\d*$/.test(whole)) return whole || fraction ? { whole, fraction } : null;
+  const separators = new Set(whole.replace(/\d/g, ""));
+  if (separators.size !== 1) return null;
+  const groups = whole.split([...separators][0]);
+  if (!/^[1-9]\d{0,2}$/.test(groups[0]) || !groups.slice(1).every((g) => /^\d{3}$/.test(g))) return null;
+  return { whole: groups.join(""), fraction };
+}
+
+/** The largest amount read, in cents (ten billion): past it, a typing slip, and sums would lose cents. */
+export const MAX_AMOUNT = 1_000_000_000_000;
+
+/**
+ * An amount typed by a user, in cents: "1 234,56", "1234.56", "1,234.56", "1.234" (1 234), "1 234 €".
+ * Null when it is not an amount (`numberParts`), is negative, has more than two decimals
+ * ("0,023", "1 234,567") or is over `MAX_AMOUNT`.
  */
 export function parseAmount(text: string): number | null {
-  const clean = text.replace(/[\s  €$]/g, "");
-  if (!clean) return null;
-  const m = /^(-?)([\d.,]*?)(?:[.,](\d{1,2}))?$/.exec(clean);
-  if (!m || !/\d/.test(m[2] + (m[3] ?? ""))) return null;
-  const whole = m[2].replace(/[.,]/g, "");
-  if (!/^\d*$/.test(whole)) return null;
-  const cents = Number(whole || "0") * 100 + Number((m[3] ?? "0").padEnd(2, "0"));
-  return m[1] ? -cents : cents;
+  const parts = numberParts(text.replace(/[€$]/g, ""), "group");
+  if (!parts || parts.fraction.length > 2) return null;
+  const cents = Number(parts.whole || "0") * 100 + Number(parts.fraction.padEnd(2, "0"));
+  return cents <= MAX_AMOUNT ? cents : null;
+}
+
+/** The largest rate read, in basis points (10 000 %). */
+const MAX_RATE = 1_000_000;
+
+/** A percentage typed ("33,98", "33.98 %", ".5"), in basis points; null when it is not one, is negative, has more than two decimals or is over 10 000 %. */
+export function parseRate(text: string): number | null {
+  const parts = numberParts(text.replace(/%/g, ""), "decimal");
+  if (!parts || parts.fraction.length > 2) return null;
+  const bp = Number(parts.whole || "0") * 100 + Number(parts.fraction.padEnd(2, "0"));
+  return bp <= MAX_RATE ? bp : null;
+}
+
+/** A quantity or a duration typed in either language ("0,5", "0.5", ".5", "1 234,5", "1,234.5"); null when it is not one (`numberParts`) or is negative. */
+export function parseDecimal(text: string): number | null {
+  const parts = numberParts(text, "decimal");
+  if (!parts) return null;
+  const n = Number(`${parts.whole || "0"}.${parts.fraction || "0"}`);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** A quantity or a duration for an input, in the page's language ("0,5", "0.5"); empty for none. */
+export function decimalInput(n: number | undefined, locale: string): string {
+  if (n === undefined) return "";
+  return locale === "en" ? String(n) : String(n).replace(".", ",");
 }
 
 /** An amount in cents, as the page's language writes it with its currency: "1 234,56 €", "€1,234.56". */
@@ -123,12 +185,6 @@ export function amountInput(cents: number | undefined, locale: string): string {
   return locale === "en" ? text : text.replace(".", ",");
 }
 
-/** A percentage typed ("33,98", "33.98 %"), in basis points; null when it is not one. */
-export function parseRate(text: string): number | null {
-  const clean = text.replace(/[\s %]/g, "").replace(",", ".");
-  if (!/^-?\d+(\.\d{0,2})?$/.test(clean)) return null;
-  return Math.round(Number(clean) * 100);
-}
 
 /** Basis points as the page writes a percentage: "33,98 %", "33.98%". */
 export function formatRate(bp: number, locale: string): string {
@@ -251,7 +307,7 @@ function readRow(r: Record<string, unknown>): CostRow {
     id: withId(r),
     label: readText(r.label),
     nature: r.nature === "other" ? "other" : "personnel",
-    amount: int(r.amount) ?? 0,
+    amount: Math.max(0, int(r.amount) ?? 0),
     per,
     ...(per === "unit" && Object.keys(unit).length ? { unit } : {}),
     ...rowExtras(r),
@@ -326,7 +382,7 @@ export function readCostTable(raw: unknown, now = stamp(new Date())): CostTable 
     createdAt: str(raw.createdAt) || now,
     updatedAt: str(raw.updatedAt) || str(raw.createdAt) || now,
     ...optional("createdBy", str(raw.createdBy)),
-    ...(isObj(raw.createdByDetails) ? { createdByDetails: raw.createdByDetails as Authored["createdByDetails"] } : {}),
+    ...(readAuthorDetails(raw.createdByDetails) ? { createdByDetails: readAuthorDetails(raw.createdByDetails) } : {}),
   };
 }
 
@@ -478,13 +534,18 @@ export interface CostTableConflict {
   existing: LibraryCostTable;
 }
 
+/** Split imported tables into ones to add and ones already here (same lineage). */
 export function partitionCostImport(list: LibraryCostTable[], incoming: LibraryCostTable[]): { fresh: LibraryCostTable[]; conflicts: CostTableConflict[] } {
   const fresh: LibraryCostTable[] = [];
   const conflicts: CostTableConflict[] = [];
+  const seen = new Set<string>();
   for (const entry of incoming) {
     const existing = list.find((e) => e.table.lineageId === entry.table.lineageId);
     if (existing) conflicts.push({ incoming: entry, existing });
+    // The same table twice in one file: the second becomes a table of its own, recording its source.
+    else if (seen.has(entry.table.lineageId)) fresh.push({ table: { ...entry.table, id: generateId(), lineageId: generateId(), parentLineageId: entry.table.lineageId } });
     else fresh.push(entry);
+    seen.add(entry.table.lineageId);
   }
   return { fresh, conflicts };
 }

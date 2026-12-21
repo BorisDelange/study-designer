@@ -88,7 +88,7 @@ template plan's export formats gain **Excel (`.xlsx`)**, a workbook with placeho
    sources for French grids* below): the model, the page (list, a table's page with its rows edited in a
    table, Overview, More: README, licence, export, versioning), import / export, the archive
    kind. M.
-2. **The Budget field** (*built 2026-12-16*; *Update* to a cost table's newer version and caps per section *built 2026-12-21*; *left*: a cap on the total): sections, lines, organisations and their shares, computation (pure, tested), totals, copied values. L.
+2. **The Budget field** (*built 2026-12-16*; *Update* to a cost table's newer version and caps per section *built 2026-12-21*; *left*: a cap on the total): sections, lines, organisations and their shares, computation (pure, tested), totals, copied values. A rule's amount is rounded once on its whole base, then shared among the organisations (2026-12-21); a rule whose sections are all deleted applies to nothing; an update counts the duration in the new period where that is exact. L.
 3. **Template settings** (*built 2026-12-16*; caps per section 2026-12-21): sections, rules in percent, limits. M.
 4. **Exports** (*built 2026-12-21*: report, Word, Markdown, the Excel fields sheet; *left*: a Budget sheet of its own, placeholders per category, the `.xlsx` export template). M.
 5. **Catalogs**, with the template plan's step 8.
@@ -123,7 +123,10 @@ consolidated versions are still to be checked there before any figure is shipped
 ## Open questions
 
 - ~~One currency or several?~~ Decided 2026-12-12: euro and US dollar for now. Each table and
-  each budget is in one currency; no conversion.
+  each budget is in one currency; no conversion. Since 2026-12-21 a line copies only from a table
+  in its budget's currency (the others listed, disabled), keeps the table's currency and VAT in its
+  source, an update from a table now in another currency is blocked, and the block warns when
+  lines come from another currency or mix VAT-included and VAT-excluded costs.
 - Indexation by year (a grid of 2026 used for a project running to 2029)?
 - ~~Partners~~ Decided 2026-12-12: the protocol's partners, set in the protocol (not in the
   budget), each an organisation; the budget splits its lines among them. Organisations to come

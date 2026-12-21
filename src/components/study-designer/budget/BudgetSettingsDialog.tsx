@@ -18,7 +18,7 @@ import {
   type BudgetRule,
 } from "@/lib/study-designer/budget";
 import { CURRENCIES, type Currency } from "@/lib/study-designer/cost-kinds";
-import { amountInput, parseAmount, parseRate, rateInput } from "@/lib/study-designer/cost-references";
+import { amountInput, formatRate, parseAmount, parseRate, rateInput } from "@/lib/study-designer/cost-references";
 import { capText } from "@/lib/study-designer/budget-output";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Gauge } from "lucide-react";
@@ -36,7 +36,9 @@ type T = (key: string) => string;
  * each with sub-sections, nested freely, named in the page's language, moved and deleted with
  * their sub-sections) and its rules in percent (a name, a rate, a cap, whether a protocol sets its
  * own, what it applies to: the direct costs, the total so far, or sections). Kept on *Save*.
- * The sections are where a protocol starts: it adds, names, moves and deletes its own.
+ * The sections are where a protocol starts: it adds, names, moves and deletes its own. A
+ * currency changed is said not to convert the amounts protocols already hold; a rate above its
+ * cap is said to be held at it.
  */
 export default function BudgetSettingsDialog({ open, onOpenChange, config, onSave, t, locale }: { open: boolean; onOpenChange: (open: boolean) => void; config: BudgetConfig; onSave: (config: BudgetConfig) => void; t: T; locale: string }) {
   const l = locale === "en" ? "en" : "fr";
@@ -67,6 +69,11 @@ export default function BudgetSettingsDialog({ open, onOpenChange, config, onSav
             </SelectContent>
           </Select>
         </div>
+        {draft.currency !== config.currency && (
+          <p className="-mt-4 text-xs text-amber-700 dark:text-amber-400" role="status" data-testid="budget-currency-changed">
+            {t("sd.budget.currencyChanged").replace("{currency}", draft.currency)}
+          </p>
+        )}
 
         <section aria-label={t("sd.budget.sections")} className="space-y-2">
           <FieldLabel label={t("sd.budget.sections")} info={t("sd.budget.sectionsInfo")} />
@@ -84,7 +91,7 @@ export default function BudgetSettingsDialog({ open, onOpenChange, config, onSav
                     onChange={(e) => setDraft((d) => ({ ...d, sections: renameBudgetSection(d.sections, section.id, withText(section.label, l, e.target.value)) }))}
                     className="h-8 min-w-0 flex-1"
                   />
-                  <CapButton cap={section.cap} name={name} currency={draft.currency} onChange={(cap) => setDraft((d) => ({ ...d, sections: capBudgetSection(d.sections, section.id, cap) }))} t={t} locale={locale} />
+                  <CapButton id={section.id} cap={section.cap} name={name} currency={draft.currency} onChange={(cap) => setDraft((d) => ({ ...d, sections: capBudgetSection(d.sections, section.id, cap) }))} t={t} locale={locale} />
                   <Button variant="ghost" size="icon-sm" title={t("sd.budget.addSubsection")} aria-label={t("sd.budget.addSubsectionTo").replace("{name}", name)} onClick={() => setDraft((d) => ({ ...d, sections: addBudgetSection(d.sections, section.id, {}).sections }))}>
                     <Plus size={14} />
                   </Button>
@@ -139,6 +146,11 @@ export default function BudgetSettingsDialog({ open, onOpenChange, config, onSav
                     <Trash2 size={14} />
                   </Button>
                 </div>
+                {rule.max !== undefined && rule.rate > rule.max && (
+                  <p className="text-xs text-amber-700 dark:text-amber-400 sm:col-span-5" data-testid="budget-rate-over-max">
+                    {t("sd.budget.rateOverMax").replace("{max}", formatRate(rule.max, locale))}
+                  </p>
+                )}
               </div>
             );
           })}
@@ -152,18 +164,19 @@ export default function BudgetSettingsDialog({ open, onOpenChange, config, onSav
   );
 }
 
+/** A rate typed as a percentage, kept on blur or Enter; one that is not a percentage (a negative one included) is marked, then goes back. */
 function PercentInput({ value, onChange, label, locale }: { value: number | undefined; onChange: (bp: number | undefined) => void; label: string; locale: string }) {
   const [draft, setDraft] = useState(rateInput(value, locale));
   useEffect(() => setDraft(rateInput(value, locale)), [value, locale]);
   const commit = () => {
     if (!draft.trim()) return onChange(undefined);
     const bp = parseRate(draft);
-    if (bp === null || bp < 0) setDraft(rateInput(value, locale));
+    if (bp === null) setDraft(rateInput(value, locale));
     else onChange(bp);
   };
   return (
     <span className="flex items-center gap-1">
-      <Input value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} aria-label={label} inputMode="decimal" className="h-8 text-right tabular-nums" />
+      <Input value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} aria-label={label} aria-invalid={(draft.trim() !== "" && parseRate(draft) === null) || undefined} inputMode="decimal" className="h-8 text-right tabular-nums" />
       <span className="text-xs text-muted-foreground">%</span>
     </span>
   );
@@ -171,9 +184,10 @@ function PercentInput({ value, onChange, label, locale }: { value: number | unde
 
 /**
  * A section's cap, set in a popover: an amount, a share of the total or of the direct costs, or
- * both; shown on its button once set. A protocol over it is warned.
+ * both; shown on its button once set. A protocol over it is warned. A value that is not an
+ * amount or a percentage (a negative one included) is marked and not kept.
  */
-function CapButton({ cap, name, currency, onChange, t, locale }: { cap: BudgetCap | undefined; name: string; currency: Currency; onChange: (cap: BudgetCap | undefined) => void; t: T; locale: string }) {
+function CapButton({ id, cap, name, currency, onChange, t, locale }: { id: string; cap: BudgetCap | undefined; name: string; currency: Currency; onChange: (cap: BudgetCap | undefined) => void; t: T; locale: string }) {
   const [amount, setAmount] = useState(amountInput(cap?.amount, locale));
   const [share, setShare] = useState(rateInput(cap?.share, locale));
   const [of, setOf] = useState<"direct" | "total">(cap?.of ?? "total");
@@ -206,11 +220,11 @@ function CapButton({ cap, name, currency, onChange, t, locale }: { cap: BudgetCa
       >
         <FieldLabel label={t("sd.budget.capOf").replace("{name}", name)} info={t("sd.budget.capInfo")} />
         <div className="space-y-1.5">
-          <Label htmlFor={`cap-amount-${name}`} className="text-xs">
+          <Label htmlFor={`cap-amount-${id}`} className="text-xs">
             {t("sd.budget.capAmount")} ({currency})
           </Label>
           <Input
-            id={`cap-amount-${name}`}
+            id={`cap-amount-${id}`}
             inputMode="decimal"
             className="h-8 text-right tabular-nums"
             value={amount}
@@ -222,12 +236,12 @@ function CapButton({ cap, name, currency, onChange, t, locale }: { cap: BudgetCa
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor={`cap-share-${name}`} className="text-xs">
+          <Label htmlFor={`cap-share-${id}`} className="text-xs">
             {t("sd.budget.capShare")}
           </Label>
           <div className="flex items-center gap-2">
             <Input
-              id={`cap-share-${name}`}
+              id={`cap-share-${id}`}
               inputMode="decimal"
               className="h-8 w-20 text-right tabular-nums"
               value={share}

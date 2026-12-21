@@ -1177,4 +1177,42 @@ test("the Summary page, above the protocols, as a Linkr workspace's", async ({ p
   await page.reload();
   await waitForIsland(page, "SummaryApp");
   await expect(page.getByRole("heading", { name: "Recherche CHU", level: 1 })).toBeVisible();
+
+  // Its name in each language: the English page shows the French one until it has its own.
+  await page.goto("/en/summary");
+  await waitForIsland(page, "SummaryApp");
+  await expect(page.getByRole("heading", { name: "Recherche CHU", level: 1 })).toBeVisible();
+  await page.getByRole("button", { name: "Edit this Study Designer" }).click();
+  const english = page.getByRole("dialog", { name: "Edit this Study Designer" });
+  await expect(english.getByRole("textbox", { name: "Name" })).toHaveValue("");
+  await english.getByRole("textbox", { name: "Name" }).fill("CHU research");
+  await english.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: "CHU research", level: 1 })).toBeVisible();
+  await page.goto("/summary");
+  await waitForIsland(page, "SummaryApp");
+  await expect(page.getByRole("heading", { name: "Recherche CHU", level: 1 })).toBeVisible();
+
+  // A protocol renamed in another tab: the Summary follows.
+  const other = await page.context().newPage();
+  await other.goto("/settings");
+  await other.evaluate(() => {
+    const state = JSON.parse(localStorage.getItem("linkr-study-designer")!);
+    state.projects.find((p: { generalInfo?: { acronym?: string } }) => p.generalInfo?.acronym === "IMPACT").generalInfo.acronym = "IMPACT-2";
+    localStorage.setItem("linkr-study-designer", JSON.stringify(state));
+  });
+  await expect(page.getByRole("region", { name: "Derniers éléments" }).getByRole("link", { name: /IMPACT-2/ })).toBeVisible();
+  await other.close();
+});
+
+test("settings: the organization card opens its dialog from the keyboard", async ({ page }) => {
+  await page.goto("/settings?tab=organization");
+  await waitForIsland(page, "SettingsApp");
+  await page.getByRole("button", { name: "Définir l'organisation" }).click();
+  const dialog = page.getByRole("dialog", { name: "Organisation" });
+  await dialog.getByRole("textbox", { name: "Nom", exact: true }).fill("CHU fictif");
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("button", { name: "CHU fictif" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Organisation" })).toBeVisible();
 });

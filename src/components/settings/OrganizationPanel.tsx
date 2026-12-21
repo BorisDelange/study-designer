@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Building2, Globe, Mail, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ErrorDialog } from "@/components/ui/error-dialog";
 import ConfirmDialog from "@/components/study-designer/ui/ConfirmDialog";
 import OrganizationEditDialog from "@/components/study-designer/authors/OrganizationEditDialog";
 import { localizedText } from "@/lib/study-designer/protocol-template";
@@ -17,12 +18,19 @@ export default function OrganizationPanel({ t, locale }: { t: (key: string) => s
   const [org, setOrg] = useState<OrganizationFields | null>(null);
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const [storageError, setStorageError] = useState(false);
 
   useEffect(() => setOrg(loadInstanceOrganization()), []);
 
+  // A browser that refuses to store (private browsing, quota): the edit is not lost silently.
   const save = (fields: OrganizationFields | null) => {
-    saveInstanceOrganization(fields);
-    setOrg(loadInstanceOrganization());
+    try {
+      saveInstanceOrganization(fields);
+      setOrg(loadInstanceOrganization());
+    } catch (err) {
+      console.error("Saving the organization failed:", err);
+      setStorageError(true);
+    }
   };
   const type = org?.type ? (org.type === "other" && org.customType ? localizedText(org.customType, locale) : t(`sd.org.type.${org.type}`)) : "";
   const place = [org?.location, org?.country].filter(Boolean).join(", ");
@@ -51,7 +59,21 @@ export default function OrganizationPanel({ t, locale }: { t: (key: string) => s
           </CardContent>
         </Card>
       ) : (
-        <Card className="mt-4 max-w-xl cursor-pointer transition-colors hover:bg-accent/50" onClick={() => setEditing(true)} data-testid="instance-organization">
+        <Card
+          className="mt-4 max-w-xl cursor-pointer transition-colors hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          role="button"
+          tabIndex={0}
+          aria-label={localizedText(org.name, locale)}
+          onClick={() => setEditing(true)}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setEditing(true);
+            }
+          }}
+          data-testid="instance-organization"
+        >
           <CardContent className="flex items-start gap-4 p-4">
             <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
               <Building2 size={18} className="text-primary" />
@@ -83,7 +105,7 @@ export default function OrganizationPanel({ t, locale }: { t: (key: string) => s
                 {org.referenceId && <p className="font-mono">{org.referenceId}</p>}
               </div>
             </div>
-            <div className="flex shrink-0 gap-1" onClick={(e) => e.stopPropagation()}>
+            <div className="flex shrink-0 gap-1" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
               <Button variant="ghost" size="icon-sm" aria-label={t("sd.settings.orgEdit")} title={t("sd.settings.orgEdit")} onClick={() => setEditing(true)}>
                 <Pencil size={14} />
               </Button>
@@ -118,6 +140,7 @@ export default function OrganizationPanel({ t, locale }: { t: (key: string) => s
         cancelLabel={t("sd.dialog.cancel")}
         variant="destructive"
       />
+      <ErrorDialog open={storageError} onClose={() => setStorageError(false)} title={t("sd.settings.orgErrorTitle")} message={t("sd.settings.orgStorageError")} />
     </div>
   );
 }

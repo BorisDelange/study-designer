@@ -3,30 +3,31 @@ import { ORGANIZATION_LIBRARY_KEY } from "./organization-library";
 import { INSTANCE_ORGANIZATION_KEY } from "./instance-organization";
 import { INSTANCE_INFO_KEY } from "./instance-info";
 import { DATA_MODEL_LIBRARY_CHANGED_EVENT, DATA_MODEL_LIBRARY_KEY } from "./data-model-library";
-import { COST_REFERENCES_CHANGED_EVENT, COST_REFERENCES_KEY } from "./cost-references";
+import { COST_REFERENCES_CHANGED_EVENT, COST_REFERENCES_KEY, loadCostLibrary } from "./cost-references";
 import { CATALOG_CACHE_PREFIX } from "./catalog-sources";
-import { STORAGE_KEY as PROTOCOLS_KEY } from "./persistence";
-import { ATTACHMENTS_DB_NAME } from "./attachment-store";
+import { readStoredProtocols, STORAGE_KEY as PROTOCOLS_KEY } from "./persistence";
+import { deleteAttachmentFiles } from "./attachment-store";
 import { TEMPLATES_DB_NAME } from "./template-store";
-import { PROTOCOL_TEMPLATES_KEY, WORD_MIGRATION_KEY } from "./protocol-template-library";
+import { loadTemplateLibrary, PROTOCOL_TEMPLATES_KEY, WORD_MIGRATION_KEY } from "./protocol-template-library";
 import { VOCAB_DB_NAME } from "./vocabularies/vocab-db";
 import { PROFILE_STORAGE_KEY } from "../user-profile";
 
 /**
  * Resetting what this browser holds, from the Settings page, one kind at a time. Each kind
- * is cleared where it lives: `localStorage` keys, or a whole IndexedDB database.
+ * is cleared where it lives: `localStorage` keys, a whole IndexedDB database, or the files of
+ * the attachments' database it alone holds (protocols, templates and cost tables share it).
  */
-export const RESET_SCOPES = ["protocols", "authors", "templates", "dataModels", "costReferences", "vocabularies", "profile", "preferences"] as const;
+export const RESET_SCOPES = ["protocols", "authors", "templates", "dataModels", "costReferences", "vocabularies", "profile", "instance", "preferences"] as const;
 export type ResetScope = (typeof RESET_SCOPES)[number];
 
 /** The `localStorage` keys a kind owns. Preferences are every other key of the app (and the theme). */
 const KEYS: Partial<Record<ResetScope, string[]>> = {
   protocols: [PROTOCOLS_KEY],
-  // The people and their organisations.
-  // The people and organisations, and the Study Designer's own organisation (Settings).
-  authors: [AUTHOR_LIBRARY_KEY, ORGANIZATION_LIBRARY_KEY, INSTANCE_ORGANIZATION_KEY],
-  // What this Study Designer is (its Summary page): its name, README and licence.
-  profile: [PROFILE_STORAGE_KEY, INSTANCE_INFO_KEY],
+  // The people and organisations of the directory.
+  authors: [AUTHOR_LIBRARY_KEY, ORGANIZATION_LIBRARY_KEY],
+  profile: [PROFILE_STORAGE_KEY],
+  // What this Study Designer is: its Summary page (name, description, README, licence) and its organisation (Settings).
+  instance: [INSTANCE_INFO_KEY, INSTANCE_ORGANIZATION_KEY],
   // The protocol templates; their Word files are in the templates database.
   templates: [PROTOCOL_TEMPLATES_KEY, WORD_MIGRATION_KEY],
   dataModels: [DATA_MODEL_LIBRARY_KEY],
@@ -34,11 +35,29 @@ const KEYS: Partial<Record<ResetScope, string[]>> = {
 };
 
 const DATABASES: Partial<Record<ResetScope, string[]>> = {
-  // The protocols' attached files go with them.
-  protocols: [ATTACHMENTS_DB_NAME],
   templates: [TEMPLATES_DB_NAME],
   vocabularies: [VOCAB_DB_NAME],
 };
+
+/** The kinds whose READMEs or attachments keep files in the attachments' database (`attachment-store.ts`). */
+type AttachmentHolder = "protocols" | "templates" | "costReferences";
+const ATTACHMENT_HOLDERS: readonly AttachmentHolder[] = ["protocols", "templates", "costReferences"];
+
+/**
+ * The attachment files to delete when these kinds are reset: the ones they hold that no kind
+ * kept holds (a copy shares its source's files, a template and a protocol may share none, but
+ * nothing kept loses a file).
+ */
+export function attachmentsToReset(scopes: readonly ResetScope[], held: Partial<Record<AttachmentHolder, Iterable<string>>>): string[] {
+  const kept = new Set(ATTACHMENT_HOLDERS.filter((k) => !scopes.includes(k)).flatMap((k) => [...(held[k] ?? [])]));
+  const gone = new Set(ATTACHMENT_HOLDERS.filter((k) => scopes.includes(k)).flatMap((k) => [...(held[k] ?? [])]));
+  return [...gone].filter((id) => !kept.has(id));
+}
+
+/** The ids of the attachments these lists hold, read from storage as it is (no list, or an odd entry, is skipped). */
+function idsOf(lists: unknown[]): string[] {
+  return lists.flatMap((list) => (Array.isArray(list) ? list.map((a: unknown) => (a && typeof a === "object" ? (a as { id?: unknown }).id : undefined)).filter((id): id is string => typeof id === "string") : []));
+}
 
 /** Kept by every reset: the catalogs' last loads are public data, loaded again only on demand. */
 const isKept = (key: string) => key.startsWith(CATALOG_CACHE_PREFIX);
@@ -80,12 +99,22 @@ function deleteDatabase(name: string): Promise<void> {
   });
 }
 
-/** Clears these kinds from this browser. Pages open on them follow (their stores listen). */
+/**
+ * Clears these kinds from this browser. The page that resets reloads (`ResetPanel`); another tab
+ * open on a kind cleared may hold it until it reloads too.
+ */
 export async function resetData(scopes: readonly ResetScope[]): Promise<void> {
   const stored = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k): k is string => k !== null);
+  // Read before the keys go: which attachments each kind holds.
+  const attachments = attachmentsToReset(scopes, {
+    protocols: idsOf(readStoredProtocols().map((p) => (p as { attachments?: unknown }).attachments)),
+    templates: idsOf(loadTemplateLibrary().map((e) => e.template.attachments)),
+    costReferences: idsOf(loadCostLibrary().map((e) => e.table.attachments)),
+  });
   for (const key of keysToReset(scopes, stored)) localStorage.removeItem(key);
   if (scopes.includes("authors")) window.dispatchEvent(new Event(AUTHOR_LIBRARY_CHANGED_EVENT));
   if (scopes.includes("dataModels")) window.dispatchEvent(new Event(DATA_MODEL_LIBRARY_CHANGED_EVENT));
   if (scopes.includes("costReferences")) window.dispatchEvent(new Event(COST_REFERENCES_CHANGED_EVENT));
+  if (attachments.length) await deleteAttachmentFiles(attachments);
   for (const name of databasesToReset(scopes)) await deleteDatabase(name);
 }

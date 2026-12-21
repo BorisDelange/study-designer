@@ -3,6 +3,7 @@ import { PROFESSIONS } from "@/lib/study-designer/person";
 import { Check, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ErrorDialog } from "@/components/ui/error-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
@@ -21,6 +22,7 @@ export default function ProfilePage({ labels }: { labels: Record<string, string>
   const [baseline, setBaseline] = useState<UserProfile>(EMPTY_PROFILE);
   const [draft, setDraft] = useState<UserProfile>(EMPTY_PROFILE);
   const [saved, setSaved] = useState(false);
+  const [storageError, setStorageError] = useState(false);
 
   useEffect(() => {
     const p = loadProfile();
@@ -37,7 +39,14 @@ export default function ProfilePage({ labels }: { labels: Record<string, string>
   }
 
   function save() {
-    saveProfile(draft);
+    // A browser that refuses to store (private browsing, quota): the profile stays as typed, and says so.
+    try {
+      saveProfile(draft);
+    } catch (err) {
+      console.error("Saving the profile failed:", err);
+      setStorageError(true);
+      return;
+    }
     const p = loadProfile();
     setBaseline(p);
     setDraft(p);
@@ -115,6 +124,7 @@ export default function ProfilePage({ labels }: { labels: Record<string, string>
           </div>
         </form>
       </Card>
+      <ErrorDialog open={storageError} onClose={() => setStorageError(false)} title={t("sd.profile.errorTitle")} message={t("sd.profile.storageError")} />
     </PageContainer>
   );
 }

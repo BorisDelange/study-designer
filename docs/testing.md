@@ -54,7 +54,14 @@ as typed), both in *Export all*, the organisation deleted after saying it unlink
 `e2e/budget.spec.ts`: a template's Budget field set up (a sub-section, a rule of 10 % on
 personnel capped at 12 %, set by the protocol), two organisations, a protocol's lines (a half-time
 job, a trip shared 60 / 40, shares that do not make 100 % refused), the totals per section, rule,
-whole and organisation, a rate held within its cap, kept after a reload.
+whole and organisation, a rate held within its cap, kept after a reload; a line copied from a
+cost table (a table in another currency listed but not offered, a row a year giving its duration
+of one year, a share that is not a percentage refused). `e2e/reset.spec.ts`: Settings → Reset one
+kind at a time (protocols, profile, this Study Designer, cost references), what each clears and
+keeps in `localStorage`, and the attachments' files it deletes or leaves (protocols and cost
+tables share the database). In `e2e/app.spec.ts`, the Summary page also keeps its name in each
+language (the English page editing its own) and follows a protocol renamed in another tab; the
+Settings organisation card opens from the keyboard.
 `e2e/cost-references.spec.ts`: a table of rows made in place (a job a month, another cost per a
 unit named, in the row dialog; a row edited, an amount refused, the nature filtered from its
 dropdown, a source cited), versioned, kept after a reload, exported as an entity tree and imported
@@ -112,9 +119,20 @@ points elsewhere, what is ignored, a browser that refuses, the date in each lang
 (`organization-library.test.ts`): Linkr's fields cleaned, names per language, search, edits, storage,
 import conflicts by lineage, people linked (kept through an edit, in storage and in the directory
 file, unlinked on delete). The cost references
-(`cost-references.test.ts`, `cost-reference-routes.test.ts`): amounts and rates read and written in
-each language, the gross from an index, the loaded cost in whole cents, versions published, search,
-duplicates, storage, the entity tree's round trip, import conflicts by lineage; their addresses. A
+(`cost-references.test.ts`, `cost-reference-routes.test.ts`): amounts, rates, quantities and
+durations read and written in each language, and refused rather than misread ("0,023", "1,2,3",
+negative, past the cap), a negative amount from a file read as 0, who made a table read field by
+field, the same table twice in one file, the gross from an index, the loaded cost in whole cents, versions published, search,
+duplicates, storage, the entity tree's round trip, import conflicts by lineage; their addresses.
+The budget (`budget.test.ts`, `budget-output.test.ts`): lines, shares (typed over 100 %, all
+under, an amount of 0), totals per section, rule and organisation (a rule rounded once on its
+whole base), a rule whose last section is removed applying to nothing, the duration of a line
+whose period changes (12 months to 1 year; a month in days set and pointed out), the currency and
+VAT kept with a line's source (an update from another currency blocked), a table at an older
+version, unique line ids, caps, updates. The reset (`reset.test.ts`): the keys and databases of
+each kind, and which attachments' files a reset deletes (`attachmentsToReset`). This Study
+Designer's information (`instance-info.test.ts`): its texts in each language, a bare string of
+before read as both. A
 repository read from GitLab (`git-import.test.ts`): the archive's route, its top folder and the
 folder named stripped, a missing or private repository, too large, offline, not a ZIP.
 

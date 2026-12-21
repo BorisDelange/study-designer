@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { databasesToReset, keysToReset, RESET_SCOPES } from "./reset";
+import { attachmentsToReset, databasesToReset, keysToReset, RESET_SCOPES } from "./reset";
 
 const stored = [
   "linkr-study-designer",
@@ -24,8 +24,10 @@ describe("keysToReset", () => {
   it("clears each kind's own key", () => {
     expect(keysToReset(["protocols"], stored)).toEqual(["linkr-study-designer"]);
     expect(keysToReset(["templates"], stored)).toEqual(["linkr-sd-protocol-templates", "linkr-sd-word-templates-moved"]);
-    expect(keysToReset(["authors", "dataModels"], stored)).toEqual(["linkr-sd-authors", "linkr-sd-organizations", "linkr-sd-organization", "linkr-sd-data-models"]);
-    expect(keysToReset(["profile"], stored)).toEqual(["linkr-sd-profile", "linkr-sd-instance"]);
+    expect(keysToReset(["authors", "dataModels"], stored)).toEqual(["linkr-sd-authors", "linkr-sd-organizations", "linkr-sd-data-models"]);
+    expect(keysToReset(["profile"], stored)).toEqual(["linkr-sd-profile"]);
+    // This Study Designer: its Summary page and its organisation.
+    expect(keysToReset(["instance"], stored)).toEqual(["linkr-sd-instance", "linkr-sd-organization"]);
     expect(keysToReset(["costReferences"], stored)).toEqual(["linkr-sd-cost-references"]);
   });
 
@@ -42,9 +44,20 @@ describe("keysToReset", () => {
 });
 
 describe("databasesToReset", () => {
-  it("deletes the attachments', templates' and vocabularies' databases only when asked", () => {
+  it("deletes the templates' and vocabularies' databases only when asked, never the attachments' one that kinds share", () => {
     expect(databasesToReset(["authors", "profile"])).toEqual([]);
-    expect(databasesToReset(["protocols", "authors"])).toEqual(["linkr-sd-attachments"]);
+    expect(databasesToReset(["protocols", "costReferences", "authors"])).toEqual([]);
     expect(databasesToReset(["templates", "vocabularies"])).toEqual(["linkr-sd-templates", "linkr-study-designer-vocabularies"]);
+  });
+});
+
+describe("attachmentsToReset", () => {
+  const held = { protocols: ["p1", "shared"], templates: ["t1", "shared"], costReferences: ["c1"] };
+
+  it("deletes the files the kinds reset hold, not the ones a kind kept holds too", () => {
+    expect(attachmentsToReset(["protocols"], held)).toEqual(["p1"]);
+    expect(attachmentsToReset(["costReferences"], held)).toEqual(["c1"]);
+    expect(attachmentsToReset(["protocols", "templates"], held).sort()).toEqual(["p1", "shared", "t1"]);
+    expect(attachmentsToReset(["authors", "profile"], held)).toEqual([]);
   });
 });
