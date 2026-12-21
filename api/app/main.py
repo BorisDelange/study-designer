@@ -1,0 +1,88 @@
+"""The application: its settings, database, middleware and routes, all under /api/v1."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from starlette.middleware.base import BaseHTTPMiddleware
+
+from app.body_limit import BodyLimit
+from app.config import Settings
+from app.db import make_engine, make_sessions
+from app.migrations import upgrade
+from app.routes import health
+
+API_PREFIX = "/api/v1"
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+    problems = settings.problems()
+    if problems:
+        raise SystemExit("Study Designer's server cannot start:\n- " + "\n- ".join(problems))
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    engine = make_engine(settings.resolved_database_url)
+    upgrade(engine)
+
+    app = FastAPI(title="Study Designer API", docs_url=f"{API_PREFIX}/docs", openapi_url=f"{API_PREFIX}/openapi.json", redoc_url=None)
+    app.state.settings = settings
+    app.state.engine = engine
+    app.state.sessions = make_sessions(engine)
+
+    for router in (health.router,):
+        app.include_router(router, prefix=API_PREFIX)
+
+    def limit_for(path: str) -> int:
+        if path.startswith((f"{API_PREFIX}/auth", f"{API_PREFIX}/setup")):
+            return settings.auth_body_kb * 1024
+        if path.startswith(f"{API_PREFIX}/files"):
+            return settings.max_file_mb * 1024 * 1024
+        if path.startswith(f"{API_PREFIX}/vocabularies/uploads"):
+            return settings.max_chunk_mb * 1024 * 1024
+        return settings.max_body_mb * 1024 * 1024
+
+    async def api_headers(request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith(API_PREFIX):
+            response.headers.setdefault("Cache-Control", "no-store")
+            response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        return response
+
+    app.add_middleware(BaseHTTPMiddleware, dispatch=api_headers)
+    app.add_middleware(BodyLimit, limit_for=limit_for)
+    if settings.cors_list:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_list,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+            allow_headers=["Authorization", "Content-Type", "X-File-Name"],
+        )
+    if settings.static_dir:
+        _serve_site(app, Path(settings.static_dir))
+    return app
+
+
+def _serve_site(app: FastAPI, root: Path) -> None:
+    """The built site beside the API, as nginx would serve it: a folder's index.html, the 404 page."""
+    root = root.resolve()
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def site(path: str):
+        target = (root / path).resolve()
+        if root not in target.parents and target != root:
+            return FileResponse(root / "404.html", status_code=404)
+        if target.is_dir():
+            target = target / "index.html"
+        elif not target.exists() and target.with_suffix(".html").exists():
+            target = target.with_suffix(".html")
+        if not target.is_file():
+            return FileResponse(root / "404.html", status_code=404)
+        return FileResponse(target)
+
+
+def app_factory() -> FastAPI:
+    """For uvicorn: `uvicorn app.main:app_factory --factory`."""
+    return create_app()

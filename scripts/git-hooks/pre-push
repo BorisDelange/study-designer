@@ -1,5 +1,6 @@
 #!/bin/sh
-# Study Designer pre-push gate: typecheck + unit tests, blocking (docs/testing.md).
+# Study Designer pre-push gate: typecheck + unit tests, and the API's tests when api/ changed,
+# blocking (docs/testing.md).
 #
 # Also run the end-to-end journeys:  SD_PREPUSH_E2E=1 git push
 # Bypass in a real emergency:        git push --no-verify
@@ -19,6 +20,24 @@ echo "▶ pre-push: typecheck…"
 npm run --silent typecheck || fail "Typecheck failed"
 echo "▶ pre-push: unit tests…"
 npm run --silent test || fail "Unit tests failed"
+
+# The API's tests, when a pushed commit touches api/ (or when that cannot be told: a new branch).
+api_changed=""
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  case "$local_sha" in 0000000000000000000000000000000000000000) continue ;; esac
+  case "$remote_sha" in
+    0000000000000000000000000000000000000000) api_changed=1 ;;
+    *) git diff --quiet "$remote_sha" "$local_sha" -- api/ 2>/dev/null || api_changed=1 ;;
+  esac
+done
+if [ -n "$api_changed" ] && [ -d api ]; then
+  if command -v uv >/dev/null 2>&1; then
+    echo "▶ pre-push: API tests…"
+    (cd api && uv run --frozen pytest -q) || fail "API tests failed"
+  else
+    fail "api/ changed and uv is not installed (https://docs.astral.sh/uv/) to run its tests"
+  fi
+fi
 
 if [ -n "$SD_PREPUSH_E2E" ]; then
   echo "▶ pre-push: end-to-end journeys…"

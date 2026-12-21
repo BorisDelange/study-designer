@@ -35,3 +35,10 @@ playwright-report/
 .worktrees/
 # where Claude Code's own agent tool puts its worktrees
 .claude/worktrees/
+
+# the API's environment and a local data folder (api/, docs/testing.md)
+api/.venv/
+api/data/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
