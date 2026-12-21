@@ -96,14 +96,21 @@ export default function AppSidebar({ homeHref, items, bottomItems, active, label
       // While dragging the panel follows the pointer; it snaps to the rail on release.
       setSidebarState({ width: clampSidebarWidth(drag.current.startW + e.clientX - drag.current.startX) });
     },
-    onPointerUp: (e: React.PointerEvent) => {
-      if (!drag.current) return;
-      drag.current = null;
-      (e.target as HTMLElement).releasePointerCapture(e.pointerId);
-      setResizing(false);
-      commit(width);
-    },
+    onPointerUp: (e: React.PointerEvent) => endDrag(e),
+    // A drag the browser takes over (a touch scroll, a system gesture) or whose capture is
+    // lost ends as a release does, rather than leaving the handle stuck in its drag state.
+    onPointerCancel: (e: React.PointerEvent) => endDrag(e),
+    onLostPointerCapture: (e: React.PointerEvent) => endDrag(e),
   };
+
+  function endDrag(e: React.PointerEvent) {
+    if (!drag.current) return;
+    drag.current = null;
+    const target = e.target as HTMLElement;
+    if (target.hasPointerCapture(e.pointerId)) target.releasePointerCapture(e.pointerId);
+    setResizing(false);
+    commit(width);
+  }
 
   const renderItem = (item: AppNavItem) => {
     const { icon: Icon, color } = NAV_ICONS[item.key];
