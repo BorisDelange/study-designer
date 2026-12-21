@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BOTH_LANGUAGES_KEYS, getStudyDesignerLabels, labelsFromPage, pageLabels, pageLabelsJson, ui } from "./i18n";
 
@@ -7,6 +9,37 @@ describe("labels", () => {
     const en = Object.keys(ui.en).sort();
     expect(fr.filter((k) => !(k in ui.en))).toEqual([]);
     expect(en.filter((k) => !(k in ui.fr))).toEqual([]);
+  });
+
+  it("has no label that no code reads", () => {
+    // A key is read when the code names it, or names the stem it is built from (`sd.status.${s}`,
+    // `legacyLabel(t, "sd.legacyImport.algorithm", …)`): a literal that is not a key is a stem.
+    const root = join(__dirname, "..");
+    const sources: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (name === "__snapshots__" || name.endsWith(".test.ts")) continue;
+        if (statSync(path).isDirectory()) walk(path);
+        else if (/\.(ts|tsx|astro|json)$/.test(name) && !path.endsWith(join("lib", "i18n.ts"))) sources.push(readFileSync(path, "utf8"));
+      }
+    };
+    walk(root);
+    const keyLine = /^\s*"sd\.[^"]+":/;
+    sources.push(readFileSync(join(__dirname, "i18n.ts"), "utf8").split("\n").filter((l) => !keyLine.test(l)).join("\n"));
+    const named = new Set<string>();
+    const stems = new Set<string>();
+    for (const text of sources) {
+      for (const m of text.matchAll(/["'`](sd\.[A-Za-z0-9_.-]*)/g)) {
+        const literal = m[1];
+        if (text[m.index + 1 + literal.length] === "$" || literal.endsWith(".")) stems.add(literal.replace(/\.?$/, "."));
+        else named.add(literal);
+      }
+    }
+    for (const literal of named) if (!(literal in ui.fr)) stems.add(literal + ".");
+    stems.delete("sd.");
+    const unread = Object.keys(ui.fr).filter((k) => !named.has(k) && ![...stems].some((s) => k.startsWith(s)));
+    expect(unread).toEqual([]);
   });
 
   it("has no empty label", () => {
