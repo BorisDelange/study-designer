@@ -11,6 +11,7 @@ import {
   type LibraryTemplate,
 } from "@/lib/study-designer/protocol-template-library";
 import { listTemplates } from "@/lib/study-designer/template-store";
+import { DEFAULT_TEMPLATE } from "@/lib/study-designer/protocol-template";
 
 function subscribe(onChange: () => void): () => void {
   const onStorage = (e: StorageEvent) => {
@@ -43,7 +44,9 @@ export function moveWordTemplates(): Promise<void> {
   migration ??= (async () => {
     try {
       if (localStorage.getItem(WORD_MIGRATION_KEY)) return;
-      const docx = await listTemplates();
+      // The default template's own files are no Word template of before.
+      const own = new Set((DEFAULT_TEMPLATE.exports ?? []).map((e) => e.id));
+      const docx = (await listTemplates()).filter((d) => !own.has(d.id));
       const name = { fr: getStudyDesignerLabels("fr")["sd.ptpl.myExports"], en: getStudyDesignerLabels("en")["sd.ptpl.myExports"] };
       const entry = wordTemplatesAsTemplate(docx, name);
       if (entry) saveTemplateLibrary([...loadTemplateLibrary(), entry]);

@@ -214,7 +214,7 @@ test("export page: a backup that imports back, and a self-contained HTML report"
   expect(backup.suggestedFilename()).toBe("study-designer-impact.zip");
 
   // The report's options are asked first (see report-export.spec.ts).
-  await page.getByRole("button", { name: /Rapport HTML/ }).click();
+  await page.getByRole("button", { name: "Rapport (HTML)" }).click();
   const [report] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("dialog", { name: "Exporter le rapport HTML" }).getByRole("button", { name: "Exporter" }).click(),
@@ -449,7 +449,7 @@ test("PDF export prints the report once it is paginated", async ({ page }) => {
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
   await page.getByRole("button", { name: /Sauvegarde et export/ }).first().click();
-  await page.getByRole("button", { name: /^PDF/ }).click();
+  await page.getByRole("button", { name: "Rapport (PDF)" }).click();
   const pageTitle = await page.title();
   await page.getByRole("dialog", { name: "Exporter en PDF" }).getByRole("button", { name: "Exporter" }).click();
 
@@ -1074,7 +1074,7 @@ test("a protocol opens on its Summary: README and to-do list side by side, licen
   await expect(nav.getByRole("button", { name: "Résumé" })).toHaveAttribute("aria-current", "page");
   // Its name and description on top, as a Linkr project's.
   await expect(page.getByRole("heading", { name: "IMPACT", level: 2 })).toBeVisible();
-  await expect(page.getByText("Template par défaut · v1.0.0")).toBeVisible();
+  await expect(page.getByText("Template par défaut · v1.1.0")).toBeVisible();
 
   // Tasks: added in edit mode, then ticked from the overview.
   await page.getByRole("tab", { name: "Tâches" }).click();

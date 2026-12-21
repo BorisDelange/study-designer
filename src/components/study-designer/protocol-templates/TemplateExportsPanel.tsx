@@ -34,9 +34,7 @@ type StarterKind = "html" | "pdf" | "word" | "md";
  * open: an HTML, PDF or Markdown export in its editor over the page (`ExportEditor`), a Word one
  * in a dialog with the placeholders it uses, its download and its replacement. *Add an export*
  * asks its name, description and format in a dialog; the card's "…" menu edits them, the same way.
- * *Available placeholders* opens the ones they can use in a dialog. An app document of before
- * (`builtin`) is listed as any other: opened, it is written out as the export of its format, the
- * same document, then edited.
+ * *Available placeholders* opens the ones they can use in a dialog.
  */
 export default function TemplateExportsPanel() {
   const ws = useWorkspace();
@@ -91,7 +89,8 @@ export default function TemplateExportsPanel() {
       return wordExport(`${fileSlug(localizedText(template.name, locale)) || "template"}.docx`, await buildTemplateWordStarter(template, t, locale), name);
     }
     if (kind === "md") return { id, format: "md", name, source: starterMarkdown(template, t, locale) };
-    return { id, format: "html", name, ...starterHtml(template, t, locale), outputs: [kind] };
+    // Laid out as the report: on A4 sheets, as it reads.
+    return { id, format: "html", name, ...starterHtml(template, t, locale), outputs: [kind], paginate: true };
   }
 
   /** The export added from the dialog: its format written from the template, or a Word file picked. */
@@ -108,19 +107,6 @@ export default function TemplateExportsPanel() {
     if (!e) return;
     setExports([...exports, { ...e, ...texts }]);
     if (e.format !== "docx") ws.editExport(e.id);
-  }
-
-  /**
-   * An app document of before, in its place as the export of its format written from the template
-   * (the same document, its parts filled by the app), keeping its name; then opened.
-   */
-  async function materialize(builtin: ExportTemplate) {
-    const kind: StarterKind = builtin.builtin === "report-pdf" ? "pdf" : builtin.builtin === "report-html" ? "html" : builtin.builtin === "word" ? "word" : "md";
-    const made = await starter(kind);
-    if (!made) return null;
-    const e: ExportTemplate = { ...made, id: made.format === "docx" ? made.id : builtin.id, name: builtin.name, description: builtin.description };
-    setExports(exports.map((x) => (x.id === builtin.id ? e : x)));
-    return e;
   }
 
   /** A Word export's file replaced by one picked (laid out in Word, put back). */
@@ -152,23 +138,19 @@ export default function TemplateExportsPanel() {
 
   /** What an export is: its format, the Word file, what an HTML one is offered as. */
   const subtitle = (e: ExportTemplate) => {
-    if (e.builtin === "report-pdf") return t("sd.ptpl.output.pdf");
-    if (e.builtin === "report-html") return t("sd.ptpl.output.html");
-    if (e.format === "docx") return e.builtin ? t("sd.ptpl.format.docx") : [e.fileName, e.size !== undefined ? formatFileSize(e.size, locale) : ""].filter(Boolean).join(" · ");
+    if (e.format === "docx") return [e.fileName, e.size !== undefined ? formatFileSize(e.size, locale) : ""].filter(Boolean).join(" · ");
     if (e.format === "html") return htmlOutputs(e).map((o) => t(`sd.ptpl.output.${o}`)).join(" · ");
     return t("sd.ptpl.format.md");
   };
 
-  const pdfOnly = (e: ExportTemplate) => e.builtin === "report-pdf" || (e.format === "html" && !e.builtin && htmlOutputs(e).join() === "pdf");
+  const pdfOnly = (e: ExportTemplate) => e.format === "html" && htmlOutputs(e).join() === "pdf";
   const hue = (e: ExportTemplate) =>
     e.format === "docx" ? "bg-blue-500/10 text-blue-600 dark:text-blue-400" : pdfOnly(e) ? "bg-red-500/10 text-red-600 dark:text-red-400" : e.format === "html" ? "bg-violet-500/10 text-violet-600 dark:text-violet-400" : "bg-slate-500/10 text-slate-600 dark:text-slate-400";
   const word = openWord ? exports.find((e) => e.id === openWord) ?? null : null;
   const wordBytes = word ? files.get(word.id) : undefined;
 
-  /** A card opens its export: a text one in its editor, a Word one in its dialog; an app document of before, written out first. */
-  async function openExport(x: ExportTemplate, code = false) {
-    const e = x.builtin ? await materialize(x) : x;
-    if (!e) return;
+  /** A card opens its export: a text one in its editor, a Word one in its dialog. */
+  function openExport(e: ExportTemplate, code = false) {
     if (e.format === "docx") setOpenWord(e.id);
     else if (code || e.format === "html" || e.format === "md") ws.editExport(e.id);
   }
@@ -197,7 +179,7 @@ export default function TemplateExportsPanel() {
         <CardGrid aria-label={t("sd.ptpl.tab.exports")}>
           {exports.map((e) => {
             const Icon = pdfOnly(e) ? Printer : FORMAT_ICON[e.format];
-            const bytes = e.format === "docx" && !e.builtin ? files.get(e.id) : undefined;
+            const bytes = e.format === "docx" ? files.get(e.id) : undefined;
             const name = localizedText(e.name, locale);
             const description = localizedText(e.description, locale);
             return (
@@ -246,7 +228,7 @@ export default function TemplateExportsPanel() {
                               {t("sd.ptpl.editSource")}
                             </DropdownMenuItem>
                           )}
-                          {e.format === "docx" && !e.builtin && (
+                          {e.format === "docx" && (
                             <DropdownMenuItem className="cursor-pointer" onClick={() => void replaceWord(e)}>
                               <Upload size={14} />
                               {t("sd.ptpl.replaceFile")}
@@ -268,7 +250,7 @@ export default function TemplateExportsPanel() {
                     )}
                   </div>
                   {description && <p className="mt-3 line-clamp-2 text-xs text-muted-foreground">{description}</p>}
-                  {e.format === "docx" && !e.builtin && !bytes && <p className="mt-auto pt-2 text-xs text-destructive">{t("sd.ptpl.fileMissing")}</p>}
+                  {e.format === "docx" && !bytes && <p className="mt-auto pt-2 text-xs text-destructive">{t("sd.ptpl.fileMissing")}</p>}
                 </div>
               </Card>
             );

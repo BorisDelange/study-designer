@@ -3,7 +3,9 @@ import Docxtemplater from "docxtemplater";
 import type { StudyProtocol } from "./types";
 import { TEMPLATE_DELIMITERS } from "./template-placeholders";
 import { buildTemplateData } from "./export-data";
-import { wordFragments } from "./export-word";
+import { wordFragments, wordTitleTags } from "./export-word";
+import { exportLabelTags } from "./report/render-html";
+import { protocolTemplate } from "./protocol-template";
 
 export { TEMPLATE_PLACEHOLDERS } from "./template-placeholders";
 
@@ -25,8 +27,15 @@ export async function exportFromTemplate(
     nullGetter: () => "",
   });
 
-  // The values, and the app's Word document cut into its sections (`[[@report.<key>]]`, as OOXML).
-  const data = { ...buildTemplateData(protocol, t, locale), ...(await wordFragments(protocol, t, locale)) };
+  // The values, the titles and words in the page's language (`report.<key>.title`, `report.label.*`),
+  // and the app's Word document cut into its sections (`[[@report.<key>]]`, as OOXML).
+  const template = protocolTemplate(protocol);
+  const data = {
+    ...buildTemplateData(protocol, t, locale),
+    ...exportLabelTags(template, t, locale),
+    ...wordTitleTags(template, t, locale),
+    ...(await wordFragments(protocol, t, locale, new Set(doc.getFullText().match(/report\.page\.[A-Za-z0-9_-]+/g) ?? []))),
+  };
   doc.render(data);
 
   return doc.getZip().generate({

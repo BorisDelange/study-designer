@@ -4,7 +4,9 @@ import { personAffiliations, professionLabel } from "./person";
 import { pageFields, protocolTemplate, protocolFieldValues } from "./protocol-template";
 import { readFieldValue } from "./template-fields";
 import { formatReferenceCitation } from "./reference-utils";
-import { reportFragments } from "./report/render-html";
+import { exportLabelTags, reportFragments, reportSlots, type ReportSlot } from "./report/render-html";
+import { PAGINATE_SCRIPT, TOOLTIP_SCRIPT } from "./report/report-template";
+import type { ReportLayout } from "./report/report-options";
 import { markdownFragments } from "./export-markdown";
 import { APP_VERSION } from "../version";
 
@@ -39,11 +41,27 @@ export interface ExportData {
   html: Record<string, string>;
   /** The same parts as the app's Markdown writes them (`markdownFragments`), a Markdown export's. */
   reportMarkdown: Record<string, string>;
+  /** The template's own pages as the report titles them, for `report.other_pages`. */
+  ownPages: ReportSlot[];
 }
 
-/** Every value an HTML or Markdown export can use. */
-export function buildExportData(protocol: StudyProtocol, t: (key: string) => string, locale: string): ExportData {
-  const text = buildTemplateData(protocol, t, locale);
+/**
+ * The template's own pages an export does not place itself (no `report.page.<id>` of theirs in
+ * it), each as a section of the report, its heading and its body: so that a page added to the
+ * template after its exports were written is in them too.
+ */
+export const OTHER_PAGES_TAG = "report.other_pages";
+
+/** The tags a text uses. */
+const usedTags = (source: string): Set<string> => new Set([...source.matchAll(TAG)].map((m) => m[2]));
+
+/**
+ * Every value an HTML or Markdown export can use. The sections' titles and the report's words
+ * (`report.<id>.title`, `report.label.*`) are written in the page's language. `layout`: the
+ * report's options a paginated export was asked with (its landscape blocks).
+ */
+export function buildExportData(protocol: StudyProtocol, t: (key: string) => string, locale: string, layout?: ReportLayout): ExportData {
+  const text = { ...buildTemplateData(protocol, t, locale), ...exportLabelTags(protocolTemplate(protocol), t, locale) };
   const markdown: Record<string, string> = {
     context: protocol.context.content ?? "",
     primary_objective: protocol.objectives.primaryObjective ?? "",
@@ -79,9 +97,10 @@ export function buildExportData(protocol: StudyProtocol, t: (key: string) => str
     references_list: [...protocol.references].sort((a, b) => a.order - b.order).map((r, i) => ({ number: String(i + 1), citation: formatReferenceCitation(r, protocol.citationStyle) })),
     secondary_objectives_list: protocol.objectives.secondaryObjectives.filter((s) => s.trim()).map((s) => ({ text: s })),
   };
-  const html = reportFragments(protocol, t, { locale, generatedAt: new Date(), appVersion: APP_VERSION });
+  const html = reportFragments(protocol, t, { locale, generatedAt: new Date(), appVersion: APP_VERSION, layout });
   const reportMarkdown = markdownFragments(protocol, t, locale);
-  return { text, markdown, lists, html, reportMarkdown };
+  const ownPages = reportSlots(template, t, locale).filter((s) => s.tag.startsWith("report.page."));
+  return { text, markdown, lists, html, reportMarkdown, ownPages };
 }
 
 const TAG = /\[\[\s*([#^/]?)\s*([A-Za-z0-9_.-]+)\s*\]\]/g;
@@ -163,24 +182,37 @@ const TOC_MARK = "@@SD-TOC@@";
 /**
  * The table of contents of a filled HTML export: each `<section>` whose heading is marked
  * `data-toc`, in order, numbered (the appendix, `class="annex"`, as A), its heading given an id to
- * link to, its icon and its colour (`--sec`) taken along, as the report's cover lists them.
+ * link to, its icon and its colour (`--sec`) taken along, as the report's cover lists them. The
+ * heading carries its number (`data-n`, and an empty `span.h2-n` holding it at the start of its
+ * title, which a stylesheet may write: `.h2-n::before`) and its id as its `data-toc`,
+ * which the pagination script reads to write each one's page in the contents (`toc-pg`).
  */
 export function withTableOfContents(html: string): string {
-  if (!html.includes(TOC_MARK)) return html;
   const items: string[] = [];
   let n = 0;
   const body = html.replace(/<section\b([^>]*)>(\s*)<h2\b([^>]*\bdata-toc\b[^>]*)>([\s\S]*?)<\/h2>/g, (_all, sectionAttrs: string, gap: string, h2Attrs: string, inner: string) => {
     const annex = /class\s*=\s*"[^"]*\bannex\b/.test(sectionAttrs);
     const number = annex ? "A" : String(++n);
-    const id = h2Attrs.match(/\bid\s*=\s*"([^"]+)"/)?.[1] ?? `s${items.length + 1}`;
+    const id = h2Attrs.match(/\bid\s*=\s*"([^"]+)"/)?.[1] ?? h2Attrs.match(/\bdata-toc\s*=\s*"([^"]+)"/)?.[1] ?? `s${items.length + 1}`;
     const color = sectionAttrs.match(/--sec:\s*([^;"]+)/)?.[1]?.trim() ?? "";
     const iconSvg = inner.match(/<span class="h2-ic">([\s\S]*?)<\/span>/)?.[1] ?? "";
     const title = inner.replace(/<span class="h2-ic">[\s\S]*?<\/span>/, "").replace(/<[^>]+>/g, "").trim();
-    items.push(`<li><a href="#${id}"><span class="toc-ic"${color ? ` style="color:${color}"` : ""}>${iconSvg}</span><span class="toc-n">${number}</span><span class="toc-t">${title}</span></a></li>`);
-    const attrs = /\bid\s*=/.test(h2Attrs) ? h2Attrs : `${h2Attrs} id="${id}"`;
-    return `<section${sectionAttrs}>${gap}<h2${attrs}>${inner}</h2>`;
+    items.push(`<li><a href="#${id}"><span class="toc-ic"${color ? ` style="color:${color}"` : ""}>${iconSvg}</span><span class="toc-n">${number}</span><span class="toc-t">${title}</span><span class="toc-dots"></span><span class="toc-pg" data-for="${id}"></span></a></li>`);
+    let attrs = h2Attrs.replace(/\bdata-toc(\s*=\s*"[^"]*")?/, `data-toc="${id}"`);
+    if (!/\bid\s*=/.test(attrs)) attrs += ` id="${id}"`;
+    if (annex || /\bdata-n\s*=/.test(attrs)) return `<section${sectionAttrs}>${gap}<h2${attrs}>${inner}</h2>`;
+    attrs += ` data-n="${number}"`;
+    // The number where a stylesheet may write it (`.h2-n::before`), at the start of the title's span.
+    const mark = `<span class="h2-n" data-n="${number}"></span>`;
+    const spans = [...inner.matchAll(/<span\b[^>]*>/g)].filter((m) => !/class="h2-ic"/.test(m[0]));
+    const last = spans[spans.length - 1];
+    const numbered = last ? inner.slice(0, last.index! + last[0].length) + mark + inner.slice(last.index! + last[0].length) : mark + inner;
+    return `<section${sectionAttrs}>${gap}<h2${attrs}>${numbered}</h2>`;
   });
-  return body.replaceAll(TOC_MARK, items.length ? `<ol>${items.join("")}</ol>` : "");
+  // A long list set tighter, as the report sets it, so that the cover holds it.
+  const long = items.length > 16 ? " toc-long toc-xlong" : items.length > 11 ? " toc-long" : "";
+  const tightened = long ? body.replace(/<nav class="toc">([\s\S]*?@@SD-TOC@@)/g, `<nav class="toc${long}">$1`) : body;
+  return tightened.replaceAll(TOC_MARK, items.length ? `<ol>${items.join("")}</ol>` : "");
 }
 
 export function escapeHtml(s: string): string {
@@ -193,9 +225,15 @@ export function escapeHtml(s: string): string {
  */
 export function renderMarkdownExport(source: string, data: ExportData): string {
   const root = { ...data.text, ...data.lists, ...data.reportMarkdown, [TOC_TAG]: "1" };
+  const used = usedTags(source);
   const out = renderPlaceholders(source, root, (tag, value) => {
     if (tag === TOC_TAG) return TOC_MARK;
-    if (tag.startsWith("report.")) return data.reportMarkdown[tag] ?? "";
+    if (tag === OTHER_PAGES_TAG)
+      return data.ownPages
+        .filter((p) => !used.has(p.tag) && data.reportMarkdown[p.tag])
+        .map((p) => `## ${p.title}\n\n${data.reportMarkdown[p.tag].trim()}\n`)
+        .join("\n");
+    if (tag.startsWith("report.")) return data.reportMarkdown[tag] ?? data.text[tag] ?? "";
     return typeof value === "string" ? (data.markdown[tag] ?? value) : "";
   });
   return withMarkdownToc(out);
@@ -267,10 +305,16 @@ export function renderHtmlExport(
   body: string,
   style: string,
   data: ExportData,
-  options: { title: string; lang: string; renderMarkdown: (md: string) => string },
+  options: { title: string; lang: string; renderMarkdown: (md: string) => string; paginate?: boolean; sectionBreak?: boolean },
 ): string {
+  const used = usedTags(body);
   const filled = renderPlaceholders(sanitizeHtml(body), rootScope(data), (tag, value) => {
     if (tag === TOC_TAG) return TOC_MARK;
+    if (tag === OTHER_PAGES_TAG)
+      return data.ownPages
+        .filter((p) => !used.has(p.tag) && data.html[p.tag])
+        .map((p) => `<section style="--sec:${p.color}"><h2 data-toc><span class="h2-ic">${p.iconSvg}</span><span>${escapeHtml(p.title)}</span></h2>\n${data.html[p.tag]}\n</section>`)
+        .join("\n");
     // The report's parts are HTML already, written and escaped by the report.
     if (data.html[tag] !== undefined) return data.html[tag];
     if (typeof value !== "string") return "";
@@ -293,8 +337,22 @@ table { border-collapse: collapse; }
 ${sanitizeCss(style)}
 </style>
 </head>
-<body data-ready="1">
-${withTableOfContents(sanitizeHtml(filled))}
-</body>
+${paginatedBody(withTableOfContents(sanitizeHtml(filled)), options)}
 </html>`;
+}
+
+/**
+ * The page's body. Paginated (`ExportTemplate.paginate`): laid out on A4 sheets by the app's own
+ * script, the report's, which reads the export's `#source` (its `.rpt-header` on each sheet, its
+ * `main`, its `.rpt-footer` as each sheet's foot) and writes `#book`; with the anchor timeline's
+ * tooltips. The export's own scripts are gone (sanitized): only the app's run. Else ready as it is.
+ */
+function paginatedBody(content: string, options: { paginate?: boolean; sectionBreak?: boolean }): string {
+  if (!options.paginate) return `<body data-ready="1">\n${content}\n</body>`;
+  return `<body${options.sectionBreak ? ' data-section-break="1"' : ""}>
+<div id="book"></div>
+${content}
+<script>${PAGINATE_SCRIPT}</script>
+<script>${TOOLTIP_SCRIPT}</script>
+</body>`;
 }

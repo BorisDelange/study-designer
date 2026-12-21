@@ -50,7 +50,7 @@ export default function TemplateExportDialog({ open, onOpenChange, onExport, pro
     const seen = new Set<string>();
     const choices = (template: ProtocolTemplate): WordChoice[] =>
       (template.exports ?? [])
-        .filter((e) => e.format === "docx" && !e.builtin && !seen.has(e.id))
+        .filter((e) => e.format === "docx" && !seen.has(e.id))
         .map((e) => {
           seen.add(e.id);
           return { id: e.id, name: localizedText(e.name, locale) || e.fileName || e.id, detail: localizedText(e.description, locale) || e.fileName || "", data: bytes.get(e.id) };

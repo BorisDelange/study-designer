@@ -1,16 +1,13 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import { useStudyDesigner } from "../context/StudyDesignerContext";
 import { SectionHeader, SubsectionHeader } from "../ui/SectionHeader";
-import { exportToMarkdown } from "@/lib/study-designer/export-markdown";
-import { exportToWord } from "@/lib/study-designer/export-word";
 import { exportToExcel } from "@/lib/study-designer/export-excel";
 import { downloadFile, downloadBlob } from "@/lib/study-designer/persistence";
 import { fileSlug } from "@/lib/study-designer/backup";
 import { downloadProtocolBackup } from "@/lib/study-designer/backup-download";
 import { loadAttachmentBytes } from "@/lib/study-designer/archive-store";
 import { ATTACHMENTS_FOLDER, isImageAttachment, protocolAttachments } from "@/lib/study-designer/attachments";
-import { APP_VERSION } from "@/lib/version";
 import { Button } from "@/components/ui/button";
 import TemplateExportDialog from "../templates/TemplateExportDialog";
 import ReportOptionsDialog, { type ReportFormat } from "../export/ReportOptionsDialog";
@@ -18,7 +15,8 @@ import { datedFileStem, type ReportExportOptions } from "@/lib/study-designer/re
 import { exportToLinkrZip } from "@/lib/study-designer/export-linkr";
 import { LINKR_TARGET_VERSION } from "@/lib/study-designer/linkr-format";
 import { Badge } from "@/components/ui/badge";
-import { BUILTIN_EXPORTS, htmlOutputs, localizedText, protocolTemplate, type BuiltinExport, type ExportTemplate } from "@/lib/study-designer/protocol-template";
+import { htmlOutputs, localizedText, protocolTemplate, type ExportTemplate } from "@/lib/study-designer/protocol-template";
+import { loadExportFiles } from "../protocol-templates/template-files";
 import {
   FileText,
   FileSpreadsheet,
@@ -54,10 +52,14 @@ type Hue = keyof typeof HUES;
 const pageLang = () => document.documentElement.lang || "fr";
 
 function ExportCard({ icon: Icon, hue, label, description, badge, onClick }: { icon: LucideIcon; hue: Hue; label: string; description: string; badge?: string; onClick: () => void }) {
+  const descriptionId = useId();
   return (
     <button
       type="button"
       onClick={onClick}
+      // Named by its label and format ("Rapport (PDF)"), described by its description.
+      aria-label={badge ? `${label} (${badge})` : label}
+      aria-describedby={descriptionId}
       data-testid="export-card"
       className="flex h-full min-h-[88px] w-full items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
@@ -69,7 +71,7 @@ function ExportCard({ icon: Icon, hue, label, description, badge, onClick }: { i
           <span className="min-w-0 text-sm font-medium text-foreground">{label}</span>
           {badge && <Badge variant="outline" className="shrink-0 py-0 leading-4">{badge}</Badge>}
         </span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">{description}</span>
+        <span id={descriptionId} className="mt-0.5 block text-xs text-muted-foreground">{description}</span>
       </span>
     </button>
   );
@@ -78,18 +80,17 @@ function ExportCard({ icon: Icon, hue, label, description, badge, onClick }: { i
 export default function ExportSection() {
   const { activeProject, t, locale } = useStudyDesigner();
   const [templateOpen, setTemplateOpen] = useState(false);
-  const [reportFormat, setReportFormat] = useState<ReportFormat | null>(null);
+  // A paginated export asks the report's options first: which, and as what.
+  const [paged, setPaged] = useState<{ export: ExportTemplate; format: ReportFormat } | null>(null);
   const [error, setError] = useState<{ message: string; detail: string } | null>(null);
 
   if (!activeProject) return null;
   const project = activeProject;
   const displayName = project.generalInfo.acronym || project.generalInfo.title || project.name || "protocol";
   const stem = fileSlug(displayName);
-  // The documents the protocol's template offers: the app's own it keeps, and its own texts.
+  // The documents the protocol's template offers: its exports, none the app's own.
   const template = protocolTemplate(project);
-  const exportsOf = template.exports ?? BUILTIN_EXPORTS;
-  const offers = (builtin: BuiltinExport) => exportsOf.some((e) => e.builtin === builtin);
-  const textExports = exportsOf.filter((e) => !e.builtin && (e.format === "html" || e.format === "md"));
+  const templateExports = template.exports ?? [];
 
   /** Runs an export; a failure is shown in a dialog rather than lost in the console. */
   async function run(action: () => Promise<void> | void, message = t("sd.export.error")) {
@@ -99,13 +100,6 @@ export default function ExportSection() {
       console.error("Export failed:", err);
       setError({ message, detail: err instanceof Error ? err.message : String(err) });
     }
-  }
-
-  async function reportHtml(options: ReportExportOptions, now: Date): Promise<string> {
-    const { renderProtocolHtml } = await import("@/lib/study-designer/report/render-html");
-    const locale = document.documentElement.lang || "fr";
-    const { loadBadgeCategories } = await import("@/lib/study-designer/badge-categories");
-    return renderProtocolHtml(project, t, { locale, generatedAt: now, appVersion: APP_VERSION, layout: options, badgeCategories: loadBadgeCategories(), attachmentUrls: await imageDataUrls() });
   }
 
   /** The attached images as `data:` addresses, by file name, for the report (one file). */
@@ -132,42 +126,44 @@ export default function ExportSection() {
       if (missing.length) setError({ message: t("sd.backup.missingAttachments"), detail: missing.join(", ") });
     });
 
-  /** The PDF (printed) or HTML report, with the options of the dialog that asked for it. */
-  async function exportReport(format: ReportFormat, options: ReportExportOptions): Promise<boolean> {
+  /** A paginated export as a PDF (printed) or a page, with the report's options its dialog asked. */
+  async function exportPaged(e: ExportTemplate, format: ReportFormat, options: ReportExportOptions): Promise<boolean> {
     let ok = false;
     await run(async () => {
-      const now = new Date();
-      const name = datedFileStem(stem, options.fileDate, now);
+      const name = datedFileStem(stem, options.fileDate, new Date());
+      const html = await templateHtml(e, options);
       if (format === "pdf") {
-        const [{ printHtml }, html] = await Promise.all([import("@/lib/study-designer/report/print"), reportHtml(options, now)]);
+        const { printHtml } = await import("@/lib/study-designer/report/print");
         // Not awaited: the options dialog closes while the print dialog is open.
         void printHtml(html, { fileName: name });
-        ok = true;
-      } else {
-        downloadFile(await reportHtml(options, now), `${name}.html`, "text/html");
-        ok = true;
-      }
+      } else downloadFile(html, `${name}.html`, "text/html");
+      ok = true;
     });
     return ok;
   }
 
-  const exportWord = () => run(async () => downloadBlob(await exportToWord(project, t, pageLang()), `${stem}.docx`));
+  /** A Word export of the template, its file filled with the protocol. */
+  const exportTemplateWord = (e: ExportTemplate) =>
+    run(async () => {
+      const bytes = (await loadExportFiles()).get(e.id);
+      if (!bytes) throw new Error(t("sd.ptpl.fileMissing"));
+      const { exportFromTemplate } = await import("@/lib/study-designer/export-template");
+      downloadBlob(await exportFromTemplate(project, t, bytes, pageLang()), `${stem}.docx`);
+    }, t("sd.export.templateError"));
 
   // With attachments, a ZIP: the text and its attachments/ folder, so its links and images work.
-  const exportMarkdown = () =>
-    run(async () => {
-      const text = exportToMarkdown(project, t, pageLang());
-      const attachments = protocolAttachments(project);
-      if (!attachments.length) return downloadFile(text, `${stem}.md`, "text/markdown");
-      const [{ default: JSZip }, bytes] = await Promise.all([import("jszip"), loadAttachmentBytes([project])]);
-      const zip = new JSZip();
-      zip.file(`${stem}.md`, text);
-      for (const a of attachments) {
-        const data = bytes.get(a.id);
-        if (data) zip.file(`${ATTACHMENTS_FOLDER}${a.fileName}`, data);
-      }
-      downloadBlob(await zip.generateAsync({ type: "blob" }), `${stem}-markdown.zip`);
-    });
+  async function downloadMarkdown(text: string) {
+    const attachments = protocolAttachments(project);
+    if (!attachments.length) return downloadFile(text, `${stem}.md`, "text/markdown");
+    const [{ default: JSZip }, bytes] = await Promise.all([import("jszip"), loadAttachmentBytes([project])]);
+    const zip = new JSZip();
+    zip.file(`${stem}.md`, text);
+    for (const a of attachments) {
+      const data = bytes.get(a.id);
+      if (data) zip.file(`${ATTACHMENTS_FOLDER}${a.fileName}`, data);
+    }
+    downloadBlob(await zip.generateAsync({ type: "blob" }), `${stem}-markdown.zip`);
+  }
 
   const exportLinkr = () =>
     run(async () => {
@@ -177,14 +173,16 @@ export default function ExportSection() {
 
   const exportExcel = () => run(async () => downloadBlob(await exportToExcel(project, t, pageLang()), `${stem}.xlsx`));
 
-  /** A template's own HTML export, filled: the page to download, or to print as PDF. */
-  async function templateHtml(e: ExportTemplate): Promise<string> {
+  /** A template's own HTML export, filled: the page to download, or to print as PDF; paginated with the report's options. */
+  async function templateHtml(e: ExportTemplate, options?: ReportExportOptions): Promise<string> {
     const [{ buildExportData, renderHtmlExport }, { markdownToHtml }] = await Promise.all([import("@/lib/study-designer/export-render"), import("@/lib/study-designer/report/markdown-html")]);
     const images = await imageDataUrls();
-    return renderHtmlExport(e.source ?? "", e.style ?? "", buildExportData(project, t, pageLang()), {
+    return renderHtmlExport(e.source ?? "", e.style ?? "", buildExportData(project, t, pageLang(), options), {
       title: displayName,
       lang: pageLang(),
       renderMarkdown: (md) => markdownToHtml(md, (name) => images[name]),
+      paginate: e.paginate,
+      sectionBreak: options?.sectionPageBreak,
     });
   }
 
@@ -192,7 +190,7 @@ export default function ExportSection() {
     run(async () => {
       if (e.format === "md") {
         const { buildExportData, renderMarkdownExport } = await import("@/lib/study-designer/export-render");
-        downloadFile(renderMarkdownExport(e.source ?? "", buildExportData(project, t, pageLang())), `${stem}.md`, "text/markdown");
+        await downloadMarkdown(renderMarkdownExport(e.source ?? "", buildExportData(project, t, pageLang())));
         return;
       }
       const html = await templateHtml(e);
@@ -240,24 +238,23 @@ export default function ExportSection() {
       <section className="space-y-3" aria-labelledby="sd-reports-title">
         <SubsectionHeader id="sd-reports-title" title={t("sd.export.reportsTitle")} description={t("sd.export.reportsDesc")} />
         <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">
-          {offers("report-pdf") && <ExportCard icon={Printer} hue="red" label={t("sd.export.pdf")} description={t("sd.export.pdfDesc")} onClick={() => setReportFormat("pdf")} />}
-          {offers("report-html") && <ExportCard icon={Globe} hue="sky" label={t("sd.export.html")} description={t("sd.export.htmlDesc")} onClick={() => setReportFormat("html")} />}
-          {offers("word") && <ExportCard icon={FileDown} hue="blue" label="Word (.docx)" description={t("sd.export.wordDesc")} onClick={exportWord} />}
-          <ExportCard icon={FileUp} hue="violet" label={t("sd.export.template")} description={t("sd.export.templateDesc")} onClick={() => setTemplateOpen(true)} />
-          {offers("markdown") && <ExportCard icon={FileText} hue="slate" label="Markdown" description={t("sd.export.markdownDesc")} onClick={exportMarkdown} />}
-          {textExports.flatMap((e) => {
+          {templateExports.flatMap((e) => {
             const name = localizedText(e.name, locale);
             const description = localizedText(e.description, locale) || t("sd.export.templateTextDesc").replace("{template}", localizedText(template.name, locale));
-            return e.format === "md"
-              ? [<ExportCard key={e.id} icon={FileText} hue="slate" label={`${name} (Markdown)`} description={description} onClick={() => exportTemplateText(e, "md")} />]
-              : htmlOutputs(e).map((as) =>
-                  as === "pdf" ? (
-                    <ExportCard key={`${e.id}-pdf`} icon={Printer} hue="red" label={`${name} (PDF)`} description={description} onClick={() => exportTemplateText(e, "pdf")} />
-                  ) : (
-                    <ExportCard key={`${e.id}-html`} icon={Globe} hue="sky" label={`${name} (HTML)`} description={description} onClick={() => exportTemplateText(e, "html")} />
-                  ),
-                );
+            if (e.format === "docx") return [<ExportCard key={e.id} icon={FileDown} hue="blue" label={name} badge="Word" description={description} onClick={() => exportTemplateWord(e)} />];
+            // The format beside its name, unless the name is the format.
+            if (e.format === "md") return [<ExportCard key={e.id} icon={FileText} hue="slate" label={name} badge={name === "Markdown" ? undefined : "Markdown"} description={description} onClick={() => exportTemplateText(e, "md")} />];
+            // A paginated one asks the report's options first.
+            const open = (as: ReportFormat) => (e.paginate ? setPaged({ export: e, format: as }) : exportTemplateText(e, as));
+            return htmlOutputs(e).map((as) =>
+              as === "pdf" ? (
+                <ExportCard key={`${e.id}-pdf`} icon={Printer} hue="red" label={name} badge="PDF" description={description} onClick={() => open("pdf")} />
+              ) : (
+                <ExportCard key={`${e.id}-html`} icon={Globe} hue="sky" label={name} badge="HTML" description={description} onClick={() => open("html")} />
+              ),
+            );
           })}
+          <ExportCard icon={FileUp} hue="violet" label={t("sd.export.template")} description={t("sd.export.templateDesc")} onClick={() => setTemplateOpen(true)} />
         </div>
       </section>
 
@@ -276,7 +273,7 @@ export default function ExportSection() {
         </div>
       </section>
 
-      <ReportOptionsDialog format={reportFormat} onClose={() => setReportFormat(null)} project={project} stem={stem} onExport={exportReport} t={t} />
+      <ReportOptionsDialog format={paged?.format ?? null} onClose={() => setPaged(null)} project={project} stem={stem} onExport={(format, options) => (paged ? exportPaged(paged.export, format, options) : Promise.resolve(false))} t={t} />
 
       <TemplateExportDialog open={templateOpen} onOpenChange={setTemplateOpen} onExport={handleTemplateExport} protocolTemplate={template} t={t} locale={locale} />
 

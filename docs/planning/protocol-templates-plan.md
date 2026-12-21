@@ -271,7 +271,11 @@ Each step leaves the app working, and the default template keeps today's screens
 6. **Export templates in HTML, PDF and Markdown**: the placeholder renderer, sanitizing, the
    default template's built-in exports. L. *Built 2026-12-12*: `export-render.ts`; the built-in
    report stays its own renderer (an HTML template is a standalone page printed as PDF, not placed
-   in the report's frame).
+   in the report's frame). *Changed 2026-12-21*: nothing is the app's own any more. The default
+   template's exports are its repository's (v1.1.0: a paginated report, a Word file in
+   `exports/`, a Markdown text); the report's pagination is an option of any HTML export
+   (`paginate`), titles are placeholders written in the app's language, `report.other_pages`
+   writes the pages added since.
 7. **Calls for projects**: limits and counters, required fields, completion per page; a first
    real template, built from a call's official form supplied by the user (no headings invented). M. *Built
    2026-12-12*: required fields, character and word limits, number bounds, table rows, checked per

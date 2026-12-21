@@ -2,7 +2,7 @@ import JSZip from "jszip";
 import { generateId } from "./defaults";
 import { fileSlug } from "./backup";
 import DEFAULT_TEMPLATE_SOURCE_FILE from "./default-template/source.json" with { type: "json" };
-import { BUILTIN_EXPORTS, DEFAULT_TEMPLATE, DEFAULT_TEMPLATE_ID, localizedText, pageFields, parseProtocolTemplate, type ExportTemplate, type LocalizedText, type ProtocolTemplate } from "./protocol-template";
+import { DEFAULT_TEMPLATE, DEFAULT_TEMPLATE_ID, localizedText, pageFields, parseProtocolTemplate, type ExportTemplate, type LocalizedText, type ProtocolTemplate } from "./protocol-template";
 import type { Authored } from "@/lib/user-profile";
 import type { DocxTemplate } from "./template-library";
 import type { StudyProtocol } from "./types";
@@ -223,7 +223,7 @@ export function protocolsUsing(lineageId: string, protocols: readonly StudyProto
 /** The Word exports' ids templates hold: their files are in IndexedDB. */
 export function docxExportIds(templates: readonly ProtocolTemplate[]): Set<string> {
   const ids = new Set<string>();
-  for (const t of templates) for (const e of t.exports ?? []) if (e.format === "docx" && !e.builtin) ids.add(e.id);
+  for (const t of templates) for (const e of t.exports ?? []) if (e.format === "docx") ids.add(e.id);
   return ids;
 }
 
@@ -243,7 +243,7 @@ export function wordTemplatesAsTemplate(docx: readonly Pick<DocxTemplate, "id" |
   if (!docx.length) return null;
   const entry = newLibraryTemplate(DEFAULT_TEMPLATE, name, { now });
   entry.template.exports = [
-    ...BUILTIN_EXPORTS,
+    ...structuredClone(DEFAULT_TEMPLATE.exports ?? []),
     ...docx.map((d): ExportTemplate => ({
       id: d.id,
       format: "docx",

@@ -1,4 +1,5 @@
 import type { DocxTemplate } from "./template-library";
+import { missingDefaultFiles } from "./default-template-files";
 
 /**
  * Where the user's Word templates live: IndexedDB, which holds binary files that
@@ -51,9 +52,14 @@ async function write(run: (store: IDBObjectStore) => void): Promise<void> {
   });
 }
 
+/** Every stored Word file; the default template's are installed first when missing (`missingDefaultFiles`). */
 export async function listTemplates(): Promise<DocxTemplate[]> {
   const db = await openDb();
-  return request(db.transaction(STORE, "readonly").objectStore(STORE).getAll() as IDBRequest<DocxTemplate[]>);
+  const stored = await request(db.transaction(STORE, "readonly").objectStore(STORE).getAll() as IDBRequest<DocxTemplate[]>);
+  const missing = await missingDefaultFiles(stored);
+  if (!missing.length) return stored;
+  await saveTemplates(missing);
+  return [...stored, ...missing];
 }
 
 /** Adds the templates, or replaces the ones with the same id. */

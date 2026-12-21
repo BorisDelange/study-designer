@@ -258,7 +258,7 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   await editor.getByRole("button", { name: "Afficher ou masquer l'éditeur" }).click();
   await expect(editor.getByRole("tab", { name: "index.html" })).toHaveAttribute("aria-selected", "false");
   await editor.frameLocator("iframe").locator(".cover nav.toc a").first().click();
-  await expect(editor.frameLocator("iframe").locator(".cover nav.toc")).toBeAttached();
+  await expect(editor.frameLocator("iframe").locator(".cover nav.toc").first()).toBeAttached();
   await expect(editor.frameLocator("iframe").locator("aside")).toHaveCount(0);
   await editor.getByRole("tab", { name: "index.html" }).click();
   await expect(editor.getByRole("tab", { name: "index.html" })).toHaveAttribute("aria-selected", "true");
@@ -290,7 +290,9 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
 
   // Its exports: the template's HTML document, and its Word one.
   await nav.getByRole("button", { name: "Sauvegarde et export" }).click();
-  const html = await download(page, () => page.getByRole("button", { name: /^Document HTML \(HTML\)/ }).click());
+  // Laid out as the report, it asks the report's options first.
+  await page.getByRole("button", { name: /^Document HTML \(HTML\)/ }).click();
+  const html = await download(page, () => page.getByRole("dialog", { name: "Exporter le rapport HTML" }).getByRole("button", { name: "Exporter" }).click());
   expect(html.name).toBe("chutest.html");
   expect(html.bytes.toString()).toContain("CHUTEST");
   // The field's tag, written in the export made from the template's pages.
@@ -426,13 +428,13 @@ test("the default template: edited from its chip, its menu Edit and Reset only, 
   await expect(page.getByRole("menuitem")).toHaveText(["Modifier"]);
   await page.keyboard.press("Escape");
   await bump(page, /^Mineur/);
-  await expect(page.locator("main").getByText("v1.1.0", { exact: true }).first()).toBeVisible();
+  await expect(page.locator("main").getByText("v1.2.0", { exact: true }).first()).toBeVisible();
 
   await page.getByRole("button", { name: "Retour aux templates" }).first().click();
-  await expect(card(page, "Template par défaut")).toContainText("v1.1.0");
+  await expect(card(page, "Template par défaut")).toContainText("v1.2.0");
   await cardMenu(page, "Template par défaut", "Réinitialiser");
   await page.getByRole("alertdialog").getByRole("button", { name: "Réinitialiser" }).click();
-  await expect(card(page, "Template par défaut")).toContainText("v1.0.0");
+  await expect(card(page, "Template par défaut")).toContainText("v1.1.0");
   // Nothing was fetched.
   expect(requests).toEqual([]);
 });

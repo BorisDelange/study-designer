@@ -164,7 +164,7 @@ export async function fetchTemplateFiles(entry: CatalogEntry, fetchFn: Fetch = (
   try {
     const parsed = JSON.parse(structure) as { template?: { exports?: unknown; attachments?: unknown } };
     const exports = Array.isArray(parsed.template?.exports) ? parsed.template.exports : [];
-    ids = [...new Set(exports.filter((e): e is { id: string; format: string; builtin?: string } => isObj(e) && typeof e.id === "string" && e.format === "docx" && !e.builtin).map((e) => e.id))];
+    ids = [...new Set(exports.filter((e): e is { id: string; format: string } => isObj(e) && typeof e.id === "string" && e.format === "docx").map((e) => e.id))];
     const listed = Array.isArray(parsed.template?.attachments) ? parsed.template.attachments : [];
     attachments = [...new Set(listed.filter((a): a is { fileName: string } => isObj(a) && typeof a.fileName === "string").map((a) => a.fileName))];
   } catch {

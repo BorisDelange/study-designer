@@ -326,11 +326,16 @@ before listing published versions (`versions`) is read as its template, the list
 template has an `id`, a `lineageId` (its identity across browsers, kept by its copies; a copy
 records `parentLineageId`), a name and description in each language, a README and a licence, the
 Simple / Advanced option (`options.modes`: off, a protocol's sidebar has no switch and shows every
-page), its groups and pages, and its **exports** (`ExportTemplate`): the app's own documents
-(`builtin`: the PDF report, the HTML report, the Word and Markdown exports, each kept or left out
-on its own; the HTML / PDF report of before is read as the two), Word files with `[[placeholders]]`,
-and HTML or Markdown texts with the same placeholders (an HTML one offered as a page, a PDF or both,
-`outputs`).
+page), its groups and pages, and its **exports** (`ExportTemplate`): Word files with
+`[[placeholders]]`, and HTML or Markdown texts with the same placeholders (an HTML one offered as a
+page, a PDF or both, `outputs`; laid out on A4 sheets or not, `paginate`). **Nothing is the app's
+own** (decided 2026-12-21): the default template's exports are its repository's, as any
+template's (its report, paginated, offered as a page and a PDF; its Word file, `exports/word.docx`;
+its Markdown). An app document of before (`builtin`: the report, the Word or Markdown document) is
+read as the default template's export of its format (`readExports`). The default template's Word
+files ship with the app (`default-template/exports/`, copied by `template:fetch`) and are installed
+in this browser's store of Word files when missing (`default-template-files.ts`, from
+`listTemplates`), so every screen reads them where it reads the others.
 
 **Export tags** (`export-tags.ts`, unit tested) come on two levels: the app's items have theirs,
 named once and for all (a block's: `authors` and `authors_list`, `inclusion_criteria`…; a tied
@@ -340,17 +345,36 @@ tags and the other fields'), and is in no export without one. `fields.<id>` stil
 before. *Add an export* asks, in a dialog (`ExportDialogs.tsx`), its name and description (in the
 page's language) and its format: **HTML, PDF, Word, Markdown**, or a Word file of one's own.
 
-- **HTML and PDF start as the app's report** (`starterHtml`, `export-starters.ts`): its stylesheet
-  (`REPORT_STYLE`), its header, its cover and contents, the study at a glance, then a section per
-  part the template can hold, in the report's order with the template's own pages among them
-  (`reportSlots`), its heading written in the export and its body the report's own:
+- **Titles in the page's language.** An export writes no word of the app's in its text: each
+  section's title is `[[report.<id>.title]]` (`report.page.<id>.title` for a page of the
+  template's), the report's own words `[[report.label.*]]` (`eyebrow`, `toc`, `generated_with`,
+  `study_type`, `version`, `status`), filled in the language the app is in (`exportLabelTags`,
+  `render-html.ts`; `wordTitleTags` for Word's sections): one export serves a protocol in French
+  and in English. Replaced by a text, the title is the text.
+- **Pages added later**: `[[report.other_pages]]` (Word: `[[@report.other_pages]]`) writes each
+  page of the template's own that the export does not place itself (no `report.page.<id>` of its
+  in it), its heading and its body, as the report wrote them. The starters end with it (before the
+  appendix in HTML), so a page added to a template after its exports is in its documents.
+- **Paginated** (`paginate`, the editor's *Paginate on A4 sheets*): the page is laid out by the
+  report's own script (`PAGINATE_SCRIPT`), added by `renderHtmlExport` with the timeline's tooltips
+  (`paginatedBody`); the export's own scripts are dropped as always. It reads `#source` (its
+  `.rpt-header` on each sheet, its `main`, its `.rpt-footer` as each sheet's foot), writes `#book`
+  and sets `body[data-ready]`, which printing waits for. `withTableOfContents` gives each heading
+  its number (`data-n`, which the starter's stylesheet writes) and its id as its `data-toc`, and
+  each contents line its page (`toc-pg`). A paginated export asks the report's options first
+  (`ReportOptionsDialog`): sections on new pages (`body[data-section-break]`), landscape blocks
+  (`reportFragments` with the layout), the date in the file name. The editor's preview runs the
+  script in a sandboxed frame of another origin.
+- **HTML and PDF start as the app's report** (`starterHtml`, `export-starters.ts`), paginated: its
+  stylesheet (`REPORT_STYLE`), its header, its cover and contents, the study at a glance, then a
+  section per part the template can hold, in the report's order with the template's own pages
+  among them (`reportSlots`), its heading written in the export and its body the report's own:
   `[[report.<id>]]` (`report.page.<id>` for a page of the template's), wrapped in
   `[[#report.<id>]]…[[/report.<id>]]` so a section with nothing to write goes, heading and all.
   These values are the report's HTML (`reportFragments`, `render-html.ts`, the same `reportModel`
   the report renders), written as they are; `[[report.toc]]` is the export's own contents, made
-  after filling from its sections' headings marked `data-toc` (`withTableOfContents`). Not
-  paginated by a script: the section numbers come from the stylesheet. The text around, the order,
-  the headings and the CSS are the export's to change.
+  after filling from its sections' headings marked `data-toc` (`withTableOfContents`). The text
+  around, the order, the headings and the CSS are the export's to change.
 - **Word starts as the app's Word document** (`buildWordStarter`, `export-word.ts`): its title page,
   its contents, then a heading per section (`wordSlots`) above `[[@report.<key>]]`, alone in its
   paragraph. Filling it (`exportFromTemplate`), the app's document is cut into its sections
@@ -363,9 +387,9 @@ page's language) and its format: **HTML, PDF, Word, Markdown**, or a Word file o
   `[[report.<id>]]`. In a Markdown export these values are the app's Markdown cut into its parts
   (`markdownFragments`, `export-markdown.ts`, marked as `exportToMarkdown` writes them).
 
-No app document is added any more; one of before (`builtin`) is listed as any other export and,
-opened, is written out as the export of its format (the same document, its parts filled by the
-app), keeping its name: nothing to *customize* first.
+A protocol's *Backup & export* page offers its template's exports, one card each (an HTML one per
+output, named with its format), then *Word from a template* (the Word files of the other templates)
+and the exports for other software (Excel, Linkr).
 
 The template's **Exports** tab lists the exports as cards (`CardGrid`), a card opened by a click:
 an HTML, PDF or Markdown export in its editor, a Word one in a dialog with its file, *Download*,
@@ -1410,8 +1434,8 @@ None at load. Only on a user's action:
 template's repository (`framagit.org/interhop/linkr/linkr-public-content/protocol-templates/research-study`)
 at the tag named in `default-template.config.json`, as Linkr's `data:fetch` installs its default
 content. The clone is cached in `.cache/default-template/<tag>`; the files land in
-`src/lib/study-designer/default-template/` (`template.json`, and `source.json`: the URL, tag and
-commit), committed, so that development and the tests need no network. Without network, the
+`src/lib/study-designer/default-template/` (`template.json`, its Word exports' files in
+`exports/<id>.docx`, and `source.json`: the URL, tag and commit), committed, so that development and the tests need no network. Without network, the
 build keeps the copy in place if it is that tag's, and fails loudly otherwise; `--offline` never
 calls. A new version of the default template is a new tag there, then that tag here.
 

@@ -738,8 +738,10 @@ table.rpt-table tr.detail td, table.rpt-table tr.detail td:first-child {
 .flag-out { background:#fdecec; color:#a32020; }
 `;
 
-export const PAGINATE_SCRIPT = `/* Study Designer: the footer line comes from the report, not a constant. */
-const FOOTER_TEXT = document.body.dataset.footer || "";
+export const PAGINATE_SCRIPT = `/* Study Designer: the footer line comes from the report, not a constant; in an export, its footer's text. */
+const FOOTER_TEXT = document.body.dataset.footer || (document.querySelector("#source .rpt-footer")?.textContent || "").trim();
+/* Study Designer: an export asked with its sections on new pages says so on its body. */
+const SECTION_BREAK = document.body.dataset.sectionBreak === "1";
 
 /* Study Designer: the orientation of the sheets newSheet makes, set by the blocks placed. */
 let landscapeNow = false;
@@ -747,7 +749,9 @@ let landscapeNow = false;
 function newSheet(book) {
   const s = document.createElement("section");
   s.className = landscapeNow ? "sheet landscape" : "sheet";
-  s.appendChild(document.querySelector("#source .rpt-header").cloneNode(true));
+  /* Study Designer: an export without the report's header has none on its sheets. */
+  const header = document.querySelector("#source .rpt-header");
+  if (header) s.appendChild(header.cloneNode(true));
   const body = document.createElement("div");
   body.className = "sheet-body rpt";
   s.appendChild(body);
@@ -819,12 +823,12 @@ async function paginate() {
         walk(n, n.tagName === "SECTION" ? n : sec);
         if (blocks[b0] && n.tagName === "SECTION") {
           blocks[b0].secStart = true;
-          blocks[b0].newPage = n.classList.contains("new");
+          blocks[b0].newPage = n.classList.contains("new") || (SECTION_BREAK && !!n.querySelector(":scope > h2"));
         }
       } else blocks.push({ node: n, sec });
     });
   };
-  walk(document.querySelector("#source main"), null);
+  walk(document.querySelector("#source main") || document.getElementById("source"), null);
 
   const groups = [];
   let cur = [];
@@ -930,6 +934,8 @@ paginate().then(() => {
   // En cas d'échec, on garde la lecture continue plutôt qu'une page blanche.
   console.error(e);
   document.getElementById("book").innerHTML = "";
+  /* Study Designer: printed as it is, rather than never. */
+  document.body.dataset.ready = "1";
 });
 `;
 

@@ -137,7 +137,7 @@ describe("the default template kept in the library", () => {
   it("is changed once kept here, and edited when it differs from the one shipped", async () => {
     const { defaultTemplateEntry } = await import("./protocol-template-library");
     expect(defaultTemplateEntry([])).toMatchObject({ changed: false, edited: false });
-    expect(defaultTemplateEntry([{ template: { ...DEFAULT_TEMPLATE, version: "1.1.0" } }])).toMatchObject({ changed: true, edited: true });
+    expect(defaultTemplateEntry([{ template: { ...DEFAULT_TEMPLATE, version: "9.9.9" } }])).toMatchObject({ changed: true, edited: true });
     expect(defaultTemplateEntry([{ template: DEFAULT_TEMPLATE }])).toMatchObject({ changed: true, edited: false });
   });
 });

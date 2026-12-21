@@ -185,11 +185,11 @@ test("a budget: set up in a template (sections nested, a rule in percent), fille
 
   await page.locator("aside").first().getByRole("button", { name: "Sauvegarde et export" }).click();
   // In the documents: the Markdown and the HTML report write its tables, their totals in bold.
-  const md = await download(page, () => page.getByRole("button", { name: /^Markdown/ }).click());
+  const md = await download(page, () => page.getByRole("button", { name: "Markdown", exact: true }).click());
   expect(md).toContain("**Personnel › Permanents**");
   expect(md).toMatch(/\| \*\*Total\*\* \|  \| \*\*37\s842,00\s€\*\* \|/);
   expect(md).toMatch(/Frais de dossier \(Sur : le total, pourcentages au-dessus compris\) \| 2\s% \| 742,00\s€/);
-  await page.getByRole("button", { name: /^Rapport HTML/ }).click();
+  await page.getByRole("button", { name: "Rapport (HTML)" }).click();
   const html = await download(page, () => page.getByRole("dialog", { name: "Exporter le rapport HTML" }).getByRole("button", { name: "Exporter" }).click());
   expect(html).toMatch(/<tr class="total"><td>Total<\/td><td class="num"><\/td><td class="num">37\s842,00\s€<\/td><\/tr>/);
 });

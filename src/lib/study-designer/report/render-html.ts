@@ -242,6 +242,11 @@ interface Section {
   own?: boolean;
 }
 
+/**
+ * The report's sections as one page, as an export of the default template lays them out. No
+ * screen offers it (a protocol's documents are its template's exports, `reportFragments` filling
+ * their parts); the unit tests read the report's content through it.
+ */
 export function renderProtocolHtml(source: StudyProtocol, t: T, opts: ReportOptions): string {
   reportAttachmentUrls = opts.attachmentUrls ?? {};
   try {
@@ -625,6 +630,35 @@ export function reportSlots(template: ProtocolTemplate, t: T, locale: string): R
   slots.push({ tag: "report.annex", title: label("sd.report.annexConcepts"), iconSvg: icon("annex", 17), color: GROUP_HEX.outputs, annex: true });
   return slots;
 }
+
+/**
+ * The words an export writes in the page's language rather than in its text: each section's
+ * title (`report.<id>.title`, as the report titles it, the template's names kept) and the
+ * report's own words (`report.label.*`). So one export serves a protocol in either language.
+ */
+export function exportLabelTags(template: ProtocolTemplate, t: T, locale: string): Record<string, string> {
+  const label = documentLabels(t, template, locale.slice(0, 2));
+  const out: Record<string, string> = {
+    "report.label.eyebrow": label("sd.report.eyebrow"),
+    "report.label.toc": label("sd.report.toc"),
+    "report.label.generated_with": label("sd.report.generatedWith"),
+    "report.label.study_type": label("sd.general.studyType"),
+    "report.label.version": label("sd.general.version"),
+    "report.label.status": label("sd.general.status"),
+  };
+  for (const slot of reportSlots(template, t, locale)) out[`${slot.tag}.title`] = slot.title;
+  return out;
+}
+
+/** The report's words an export may write (`exportLabelTags`), with what each says. */
+export const EXPORT_LABEL_TAGS: { tag: string; label: string }[] = [
+  { tag: "report.label.eyebrow", label: "sd.report.eyebrow" },
+  { tag: "report.label.toc", label: "sd.report.toc" },
+  { tag: "report.label.generated_with", label: "sd.report.generatedWith" },
+  { tag: "report.label.study_type", label: "sd.general.studyType" },
+  { tag: "report.label.version", label: "sd.general.version" },
+  { tag: "report.label.status", label: "sd.general.status" },
+];
 
 function renderReport(source: StudyProtocol, t: T, opts: ReportOptions): string {
   const { sections, colorOf, title, subtitle, studyType, description, authors, identity, badges, meta, footer, lang } = reportModel(source, t, opts);

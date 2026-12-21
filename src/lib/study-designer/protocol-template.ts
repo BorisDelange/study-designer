@@ -108,9 +108,8 @@ export const PAGE_ID = /^[a-z0-9][a-z0-9-]*$/;
  * A document a template's protocols are written out as (docs/planning/protocol-templates-plan.md,
  * *Export templates*). A Word export's file is kept in this browser's IndexedDB under its id
  * (`template-store.ts`; a new file is a new id, so a published version never changes); an
- * HTML or Markdown export is a text with placeholders, held here (`source`, `style`). A
- * `builtin` one is the app's own document (the HTML report, the PDF report, the Word and
- * Markdown exports), each kept or left out on its own.
+ * HTML or Markdown export is a text with placeholders, held here (`source`, `style`). None is
+ * the app's: the default template's are its repository's, as any template's.
  */
 export interface ExportTemplate {
   id: string;
@@ -125,10 +124,14 @@ export interface ExportTemplate {
   style?: string;
   /** HTML: what a protocol offers it as, a page to download and a PDF to print; both when unset. */
   outputs?: HtmlOutput[];
-  builtin?: BuiltinExport;
+  /**
+   * HTML: laid out on A4 sheets by the app's own script, as the report was (`paginatedPage`,
+   * `export-render.ts`): its header on each sheet, its footer and page numbers, the contents'
+   * page numbers, the report's options asked first (sections on new pages, landscape pages).
+   */
+  paginate?: boolean;
 }
 
-export type BuiltinExport = "report-html" | "report-pdf" | "word" | "markdown";
 export type HtmlOutput = "html" | "pdf";
 export const HTML_OUTPUTS: readonly HtmlOutput[] = ["html", "pdf"];
 
@@ -170,14 +173,6 @@ export const DEFAULT_TEMPLATE_ID = "study-designer-default";
  * protocol opens (overview, README, licence). Not a page of the template.
  */
 export const SUMMARY_SECTION: SectionId = "summary";
-
-/** The app's own documents, every template's unless it leaves them out. */
-export const BUILTIN_EXPORTS: ExportTemplate[] = [
-  { id: "builtin-report-pdf", format: "html", builtin: "report-pdf", name: { fr: "Rapport PDF", en: "PDF report" } },
-  { id: "builtin-report-html", format: "html", builtin: "report-html", name: { fr: "Rapport HTML", en: "HTML report" } },
-  { id: "builtin-word", format: "docx", builtin: "word", name: { fr: "Document Word", en: "Word document" } },
-  { id: "builtin-markdown", format: "md", builtin: "markdown", name: { fr: "Markdown", en: "Markdown" } },
-];
 
 /** The protocol's template: its own, else the default. */
 export function protocolTemplate(protocol: Pick<StudyProtocol, "template"> | null | undefined): ProtocolTemplate {
@@ -416,22 +411,26 @@ const readText = readLocalizedText;
 const hasText = (text: LocalizedText) => hasLocalizedText(text);
 
 const EXPORT_FORMATS = ["docx", "html", "md"] as const;
+/** The format of the default template's export an app document of before (`builtin`) stood for. */
+const BUILTIN_FORMAT: Record<string, ExportTemplate["format"]> = { report: "html", "report-html": "html", "report-pdf": "html", word: "docx", markdown: "md" };
+
+/** The default template's exports, once it is read: what an app document of before becomes. */
+let defaultExports: readonly ExportTemplate[] = [];
+
 /**
- * A template's exports from a file: a known format, an id once; a built-in one as the app has it.
- * The HTML / PDF report of before (`builtin: "report"`) is read as the two it became.
+ * A template's exports from a file: a known format, an id once. An app document of before
+ * (`builtin`: the report, the Word or Markdown document) is read as the default template's
+ * export of its format, which writes the same document: nothing is the app's own any more.
  */
 function readExports(raw: unknown[]): ExportTemplate[] {
   const out: ExportTemplate[] = [];
-  const push = (x: ExportTemplate) => !out.some((o) => o.id === x.id || (x.builtin && o.builtin === x.builtin)) && out.push(x);
+  const push = (x: ExportTemplate) => !out.some((o) => o.id === x.id) && out.push(x);
   for (const e of raw) {
     if (!isObj(e) || !str(e.id) || out.some((x) => x.id === e.id)) continue;
-    if (e.builtin === "report") {
-      for (const b of BUILTIN_EXPORTS.filter((b) => b.builtin === "report-pdf" || b.builtin === "report-html")) push({ ...b, id: b.builtin === "report-html" ? str(e.id) : `${str(e.id)}-pdf` });
-      continue;
-    }
-    const builtin = BUILTIN_EXPORTS.find((b) => b.builtin === e.builtin);
-    if (builtin) {
-      push({ ...builtin, id: str(e.id) });
+    if (typeof e.builtin === "string") {
+      const format = BUILTIN_FORMAT[e.builtin];
+      const standIn = format && defaultExports.find((d) => d.format === format);
+      if (standIn) push(structuredClone(standIn));
       continue;
     }
     if (!(EXPORT_FORMATS as readonly string[]).includes(str(e.format))) continue;
@@ -447,6 +446,7 @@ function readExports(raw: unknown[]): ExportTemplate[] {
       if (x.format === "html" && str(e.style)) x.style = str(e.style);
       const outputs = Array.isArray(e.outputs) ? HTML_OUTPUTS.filter((o) => (e.outputs as unknown[]).includes(o)) : [];
       if (x.format === "html" && outputs.length && outputs.length < HTML_OUTPUTS.length) x.outputs = outputs;
+      if (x.format === "html" && e.paginate === true) x.paginate = true;
     }
     push(x);
   }
@@ -577,3 +577,4 @@ export function templateCompletion(template: ProtocolTemplate, values: Record<st
  */
 // Last in the module: read with the parser above, once its helpers exist.
 export const DEFAULT_TEMPLATE: ProtocolTemplate = parseProtocolTemplate(DEFAULT_TEMPLATE_JSON)!;
+defaultExports = DEFAULT_TEMPLATE.exports ?? [];

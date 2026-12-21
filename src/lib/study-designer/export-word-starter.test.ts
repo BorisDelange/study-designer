@@ -5,7 +5,9 @@ import { createExampleProtocol } from "./example-study";
 import { buildWordStarter, wordFragments, wordSlots } from "./export-word";
 import { exportFromTemplate } from "./export-template";
 import { inspectDocx } from "./template-inspect";
-import { DEFAULT_TEMPLATE } from "./protocol-template";
+import { DEFAULT_TEMPLATE, parseProtocolTemplate } from "./protocol-template";
+import { createDefaultProtocol } from "./defaults";
+import { FIELDS_TEMPLATE_JSON, FIELDS_VALUES } from "./testing/fields-template";
 
 const labels = getStudyDesignerLabels("fr");
 const t = (key: string) => labels[key] ?? key;
@@ -36,5 +38,26 @@ describe("a Word export laid out as the app's Word document", () => {
     // The criteria's body, the document's own; no References heading.
     expect(xml).toContain(fragments["report.criteria"].slice(0, 200));
     expect(xml).not.toContain(">Références<");
+  });
+
+  it("writes its titles in the page's language, and the template's pages it does not place at the end", async () => {
+    const en = getStudyDesignerLabels("en") as Record<string, string>;
+    const tEn = (key: string) => en[key] ?? key;
+    const protocol = { ...createDefaultProtocol(), template: parseProtocolTemplate(FIELDS_TEMPLATE_JSON)!, fields: FIELDS_VALUES };
+    // The default template's Word file knows nothing of the funding page.
+    const starter = await buildWordStarter(DEFAULT_TEMPLATE, t, "fr");
+    const xml = async (lang: "fr" | "en") => new PizZip(await (await exportFromTemplate(protocol, lang === "fr" ? t : tEn, starter, lang)).arrayBuffer()).file("word/document.xml")!.asText();
+    const fr = await xml("fr");
+    expect(fr).not.toMatch(/\[\[/);
+    expect(fr).toContain(">Dossier de financement<");
+    expect(fr).toContain(">Statut: <");
+    const english = await xml("en");
+    expect(english).toContain(">Funding application<");
+    expect(english).toContain(">Status: <");
+    // A file that places the page itself has it once, in its place.
+    const fragments = await wordFragments(protocol, t, "fr", new Set(["report.page.funding"]));
+    expect(fragments["report.page.funding"]).toBeTruthy();
+    expect(fragments["report.other_pages"]).toBeUndefined();
+    expect((await wordFragments(protocol, t, "fr"))["report.other_pages"]).toContain("Dossier de financement");
   });
 });

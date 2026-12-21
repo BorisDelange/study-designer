@@ -15,6 +15,7 @@ import { CodeEditor } from "../ui/CodeEditor";
 import ConfirmDialog from "../ui/ConfirmDialog";
 import { CodeExplorer, ToolbarIcon, editorTabClass, explorerItemClass } from "../ui/CodeExplorer";
 import { FieldLabel } from "../ui/FormField";
+import { InfoTip } from "../ui/InfoTip";
 import { MarkdownPreview } from "../ui/MarkdownEditor";
 import PlaceholderPanel from "./PlaceholderPanel";
 import { useWorkspace } from "./workspace-context";
@@ -28,6 +29,7 @@ interface Draft {
   source: string;
   style: string;
   outputs: HtmlOutput[];
+  paginate: boolean;
 }
 
 const draftOf = (e: ExportTemplate, lang: string): Draft => ({
@@ -36,6 +38,7 @@ const draftOf = (e: ExportTemplate, lang: string): Draft => ({
   source: e.source ?? "",
   style: e.style ?? "",
   outputs: e.outputs?.length ? [...e.outputs] : [...HTML_OUTPUTS],
+  paginate: e.paginate === true,
 });
 
 /**
@@ -73,7 +76,7 @@ export default function ExportEditor({ exportId, onClose }: { exportId: string; 
       ...saved,
       name: { ...saved.name, [lang]: draft.name },
       source: draft.source,
-      ...(html ? { style: draft.style || undefined, outputs: draft.outputs.length && draft.outputs.length < HTML_OUTPUTS.length ? draft.outputs : undefined } : {}),
+      ...(html ? { style: draft.style || undefined, outputs: draft.outputs.length && draft.outputs.length < HTML_OUTPUTS.length ? draft.outputs : undefined, paginate: draft.paginate || undefined } : {}),
     };
     const description = { ...(saved.description ?? {}), [lang]: draft.description.trim() };
     next.description = Object.values(description).some((v) => v?.trim()) ? description : undefined;
@@ -231,7 +234,7 @@ export default function ExportEditor({ exportId, onClose }: { exportId: string; 
               <div style={editorVisible ? { width } : undefined} className={cn("relative flex min-w-0 flex-col", editorVisible ? "shrink-0 border-l" : "flex-1")}>
                 {editorVisible && <div {...handleProps} role="separator" aria-orientation="vertical" aria-label={t("sd.ptpl.editor.resize")} className={cn(RESIZE_HANDLE_CLASS, "left-0", resizing && RESIZE_HANDLE_ACTIVE)} />}
                 <div className={cn("min-h-0 flex-1", resizing && "pointer-events-none")}>
-                  {pane === "preview" && <Preview html={html} rendered={rendered} />}
+                  {pane === "preview" && <Preview html={html} rendered={rendered} paginated={html && draft.paginate} />}
                   {pane === "placeholders" && <PlaceholderPanel template={template} t={t} locale={locale} onInsert={insert} format={html ? "html" : "md"} className="h-full bg-card" />}
                   {pane === "settings" && (
                     <div className="space-y-4 overflow-y-auto p-4">
@@ -260,6 +263,13 @@ export default function ExportEditor({ exportId, onClose }: { exportId: string; 
                             </div>
                           ))}
                         </fieldset>
+                      )}
+                      {html && (
+                        <div className="flex items-center gap-2">
+                          <Checkbox id="sd-export-paginate" checked={draft.paginate} onCheckedChange={(checked) => setDraft((d) => ({ ...d, paginate: checked === true }))} />
+                          <Label htmlFor="sd-export-paginate" className="text-sm font-normal">{t("sd.ptpl.paginate")}</Label>
+                          <InfoTip label={t("sd.ptpl.paginate")}>{t("sd.ptpl.paginateInfo")}</InfoTip>
+                        </div>
                       )}
                     </div>
                   )}
@@ -316,13 +326,13 @@ function useRenderedExport(html: boolean, draft: Draft): string {
     const timer = setTimeout(async () => {
       if (!html) return alive && setRendered(renderMarkdownExport(draft.source, data));
       const { markdownToHtml } = await import("@/lib/study-designer/report/markdown-html");
-      if (alive) setRendered(renderHtmlExport(draft.source, draft.style, data, { title: "IMPACT", lang: locale, renderMarkdown: (md) => markdownToHtml(md) }));
+      if (alive) setRendered(renderHtmlExport(draft.source, draft.style, data, { title: "IMPACT", lang: locale, renderMarkdown: (md) => markdownToHtml(md), paginate: draft.paginate }));
     }, 250);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [html, draft.source, draft.style, data, locale]);
+  }, [html, draft.source, draft.style, draft.paginate, data, locale]);
   return rendered;
 }
 
@@ -343,18 +353,19 @@ function framedPreview(page: string): string {
   return `<!DOCTYPE html>\n${doc.documentElement.outerHTML}`;
 }
 
-function Preview({ html, rendered }: { html: boolean; rendered: string }) {
+function Preview({ html, rendered, paginated }: { html: boolean; rendered: string; paginated: boolean }) {
   const { t } = useWorkspace();
   const framed = useMemo(() => (html && rendered ? framedPreview(rendered) : ""), [html, rendered]);
   return (
     <div className="flex h-full flex-col">
       <p className="shrink-0 border-b px-3 py-1.5 text-[11px] text-muted-foreground">{t("sd.ptpl.editor.previewNote")}</p>
       {html ? (
-        // No script runs in it: the page is sanitized, and the frame sandboxed (a link elsewhere
-        // may open a tab of its own, out of the sandbox).
+        // No script of the export's runs in it: the page is sanitized. Paginated, the app's own
+        // script lays it out, in a frame of another origin (no allow-same-origin): it reaches
+        // nothing of the app. A link elsewhere may open a tab of its own, out of the sandbox.
         // Drawn as a page on a grey desk, as it will print.
         <div className="min-h-0 flex-1 bg-muted/60 p-4">
-          <iframe title={t("sd.ptpl.editor.preview")} sandbox="allow-popups allow-popups-to-escape-sandbox" srcDoc={framed} className="h-full w-full rounded-sm bg-white px-6 shadow-md" data-testid="export-preview" />
+          <iframe title={t("sd.ptpl.editor.preview")} sandbox={paginated ? "allow-scripts allow-popups allow-popups-to-escape-sandbox" : "allow-popups allow-popups-to-escape-sandbox"} srcDoc={framed} className={cn("h-full w-full rounded-sm shadow-md", paginated ? "bg-transparent" : "bg-white px-6")} data-testid="export-preview" />
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto p-4" data-testid="export-preview">

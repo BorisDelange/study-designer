@@ -243,14 +243,16 @@ describe("the template library", () => {
     expect(wordTemplatesAsTemplate([], { fr: "x" })).toBeNull();
     const e = wordTemplatesAsTemplate([{ id: "w1", name: "CPP", description: "Annexe", fileName: "cpp.docx", size: 12 }], { fr: "Template par défaut (mes exports)", en: "Default template (my exports)" }, NOW)!;
     expect(e.template.sections).toEqual(DEFAULT_TEMPLATE.sections);
-    expect(e.template.exports?.filter((x) => !x.builtin)).toEqual([{ id: "w1", format: "docx", name: { fr: "CPP", en: "CPP" }, description: { fr: "Annexe", en: "Annexe" }, fileName: "cpp.docx", size: 12 }]);
+    expect(e.template.exports?.slice(0, DEFAULT_TEMPLATE.exports?.length)).toEqual(DEFAULT_TEMPLATE.exports);
+    expect(e.template.exports?.slice(DEFAULT_TEMPLATE.exports?.length)).toEqual([{ id: "w1", format: "docx", name: { fr: "CPP", en: "CPP" }, description: { fr: "Annexe", en: "Annexe" }, fileName: "cpp.docx", size: 12 }]);
   });
 
   it("travels as a ZIP in Linkr's entity tree, its Word files with it, and is recognized by its lineage", async () => {
     let e = made();
     e = { ...e, template: { ...e.template, readme: "# CHU", exports: [...(e.template.exports ?? []), { id: "w1", format: "docx", name: { fr: "CPP" }, fileName: "cpp.docx", size: 3 }] } };
     const bytes = new Uint8Array([1, 2, 3]).buffer;
-    const { data, missing } = await packTemplate(e, new Map([["w1", bytes]]), "1.1.0");
+    // The default template's Word file goes along with its copy's.
+    const { data, missing } = await packTemplate(e, new Map([["w1", bytes], ["word", bytes]]), "1.1.0");
     expect(missing).toEqual([]);
     const zip = await JSZip.loadAsync(data);
     const entity = JSON.parse(await zip.file("entity.json")!.async("string"));

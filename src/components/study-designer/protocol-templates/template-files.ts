@@ -1,7 +1,7 @@
 import { releaseEntityAttachments } from "@/lib/study-designer/archive-store";
 import { heldAttachmentIds } from "@/lib/study-designer/entity-attachments";
 import { libraryTemplateList, docxExportIds, type LibraryTemplate } from "@/lib/study-designer/protocol-template-library";
-import type { ProtocolTemplate } from "@/lib/study-designer/protocol-template";
+import { DEFAULT_TEMPLATE, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
 import { newTemplate } from "@/lib/study-designer/template-library";
 import { deleteTemplate, listTemplates, saveTemplates } from "@/lib/study-designer/template-store";
 import { readStoredProtocols } from "@/lib/study-designer/persistence";
@@ -28,7 +28,7 @@ export async function storeExportFiles(files: Map<string, ArrayBuffer>, names: M
  * nor any stored protocol's copy still names.
  */
 export async function releaseExportFiles(removed: readonly ProtocolTemplate[], library: readonly LibraryTemplate[]): Promise<void> {
-  const kept = docxExportIds([...libraryTemplateList(library), ...readStoredProtocols().flatMap((p) => (p.template ? [p.template] : []))]);
+  const kept = docxExportIds([DEFAULT_TEMPLATE, ...libraryTemplateList(library), ...readStoredProtocols().flatMap((p) => (p.template ? [p.template] : []))]);
   for (const id of docxExportIds(removed)) if (!kept.has(id)) await deleteTemplate(id);
   // Their README's files, once nothing else holds them.
   await releaseEntityAttachments(heldAttachmentIds(removed.map((t) => t.attachments)));

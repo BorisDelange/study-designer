@@ -253,13 +253,31 @@ describe("a template's own pages, made of fields", () => {
 describe("a template's exports", () => {
   const read = (exports: unknown[]) => parseProtocolTemplate({ id: "t", name: { fr: "T" }, version: "1.0.0", groups: [{ id: "g", label: { fr: "G" } }], sections: [{ kind: "fields", id: "p", group: "g", label: { fr: "P" }, fields: [] }], exports })!.exports!;
 
-  it("reads the HTML / PDF report of before as the two reports it became, each kept on its own", () => {
-    expect(read([{ id: "builtin-report", builtin: "report" }, { id: "w", builtin: "word" }]).map((e) => [e.id, e.builtin])).toEqual([
-      ["builtin-report-pdf", "report-pdf"],
-      ["builtin-report", "report-html"],
-      ["w", "word"],
+  it("hold the default template's own exports, none the app's: a paginated report, a Word file, a Markdown text", () => {
+    const exports = DEFAULT_TEMPLATE.exports ?? [];
+    expect(exports.map((e) => [e.format, "builtin" in e])).toEqual([
+      ["html", false],
+      ["docx", false],
+      ["md", false],
     ]);
-    expect(read([{ id: "p", builtin: "report-pdf" }]).map((e) => e.builtin)).toEqual(["report-pdf"]);
+    const report = exports[0];
+    expect(report.paginate).toBe(true);
+    expect(report.source).toContain('id="source"');
+    // Its titles in the page's language, not in its text.
+    expect(report.source).toContain("[[report.criteria.title]]");
+    expect(report.source).not.toContain("Population et critères");
+    expect(exports[1].fileName).toMatch(/\.docx$/);
+  });
+
+  it("read an app document of before (`builtin`) as the default template's export of its format", () => {
+    const [html, word, md] = DEFAULT_TEMPLATE.exports!;
+    expect(read([{ id: "builtin-report", builtin: "report" }, { id: "w", builtin: "word" }, { id: "p", builtin: "report-pdf" }, { id: "m", builtin: "markdown" }]).map((e) => e.id)).toEqual([html.id, word.id, md.id]);
+    expect(read([{ id: "x", builtin: "report-html" }])[0]).toEqual(html);
+    expect(read([{ id: "x", builtin: "unknown" }])).toEqual([]);
+  });
+
+  it("keep an HTML export's pagination", () => {
+    expect(read([{ id: "a", format: "html", source: "", paginate: true }, { id: "b", format: "html", source: "" }]).map((e) => e.paginate)).toEqual([true, undefined]);
   });
 
   it("offers an HTML export as a page and a PDF unless it names one of them", () => {

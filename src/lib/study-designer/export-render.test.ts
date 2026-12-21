@@ -84,11 +84,18 @@ describe("the HTML and Markdown exports", () => {
     // No placeholder left (the timeline's tooltips hold JSON, "[[…", of their own).
     expect(html).not.toMatch(/\[\[\s*[#^/]?\s*[A-Za-z0-9_.-]+\s*\]\]/);
     // The contents list every section written, linked to its heading.
-    const toc = html.match(/<nav class="toc">[\s\S]*?<\/nav>/)![0];
+    // Many sections: set tighter, as the report sets them.
+    const toc = html.match(/<nav class="toc toc-long[^"]*">[\s\S]*?<\/nav>/)![0];
     expect(toc).toContain('href="#s1"');
     expect(toc).toContain('<span class="toc-t">Population et critères</span>');
     expect(toc).toContain('<span class="toc-n">A</span>');
-    expect(html).toContain('<h2 data-toc id="s1">');
+    expect(html).toContain('<h2 data-toc="s1" id="s1" data-n="1">');
+    // Each section's title in the page's language, the contents' page numbers left to the pagination.
+    expect(html).toContain('<span><span class="h2-n" data-n="5"></span>Population et critères</span></h2>');
+    expect(toc).toContain('<span class="toc-pg" data-for="s1"></span>');
+    // Not paginated unless asked: no script, ready as it is.
+    expect(html).not.toContain("<script>");
+    expect(html).toContain('<body data-ready="1">');
     // A section with nothing to write is left out, heading and all.
     const empty = buildExportData({ ...p, references: [] }, t, "fr");
     expect(renderHtmlExport(source, style, empty, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => md })).not.toContain(">Références</span></h2>");
@@ -113,6 +120,56 @@ describe("the HTML and Markdown exports", () => {
     const empty = buildExportData({ ...p, references: [] }, t, "fr");
     expect(empty.reportMarkdown["report.references"]).toBeUndefined();
     expect(renderMarkdownExport(starterMarkdown(DEFAULT_TEMPLATE, t, "fr"), empty)).not.toMatch(/^## Références/m);
+  });
+
+  it("write one export in either language: its sections' titles and the report's words follow the page", () => {
+    const p = createExampleProtocol();
+    const en = getStudyDesignerLabels("en") as Record<string, string>;
+    const tEn = (key: string) => en[key] ?? key;
+    const { source, style } = DEFAULT_TEMPLATE.exports![0];
+    const page = (lang: "fr" | "en") => renderHtmlExport(source!, style!, buildExportData(p, lang === "fr" ? t : tEn, lang), { title: "IMPACT", lang, renderMarkdown: (md) => md });
+    expect(page("fr")).toContain("Population et critères</span></h2>");
+    expect(page("fr")).toContain('<div class="toc-title">Sommaire</div>');
+    expect(page("en")).toContain("Population &amp; Criteria</span></h2>");
+    expect(page("en")).toContain('<div class="toc-title">Contents</div>');
+    const md = (lang: "fr" | "en") => renderMarkdownExport(DEFAULT_TEMPLATE.exports![2].source!, buildExportData(p, lang === "fr" ? t : tEn, lang));
+    expect(md("fr")).toMatch(/^## Sommaire$/m);
+    expect(md("en")).toMatch(/^## Contents$/m);
+    expect(md("en")).toMatch(/^## Population & Criteria$/m);
+  });
+
+  it("paginate an HTML export with the app's own script when asked, sections on new pages as an option", () => {
+    const data = buildExportData(createExampleProtocol(), t, "fr");
+    const { source, style } = DEFAULT_TEMPLATE.exports![0];
+    const paged = renderHtmlExport(source!, style!, data, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => md, paginate: true });
+    expect(paged).toContain('<div id="book"></div>');
+    expect(paged).toContain("function paginate()");
+    // Ready once laid out, by the script, not before (printing waits for it).
+    expect(paged).toMatch(/<body>\n<div id="book">/);
+    expect(paged).not.toContain('data-ready="1"');
+    expect(renderHtmlExport(source!, style!, data, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => md, paginate: true, sectionBreak: true })).toContain('<body data-section-break="1">');
+    // The export's own scripts are still dropped: only the app's run.
+    const own = renderHtmlExport('<div id="source"><main><script>alert(1)</script></main></div>', "", data, { title: "x", lang: "fr", renderMarkdown: (md) => md, paginate: true });
+    expect(own).not.toContain("alert(1)");
+  });
+
+  it("write the template's pages an export does not place, after its own sections", () => {
+    const p = { ...createDefaultProtocol(), template: parseProtocolTemplate(FIELDS_TEMPLATE_JSON)!, fields: FIELDS_VALUES };
+    const data = buildExportData(p, t, "fr");
+    const [report, , markdown] = DEFAULT_TEMPLATE.exports!;
+    const html = renderHtmlExport(report.source!, report.style!, data, { title: "x", lang: "fr", renderMarkdown: (md) => md });
+    expect(html).toContain("Dossier de financement</span></h2>");
+    expect(html).toMatch(/<a href="#s\d+">.*?<span class="toc-t">Dossier de financement<\/span>/);
+    expect(renderMarkdownExport(markdown.source!, data)).toMatch(/^## Dossier de financement$/m);
+    // Placed by the export itself: once, where it is.
+    const placed = renderHtmlExport("<main>[[report.other_pages]]<section><h2 data-toc><span>F</span></h2>[[report.page.funding]]</section></main>", "", data, { title: "x", lang: "fr", renderMarkdown: (md) => md });
+    expect(placed).not.toContain("Dossier de financement</span></h2>");
+  });
+
+  it("number an export's sections on their headings, with or without a table of contents", () => {
+    const html = renderHtmlExport('<main><section><h2 data-toc><span>A</span></h2></section><section class="annex"><h2 data-toc><span>B</span></h2></section></main>', "", buildExportData(createDefaultProtocol(), t, "fr"), { title: "x", lang: "fr", renderMarkdown: (md) => md });
+    expect(html).toContain('<h2 data-toc="s1" id="s1" data-n="1"><span><span class="h2-n" data-n="1"></span>A</span>');
+    expect(html).toContain('<h2 data-toc="s2" id="s2"><span>B</span>');
   });
 
   it("give every field of the template's own pages, and each page, a placeholder", () => {

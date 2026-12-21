@@ -1,7 +1,9 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { getStudyDesignerLabels } from "../src/lib/i18n";
-import { renderProtocolHtml } from "../src/lib/study-designer/report/render-html";
+import { buildExportData, renderHtmlExport } from "../src/lib/study-designer/export-render";
+import { markdownToHtml } from "../src/lib/study-designer/report/markdown-html";
+import { DEFAULT_TEMPLATE } from "../src/lib/study-designer/protocol-template";
 import { landscapeCandidates, type ReportLayout } from "../src/lib/study-designer/report/report-options";
 import { REPORT_FIXTURES } from "../src/lib/study-designer/testing/report-fixtures";
 import type { StudyProtocol } from "../src/lib/study-designer/types";
@@ -10,7 +12,8 @@ import type { StudyProtocol } from "../src/lib/study-designer/types";
  * The protocol report's pagination, on protocols of every size (empty, short, the
  * example study, a long one), in each layout the export dialog offers (sections
  * flowing; each section on a new page; every wide element on landscape pages):
- * rendered as the export makes it, paginated by its own script in Chromium at A4,
+ * the default template's report (a paginated HTML export) filled as the export page
+ * fills it, paginated by the app's script in Chromium at A4,
  * then checked for what a reader would notice: a cut block, a lost row, a heading
  * alone at the foot of a page, a table starting with a single row, a description
  * parted from its row, the appendix not on its own page, a landscape element on a
@@ -33,7 +36,9 @@ async function renderReport(page: Page, protocol: StudyProtocol, layout: ReportL
   });
   page.on("pageerror", (e) => warnings.push(String(e)));
   await page.setViewportSize({ width: 1300, height: 1200 });
-  await page.setContent(renderProtocolHtml(protocol, t, { locale: "fr", generatedAt: new Date("2026-06-01T10:00:00Z"), appVersion: "1.0.0", layout }));
+  const report = DEFAULT_TEMPLATE.exports!.find((e) => e.paginate)!;
+  const data = buildExportData(protocol, t, "fr", layout);
+  await page.setContent(renderHtmlExport(report.source!, report.style!, data, { title: "IMPACT", lang: "fr", renderMarkdown: (md) => markdownToHtml(md), paginate: true, sectionBreak: layout.sectionPageBreak }));
   await page.waitForFunction(() => document.body.dataset.ready === "1");
   return warnings;
 }

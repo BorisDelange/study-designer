@@ -317,7 +317,7 @@ describe("archive: the files other pages write", () => {
   });
 
   it("reads the Word library of before, a plain ZIP of Word documents and a lone Word document, into a template holding them", async () => {
-    const wordNames = (f: Awaited<ReturnType<typeof read>>) => f.contents.templates.flatMap((t) => (t.template.exports ?? []).filter((e) => !e.builtin).map((e) => e.name.fr));
+    const wordNames = (f: Awaited<ReturnType<typeof read>>) => f.contents.templates.flatMap((t) => (t.template.exports ?? []).filter((e) => !DEFAULT_TEMPLATE.exports?.some((d) => d.id === e.id)).map((e) => e.name.fr));
     const tpl = newTemplate(await docx("Hello"), "Essai.docx", { description: "desc", now: NOW });
     const library = await read(await packTemplateLibrary([tpl], NOW));
     expect(library.source).toBe("templates");

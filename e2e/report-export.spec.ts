@@ -22,13 +22,13 @@ test("report export: options asked first, kept per protocol, inherited by a new 
   await openExportPage(page);
 
   // The PDF card asks first too; cancelling prints nothing.
-  await page.getByRole("button", { name: /^PDF/ }).click();
+  await page.getByRole("button", { name: "Rapport (PDF)" }).click();
   const pdfDialog = page.getByRole("dialog", { name: "Exporter en PDF" });
   await expect(pdfDialog.getByText("Le nom que proposera la fenêtre d'impression.")).toBeVisible();
   await pdfDialog.getByRole("button", { name: "Annuler" }).click();
   await expect(pdfDialog).toHaveCount(0);
 
-  await page.getByRole("button", { name: /^Rapport HTML/ }).click();
+  await page.getByRole("button", { name: "Rapport (HTML)" }).click();
   const dialog = page.getByRole("dialog", { name: "Exporter le rapport HTML" });
   // Defaults: sections flowing, nothing in landscape, no date.
   const sectionBreak = dialog.getByRole("checkbox", { name: "Commencer chaque section sur une nouvelle page" });
@@ -56,9 +56,11 @@ test("report export: options asked first, kept per protocol, inherited by a new 
 
   const report = await download(page, () => dialog.getByRole("button", { name: "Exporter" }).click());
   expect(report.name).toBe("impact-2026-11-03_23-32-12.html");
-  const sections = report.text.match(/<section( class="new")? style=/g) ?? [];
+  // The default template's report, paginated by the app, each section on a new page.
+  const sections = report.text.match(/<section( class="[^"]*")? style=/g) ?? [];
   expect(sections.length).toBeGreaterThan(5);
-  expect(report.text.match(/<section class="new" style=/g)).toHaveLength(sections.length);
+  expect(report.text).toContain('<body data-section-break="1">');
+  expect(report.text).toContain("function paginate()");
   for (const key of ["concept-sets-table", "variables-table", "anchor-timeline", "data-collection-table", "annex-concepts"]) {
     expect(report.text).toContain(`data-landscape="${key}"`);
   }
@@ -70,7 +72,7 @@ test("report export: options asked first, kept per protocol, inherited by a new 
   await openApp(page);
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
   await openExportPage(page);
-  await page.getByRole("button", { name: /^Rapport HTML/ }).click();
+  await page.getByRole("button", { name: "Rapport (HTML)" }).click();
   await expect(sectionBreak).toBeChecked();
   await expect(landscape).toContainText("5 / 6");
   await expect(dialog.getByRole("radio", { name: "Avec la date et l'heure" })).toHaveAttribute("aria-checked", "true");
@@ -80,7 +82,7 @@ test("report export: options asked first, kept per protocol, inherited by a new 
   await page.getByRole("button", { name: "Retour aux protocoles" }).first().click();
   await createProtocol(page);
   await openExportPage(page);
-  await page.getByRole("button", { name: /^Rapport HTML/ }).click();
+  await page.getByRole("button", { name: "Rapport (HTML)" }).click();
   await expect(sectionBreak).toBeChecked();
   await expect(dialog.getByRole("radio", { name: "Avec la date et l'heure" })).toHaveAttribute("aria-checked", "true");
   // Its only wide element is the data collection table, checked from the last choices.

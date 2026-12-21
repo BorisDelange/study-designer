@@ -3,6 +3,7 @@ import { localizedText, pageFields, type ProtocolTemplate } from "./protocol-tem
 import { TEMPLATE_PLACEHOLDERS } from "./template-placeholders";
 import { reportSlots } from "./report/render-html";
 import { LINKR_LOGO_SVG, REPORT_STYLE } from "./report/report-template";
+import { OTHER_PAGES_TAG } from "./export-render";
 
 /**
  * The exports a template starts with, one per format. HTML and PDF: the app's report, laid out
@@ -70,16 +71,19 @@ const HTML_LOOPS: Record<string, string> = {
 /**
  * A whole HTML export laid out as the app's report: its stylesheet, its page header, its cover
  * (title, description, badges, authors, table of contents), the study at a glance, then each
- * section the template can hold, its heading written here and its body the report's
- * (`[[report.<id>]]`, left out with nothing to write), and the appendix of concepts. Not
- * paginated by a script as the report is: the section numbers come from the stylesheet.
+ * section the template can hold, its heading's title in the page's language
+ * (`[[report.<id>.title]]`) and its body the report's (`[[report.<id>]]`, left out with nothing to
+ * write), and the appendix of concepts. Paginated, it reads as the report (`paginate`); the
+ * section numbers come from the stylesheet (`.h2-n`, which the app gives each heading).
  */
 export function starterHtml(template: ProtocolTemplate, t: (key: string) => string, locale: string): { source: string; style: string } {
-  const sections = reportSlots(template, t, locale).map((slot) => {
+  const sections = reportSlots(template, t, locale).flatMap((slot) => {
     const cls = slot.annex ? ' class="new annex"' : "";
-    return `[[#${slot.tag}]]\n<section${cls} style="--sec:${slot.color}"><h2 data-toc><span class="h2-ic">${slot.iconSvg}</span><span>${esc(slot.title)}</span></h2>\n[[${slot.tag}]]\n</section>\n[[/${slot.tag}]]`;
+    const section = `[[#${slot.tag}]]\n<section${cls} style="--sec:${slot.color}"><h2 data-toc><span class="h2-ic">${slot.iconSvg}</span><span>[[${slot.tag}.title]]</span></h2>\n[[${slot.tag}]]\n</section>\n[[/${slot.tag}]]`;
+    // The pages the template gets later, before the appendix.
+    return slot.annex ? [`[[${OTHER_PAGES_TAG}]]`, section] : [section];
   });
-  const eyebrow = esc(t("sd.report.eyebrow"));
+  const eyebrow = "[[report.label.eyebrow]]";
   const source = `<div id="source">
 <header class="rpt-header">
   <div class="rpt-brand">${LINKR_LOGO_SVG}<span class="rpt-brand-name">Study Designer</span></div>
@@ -98,7 +102,7 @@ export function starterHtml(template: ProtocolTemplate, t: (key: string) => stri
   [[report.badges]]
   [[report.cover_authors]]
   <div class="cover-rule"></div>
-  <nav class="toc"><div class="toc-title">${esc(t("sd.report.toc"))}</div>[[report.toc]]</nav>
+  <nav class="toc"><div class="toc-title">[[report.label.toc]]</div>[[report.toc]]</nav>
   <p class="cover-meta">[[report.meta]]</p>
 </div>
 
@@ -106,7 +110,7 @@ export function starterHtml(template: ProtocolTemplate, t: (key: string) => stri
 
 ${sections.join("\n\n")}
 </main>
-<footer class="rpt-footer">[[acronym]][[#acronym]] · [[/acronym]]${esc(t("sd.report.generatedWith"))} Study Designer</footer>
+<footer class="rpt-footer">[[acronym]][[#acronym]] · [[/acronym]][[report.label.generated_with]] Study Designer</footer>
 </div>
 `;
   return { source, style: `${REPORT_STYLE}\n${STARTER_STYLE}` };
@@ -120,7 +124,9 @@ ${sections.join("\n\n")}
 export function starterMarkdown(template: ProtocolTemplate, t: (key: string) => string, locale: string): string {
   const sections = reportSlots(template, t, locale)
     .filter((slot) => !slot.annex)
-    .map((slot) => `[[#${slot.tag}]]\n## ${slot.title}\n\n[[${slot.tag}]]\n\n[[/${slot.tag}]]`);
+    .map((slot) => `[[#${slot.tag}]]\n## [[${slot.tag}.title]]\n\n[[${slot.tag}]]\n\n[[/${slot.tag}]]`)
+    // The pages the template gets later, at the end.
+    .concat(`[[${OTHER_PAGES_TAG}]]\n`);
   return `[[#acronym]]# [[acronym]] — [[title]][[/acronym]][[^acronym]]# [[title]][[/acronym]]
 
 [[#report.description]]
@@ -131,7 +137,7 @@ export function starterMarkdown(template: ProtocolTemplate, t: (key: string) => 
 
 ---
 
-## ${t("sd.report.toc")}
+## [[report.label.toc]]
 
 [[report.toc]]
 
@@ -140,10 +146,9 @@ export function starterMarkdown(template: ProtocolTemplate, t: (key: string) => 
 ${sections.join("\n")}`;
 }
 
-/** What the report's script did that a stylesheet does here: the sections' numbers. */
+/** What the report writes in its headings that a stylesheet writes here: the sections' numbers. */
 const STARTER_STYLE = `/* Study Designer: the page holds its own A4 sheet, centred; the body takes the window's width. */
 body { max-width:none; }
-/* Study Designer: the export is not paginated by a script, so its sections are numbered here. */
-main.rpt { counter-reset: sec; }
-main.rpt > section:not(.annex) > h2 > span:last-child::before { counter-increment: sec; content: counter(sec) ". "; }
+/* Study Designer: each section's number, which the app writes at the start of its title, on sheets too. */
+.h2-n::before { content: attr(data-n) ". "; }
 `;

@@ -245,16 +245,6 @@ function wordDocument(description: string, children: WordChild[]): Document {
   });
 }
 
-export async function exportToWord(
-  source: StudyProtocol,
-  appT: (key: string) => string,
-  /** The language of the labels written in each language (a variable's name). */
-  locale = "fr",
-): Promise<Blob> {
-  const content = wordContent(source, appT, locale);
-  return Packer.toBlob(wordDocument(content.heading || "", content.children));
-}
-
 /**
  * The Word document's sections, each as the OOXML of its body (its heading left out), for a Word
  * export laid out as the app's document (`template-starter.ts`): `report.<key>`, which a
@@ -262,18 +252,32 @@ export async function exportToWord(
  * Each is written by the same frame as the whole document, so its lists and styles are the ones a
  * document made by `buildTemplateWordStarter` defines.
  */
-export async function wordFragments(source: StudyProtocol, appT: (key: string) => string, locale = "fr"): Promise<Record<string, string>> {
+export async function wordFragments(
+  source: StudyProtocol,
+  appT: (key: string) => string,
+  locale = "fr",
+  /** The tags the Word file uses: the template's own pages it does not place go in `report.other_pages`. */
+  used: ReadonlySet<string> = new Set(),
+): Promise<Record<string, string>> {
   const { default: PizZip } = await import("pizzip");
   const content = wordContent(source, appT, locale);
-  const out: Record<string, string> = {};
-  for (const [i, s] of content.sections.entries()) {
-    const body = content.children.slice(s.start + 1, content.sections[i + 1]?.start ?? content.children.length);
-    if (!body.length) continue;
-    const zip = new PizZip(await Packer.toArrayBuffer(wordDocument("", body)));
+  const ooxml = async (children: WordChild[]) => {
+    const zip = new PizZip(await Packer.toArrayBuffer(wordDocument("", children)));
     const xml = zip.file("word/document.xml")?.asText() ?? "";
-    const inner = xml.match(/<w:body>([\s\S]*?)<w:sectPr[\s\S]*<\/w:body>/)?.[1] ?? "";
+    return xml.match(/<w:body>([\s\S]*?)<w:sectPr[\s\S]*<\/w:body>/)?.[1] ?? "";
+  };
+  const out: Record<string, string> = {};
+  const others: WordChild[] = [];
+  for (const [i, s] of content.sections.entries()) {
+    const end = content.sections[i + 1]?.start ?? content.children.length;
+    const body = content.children.slice(s.start + 1, end);
+    if (!body.length) continue;
+    const inner = await ooxml(body);
     if (inner.trim()) out[`report.${s.key}`] = inner;
+    // A page of the template's own the file does not place: with its heading, among the others.
+    if (s.key.startsWith("page.") && !used.has(`report.${s.key}`)) others.push(...content.children.slice(s.start, end));
   }
+  if (others.length) out["report.other_pages"] = await ooxml(others);
   // The title page's line of authors, as the document writes it.
   const authors = documentProtocol(source).generalInfo.authors.map((a) => `${a.firstName} ${a.lastName}`.trim()).filter(Boolean);
   if (authors.length) out["report.authors_line"] = authors.join(", ");
@@ -309,6 +313,11 @@ export function wordSlots(template: ProtocolTemplate, appT: (key: string) => str
   return [...own(""), ...WORD_SECTIONS.flatMap((id) => [{ tag: `report.${id}`, title: t(WORD_SECTION_LABELS[id]) }, ...own(id)])];
 }
 
+/** Each Word section's title in the page's language (`report.<key>.title`), the template's names kept. */
+export function wordTitleTags(template: ProtocolTemplate, appT: (key: string) => string, locale: string): Record<string, string> {
+  return Object.fromEntries(wordSlots(template, appT, locale).map((s) => [`${s.tag}.title`, s.title]));
+}
+
 /** A paragraph holding one placeholder: a section's start or end (dropped when filled), or its raw body. */
 function tagParagraph(text: string): Paragraph {
   return new Paragraph({ children: [new TextRun({ text, font: FONT, size: FONT_SIZE })] });
@@ -317,12 +326,12 @@ function tagParagraph(text: string): Paragraph {
 /**
  * A Word export laid out as the app's Word document: its title page (the acronym and title, the
  * study type, version and status, the authors), the contents, then each section the template can
- * hold, its heading written here and its body the document's (`[[@report.<key>]]`, its OOXML,
+ * hold, its heading's title in the page's language (`[[report.<key>.title]]`; the labels too,
+ * `[[report.label.*]]`) and its body the document's (`[[@report.<key>]]`, its OOXML,
  * `wordFragments`), the section left out with nothing to write. Every placeholder is one run, so
  * Word shows it whole. To download, adapt in Word and put back.
  */
 export function buildWordStarter(template: ProtocolTemplate, appT: (key: string) => string, locale: string): Promise<ArrayBuffer> {
-  const t = documentLabels(appT, template, locale);
   const run = (text: string, opts: { bold?: boolean; italics?: boolean; size?: number; color?: string } = {}) => new TextRun({ text, font: FONT, size: opts.size ?? FONT_SIZE, ...opts });
   const meta = (label: string, tag: string) =>
     new Paragraph({
@@ -336,15 +345,18 @@ export function buildWordStarter(template: ProtocolTemplate, appT: (key: string)
       alignment: AlignmentType.CENTER,
       spacing: { before: 2400, after: 200 },
     }),
-    meta(t("sd.general.studyType"), "study_type"),
-    meta(t("sd.general.version"), "version"),
-    meta(t("sd.general.status"), "status"),
+    meta("[[report.label.study_type]]", "study_type"),
+    meta("[[report.label.version]]", "version"),
+    meta("[[report.label.status]]", "status"),
     emptyParagraph(),
     new Paragraph({ children: [run("[[report.authors_line]]", { italics: true, color: "6B7280" })], alignment: AlignmentType.CENTER, spacing: { after: 200 } }),
     new Paragraph({ children: [new PageBreak()] }),
-    new TableOfContents(t("sd.export.toc"), { hyperlink: true, headingStyleRange: "1-2" }),
+    // Its alias is no text of the page: the same in every language.
+    new TableOfContents("TOC", { hyperlink: true, headingStyleRange: "1-2" }),
     new Paragraph({ children: [new PageBreak()] }),
-    ...wordSlots(template, appT, locale).flatMap((slot) => [tagParagraph(`[[#${slot.tag}]]`), heading1(slot.title), tagParagraph(`[[@${slot.tag}]]`), tagParagraph(`[[/${slot.tag}]]`)]),
+    ...wordSlots(template, appT, locale).flatMap((slot) => [tagParagraph(`[[#${slot.tag}]]`), heading1(`[[${slot.tag}.title]]`), tagParagraph(`[[@${slot.tag}]]`), tagParagraph(`[[/${slot.tag}]]`)]),
+    // The pages the template gets later, at the end.
+    tagParagraph("[[@report.other_pages]]"),
   ];
   return Packer.toArrayBuffer(wordDocument(localizedText(template.name, locale), children));
 }

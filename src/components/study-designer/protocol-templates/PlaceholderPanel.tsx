@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { localizedText, pageFields, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
 import { itemTags, LOOP_TAGS, type LoopTag } from "@/lib/study-designer/export-tags";
 import { TEMPLATE_DELIMITERS, TEMPLATE_PLACEHOLDERS } from "@/lib/study-designer/template-placeholders";
-import { reportSlots } from "@/lib/study-designer/report/render-html";
+import { EXPORT_LABEL_TAGS, reportSlots } from "@/lib/study-designer/report/render-html";
 import { wordSlots } from "@/lib/study-designer/export-word";
 
 const written = (tag: string) => `${TEMPLATE_DELIMITERS.start}${tag}${TEMPLATE_DELIMITERS.end}`;
@@ -72,12 +72,23 @@ export default function PlaceholderPanel({ template, t, locale, onInsert, format
     const report: Entry[] = [
       { tag: "report.toc", snippet: written("report.toc"), description: t("sd.ptpl.ph.reportToc") },
       ...(format === "md" ? [] : [{ tag: "report.identity", snippet: written("report.identity"), description: t("sd.ptpl.ph.reportIdentity") }]),
+      { tag: "report.other_pages", snippet: written("report.other_pages"), description: t("sd.ptpl.ph.otherPages") },
       ...reportSlots(template, t, locale).filter((s) => format !== "md" || !s.annex).map((s) => ({ tag: s.tag, snippet: written(`#${s.tag}`) + `\n${written(s.tag)}\n` + written(`/${s.tag}`), description: s.title })),
     ];
-    const word: Entry[] = wordSlots(template, t, locale).map((s) => ({ tag: `@${s.tag}`, snippet: written(`@${s.tag}`), description: s.title }));
+    const word: Entry[] = [
+      ...wordSlots(template, t, locale).map((s) => ({ tag: `@${s.tag}`, snippet: written(`@${s.tag}`), description: s.title })),
+      { tag: "@report.other_pages", snippet: written("@report.other_pages"), description: t("sd.ptpl.ph.otherPages") },
+    ];
+    // The sections' titles and the report's words, written in the page's language.
+    const slots = [...reportSlots(template, t, locale), ...(!format ? wordSlots(template, t, locale) : [])];
+    const titles: Entry[] = [
+      ...[...new Map(slots.map((s) => [`${s.tag}.title`, s.title])).entries()].map(([tag, title]) => ({ tag, snippet: written(tag), description: t("sd.ptpl.ph.sectionTitle").replace("{title}", title) })),
+      ...EXPORT_LABEL_TAGS.map((l) => ({ tag: l.tag, snippet: written(l.tag), description: t(l.label) })),
+    ];
     const laidOut = [
       { id: "report", title: t("sd.ptpl.ph.reportSections"), entries: report },
       ...(!format ? [{ id: "word", title: t("sd.ptpl.ph.wordSections"), entries: word }] : []),
+      { id: "titles", title: t("sd.ptpl.ph.titles"), entries: titles },
     ];
     return { groups: [...pages, ...(others.length ? [{ id: "app", title: t("sd.ptpl.ph.otherApp"), entries: others }] : []), ...laidOut], untagged };
   }, [template, t, locale, format]);
