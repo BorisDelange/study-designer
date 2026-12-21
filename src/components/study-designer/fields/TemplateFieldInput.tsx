@@ -1,22 +1,14 @@
 import { useEffect, useId, useState } from "react";
-import { ChevronDown, Paperclip, Plus, Trash2, UserPlus, Users } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { useAuthorLibrary } from "@/hooks/use-author-library";
-import { libraryAuthorName, type LibraryAuthor } from "@/lib/study-designer/author-library";
-import { personAffiliation } from "@/lib/study-designer/person";
-import AuthorPickerDialog from "../authors/AuthorPickerDialog";
-import { Button } from "@/components/ui/button";
 import { INPUT_CLASS } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { generateId } from "@/lib/study-designer/defaults";
 import type { LocalizedText } from "@/lib/study-designer/protocol-template";
 import {
   fieldText,
   fieldValueText,
   numberOutOfRange,
   readFieldValue,
-  roleLabel,
-  tableCellText,
   textCounter,
   type DateRange,
   type FieldValue,
@@ -28,8 +20,10 @@ import {
 import type { ReferenceItem } from "@/lib/study-designer/types";
 import { FieldLabel, FormDynamicList } from "../ui/FormField";
 import { MarkdownEditor } from "../ui/MarkdownEditor";
-import { useAttachments } from "../context/AttachmentsContext";
-import { chooseFiles } from "../attachments/AttachmentParts";
+import { EMPTY } from "./empty-value";
+import FileField from "./FileField";
+import PeopleField from "./PeopleField";
+import TableField from "./TableField";
 
 interface TemplateFieldInputProps {
   field: TemplateField;
@@ -44,8 +38,6 @@ interface TemplateFieldInputProps {
   fill?: boolean;
 }
 
-const EMPTY = <span className="text-sm text-muted-foreground/50 italic">—</span>;
-
 /**
  * One field of a template's own page: its editor in edit mode, its value in read mode. Labels,
  * help and placeholders come from the template, in the page's language.
@@ -58,10 +50,11 @@ export function TemplateFieldInput({ field, raw, onChange, readOnly, t, locale, 
   const value = readFieldValue(field, raw);
   const required = field.required && !readOnly;
 
-  const head = <FieldLabel label={label} info={info} htmlFor={id} required={required} />;
-  const wrap = (body: React.ReactNode, foot?: React.ReactNode) => (
+  // The label points at the control by `id` only where one element is the control (not chips, a
+  // table, a list of people or files: those are named by their own `aria-label`).
+  const wrap = (body: React.ReactNode, foot?: React.ReactNode, labelsControl = true) => (
     <div className={cn("space-y-2", readOnly && "space-y-1.5")} data-field={field.id}>
-      {head}
+      <FieldLabel label={label} info={info} htmlFor={labelsControl && !readOnly ? id : undefined} required={required} />
       {body}
       {foot}
     </div>
@@ -172,6 +165,8 @@ export function TemplateFieldInput({ field, raw, onChange, readOnly, t, locale, 
             </Chip>
           ))}
         </div>,
+        undefined,
+        false,
       );
     }
 
@@ -187,6 +182,8 @@ export function TemplateFieldInput({ field, raw, onChange, readOnly, t, locale, 
             {t("sd.fields.no")}
           </Chip>
         </div>,
+        undefined,
+        false,
       );
     }
 
@@ -206,13 +203,13 @@ export function TemplateFieldInput({ field, raw, onChange, readOnly, t, locale, 
       );
 
     case "people":
-      return wrap(<PeopleField field={field} people={(value as PeopleEntry[] | undefined) ?? []} onChange={onChange} readOnly={readOnly} label={label} t={t} locale={locale} />);
+      return wrap(<PeopleField field={field} people={(value as PeopleEntry[] | undefined) ?? []} onChange={onChange} readOnly={readOnly} label={label} t={t} locale={locale} />, undefined, false);
 
     case "file":
-      return wrap(<FileField field={field} files={(value as FileRef[] | undefined) ?? []} onChange={onChange} readOnly={readOnly} label={label} t={t} />);
+      return wrap(<FileField field={field} files={(value as FileRef[] | undefined) ?? []} onChange={onChange} readOnly={readOnly} label={label} t={t} />, undefined, false);
 
     case "table":
-      return wrap(<TableField field={field} rows={(value as TableRow[] | undefined) ?? []} onChange={onChange} readOnly={readOnly} label={label} t={t} locale={locale} />);
+      return wrap(<TableField field={field} rows={(value as TableRow[] | undefined) ?? []} onChange={onChange} readOnly={readOnly} label={label} t={t} locale={locale} />, undefined, false);
   }
 }
 
@@ -282,7 +279,8 @@ function NumberInput({
 }) {
   const [raw, setRaw] = useState(value === undefined ? "" : String(value));
   useEffect(() => {
-    setRaw((r) => (Number(r) === value || (r === "" && value === undefined) ? r : value === undefined ? "" : String(value)));
+    // Kept as typed while it reads as the value ("1." for 1); an empty field is no value, never 0.
+    setRaw((r) => ((r !== "" && Number(r) === value) || (r === "" && value === undefined) ? r : value === undefined ? "" : String(value)));
   }, [value]);
   return (
     <input
@@ -301,309 +299,5 @@ function NumberInput({
       }}
       className={cn(INPUT_CLASS, "max-w-48", invalid && "border-destructive")}
     />
-  );
-}
-
-/** A table field: its columns from the template, rows added and removed. */
-function TableField({
-  field,
-  rows,
-  onChange,
-  readOnly,
-  label,
-  t,
-  locale,
-}: {
-  field: TemplateField;
-  rows: TableRow[];
-  onChange: (rows: TableRow[] | undefined) => void;
-  readOnly: boolean;
-  label: string;
-  t: (key: string) => string;
-  locale: string;
-}) {
-  const columns = field.columns ?? [];
-  if (readOnly && rows.length === 0) return EMPTY;
-  const setCell = (rowId: string, columnId: string, v: string) =>
-    onChange(rows.map((r) => (r.id === rowId ? { ...r, cells: { ...r.cells, [columnId]: v } } : r)));
-  const full = field.maxRows !== undefined && rows.length >= field.maxRows;
-  return (
-    <div className="space-y-2">
-      <div className="overflow-x-auto rounded-md border border-border">
-        <table className="w-full text-sm" aria-label={label}>
-          <thead className="bg-muted/50">
-            <tr>
-              {columns.map((c) => (
-                <th key={c.id} scope="col" className="px-3 py-2 text-left text-xs font-medium text-muted-foreground">
-                  {fieldText(c.label, locale)}
-                </th>
-              ))}
-              {!readOnly && <th className="w-10" aria-hidden />}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, i) => (
-              <tr key={row.id} className="border-t border-border">
-                {columns.map((c) => (
-                  <td key={c.id} className={cn("align-top", readOnly ? "px-3 py-2" : "p-1")}>
-                    {readOnly ? (
-                      tableCellText(c, row.cells[c.id], t, locale) || <span className="text-muted-foreground/50">—</span>
-                    ) : c.type === "yes-no" ? (
-                      <select
-                        value={row.cells[c.id] ?? ""}
-                        onChange={(e) => setCell(row.id, c.id, e.target.value)}
-                        aria-label={`${fieldText(c.label, locale)} ${i + 1}`}
-                        className={cn(INPUT_CLASS, "px-2 text-xs")}
-                      >
-                        <option value="">—</option>
-                        <option value="true">{t("sd.fields.yes")}</option>
-                        <option value="false">{t("sd.fields.no")}</option>
-                      </select>
-                    ) : (
-                      <input
-                        type={c.type === "number" ? "number" : c.type === "date" ? "date" : "text"}
-                        value={row.cells[c.id] ?? ""}
-                        onChange={(e) => setCell(row.id, c.id, e.target.value)}
-                        aria-label={`${fieldText(c.label, locale)} ${i + 1}`}
-                        className={cn(INPUT_CLASS, "px-2 text-xs")}
-                      />
-                    )}
-                  </td>
-                ))}
-                {!readOnly && (
-                  <td className="p-1 text-center align-top">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-muted-foreground hover:text-destructive"
-                      aria-label={t("sd.fields.removeRow").replace("{n}", String(i + 1))}
-                      onClick={() => {
-                        const next = rows.filter((r) => r.id !== row.id);
-                        onChange(next.length ? next : undefined);
-                      }}
-                    >
-                      <Trash2 size={14} />
-                    </Button>
-                  </td>
-                )}
-              </tr>
-            ))}
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={columns.length + 1} className="px-3 py-3 text-center text-xs text-muted-foreground">
-                  {t("sd.fields.noRow")}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-      {!readOnly && (
-        <div className="flex items-center justify-between gap-2">
-          <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={full} onClick={() => onChange([...rows, { id: generateId(), cells: {} }])}>
-            <Plus size={14} />
-            {t("sd.fields.addRow")}
-          </Button>
-          {field.minRows !== undefined && rows.length < field.minRows && (
-            <p className="text-xs text-muted-foreground">{t("sd.fields.minRows").replace("{n}", String(field.minRows))}</p>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * An expected file (a CV, a signed form): files picked here join the protocol's attachments,
- * and the field holds which ones. Removing one from the field leaves it among the attachments.
- * Outside a protocol (a template's preview) nothing can be added.
- */
-function FileField({
-  field,
-  files,
-  onChange,
-  readOnly,
-  label,
-  t,
-}: {
-  field: TemplateField;
-  files: FileRef[];
-  onChange: (files: FileRef[] | undefined) => void;
-  readOnly: boolean;
-  label: string;
-  t: (key: string) => string;
-}) {
-  const store = useAttachments();
-  const full = field.maxFiles !== undefined && files.length >= field.maxFiles;
-  if (readOnly && files.length === 0) return EMPTY;
-  return (
-    <div className="space-y-2">
-      {files.length > 0 && (
-        <ul className="space-y-1" aria-label={label}>
-          {files.map((f) => {
-            const url = store?.urlFor(f.fileName);
-            return (
-              <li key={f.id} className="flex items-center gap-2 text-sm">
-                <Paperclip size={14} className="shrink-0 text-muted-foreground" />
-                {url ? (
-                  <a href={url} target="_blank" rel="noopener noreferrer" className="truncate underline-offset-2 hover:underline">
-                    {f.fileName}
-                  </a>
-                ) : (
-                  <span className="truncate">{f.fileName}</span>
-                )}
-                {!readOnly && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="ml-auto shrink-0 text-muted-foreground hover:text-destructive"
-                    aria-label={t("sd.fields.removeFile").replace("{name}", f.fileName)}
-                    onClick={() => {
-                      const next = files.filter((x) => x.id !== f.id);
-                      onChange(next.length ? next : undefined);
-                    }}
-                  >
-                    <Trash2 size={14} />
-                  </Button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {!readOnly && (
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            disabled={!store || full}
-            onClick={async () => {
-              if (!store) return;
-              const picked = await chooseFiles({ multiple: field.maxFiles !== 1, accept: field.accept });
-              if (!picked.length) return;
-              const added = await store.add(field.maxFiles ? picked.slice(0, field.maxFiles - files.length) : picked);
-              onChange([...files, ...added.map((a) => ({ id: a.id, fileName: a.fileName }))]);
-            }}
-          >
-            <Plus size={14} />
-            {t("sd.fields.addFiles")}
-          </Button>
-          {!store && <span className="text-xs text-muted-foreground">{t("sd.fields.filesInProtocol")}</span>}
-          {field.accept && <span className="text-xs text-muted-foreground">{field.accept}</span>}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * A People field (a project team, a committee): people typed or taken from the people
- * directory, each with a role, one of the template's when it offers some, else typed. The role
- * belongs to this list, never to the person (people-directory-plan.md).
- */
-function PeopleField({
-  field,
-  people,
-  onChange,
-  readOnly,
-  label,
-  t,
-  locale,
-}: {
-  field: TemplateField;
-  people: PeopleEntry[];
-  onChange: (people: PeopleEntry[] | undefined) => void;
-  readOnly: boolean;
-  label: string;
-  t: (key: string) => string;
-  locale: string;
-}) {
-  const { authors } = useAuthorLibrary();
-  const [picking, setPicking] = useState(false);
-  const roles = field.options ?? [];
-  const full = field.maxRows !== undefined && people.length >= field.maxRows;
-  const set = (id: string, changes: Partial<PeopleEntry>) => onChange(people.map((p) => (p.id === id ? { ...p, ...changes } : p)));
-
-  if (readOnly) {
-    const named = people.filter((p) => p.name.trim());
-    if (!named.length) return EMPTY;
-    return (
-      <ul className="space-y-1 text-sm" aria-label={label}>
-        {named.map((p) => (
-          <li key={p.id}>
-            <span className="font-medium text-foreground">{p.name}</span>
-            {p.role && <span className="text-muted-foreground"> — {roleLabel(field, p.role, locale)}</span>}
-            {p.affiliation && <span className="block text-xs text-muted-foreground">{p.affiliation}</span>}
-          </li>
-        ))}
-      </ul>
-    );
-  }
-
-  return (
-    <div className="space-y-2">
-      {people.length === 0 && <p className="text-xs text-muted-foreground">{t("sd.fields.noPerson")}</p>}
-      <ul className="space-y-2" aria-label={label}>
-        {people.map((p, i) => (
-          <li key={p.id} className="grid grid-cols-1 gap-2 rounded-md border border-border p-2 sm:grid-cols-[1fr_12rem_auto]">
-            <div className="min-w-0 space-y-1">
-              <input value={p.name} onChange={(e) => set(p.id, { name: e.target.value })} placeholder={t("sd.fields.personName")} aria-label={`${t("sd.fields.personName")} ${i + 1}`} className={cn(INPUT_CLASS, "text-xs")} readOnly={!!p.libraryLineageId} />
-              <input value={p.affiliation ?? ""} onChange={(e) => set(p.id, { affiliation: e.target.value || undefined })} placeholder={t("sd.fields.personAffiliation")} aria-label={`${t("sd.fields.personAffiliation")} ${i + 1}`} className={cn(INPUT_CLASS, "h-7 text-xs")} />
-            </div>
-            {roles.length ? (
-              <select value={p.role} onChange={(e) => set(p.id, { role: e.target.value })} aria-label={`${t("sd.fields.personRole")} ${i + 1}`} className={cn(INPUT_CLASS, "text-xs")}>
-                <option value="">{t("sd.fields.personRole")}…</option>
-                {roles.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {fieldText(r.label, locale)}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input value={p.role} onChange={(e) => set(p.id, { role: e.target.value })} placeholder={t("sd.fields.personRole")} aria-label={`${t("sd.fields.personRole")} ${i + 1}`} className={cn(INPUT_CLASS, "text-xs")} />
-            )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="text-muted-foreground hover:text-destructive"
-              aria-label={t("sd.fields.removePerson").replace("{name}", p.name || String(i + 1))}
-              onClick={() => {
-                const next = people.filter((x) => x.id !== p.id);
-                onChange(next.length ? next : undefined);
-              }}
-            >
-              <Trash2 size={14} />
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={full || authors.length === 0} onClick={() => setPicking(true)}>
-          <Users size={14} />
-          {t("sd.fields.addFromDirectory")}
-        </Button>
-        <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={full} onClick={() => onChange([...people, { id: generateId(), name: "", role: "" }])}>
-          <UserPlus size={14} />
-          {t("sd.fields.addPerson")}
-        </Button>
-      </div>
-      <AuthorPickerDialog
-        open={picking}
-        onOpenChange={setPicking}
-        library={authors}
-        alreadyListed={new Set(people.flatMap((p) => (p.libraryLineageId ? [p.libraryLineageId] : [])))}
-        onPick={(entries: LibraryAuthor[]) => {
-          const added = entries.map((e) => ({ id: generateId(), name: libraryAuthorName(e), role: "", libraryLineageId: e.lineageId, ...(personAffiliation(e, locale) ? { affiliation: personAffiliation(e, locale) } : {}) }));
-          onChange([...people, ...(field.maxRows ? added.slice(0, field.maxRows - people.length) : added)]);
-        }}
-        t={t}
-        locale={locale}
-      />
-    </div>
   );
 }

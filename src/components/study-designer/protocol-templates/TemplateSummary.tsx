@@ -36,7 +36,6 @@ export default function TemplateSummary() {
   const ws = useWorkspace();
   const { template, t, locale } = ws;
   const [tab, setTab] = useUrlTab({ key: `template-summary:${template.id}`, tabs: TABS, defaultTab: "overview" });
-  const editable = true;
   const groups = templateNav(template, t, locale);
   const pages = groups.reduce((n, g) => n + g.sections.length, 0);
   const fields = template.sections.reduce((n, s) => n + (s.kind === "fields" ? pageFields(s).length : 0), 0);
@@ -87,11 +86,11 @@ export default function TemplateSummary() {
             // After the template is saved without it: its bytes go once nothing holds them.
             onRemoved={(id) => setTimeout(() => void releaseEntityAttachments([id]))}
           >
-            <EntityReadmePanel value={template.readme} onSave={(readme) => ws.change({ ...template, readme })} placeholder={t("sd.ptpl.readmePlaceholder")} emptyText={t("sd.readme.empty")} editable={editable} />
+            <EntityReadmePanel value={template.readme} onSave={(readme) => ws.change({ ...template, readme })} placeholder={t("sd.ptpl.readmePlaceholder")} emptyText={t("sd.readme.empty")} editable />
           </AttachmentsStoreProvider>
         </TabsContent>
         <TabsContent value="license" className="flex min-h-0 flex-1 flex-col">
-          <EntityLicensePanel license={template.license} onChange={(license) => ws.change({ ...template, license })} editable={editable} />
+          <EntityLicensePanel license={template.license} onChange={(license) => ws.change({ ...template, license })} editable />
         </TabsContent>
         <TabsContent value="exports" className="flex min-h-0 flex-1 flex-col">
           <TemplateExportsPanel />

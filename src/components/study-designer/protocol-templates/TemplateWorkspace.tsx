@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Separator } from "@/components/ui/separator";
 import { useAppSidebar } from "@/hooks/use-app-sidebar";
 import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
@@ -13,7 +14,7 @@ import { HEADER_SLOT_ID, SIDEBAR_SLOT_ID, isRail, setSidebarState } from "@/lib/
 import { cn } from "@/lib/utils";
 import { asLabelLanguage } from "@/lib/study-designer/localized-labels";
 import { DEFAULT_TEMPLATE_ID, localizedText, summaryNav, templateSection, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
-import { updateDraft, upsertLibraryTemplate, type LibraryTemplate, defaultTemplateEntry } from "@/lib/study-designer/protocol-template-library";
+import { updateDraft, upsertLibraryTemplate, defaultTemplateEntry } from "@/lib/study-designer/protocol-template-library";
 import { blockingProblems, checkTemplate, type TemplateProblem } from "@/lib/study-designer/template-edit";
 import { problemText } from "./problem-text";
 import ConfirmDialog from "../ui/ConfirmDialog";
@@ -94,7 +95,6 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
     openDialog: setStructureDialog,
     confirmDelete,
     change: (next: ProtocolTemplate) => guard(() => save(upsertLibraryTemplate(templates, updateDraft(entry, next)))),
-    changeEntry: (next: LibraryTemplate) => guard(() => save(upsertLibraryTemplate(templates, next))),
     goToPage: (id: string) => goToTemplate(templateId, id),
     editExport: setEditingExport,
     problems,
@@ -112,15 +112,19 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
   const blocking = blockingProblems(problems);
   const header = (
     <>
-      <button
-        type="button"
-        onClick={() => goToTemplate(null)}
-        className="hidden size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:flex"
-        title={t("sd.ptpl.backToList")}
-        aria-label={t("sd.ptpl.backToList")}
-      >
-        <ArrowLeft size={15} />
-      </button>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            onClick={() => goToTemplate(null)}
+            className="hidden size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:flex"
+            aria-label={t("sd.ptpl.backToList")}
+          >
+            <ArrowLeft size={15} />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>{t("sd.ptpl.backToList")}</TooltipContent>
+      </Tooltip>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Badge variant="outline" asChild className="min-w-0 max-w-56 shrink translate-y-px cursor-pointer justify-start gap-1 border-border bg-muted py-0 text-xs text-foreground/80 transition-colors hover:bg-foreground/10 data-[state=open]:bg-foreground/10">
@@ -162,18 +166,20 @@ export default function TemplateWorkspace({ templateId, pageId, t, locale }: { t
         {CurrentIcon && <CurrentIcon className={cn("size-3.5 shrink-0", current?.hue.text)} />}
         <h1 className="truncate text-[13px] font-medium text-foreground">{current?.label ?? ""}</h1>
       </div>
-
-        <button
-          type="button"
-          onClick={() => setDesign((d) => !d)}
-          className="flex shrink-0 items-center gap-1 rounded-md bg-muted/60 px-2 py-1 text-xs font-medium text-foreground/80 transition-colors hover:bg-muted hover:text-foreground"
-          title={design ? t("sd.ptpl.previewHint") : t("sd.ptpl.designHint")}
-        >
-          {design ? <Eye size={12} /> : <PencilRuler size={12} />}
-          {design ? t("sd.ptpl.preview") : t("sd.ptpl.design")}
-        </button>
-        <CheckButton problems={problems} blocking={blocking.length} t={t} locale={locale} template={template} />
-
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            onClick={() => setDesign((d) => !d)}
+            className="flex shrink-0 items-center gap-1 rounded-md bg-muted/60 px-2 py-1 text-xs font-medium text-foreground/80 transition-colors hover:bg-muted hover:text-foreground"
+          >
+            {design ? <Eye size={12} /> : <PencilRuler size={12} />}
+            {design ? t("sd.ptpl.preview") : t("sd.ptpl.design")}
+          </button>
+        </TooltipTrigger>
+        <TooltipContent>{design ? t("sd.ptpl.previewHint") : t("sd.ptpl.designHint")}</TooltipContent>
+      </Tooltip>
+      <CheckButton problems={problems} blocking={blocking.length} t={t} locale={locale} template={template} />
     </>
   );
 
@@ -241,7 +247,7 @@ function CheckButton({ problems, blocking, t, locale, template }: { problems: Te
           type="button"
           className={cn(
             "flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
-            problems.length === 0 ? "text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400" : blocking ? "text-destructive hover:bg-destructive/10" : "text-amber-700 hover:bg-amber-500/10 dark:text-amber-400",
+            problems.length === 0 ? "text-emerald-700 hover:bg-emerald-500/10 dark:text-emerald-400" : blocking ? "text-destructive hover:bg-destructive/10" : "text-warning hover:bg-warning/10",
           )}
         >
           {problems.length === 0 ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}

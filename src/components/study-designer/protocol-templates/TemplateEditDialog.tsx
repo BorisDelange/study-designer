@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DialogShell } from "@/components/ui/dialog-shell";
 import { EntityDialogTabs } from "@/components/ui/entity-dialog-tabs";
+import { Label } from "@/components/ui/label";
 import { VersionField } from "@/components/ui/version-field";
 import { localizedText, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
 import type { LabelLanguage } from "@/lib/study-designer/localized-labels";
@@ -86,13 +88,17 @@ export function TemplateMetaDialog({
           <>
             <FormField label={t("sd.ptpl.name")} value={name} onChange={setName} placeholder={localizedText(template.name, locale)} required info={t("sd.labels.inPageLanguage")} />
             <FormField label={t("sd.ptpl.descriptionLabel")} value={description} onChange={setDescription} placeholder={localizedText(template.description, locale)} />
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-0.5" checked={modes} onChange={(e) => setModes(e.target.checked)} />
-              <span>
-                <span className="font-medium text-foreground">{t("sd.ptpl.modes")}</span>
-                <span className="block text-xs text-muted-foreground">{t("sd.ptpl.modesDesc")}</span>
-              </span>
-            </label>
+            <div className="flex items-start gap-2">
+              <Checkbox id="sd-template-modes" className="mt-0.5" checked={modes} onCheckedChange={(v) => setModes(v === true)} aria-describedby="sd-template-modes-desc" />
+              <div className="space-y-1">
+                <Label htmlFor="sd-template-modes" className="text-foreground">
+                  {t("sd.ptpl.modes")}
+                </Label>
+                <p id="sd-template-modes-desc" className="text-xs text-muted-foreground">
+                  {t("sd.ptpl.modesDesc")}
+                </p>
+              </div>
+            </div>
           </>
         }
         metadata={

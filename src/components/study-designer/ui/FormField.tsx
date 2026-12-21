@@ -1,25 +1,8 @@
-import { useState, useRef, useEffect, useId } from "react";
+import { useRef, useEffect, useId } from "react";
 import { cn } from "@/lib/utils";
 import { INPUT_CLASS } from "@/components/ui/input";
 import { TEXTAREA_CLASS } from "@/components/ui/textarea";
-import { Plus, X, GripVertical, type LucideIcon } from "lucide-react";
-import {
-  DndContext,
-  closestCenter,
-  PointerSensor,
-  KeyboardSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
-  arrayMove,
-} from "@dnd-kit/sortable";
-import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { CSS } from "@dnd-kit/utilities";
+import { Plus, X, type LucideIcon } from "lucide-react";
 import { useLabels } from "../context/StudyDesignerContext";
 import { useConfirmDelete } from "./useConfirmDelete";
 import { InfoTip } from "./InfoTip";
@@ -36,12 +19,7 @@ export function autoResize(el: HTMLTextAreaElement) {
   el.style.height = el.scrollHeight + "px";
 }
 
-/**
- * A field's name, tied to its control by `htmlFor` (clicking it focuses the
- * control, and screen readers announce it). The info button sits beside the
- * label, not inside it, so it does not become part of the field's name.
- */
-/** The look of a form field's input (38px high), shared so fields side by side line up. */
+/** The look of a form field's input (`INPUT_CLASS`, red on an error), shared so fields side by side line up. */
 export function fieldInputClass(error?: unknown): string {
   return cn(INPUT_CLASS, !!error && "border-destructive focus-visible:border-destructive focus-visible:ring-destructive/20");
 }
@@ -53,6 +31,11 @@ export interface FieldIcon {
   color: string;
 }
 
+/**
+ * A field's name, tied to its control by `htmlFor` (clicking it focuses the
+ * control, and screen readers announce it). The info button sits beside the
+ * label, not inside it, so it does not become part of the field's name.
+ */
 export function FieldLabel({ label, info, htmlFor, required, icon }: { label: string; info?: string; htmlFor?: string; required?: boolean; icon?: FieldIcon }) {
   // With an icon, the title of a block (one of several long fields): semibold, in the foreground.
   return (
@@ -266,28 +249,6 @@ export function FormSelect({
   );
 }
 
-interface FormDateProps extends FieldHelpProps {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  className?: string;
-  readOnly?: boolean;
-}
-
-export function FormDate({ label, value, onChange, info, tooltip, className, readOnly }: FormDateProps) {
-  return (
-    <FormField
-      label={label}
-      value={value}
-      onChange={onChange}
-      type="date"
-      info={info ?? tooltip}
-      className={className}
-      readOnly={readOnly}
-    />
-  );
-}
-
 interface FormDynamicListProps extends FieldHelpProps {
   label: string;
   items: string[];
@@ -351,6 +312,7 @@ export function FormDynamicList({
                 if (e.target) autoResize(e.target);
               }}
               placeholder={placeholder}
+              aria-label={`${label} ${i + 1}`}
               rows={2}
               className={cn(TEXTAREA_CLASS, "min-h-0 flex-1 overflow-hidden")}
             />
@@ -379,239 +341,6 @@ export function FormDynamicList({
         {addLabel}
       </button>
       {confirmDialog}
-    </div>
-  );
-}
-
-function SortableListItem({
-  id,
-  index,
-  value,
-  onChange,
-  onRemove,
-  placeholder,
-}: {
-  id: string;
-  index: number;
-  value: string;
-  onChange: (value: string) => void;
-  onRemove: () => void;
-  placeholder?: string;
-}) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
-  const style = {
-    transform: CSS.Translate.toString(transform),
-    transition,
-    opacity: isDragging ? 0.5 : 1,
-  };
-
-  return (
-    <div ref={setNodeRef} style={style} className="flex items-start gap-1">
-      <button
-        type="button"
-        className="mt-2.5 shrink-0 cursor-grab rounded p-0.5 text-muted-foreground/40 hover:text-muted-foreground active:cursor-grabbing"
-        {...attributes}
-        {...listeners}
-      >
-        <GripVertical className="h-3.5 w-3.5" />
-      </button>
-      <span className="mt-2.5 text-xs text-muted-foreground/60 w-4 shrink-0 text-right">
-        {index + 1}.
-      </span>
-      <textarea
-        ref={(el) => { if (el) autoResize(el); }}
-        value={value}
-        onChange={(e) => {
-          onChange(e.target.value);
-          if (e.target) autoResize(e.target);
-        }}
-        placeholder={placeholder}
-        rows={2}
-        className={cn(TEXTAREA_CLASS, "min-h-0 flex-1 overflow-hidden")}
-      />
-      <button
-        type="button"
-        onClick={onRemove}
-        className="mt-2 shrink-0 rounded p-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-      >
-        <X className="h-3.5 w-3.5" />
-      </button>
-    </div>
-  );
-}
-
-export function FormDynamicListSortable({
-  label,
-  items,
-  onChange,
-  addLabel,
-  placeholder,
-  info,
-  tooltip,
-  icon,
-  className,
-  readOnly,
-}: FormDynamicListProps) {
-  const t = useLabels();
-  const { confirmDelete, dialog: confirmDialog } = useConfirmDelete(t);
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor),
-  );
-
-  // Use stable IDs for DnD — store them alongside items
-  const [ids] = useState(() => items.map(() => crypto.randomUUID()));
-  // Keep ids in sync with items length
-  while (ids.length < items.length) ids.push(crypto.randomUUID());
-  if (ids.length > items.length) ids.length = items.length;
-
-  function handleDragEnd(event: DragEndEvent) {
-    const { active, over } = event;
-    if (!over || active.id === over.id) return;
-    const oldIndex = ids.indexOf(String(active.id) as ReturnType<typeof crypto.randomUUID>);
-    const newIndex = ids.indexOf(String(over.id) as ReturnType<typeof crypto.randomUUID>);
-    if (oldIndex === -1 || newIndex === -1) return;
-    const newItems = arrayMove(items, oldIndex, newIndex);
-    const newIds = arrayMove(ids, oldIndex, newIndex);
-    ids.splice(0, ids.length, ...newIds);
-    onChange(newItems);
-  }
-
-  if (readOnly) {
-    return (
-      <div className={cn("space-y-1.5", className)}>
-        <FieldLabel label={label} info={info ?? tooltip} icon={icon} />
-        {items.length === 0 ? (
-          <span className="text-sm text-muted-foreground/50 italic">—</span>
-        ) : (
-          <ul className="space-y-0.5">
-            {items.map((item, i) => (
-              <li key={i} className="text-sm text-foreground flex gap-2">
-                <span className="text-muted-foreground/60 shrink-0">{i + 1}.</span>
-                <span className="whitespace-pre-wrap">{item || "—"}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div className={cn("space-y-2", className)}>
-      <FieldLabel label={label} info={info ?? tooltip} icon={icon} />
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        modifiers={[restrictToVerticalAxis]}
-        onDragEnd={handleDragEnd}
-      >
-        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-          <div className="space-y-2">
-            {items.map((item, i) => (
-              <SortableListItem
-                key={ids[i]}
-                id={ids[i]}
-                index={i}
-                value={item}
-                onChange={(val) => {
-                  const updated = [...items];
-                  updated[i] = val;
-                  onChange(updated);
-                }}
-                onRemove={() => {
-                  const remove = () => {
-                    ids.splice(i, 1);
-                    onChange(items.filter((_, j) => j !== i));
-                  };
-                  if (item.trim()) confirmDelete(itemName(item), remove);
-                  else remove();
-                }}
-                placeholder={placeholder}
-              />
-            ))}
-          </div>
-        </SortableContext>
-      </DndContext>
-      <button
-        type="button"
-        onClick={() => {
-          ids.push(crypto.randomUUID());
-          onChange([...items, ""]);
-        }}
-        className="mt-1 ml-auto flex w-fit items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-      >
-        <Plus className="h-3 w-3" />
-        {addLabel}
-      </button>
-      {confirmDialog}
-    </div>
-  );
-}
-
-interface FormNumberProps extends FieldHelpProps {
-  label: string;
-  value: number;
-  onChange: (value: number) => void;
-  min?: number;
-  max?: number;
-  step?: number;
-  className?: string;
-  readOnly?: boolean;
-}
-
-export function FormNumber({
-  label,
-  value,
-  onChange,
-  min,
-  max,
-  step = 1,
-  info,
-  tooltip,
-  icon,
-  className,
-  readOnly,
-}: FormNumberProps) {
-  const [raw, setRaw] = useState(String(value));
-
-  // Sync raw display when value changes externally
-  useEffect(() => {
-    setRaw(String(value));
-  }, [value]);
-
-  if (readOnly) {
-    return (
-      <div className={cn("space-y-1.5", className)}>
-        <FieldLabel label={label} info={info ?? tooltip} icon={icon} />
-        <ReadOnlyValue value={String(value)} />
-      </div>
-    );
-  }
-
-  return (
-    <div className={cn("space-y-2", className)}>
-      <FieldLabel label={label} info={info ?? tooltip} icon={icon} />
-      <input
-        type="number"
-        value={raw}
-        onChange={(e) => {
-          setRaw(e.target.value);
-          if (e.target.value !== "" && e.target.value !== "-") {
-            onChange(Number(e.target.value));
-          }
-        }}
-        onBlur={() => {
-          if (raw === "" || raw === "-") {
-            setRaw("0");
-            onChange(0);
-          }
-        }}
-        min={min}
-        max={max}
-        step={step}
-        className={INPUT_CLASS}
-      />
     </div>
   );
 }

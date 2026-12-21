@@ -179,7 +179,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
                             </DropdownMenuItem>
                             {entry && (
                               <>
-                                <DropdownMenuItem onClick={() => void exportZip(entry)}>
+                                <DropdownMenuItem onClick={() => guard(() => exportZip(entry))}>
                                   <Download size={14} />
                                   {t("sd.ptpl.export")}
                                 </DropdownMenuItem>
