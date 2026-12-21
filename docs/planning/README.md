@@ -68,6 +68,8 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Item | Effort |
 |---|---|
 | Bundle size (~700 KB gzipped): split the app per section | M |
+| Astro 5 → 7 (`npm audit`'s remaining critical and high advisories: Astro's `define:vars`, its bundled zod, sharp, svgo, esbuild). Not exploitable on this static site: `define:vars` only ever receives constants, the rest runs at build time. A major upgrade: integrations, content collections and the build to check | M |
+| Replace ExcelJS (unmaintained; its advisories, through `archiver`, `unzipper`, `uuid`, are in its Node-side file reading and writing, which the browser export does not use) by a maintained writer of `.xlsx` that the Excel export and its data collection header can use | M |
 | Translate the About text and the navbar through the label table rather than inline ternaries | S |
 | Share code with Linkr instead of copying it: the UI primitives (`src/components/ui/`) and the report template (`report-template.ts`) are copies today. A shared package needs both repos to agree on its home and release | M |
 | Linkr's footer to link its version to its commit, as Study Designer's does | S |
