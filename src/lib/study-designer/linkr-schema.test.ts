@@ -167,4 +167,39 @@ describe("fromLinkrMapping", () => {
     expect(mapping.eventTables.Drug.conceptIdColumn).toBe("drug_concept_id");
     expect(unsupported).toEqual(["visit.joins", "visit.start_datetime", "visit.care_site_id", "note"]);
   });
+
+  it("reads only names SQL can hold bare as tables and columns, and lists the others", () => {
+    const v1 = {
+      patientTable: { table: "person; DROP TABLE x", idColumn: "person_id" },
+      visitTable: { schema: "cdm", table: "visit_occurrence", idColumn: 'id" OR 1=1', patientIdColumn: "person_id" },
+      eventTables: { Measurement: { table: "measurement", conceptIdColumn: "measurement concept", dateColumn: "measurement_date", patientIdColumn: "person_id" } },
+    };
+    const { mapping, unsupported } = fromLinkrMapping(v1, "id", "x");
+    expect(mapping.patientTable.table).toBe("");
+    expect(mapping.visitTable.table).toBe("cdm.visit_occurrence");
+    expect(mapping.visitTable.idColumn).toBe("");
+    expect(mapping.eventTables.Measurement.conceptIdColumn).toBe("");
+    expect(unsupported).toEqual(["patientTable.table", "visitTable.idColumn", "eventTables.Measurement.conceptIdColumn"]);
+    const v2 = {
+      formatVersion: 2,
+      patient: { from: { table: "person", alias: "p" }, fields: { patient_id: "p.person id" } },
+      events: [{ label: "Measurement", from: { schema: "cdm x", table: "measurement", alias: "e" }, fields: { concept_id: "e.measurement_concept_id" } }],
+    };
+    const read = fromLinkrMapping(v2, "id", "x");
+    expect(read.mapping.patientTable.idColumn).toBe("");
+    expect(read.mapping.eventTables.Measurement.table).toBe("");
+    expect(read.unsupported).toEqual(["patient.patient_id", "events.Measurement.table"]);
+  });
+
+  it("reads no event table under a label that names an object's own machinery", () => {
+    const v1 = JSON.parse('{"eventTables":{"__proto__":{"table":"measurement"},"constructor":{"table":"measurement"},"Drug":{"table":"drug_exposure"}}}');
+    const { mapping, unsupported } = fromLinkrMapping(v1, "id", "x");
+    expect(Object.keys(mapping.eventTables)).toEqual(["Drug"]);
+    expect(Object.getPrototypeOf(mapping.eventTables)).toBe(Object.prototype);
+    expect(unsupported).toEqual(["eventTables.__proto__", "eventTables.constructor"]);
+    const v2 = JSON.parse('{"formatVersion":2,"events":[{"label":"__proto__","from":{"table":"measurement","alias":"e"}}]}');
+    const read = fromLinkrMapping(v2, "id", "x");
+    expect(Object.keys(read.mapping.eventTables)).toEqual([]);
+    expect(Object.getPrototypeOf(read.mapping.eventTables)).toBe(Object.prototype);
+  });
 });

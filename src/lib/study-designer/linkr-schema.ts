@@ -36,7 +36,7 @@ export const SD_TO_LINKR_EVENT_LABEL: Readonly<Record<string, string>> = {
 /** The label Linkr knows an event table by; unchanged when the target is already taken. */
 export function linkrEventLabel(label: string, schema: Pick<SchemaMapping, "eventTables">): string {
   const target = SD_TO_LINKR_EVENT_LABEL[label];
-  if (!target || target in schema.eventTables) return label;
+  if (!target || Object.hasOwn(schema.eventTables, target)) return label;
   return target;
 }
 
@@ -192,6 +192,32 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
+/** Labels that would name an object's own machinery, not an event table: never read. */
+const UNSAFE_LABELS = new Set(["__proto__", "constructor", "prototype"]);
+
+/**
+ * A reader of names that become SQL: a column must be a plain identifier, a table one too or
+ * `schema.table`. Anything else is read as empty and listed in `unsupported`.
+ */
+function nameReader(unsupported: string[]) {
+  return {
+    column(value: unknown, where: string): string {
+      const v = str(value).trim();
+      if (!v) return "";
+      if (IDENT.test(v)) return v;
+      unsupported.push(where);
+      return "";
+    },
+    table(schema: unknown, table: unknown, where: string): string {
+      const t = joinTable(schema, table).trim();
+      if (!t) return "";
+      if (IDENT.test(t) || (t.split(".").length === 2 && t.split(".").every((p) => IDENT.test(p)))) return t;
+      unsupported.push(where);
+      return "";
+    },
+  };
+}
+
 export interface LinkrMappingRead {
   mapping: SchemaMapping;
   /** What the Linkr mapping holds that Study Designer cannot show, e.g. `note`, `patient.death_datetime`. */
@@ -226,6 +252,7 @@ export function fromLinkrMapping(raw: Obj, presetId: string, presetLabel: string
 function fromV2(raw: Obj, presetId: string, presetLabel: string): LinkrMappingRead {
   const out = emptyMapping(presetId, presetLabel);
   const unsupported: string[] = [];
+  const names = nameReader(unsupported);
 
   /** The relation's table, and a reader of its columns that notes what it cannot read. */
   function reader(rel: Obj, where: string) {
@@ -240,12 +267,12 @@ function fromV2(raw: Obj, presetId: string, presetLabel: string): LinkrMappingRe
       if (f == null) return "";
       if (typeof f === "string") {
         const dot = f.indexOf(".");
-        if (dot > 0 && f.slice(0, dot) === alias) return f.slice(dot + 1);
+        if (dot > 0 && f.slice(0, dot) === alias) return names.column(f.slice(dot + 1), `${where}.${contract}`);
       }
       unsupported.push(`${where}.${contract}`);
       return "";
     };
-    return { table: joinTable(from?.schema, from?.table), column };
+    return { table: names.table(from?.schema, from?.table, `${where}.table`), column };
   }
 
   if (isObj(raw.patient)) {
@@ -302,6 +329,10 @@ function fromV2(raw: Obj, presetId: string, presetLabel: string): LinkrMappingRe
     for (const e of list) {
       if (!isObj(e) || !str(e.label)) continue;
       const label = str(e.label);
+      if (UNSAFE_LABELS.has(label)) {
+        unsupported.push(`${group}.${label}`);
+        continue;
+      }
       const { table, column } = reader(e, `${group}.${label}`);
       out.eventTables[label] = {
         table,
@@ -320,16 +351,17 @@ function fromV2(raw: Obj, presetId: string, presetLabel: string): LinkrMappingRe
 function fromV1(raw: Obj, presetId: string, presetLabel: string): LinkrMappingRead {
   const out = emptyMapping(presetId, presetLabel);
   const unsupported: string[] = [];
+  const names = nameReader(unsupported);
 
   const pt = isObj(raw.patientTable) ? raw.patientTable : undefined;
   if (pt) {
     out.patientTable = {
-      table: joinTable(pt.schema, pt.table),
-      idColumn: str(pt.idColumn),
-      birthDateColumn: str(pt.birthDateColumn),
-      birthYearColumn: str(pt.birthYearColumn),
-      genderColumn: str(pt.genderColumn),
-      deathDateColumn: str(pt.deathDateColumn),
+      table: names.table(pt.schema, pt.table, "patientTable.table"),
+      idColumn: names.column(pt.idColumn, "patientTable.idColumn"),
+      birthDateColumn: names.column(pt.birthDateColumn, "patientTable.birthDateColumn"),
+      birthYearColumn: names.column(pt.birthYearColumn, "patientTable.birthYearColumn"),
+      genderColumn: names.column(pt.genderColumn, "patientTable.genderColumn"),
+      deathDateColumn: names.column(pt.deathDateColumn, "patientTable.deathDateColumn"),
     };
     // MIMIC-IV gives an anchor year and age rather than a birth year.
     if (!pt.birthYearColumn && pt.anchorYearColumn && pt.anchorAgeColumn) unsupported.push("patient.birth_year");
@@ -339,12 +371,12 @@ function fromV1(raw: Obj, presetId: string, presetLabel: string): LinkrMappingRe
   const vt = isObj(raw.visitTable) ? raw.visitTable : undefined;
   if (vt) {
     out.visitTable = {
-      table: joinTable(vt.schema, vt.table),
-      idColumn: str(vt.idColumn),
-      patientIdColumn: str(vt.patientIdColumn),
-      startDateColumn: str(vt.startDateColumn),
-      endDateColumn: str(vt.endDateColumn),
-      careSiteColumn: str(vt.careSiteColumn),
+      table: names.table(vt.schema, vt.table, "visitTable.table"),
+      idColumn: names.column(vt.idColumn, "visitTable.idColumn"),
+      patientIdColumn: names.column(vt.patientIdColumn, "visitTable.patientIdColumn"),
+      startDateColumn: names.column(vt.startDateColumn, "visitTable.startDateColumn"),
+      endDateColumn: names.column(vt.endDateColumn, "visitTable.endDateColumn"),
+      careSiteColumn: names.column(vt.careSiteColumn, "visitTable.careSiteColumn"),
     };
   }
   if (raw.visitDetailTable != null) unsupported.push("visitDetail");
@@ -355,11 +387,11 @@ function fromV1(raw: Obj, presetId: string, presetLabel: string): LinkrMappingRe
       if (!isObj(d)) continue;
       out.conceptTables.push({
         key: str(d.key),
-        table: joinTable(d.schema, d.table),
-        idColumn: str(d.idColumn) || str(d.codeColumn),
-        nameColumn: str(d.nameColumn),
-        codeColumn: str(d.codeColumn),
-        vocabularyColumn: str(d.vocabularyColumn) || str(d.terminologyIdColumn),
+        table: names.table(d.schema, d.table, `conceptTables.${str(d.key)}.table`),
+        idColumn: names.column(d.idColumn, `conceptTables.${str(d.key)}.idColumn`) || names.column(d.codeColumn, `conceptTables.${str(d.key)}.codeColumn`),
+        nameColumn: names.column(d.nameColumn, `conceptTables.${str(d.key)}.nameColumn`),
+        codeColumn: names.column(d.codeColumn, `conceptTables.${str(d.key)}.codeColumn`),
+        vocabularyColumn: names.column(d.vocabularyColumn, `conceptTables.${str(d.key)}.vocabularyColumn`) || names.column(d.terminologyIdColumn, `conceptTables.${str(d.key)}.terminologyIdColumn`),
       });
     }
   }
@@ -367,16 +399,20 @@ function fromV1(raw: Obj, presetId: string, presetLabel: string): LinkrMappingRe
   if (isObj(raw.eventTables)) {
     for (const [label, et] of Object.entries(raw.eventTables)) {
       if (!isObj(et)) continue;
+      if (UNSAFE_LABELS.has(label)) {
+        unsupported.push(`eventTables.${label}`);
+        continue;
+      }
       const table: EventTableMapping = {
-        table: joinTable(et.schema, et.table),
-        conceptIdColumn: str(et.conceptIdColumn),
-        valueColumn: str(et.valueColumn),
-        valueStringColumn: str(et.valueStringColumn),
-        dateColumn: str(et.dateColumn),
-        patientIdColumn: str(et.patientIdColumn) || str(pt?.idColumn),
+        table: names.table(et.schema, et.table, `eventTables.${label}.table`),
+        conceptIdColumn: names.column(et.conceptIdColumn, `eventTables.${label}.conceptIdColumn`),
+        valueColumn: names.column(et.valueColumn, `eventTables.${label}.valueColumn`),
+        valueStringColumn: names.column(et.valueStringColumn, `eventTables.${label}.valueStringColumn`),
+        dateColumn: names.column(et.dateColumn, `eventTables.${label}.dateColumn`),
+        patientIdColumn: names.column(et.patientIdColumn, `eventTables.${label}.patientIdColumn`) || out.patientTable.idColumn,
         // Linkr's v1 names no visit column on an event table: by convention it is the
         // visit table's id column. Study Designer's own mappings name it.
-        visitIdColumn: typeof et.visitIdColumn === "string" ? et.visitIdColumn : str(vt?.idColumn),
+        visitIdColumn: typeof et.visitIdColumn === "string" ? names.column(et.visitIdColumn, `eventTables.${label}.visitIdColumn`) : out.visitTable.idColumn,
       };
       out.eventTables[label] = table;
     }

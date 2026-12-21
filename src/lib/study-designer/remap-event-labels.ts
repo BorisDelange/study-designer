@@ -12,7 +12,7 @@ import type { ConceptCriteriaConfig, CriteriaGroupNode, CriteriaTreeNode, Schema
 
 /** The label `to` gives the table `from` calls `label`; undefined when none is found. */
 export function matchEventLabel(label: string, from: SchemaMapping, to: SchemaMapping): string | undefined {
-  if (!label || label in to.eventTables) return label;
+  if (!label || Object.hasOwn(to.eventTables, label)) return label;
   const table = from.eventTables[label]?.table;
   if (table) {
     const bare = bareTable(table);
@@ -20,7 +20,7 @@ export function matchEventLabel(label: string, from: SchemaMapping, to: SchemaMa
     if (same) return same[0];
   }
   const renamed = SD_TO_LINKR_EVENT_LABEL[label] ?? studyDesignerEventLabel(label);
-  if (renamed && renamed in to.eventTables) return renamed;
+  if (renamed && Object.hasOwn(to.eventTables, renamed)) return renamed;
   return undefined;
 }
 
