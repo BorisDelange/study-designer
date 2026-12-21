@@ -218,10 +218,15 @@ test("an ATHENA vocabulary in Parquet: its CONCEPT and VOCABULARY files picked, 
   const row = page.getByRole("row", { name: /LOINC/ });
   await expect(row).toContainText("LOINC 2.80");
   await page.getByRole("tab", { name: "Concepts" }).click();
+  // Linkr's columns, in its order: the vocabulary first.
+  const headers = page.locator("thead tr").first().getByRole("columnheader");
+  await expect(headers.first()).toHaveText("Vocabulaire");
+  await expect(headers.nth(2)).toHaveText(/Nom/);
   const codeFilter = page.getByRole("textbox", { name: "Filtrer Code" });
   await codeFilter.fill("9279-1");
   await codeFilter.press("Enter");
   await expect(page.getByRole("cell", { name: "Respiratory rate" })).toBeVisible();
+  await expect(page.getByTestId("concept-row").first().getByRole("cell").first()).toHaveText("LOINC");
 });
 
 test("an ATHENA download: import, search a concept, remove", async ({ page }) => {

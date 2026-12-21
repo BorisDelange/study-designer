@@ -99,10 +99,11 @@ export default function ConceptSearchPanel({ search, t, onPick, pickedId, unavai
       <div className="overflow-hidden rounded-lg border border-border bg-card" data-slot="data-table" data-no-enter-submit>
         <div className={cn("overflow-auto", resultsClassName)}>
           <table className="w-full min-w-[760px] table-fixed text-xs">
+            {/* Linkr's order (ConceptSearchTable): the vocabulary first, then the concept. */}
             <colgroup>
+              <col style={{ width: 120 }} />
               <col style={{ width: 110 }} />
               <col />
-              <col style={{ width: 120 }} />
               <col style={{ width: 120 }} />
               <col style={{ width: 120 }} />
               <col style={{ width: 120 }} />
@@ -110,19 +111,19 @@ export default function ConceptSearchPanel({ search, t, onPick, pickedId, unavai
             </colgroup>
             <thead className="sticky top-0 z-10 bg-muted">
               <tr className="border-b border-border">
-                {[H.id, H.name, H.code, H.vocabulary, H.domain, H.cls, H.standard].map((h, i) => (
+                {[H.vocabulary, H.id, H.name, H.code, H.domain, H.cls, H.standard].map((h, i) => (
                   <th key={h} scope="col" className={cn("h-9 overflow-hidden px-2 text-left align-middle font-medium whitespace-nowrap text-foreground", i === 6 && "text-center")}>
                     <span className="block truncate">{h}</span>
                   </th>
                 ))}
               </tr>
               <tr className="border-b border-border">
-                <th className="px-1 py-1 font-normal">{field("id", H.id, true)}</th>
-                <th className="px-1 py-1 font-normal">{field("name", H.name, false, autoFocus)}</th>
-                <th className="px-1 py-1 font-normal">{field("code", H.code, true)}</th>
                 <th className="px-1 py-1 font-normal">
                   {select(H.vocabulary, search.vocabularyIds, (vocabularies ?? []).map((v) => ({ value: v.vocabularyId, label: v.vocabularyId })), search.setVocabularyIds)}
                 </th>
+                <th className="px-1 py-1 font-normal">{field("id", H.id, true)}</th>
+                <th className="px-1 py-1 font-normal">{field("name", H.name, false, autoFocus)}</th>
+                <th className="px-1 py-1 font-normal">{field("code", H.code, true)}</th>
                 <th className="px-1 py-1 font-normal">{select(H.domain, search.domainIds, search.domains.map((d) => ({ value: d, label: d })), search.setDomainIds)}</th>
                 <th />
                 <th className="px-1 py-1 font-normal">
@@ -155,6 +156,7 @@ export default function ConceptSearchPanel({ search, t, onPick, pickedId, unavai
                       unavailable && "text-muted-foreground",
                     )}
                   >
+                    <td className="overflow-hidden px-2 py-1 whitespace-nowrap">{c.vocabularyId}</td>
                     <td className="overflow-hidden px-2 py-1 font-mono whitespace-nowrap tabular-nums">{c.conceptId}</td>
                     <td className="overflow-hidden px-2 py-1 whitespace-nowrap">
                       <span className="flex min-w-0 items-center gap-1.5">
@@ -183,7 +185,6 @@ export default function ConceptSearchPanel({ search, t, onPick, pickedId, unavai
                     <td className="overflow-hidden px-2 py-1 font-mono whitespace-nowrap">
                       <TruncatedText text={c.conceptCode} className="font-mono text-xs" />
                     </td>
-                    <td className="overflow-hidden px-2 py-1 whitespace-nowrap">{c.vocabularyId}</td>
                     <td className="overflow-hidden px-2 py-1 whitespace-nowrap text-muted-foreground">{c.domainId}</td>
                     <td className="overflow-hidden px-2 py-1 whitespace-nowrap text-muted-foreground">
                       <TruncatedText text={c.conceptClassId} className="text-xs" />
