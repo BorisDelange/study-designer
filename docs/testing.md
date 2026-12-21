@@ -125,7 +125,7 @@ Writing a journey:
   hydration is silently lost;
 - select by role, label and visible text, never by CSS class; assert what a user would check;
 - each journey starts from an empty `localStorage` (a fresh browser context), so it sees the
-  content installed by default (`default-content.ts`): IMPACT and PREDIRE among the protocols,
+  content installed by default (`default-content.ts`): IMPACT and READMIT among the protocols,
   the call for projects among the templates, the demo cost grid among the cost references. A
   journey about the libraries themselves starts them empty with `withEmptyLibraries(page)`.
 

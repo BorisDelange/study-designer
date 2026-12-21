@@ -130,7 +130,7 @@ test("versioning: elements already here are listed with the file, each needing a
 
   await openVersioning(page);
   // IMPACT alone of the protocols installed by default.
-  await page.getByRole("checkbox", { name: "PREDIRE" }).click();
+  await page.getByRole("checkbox", { name: "READMIT" }).click();
   const archive = await download(page, () => page.getByRole("button", { name: "Télécharger l'archive" }).click());
 
   // A file the page does not read is refused.
@@ -201,7 +201,7 @@ test("versioning: after a reset, the example protocol of an archive is recognize
   await openVersioning(page);
   await importFile(page, { name: archive.name, mimeType: "application/zip", buffer: archive.bytes });
   await expect(page.getByRole("checkbox", { name: /^IMPACT déjà présent$/ })).toBeChecked();
-  await expect(page.getByRole("checkbox", { name: /^PREDIRE déjà présent$/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /^READMIT déjà présent$/ })).toBeChecked();
   await page.getByTestId("import-conflicts").getByRole("button", { name: "Pour tous : Remplacer" }).click();
   await page.getByRole("button", { name: "Importer la sélection (2)" }).click();
   await expect(page.getByTestId("import-summary")).toContainText("Importé : 2 protocoles.");

@@ -150,7 +150,7 @@ describe("local storage", () => {
 
   it("starts with the protocols installed by default when nothing is stored: IMPACT, then the call's example", () => {
     const state = loadState();
-    expect(state.projects.map((p) => p.generalInfo.acronym)).toEqual(["IMPACT", "PREDIRE"]);
+    expect(state.projects.map((p) => p.generalInfo.acronym)).toEqual(["IMPACT", "READMIT"]);
     // Each under a new local id; the call's example on its template, its budget with it.
     expect(new Set(state.projects.map((p) => p.id)).size).toBe(2);
     expect(state.projects[1].template?.lineageId).toBe("sd-demo-call-digital-health-2027");

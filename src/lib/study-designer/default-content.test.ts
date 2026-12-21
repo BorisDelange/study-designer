@@ -38,9 +38,9 @@ describe("the content installed by default", () => {
   });
 
   it("gives the call's example a budget copied from the demo grid, up to date with it", () => {
-    const predire = defaultProtocols().find((p) => p.generalInfo.acronym === "PREDIRE")!;
-    const lines = predire.budget!.lines;
+    const readmit = defaultProtocols().find((p) => p.generalInfo.acronym === "READMIT")!;
+    const lines = readmit.budget!.lines;
     expect(lines.every((l) => l.source?.tableLineageId === "sd-demo-cost-grid")).toBe(true);
-    expect(budgetUpdates(predire.budget!, defaultCostTables().map((e) => e.table))).toEqual([]);
+    expect(budgetUpdates(readmit.budget!, defaultCostTables().map((e) => e.table))).toEqual([]);
   });
 });

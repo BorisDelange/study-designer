@@ -732,7 +732,7 @@
               ]
             }
           ],
-          "readme": "# Appel à projets Santé numérique 2027 (démo)\n\nLe dossier d'un appel à projets **fictif**, celui de la *Fondation Armor Santé Numérique* (qui n'existe pas), pour montrer ce qu'un template de Study Designer peut demander :\n\n- un résumé limité en mots, des mots-clés, la durée du projet ;\n- l'équipe (un champ Personnes, avec ses rôles) et les organisations partenaires ;\n- un budget en sections (personnel, fonctionnement, équipement), plafonné, avec des frais de gestion de 8 % des coûts directs ;\n- le calendrier, les références, les pièces jointes (la lettre d'engagement de chaque partenaire).\n\nLe protocole *PREDIRE* (dépôt `protocols/predire`) le remplit.\n\n---\n\n# Digital health call for projects 2027 (demo)\n\nThe application form of a **fictional** call for projects, the *Armor Digital Health Foundation*'s (which does not exist), to show what a Study Designer template can ask: a summary limited in words, the team and its organisations, a budget in sections with caps and an 8 % management fee, the schedule and the expected attachments. The *PREDIRE* protocol (`protocols/predire`) fills it in.\n",
+          "readme": "# Appel à projets Santé numérique 2027 (démo)\n\nLe dossier d'un appel à projets **fictif**, celui de la *Fondation Exemple pour la santé numérique* (qui n'existe pas), pour montrer ce qu'un template de Study Designer peut demander :\n\n- un résumé limité en mots, des mots-clés, la durée du projet ;\n- l'équipe (un champ Personnes, avec ses rôles) et les organisations partenaires ;\n- un budget en sections (personnel, fonctionnement, équipement), plafonné, avec des frais de gestion de 8 % des coûts directs ;\n- le calendrier, les références, les pièces jointes (la lettre d'engagement de chaque partenaire).\n\nLe protocole *READMIT* (dépôt `protocols/readmit`) le remplit.\n\n---\n\n# Digital health call for projects 2027 (demo)\n\nThe application form of a **fictional** call for projects, the *Example Digital Health Foundation*'s (which does not exist), to show what a Study Designer template can ask: a summary limited in words, the team and its organisations, a budget in sections with caps and an 8 % management fee, the schedule and the expected attachments. The *READMIT* protocol (`protocols/readmit`) fills it in.\n",
           "options": {
             "modes": false
           },
@@ -803,8 +803,8 @@
           "validTo": "2027-12-31",
           "organization": {
             "name": {
-              "fr": "CHU de Valmont (fictif)",
-              "en": "Valmont University Hospital (fictional)"
+              "fr": "Hôpital de Northfield (fictif)",
+              "en": "Northfield Hospital (fictional)"
             }
           },
           "vatIncluded": true,
@@ -815,7 +815,7 @@
               "date": "2026-12-21"
             }
           ],
-          "readme": "# Grille de coûts de démonstration\n\nUne grille de coûts **fictive**, pour essayer le budget d'un protocole dans [Study Designer](https://study-designer.interhop.org/) : les montants, l'établissement (le CHU de Valmont) et la source sont inventés. Ne l'utilisez pas pour un vrai dossier.\n\nLes coûts de personnel sont mensuels et chargés ; les autres sont par mois, par an, par unité ou forfaitaires.\n\n---\n\n# Demo cost grid\n\nA **fictional** cost grid, to try a protocol's budget in Study Designer: the amounts, the institution (Valmont University Hospital) and the source are made up. Do not use it for a real application.\n",
+          "readme": "# Grille de coûts de démonstration\n\nUne grille de coûts **fictive**, pour essayer le budget d'un protocole dans [Study Designer](https://study-designer.interhop.org/) : les montants, l'établissement (l'hôpital de Northfield) et la source sont inventés. Ne l'utilisez pas pour un vrai dossier.\n\nLes coûts de personnel sont mensuels et chargés ; les autres sont par mois, par an, par unité ou forfaitaires.\n\n---\n\n# Demo cost grid\n\nA **fictional** cost grid, to try a protocol's budget in Study Designer: the amounts, the institution (Northfield Hospital) and the source are made up. Do not use it for a real application.\n",
           "rows": [
             {
               "id": "research-engineer",
@@ -3155,20 +3155,20 @@
       }
     },
     {
-      "folder": "predire",
+      "folder": "readmit",
       "file": {
         "version": 2,
         "projects": [
           {
-            "id": "predire",
-            "lineageId": "sd-demo-protocol-predire",
-            "name": "PREDIRE",
+            "id": "readmit",
+            "lineageId": "sd-demo-protocol-readmit",
+            "name": "READMIT",
             "createdAt": "2026-12-21T00:00:00.000Z",
             "updatedAt": "2026-12-21T00:00:00.000Z",
             "generalInfo": {
-              "acronym": "PREDIRE",
+              "acronym": "READMIT",
               "title": "Prédire les réhospitalisations à 30 jours à partir de l'entrepôt de données de santé",
-              "description": "Un exemple fictif de dossier de candidature : une cohorte rétrospective sur les données de trois établissements (imaginaires) de Valmont et Port-Lénan.",
+              "description": "Un exemple fictif de dossier de candidature : une cohorte rétrospective sur les données de trois établissements (imaginaires) de Northfield et Southport.",
               "authors": [],
               "studyType": "retrospective_cohort",
               "studyTypeOther": "",
@@ -3180,7 +3180,7 @@
               "status": "draft"
             },
             "context": {
-              "content": "*Exemple fictif.* Les réhospitalisations non programmées dans les trente jours qui suivent une sortie pèsent sur les patients et sur les services. Les entrepôts de données de santé rassemblent les séjours, les diagnostics, les actes et les résultats de biologie de chaque établissement : le projet étudie s'ils permettent de repérer, dès la sortie, les patients pour qui un suivi rapproché serait utile.\n\nLes CHU de Valmont et le centre hospitalier de Port-Lénan disposent chacun d'un entrepôt aligné sur le modèle OMOP, ce qui permet d'écrire une seule fois la définition de la cohorte et des variables, puis de l'exécuter dans chaque établissement."
+              "content": "*Exemple fictif.* Les réhospitalisations non programmées dans les trente jours qui suivent une sortie pèsent sur les patients et sur les services. Les entrepôts de données de santé rassemblent les séjours, les diagnostics, les actes et les résultats de biologie de chaque établissement : le projet étudie s'ils permettent de repérer, dès la sortie, les patients pour qui un suivi rapproché serait utile.\n\nLes hôpitaux de Northfield et de Southport disposent chacun d'un entrepôt aligné sur le modèle OMOP, ce qui permet d'écrire une seule fois la définition de la cohorte et des variables, puis de l'exécuter dans chaque établissement."
             },
             "objectives": {
               "primaryObjective": "Développer et valider un modèle de prédiction des réhospitalisations non programmées à 30 jours, à partir des données disponibles à la sortie d'hospitalisation.",
@@ -3194,7 +3194,7 @@
               ]
             },
             "criteria": {
-              "id": "11b2cbdd-17b8-4746-9ed9-3828abdb3694",
+              "id": "144a2b1f-d285-476b-be53-4fb79dc05430",
               "kind": "group",
               "operator": "AND",
               "children": [],
@@ -3315,56 +3315,56 @@
             "dataCollection": {
               "columns": [
                 {
-                  "id": "e5f4f109-1514-4b61-a239-8c2100fff452",
+                  "id": "6e33ad1c-0a31-43a5-84b3-6ff0f32e7c7a",
                   "name": "patient_id",
                   "label": "",
                   "kind": "patient_id",
                   "builtIn": "patientId"
                 },
                 {
-                  "id": "ceb584aa-6437-4b44-959b-4326c4570779",
+                  "id": "11d3a8f8-d209-4063-9e30-ed1d487e1a52",
                   "name": "hospitalization_id",
                   "label": "",
                   "kind": "visit_id",
                   "builtIn": "visitId"
                 },
                 {
-                  "id": "8c54b4a2-b9f7-4d6f-bc2c-c5b2eff8ceab",
+                  "id": "2c72ebc2-dc97-4f42-aa25-a9a0290b36ac",
                   "name": "unit_stay_id",
                   "label": "",
                   "kind": "visit_detail_id",
                   "builtIn": "visitDetailId"
                 },
                 {
-                  "id": "030e7011-6f26-4b35-aeaa-cdd8218b80fb",
+                  "id": "2c5c4fda-a376-4a06-9c75-4141aef28a08",
                   "name": "birth_date",
                   "label": "",
                   "kind": "date",
                   "builtIn": "birthDate"
                 },
                 {
-                  "id": "61066886-ba74-4994-bcc2-f617116c2113",
+                  "id": "4f244744-7b24-4e87-9521-b60cf2ac7af6",
                   "name": "hosp_admission_dt",
                   "label": "",
                   "kind": "datetime",
                   "builtIn": "admissionDatetime"
                 },
                 {
-                  "id": "974308eb-fa7e-47c2-bd00-09cf47e926a3",
+                  "id": "3b1dac88-bd5a-4f70-be19-7145ac231d77",
                   "name": "hosp_discharge_dt",
                   "label": "",
                   "kind": "datetime",
                   "builtIn": "dischargeDatetime"
                 },
                 {
-                  "id": "90d739d3-5970-45cc-8c78-08f1591d4a96",
+                  "id": "4a3fe99e-5988-451f-a224-08bfde357858",
                   "name": "unit_admission_dt",
                   "label": "",
                   "kind": "datetime",
                   "builtIn": "unitAdmissionDatetime"
                 },
                 {
-                  "id": "bdc61b5e-4848-4427-bd99-9d6b0d3530da",
+                  "id": "58511c19-1591-4418-a15f-412623a4dcd9",
                   "name": "unit_discharge_dt",
                   "label": "",
                   "kind": "datetime",
@@ -3372,7 +3372,7 @@
                 }
               ]
             },
-            "readme": "# PREDIRE\n\nUn dossier de candidature **fictif**, pour montrer Study Designer : le projet *PREDIRE* répond à l'appel à projets *Santé numérique 2027* de la Fondation Armor Santé Numérique, qui n'existe pas (template `protocol-templates/call-digital-health-2027`). Les établissements (le CHU de Valmont, le centre hospitalier de Port-Lénan, l'université de Valmont), les villes, les personnes et les montants sont inventés.\n\nSon budget vient de la grille de coûts de démonstration (`cost-references/demo-cost-grid`).\n\n---\n\n# PREDIRE\n\nA **fictional** application, to show Study Designer: the *PREDIRE* project answers the fictional *Digital health 2027* call for projects. Its institutions, cities, people and amounts are made up.\n",
+            "readme": "# READMIT\n\nUn dossier de candidature **fictif**, pour montrer Study Designer : le projet *READMIT* répond à l'appel à projets *Santé numérique 2027* de la Fondation Exemple pour la santé numérique, qui n'existe pas (template `protocol-templates/call-digital-health-2027`). Les établissements (les hôpitaux de Northfield et de Southport, l'université de Northfield), les villes, les personnes et les montants sont inventés.\n\nSon budget vient de la grille de coûts de démonstration (`cost-references/demo-cost-grid`).\n\n---\n\n# READMIT\n\nA **fictional** application, to show Study Designer: the *READMIT* project answers the fictional *Digital health 2027* call for projects. Its institutions, cities, people and amounts are made up.\n",
             "license": {
               "id": "CC-BY-4.0"
             },
@@ -4105,7 +4105,7 @@
                   ]
                 }
               ],
-              "readme": "# Appel à projets Santé numérique 2027 (démo)\n\nLe dossier d'un appel à projets **fictif**, celui de la *Fondation Armor Santé Numérique* (qui n'existe pas), pour montrer ce qu'un template de Study Designer peut demander :\n\n- un résumé limité en mots, des mots-clés, la durée du projet ;\n- l'équipe (un champ Personnes, avec ses rôles) et les organisations partenaires ;\n- un budget en sections (personnel, fonctionnement, équipement), plafonné, avec des frais de gestion de 8 % des coûts directs ;\n- le calendrier, les références, les pièces jointes (la lettre d'engagement de chaque partenaire).\n\nLe protocole *PREDIRE* (dépôt `protocols/predire`) le remplit.\n\n---\n\n# Digital health call for projects 2027 (demo)\n\nThe application form of a **fictional** call for projects, the *Armor Digital Health Foundation*'s (which does not exist), to show what a Study Designer template can ask: a summary limited in words, the team and its organisations, a budget in sections with caps and an 8 % management fee, the schedule and the expected attachments. The *PREDIRE* protocol (`protocols/predire`) fills it in.\n",
+              "readme": "# Appel à projets Santé numérique 2027 (démo)\n\nLe dossier d'un appel à projets **fictif**, celui de la *Fondation Exemple pour la santé numérique* (qui n'existe pas), pour montrer ce qu'un template de Study Designer peut demander :\n\n- un résumé limité en mots, des mots-clés, la durée du projet ;\n- l'équipe (un champ Personnes, avec ses rôles) et les organisations partenaires ;\n- un budget en sections (personnel, fonctionnement, équipement), plafonné, avec des frais de gestion de 8 % des coûts directs ;\n- le calendrier, les références, les pièces jointes (la lettre d'engagement de chaque partenaire).\n\nLe protocole *READMIT* (dépôt `protocols/readmit`) le remplit.\n\n---\n\n# Digital health call for projects 2027 (demo)\n\nThe application form of a **fictional** call for projects, the *Example Digital Health Foundation*'s (which does not exist), to show what a Study Designer template can ask: a summary limited in words, the team and its organisations, a budget in sections with caps and an 8 % management fee, the schedule and the expected attachments. The *READMIT* protocol (`protocols/readmit`) fills it in.\n",
               "options": {
                 "modes": false
               },
@@ -4161,62 +4161,62 @@
                 "OMOP",
                 "prédiction"
               ],
-              "summary": "*Dossier fictif, pour la démonstration.* PREDIRE construit, sur les entrepôts de données de deux établissements, un modèle qui estime à la sortie d'hospitalisation le risque de réhospitalisation non programmée à 30 jours. Le modèle est développé sur les séjours du CHU de Valmont, puis validé sur ceux du centre hospitalier de Port-Lénan, avec la même définition de cohorte écrite une fois dans le modèle OMOP.",
+              "summary": "*Dossier fictif, pour la démonstration.* READMIT construit, sur les entrepôts de données de deux établissements, un modèle qui estime à la sortie d'hospitalisation le risque de réhospitalisation non programmée à 30 jours. Le modèle est développé sur les séjours de l'hôpital de Northfield, puis validé sur ceux de l'hôpital de Southport, avec la même définition de cohorte écrite une fois dans le modèle OMOP.",
               "lay-summary": "Certains patients reviennent à l'hôpital peu après en être sortis. Le projet cherche à les repérer plus tôt, à partir des informations déjà recueillies pendant leur séjour.",
               "team": [
                 {
                   "id": "t1",
-                  "name": "Dr Claire Morvan",
+                  "name": "Dr John Smith",
                   "role": "pi",
-                  "affiliation": "CHU de Valmont, service de médecine interne"
+                  "affiliation": "Hôpital de Northfield, médecine interne"
                 },
                 {
                   "id": "t2",
-                  "name": "Dr Julien Kerbrat",
+                  "name": "Dr Jane Doe",
                   "role": "co-investigator",
-                  "affiliation": "Centre hospitalier de Port-Lénan, service de cardiologie"
+                  "affiliation": "Hôpital de Southport, cardiologie"
                 },
                 {
                   "id": "t3",
-                  "name": "Pr Sophie Daoulas",
+                  "name": "Pr Mary Johnson",
                   "role": "methodologist",
-                  "affiliation": "Université de Valmont, unité de biostatistique"
+                  "affiliation": "Université de Northfield, biostatistique"
                 },
                 {
                   "id": "t4",
-                  "name": "Thomas Le Goff",
+                  "name": "Tom Brown",
                   "role": "data-scientist",
-                  "affiliation": "CHU de Valmont, entrepôt de données de santé"
+                  "affiliation": "Hôpital de Northfield, entrepôt de données de santé"
                 },
                 {
                   "id": "t5",
-                  "name": "Inès Tanguy",
+                  "name": "Emma Wilson",
                   "role": "project-manager",
-                  "affiliation": "CHU de Valmont, direction de la recherche"
+                  "affiliation": "Hôpital de Northfield, direction de la recherche"
                 }
               ],
               "partners": [
                 {
                   "id": "o1",
                   "cells": {
-                    "name": "CHU de Valmont",
-                    "city": "Valmont",
+                    "name": "Hôpital de Northfield",
+                    "city": "Northfield",
                     "role": "Porteur, entrepôt de développement"
                   }
                 },
                 {
                   "id": "o2",
                   "cells": {
-                    "name": "Centre hospitalier de Port-Lénan",
-                    "city": "Port-Lénan",
+                    "name": "Hôpital de Southport",
+                    "city": "Southport",
                     "role": "Entrepôt de validation externe"
                   }
                 },
                 {
                   "id": "o3",
                   "cells": {
-                    "name": "Université de Valmont",
-                    "city": "Valmont",
+                    "name": "Université de Northfield",
+                    "city": "Northfield",
                     "role": "Méthodologie et biostatistique"
                   }
                 }
@@ -4243,8 +4243,8 @@
                   "organizations": [
                     {
                       "name": {
-                        "fr": "CHU de Valmont",
-                        "en": "Valmont University Hospital"
+                        "fr": "Hôpital de Northfield",
+                        "en": "Northfield Hospital"
                       }
                     }
                   ],
@@ -4274,8 +4274,8 @@
                   "organizations": [
                     {
                       "name": {
-                        "fr": "Université de Valmont",
-                        "en": "University of Valmont"
+                        "fr": "Université de Northfield",
+                        "en": "Northfield University"
                       }
                     }
                   ],
@@ -4305,8 +4305,8 @@
                   "organizations": [
                     {
                       "name": {
-                        "fr": "CHU de Valmont",
-                        "en": "Valmont University Hospital"
+                        "fr": "Hôpital de Northfield",
+                        "en": "Northfield Hospital"
                       }
                     }
                   ],
@@ -4336,8 +4336,8 @@
                   "organizations": [
                     {
                       "name": {
-                        "fr": "Centre hospitalier de Port-Lénan",
-                        "en": "Port-Lénan Hospital"
+                        "fr": "Hôpital de Southport",
+                        "en": "Southport Hospital"
                       }
                     }
                   ],
@@ -4351,7 +4351,7 @@
                       "nature": "personnel"
                     }
                   },
-                  "note": "Extraction et contrôle qualité dans l'entrepôt de Port-Lénan."
+                  "note": "Extraction et contrôle qualité dans l'entrepôt de Southport."
                 },
                 {
                   "id": "l5",
@@ -4368,8 +4368,8 @@
                   "organizations": [
                     {
                       "name": {
-                        "fr": "CHU de Valmont",
-                        "en": "Valmont University Hospital"
+                        "fr": "Hôpital de Northfield",
+                        "en": "Northfield Hospital"
                       }
                     }
                   ],
@@ -4402,14 +4402,14 @@
                   "organizations": [
                     {
                       "name": {
-                        "fr": "CHU de Valmont",
-                        "en": "Valmont University Hospital"
+                        "fr": "Hôpital de Northfield",
+                        "en": "Northfield Hospital"
                       }
                     },
                     {
                       "name": {
-                        "fr": "Centre hospitalier de Port-Lénan",
-                        "en": "Port-Lénan Hospital"
+                        "fr": "Hôpital de Southport",
+                        "en": "Southport Hospital"
                       }
                     }
                   ],
@@ -4446,8 +4446,8 @@
                   "organizations": [
                     {
                       "name": {
-                        "fr": "Université de Valmont",
-                        "en": "University of Valmont"
+                        "fr": "Université de Northfield",
+                        "en": "Northfield University"
                       }
                     }
                   ],
@@ -4484,8 +4484,8 @@
                   "organizations": [
                     {
                       "name": {
-                        "fr": "CHU de Valmont",
-                        "en": "Valmont University Hospital"
+                        "fr": "Hôpital de Northfield",
+                        "en": "Northfield Hospital"
                       }
                     }
                   ],
@@ -4518,8 +4518,8 @@
                   "organizations": [
                     {
                       "name": {
-                        "fr": "CHU de Valmont",
-                        "en": "Valmont University Hospital"
+                        "fr": "Hôpital de Northfield",
+                        "en": "Northfield Hospital"
                       }
                     }
                   ],

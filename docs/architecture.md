@@ -1448,7 +1448,7 @@ that tag here.
 **Installed, not built in** (`default-content.ts`): a library this browser never stored (or
 reset) is the content's: the call for projects in the templates' library
 (`templateLibraryOf`), the demo cost grid in the cost references (`costLibraryOf`), IMPACT and
-PREDIRE as the first protocols (`defaultProtocols`, each under a new local id); their Word files
+READMIT as the first protocols (`defaultProtocols`, each under a new local id); their Word files
 are installed in the store of Word files (`missingDefaultFiles`). Once stored, they change and go
 as any other. IMPACT, the example the templates' previews and the tests read
 (`createExampleProtocol`), is its repository's protocol, not code.
