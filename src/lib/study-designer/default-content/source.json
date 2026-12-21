@@ -1,8 +1,8 @@
 {
   "url": "https://framagit.org/interhop/linkr/linkr-public-content/study-designers/demo-study-designer.git",
-  "ref": "v1.0.0",
-  "commit": "b71166e01fca8491be621b80c89edb3d4911ea87",
-  "version": "1.0.0",
+  "ref": "v1.0.1",
+  "commit": "58133812ccc43d156f777b615f354e5b905d2c8c",
+  "version": "1.0.1",
   "links": [
     {
       "type": "protocol-template",
@@ -14,10 +14,10 @@
     },
     {
       "type": "protocol-template",
-      "folder": "call-digital-health-2027",
-      "url": "https://framagit.org/interhop/linkr/linkr-public-content/protocol-templates/call-digital-health-2027",
+      "folder": "demo-call-for-projects",
+      "url": "https://framagit.org/interhop/linkr/linkr-public-content/protocol-templates/demo-call-for-projects",
       "ref": "v1.0.0",
-      "commit": "94feba46f67a76b798516422bcb95e85b147370d",
+      "commit": "6095afe4ec73b58ec8eaef931625e777ec217cf3",
       "version": "1.0.0"
     },
     {
@@ -30,18 +30,18 @@
     },
     {
       "type": "study-protocol",
-      "folder": "impact",
-      "url": "https://framagit.org/interhop/linkr/linkr-public-content/protocols/impact",
+      "folder": "demo-impact",
+      "url": "https://framagit.org/interhop/linkr/linkr-public-content/protocols/demo-impact",
       "ref": "v1.0.0",
-      "commit": "263ead5bc8f4379b458f93ccf35727271dd82889",
+      "commit": "40c9327f04caef552e4e082eb26f4aa23c76ba9b",
       "version": "1.0.0"
     },
     {
       "type": "study-protocol",
-      "folder": "readmit",
-      "url": "https://framagit.org/interhop/linkr/linkr-public-content/protocols/readmit",
+      "folder": "demo-readmit",
+      "url": "https://framagit.org/interhop/linkr/linkr-public-content/protocols/demo-readmit",
       "ref": "v1.0.0",
-      "commit": "16db9e4623712e23a5fe618546f5d47c56358120",
+      "commit": "e982d1af59a6d8244f151b9a7a99a58f9427db35",
       "version": "1.0.0"
     }
   ]

@@ -42,7 +42,7 @@ export function defaultProtocolFiles(): string[] {
   return CONTENT.protocols.map(({ file }) => JSON.stringify(file));
 }
 
-/** A protocol installed by default, by its repository's folder (`impact`), as its file has it. */
+/** A protocol installed by default, by its repository's folder (`demo-impact`), as its file has it. */
 export function defaultProtocolFile(folder: string): unknown {
   return CONTENT.protocols.find((p) => p.folder === folder)?.file;
 }

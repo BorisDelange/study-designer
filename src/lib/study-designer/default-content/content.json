@@ -1,7 +1,7 @@
 {
   "templates": [
     {
-      "folder": "call-digital-health-2027",
+      "folder": "demo-call-for-projects",
       "file": {
         "template": {
           "id": "call-digital-health-2027",
@@ -732,7 +732,7 @@
               ]
             }
           ],
-          "readme": "# Appel à projets Santé numérique 2027 (démo)\n\nLe dossier d'un appel à projets **fictif**, celui de la *Fondation Exemple pour la santé numérique* (qui n'existe pas), pour montrer ce qu'un template de Study Designer peut demander :\n\n- un résumé limité en mots, des mots-clés, la durée du projet ;\n- l'équipe (un champ Personnes, avec ses rôles) et les organisations partenaires ;\n- un budget en sections (personnel, fonctionnement, équipement), plafonné, avec des frais de gestion de 8 % des coûts directs ;\n- le calendrier, les références, les pièces jointes (la lettre d'engagement de chaque partenaire).\n\nLe protocole *READMIT* (dépôt `protocols/readmit`) le remplit.\n\n---\n\n# Digital health call for projects 2027 (demo)\n\nThe application form of a **fictional** call for projects, the *Example Digital Health Foundation*'s (which does not exist), to show what a Study Designer template can ask: a summary limited in words, the team and its organisations, a budget in sections with caps and an 8 % management fee, the schedule and the expected attachments. The *READMIT* protocol (`protocols/readmit`) fills it in.\n",
+          "readme": "# Appel à projets Santé numérique 2027 (démo)\n\nLe dossier d'un appel à projets **fictif**, celui de la *Fondation Exemple pour la santé numérique* (qui n'existe pas), pour montrer ce qu'un template de Study Designer peut demander :\n\n- un résumé limité en mots, des mots-clés, la durée du projet ;\n- l'équipe (un champ Personnes, avec ses rôles) et les organisations partenaires ;\n- un budget en sections (personnel, fonctionnement, équipement), plafonné, avec des frais de gestion de 8 % des coûts directs ;\n- le calendrier, les références, les pièces jointes (la lettre d'engagement de chaque partenaire).\n\nLe protocole *READMIT* (dépôt `protocols/demo-readmit`) le remplit.\n\n---\n\n# Digital health call for projects 2027 (demo)\n\nThe application form of a **fictional** call for projects, the *Example Digital Health Foundation*'s (which does not exist), to show what a Study Designer template can ask: a summary limited in words, the team and its organisations, a budget in sections with caps and an 8 % management fee, the schedule and the expected attachments. The *READMIT* protocol (`protocols/demo-readmit`) fills it in.\n",
           "options": {
             "modes": false
           },
@@ -996,7 +996,7 @@
   ],
   "protocols": [
     {
-      "folder": "impact",
+      "folder": "demo-impact",
       "file": {
         "version": 2,
         "projects": [
@@ -3155,7 +3155,7 @@
       }
     },
     {
-      "folder": "readmit",
+      "folder": "demo-readmit",
       "file": {
         "version": 2,
         "projects": [
@@ -3372,7 +3372,7 @@
                 }
               ]
             },
-            "readme": "# READMIT\n\nUn dossier de candidature **fictif**, pour montrer Study Designer : le projet *READMIT* répond à l'appel à projets *Santé numérique 2027* de la Fondation Exemple pour la santé numérique, qui n'existe pas (template `protocol-templates/call-digital-health-2027`). Les établissements (les hôpitaux de Northfield et de Southport, l'université de Northfield), les villes, les personnes et les montants sont inventés.\n\nSon budget vient de la grille de coûts de démonstration (`cost-references/demo-cost-grid`).\n\n---\n\n# READMIT\n\nA **fictional** application, to show Study Designer: the *READMIT* project answers the fictional *Digital health 2027* call for projects. Its institutions, cities, people and amounts are made up.\n",
+            "readme": "# READMIT\n\nUn dossier de candidature **fictif**, pour montrer Study Designer : le projet *READMIT* répond à l'appel à projets *Santé numérique 2027* de la Fondation Exemple pour la santé numérique, qui n'existe pas (template `protocol-templates/demo-call-for-projects`). Les établissements (les hôpitaux de Northfield et de Southport, l'université de Northfield), les villes, les personnes et les montants sont inventés.\n\nSon budget vient de la grille de coûts de démonstration (`cost-references/demo-cost-grid`).\n\n---\n\n# READMIT\n\nA **fictional** application, to show Study Designer: the *READMIT* project answers the fictional *Digital health 2027* call for projects. Its institutions, cities, people and amounts are made up.\n",
             "license": {
               "id": "CC-BY-4.0"
             },
@@ -4105,7 +4105,7 @@
                   ]
                 }
               ],
-              "readme": "# Appel à projets Santé numérique 2027 (démo)\n\nLe dossier d'un appel à projets **fictif**, celui de la *Fondation Exemple pour la santé numérique* (qui n'existe pas), pour montrer ce qu'un template de Study Designer peut demander :\n\n- un résumé limité en mots, des mots-clés, la durée du projet ;\n- l'équipe (un champ Personnes, avec ses rôles) et les organisations partenaires ;\n- un budget en sections (personnel, fonctionnement, équipement), plafonné, avec des frais de gestion de 8 % des coûts directs ;\n- le calendrier, les références, les pièces jointes (la lettre d'engagement de chaque partenaire).\n\nLe protocole *READMIT* (dépôt `protocols/readmit`) le remplit.\n\n---\n\n# Digital health call for projects 2027 (demo)\n\nThe application form of a **fictional** call for projects, the *Example Digital Health Foundation*'s (which does not exist), to show what a Study Designer template can ask: a summary limited in words, the team and its organisations, a budget in sections with caps and an 8 % management fee, the schedule and the expected attachments. The *READMIT* protocol (`protocols/readmit`) fills it in.\n",
+              "readme": "# Appel à projets Santé numérique 2027 (démo)\n\nLe dossier d'un appel à projets **fictif**, celui de la *Fondation Exemple pour la santé numérique* (qui n'existe pas), pour montrer ce qu'un template de Study Designer peut demander :\n\n- un résumé limité en mots, des mots-clés, la durée du projet ;\n- l'équipe (un champ Personnes, avec ses rôles) et les organisations partenaires ;\n- un budget en sections (personnel, fonctionnement, équipement), plafonné, avec des frais de gestion de 8 % des coûts directs ;\n- le calendrier, les références, les pièces jointes (la lettre d'engagement de chaque partenaire).\n\nLe protocole *READMIT* (dépôt `protocols/demo-readmit`) le remplit.\n\n---\n\n# Digital health call for projects 2027 (demo)\n\nThe application form of a **fictional** call for projects, the *Example Digital Health Foundation*'s (which does not exist), to show what a Study Designer template can ask: a summary limited in words, the team and its organisations, a budget in sections with caps and an 8 % management fee, the schedule and the expected attachments. The *READMIT* protocol (`protocols/demo-readmit`) fills it in.\n",
               "options": {
                 "modes": false
               },
