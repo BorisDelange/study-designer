@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.body_limit import BodyLimit
@@ -15,7 +15,7 @@ from app.db import make_engine, make_sessions
 from app.migrations import upgrade
 from app.routes import auth, files, health, libraries, protocols, setup, users
 
-API_PREFIX = "/api/v1"
+API_PATH = "/api/v1"
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -32,26 +32,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     engine = make_engine(settings.resolved_database_url)
     upgrade(engine)
 
-    app = FastAPI(title="Study Designer API", docs_url=f"{API_PREFIX}/docs", openapi_url=f"{API_PREFIX}/openapi.json", redoc_url=None)
+    base = settings.base_path.strip().rstrip("/") if settings.static_dir else ""
+    api_prefix = f"{base}{API_PATH}"
+    app = FastAPI(title="Study Designer API", docs_url=f"{api_prefix}/docs", openapi_url=f"{api_prefix}/openapi.json", redoc_url=None)
     app.state.settings = settings
     app.state.engine = engine
     app.state.sessions = make_sessions(engine)
 
     for router in (health.router, setup.router, auth.router, users.router, protocols.router, libraries.router, files.router):
-        app.include_router(router, prefix=API_PREFIX)
+        app.include_router(router, prefix=api_prefix)
 
     def limit_for(path: str) -> int:
-        if path.startswith((f"{API_PREFIX}/auth", f"{API_PREFIX}/setup")):
+        if path.startswith((f"{api_prefix}/auth", f"{api_prefix}/setup")):
             return settings.auth_body_kb * 1024
-        if path.startswith(f"{API_PREFIX}/files"):
+        if path.startswith(f"{api_prefix}/files"):
             return settings.max_file_mb * 1024 * 1024
-        if path.startswith(f"{API_PREFIX}/vocabularies/uploads"):
+        if path.startswith(f"{api_prefix}/vocabularies/uploads"):
             return settings.max_chunk_mb * 1024 * 1024
         return settings.max_body_mb * 1024 * 1024
 
     async def api_headers(request, call_next):
         response = await call_next(request)
-        if request.url.path.startswith(API_PREFIX):
+        if request.url.path.startswith(api_prefix):
             response.headers.setdefault("Cache-Control", "no-store")
             response.headers.setdefault("X-Content-Type-Options", "nosniff")
         return response
@@ -67,16 +69,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             expose_headers=["X-SD-Content-Type"],
         )
     if settings.static_dir:
-        _serve_site(app, Path(settings.static_dir))
+        _serve_site(app, Path(settings.static_dir), base)
     return app
 
 
-def _serve_site(app: FastAPI, root: Path) -> None:
-    """The built site beside the API, as nginx would serve it: a folder's index.html, the 404 page."""
+def _serve_site(app: FastAPI, root: Path, base: str = "") -> None:
+    """The built site beside the API, as nginx would serve it: a folder's index.html, the 404 page.
+    Under a base path (SD_BASE_PATH, the site built with the same BASE_PATH), the site answers
+    only below it, and the bare base sends to it with its slash."""
     root = root.resolve()
 
-    @app.get("/{path:path}", include_in_schema=False)
-    def site(path: str):
+    def page(path: str):
         target = (root / path).resolve()
         if root not in target.parents and target != root:
             return FileResponse(root / "404.html", status_code=404)
@@ -87,6 +90,22 @@ def _serve_site(app: FastAPI, root: Path) -> None:
         if not target.is_file():
             return FileResponse(root / "404.html", status_code=404)
         return FileResponse(target)
+
+    if not base:
+        app.get("/{path:path}", include_in_schema=False)(page)
+        return
+
+    @app.get(base, include_in_schema=False)
+    def bare():
+        return RedirectResponse(f"{base}/", status_code=308)
+
+    @app.get(base + "/{path:path}", include_in_schema=False)
+    def below(path: str):
+        return page(path)
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def outside(path: str):
+        return FileResponse(root / "404.html", status_code=404)
 
 
 def app_factory() -> FastAPI:

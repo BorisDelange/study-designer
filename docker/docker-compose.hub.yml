@@ -1,0 +1,27 @@
+# Study Designer in server mode, from the published images (pinned tags), with no build:
+#   docker compose -f docker/docker-compose.hub.yml up -d
+# The images' names are settled at the first release (dual-mode-plan.md, §5, question 11); set
+# SD_WEB_IMAGE and SD_API_IMAGE to the ones the release names. The web image is built for the
+# root; for a base path (an SPE's /docker-<id>/), build it with docker-compose.yml.
+services:
+  api:
+    image: ${SD_API_IMAGE:?set SD_API_IMAGE to the release's API image}
+    env_file: .env
+    environment:
+      SD_DATA_DIR: /data
+    volumes:
+      - sd-data:/data
+    restart: unless-stopped
+
+  web:
+    image: ${SD_WEB_IMAGE:?set SD_WEB_IMAGE to the release's web image}
+    environment:
+      API_HOST: api
+    ports:
+      - "${SD_PORT:-8080}:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  sd-data:

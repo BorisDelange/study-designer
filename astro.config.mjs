@@ -17,14 +17,20 @@ function readCommit() {
   }
 }
 
+// Where the site is served: the root, or a path (an SPE serves it under /docker-<id>/). Every
+// internal address goes through it (src/lib/base-path.ts); the server image is built with it.
+const base = process.env.BASE_PATH && process.env.BASE_PATH !== "/" ? process.env.BASE_PATH.replace(/\/+$/, "") : undefined;
+
 export default defineConfig({
   site: "https://study-designer.interhop.org",
+  base,
   integrations: [react(), sitemap()],
   devToolbar: { enabled: false },
   // The directory was the Authors page: its old addresses lead to People.
+  // Astro puts the source under the base, not the destination.
   redirects: {
-    "/authors": "/people",
-    "/en/authors": "/en/people",
+    "/authors": `${base ?? ""}/people`,
+    "/en/authors": `${base ?? ""}/en/people`,
   },
   vite: {
     plugins: [tailwindcss()],

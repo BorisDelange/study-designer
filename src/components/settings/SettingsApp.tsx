@@ -12,6 +12,7 @@ import RolesPanel from "./RolesPanel";
 import ActivityPanel from "./ActivityPanel";
 import { isServerMode } from "@/lib/deployment";
 import { useSession } from "@/hooks/use-session";
+import { localeBase } from "@/lib/study-designer/routes";
 
 const TABS = ["badges", "reset", "organization", "users", "roles", "activity"] as const;
 type SettingsTab = (typeof TABS)[number];
@@ -30,7 +31,7 @@ export default function SettingsApp({ locale }: SettingsAppProps) {
   const labels = getStudyDesignerLabels(locale);
   const t = useCallback((key: string) => labels[key] || key, [labels]);
   const [tab, setTab] = useUrlTab<SettingsTab>({ key: "settings", tabs: TABS, defaultTab: "badges" });
-  const prefix = locale === "en" ? "/en" : "";
+  const prefix = localeBase(locale);
   const server = isServerMode();
   const admin = useSession()?.user.role === "admin";
   const serverOnly = <ServerModeNotice title={t("sd.server.requiresTitle")} lines={[t("sd.server.requiresLine1"), t("sd.server.requiresLine2")]} />;

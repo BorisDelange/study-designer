@@ -5,6 +5,8 @@ import Footer from "@/components/layout/Footer.astro";
 import AppSidebar, { type AppNavItem, type AppNavKey } from "@/components/layout/AppSidebar";
 import AuthGate from "@/components/server/AuthGate";
 import { isServerMode } from "@/lib/deployment";
+import { localeBase } from "@/lib/study-designer/routes";
+import { SITE_BASE, withoutBase } from "@/lib/base-path";
 import { getStudyDesignerLabels, PAGE_LABELS_ID, pageLabelsJson } from "@/lib/i18n";
 import {
   SIDEBAR_COLLAPSE_BELOW,
@@ -31,7 +33,7 @@ const defaultDescription =
     : "Linkr Study Designer — concevez votre protocole de recherche clinique.";
 
 const l = getStudyDesignerLabels(locale);
-const prefix = locale === "en" ? "/en" : "";
+const prefix = localeBase(locale);
 const navItems: AppNavItem[] = [
   { key: "summary", label: l["sd.nav.summary"], href: `${prefix}/summary` },
   { key: "protocols", label: l["sd.nav.protocols"], href: `${prefix}/` },
@@ -49,7 +51,7 @@ const aboutItem: AppNavItem = { key: "about", label: l["sd.nav.about"], href: `$
 const pages = [...navItems, ...bottomItems, aboutItem];
 
 // The sidebar entry this page belongs to, from its path (the app's protocol URLs are Protocols).
-const path = Astro.url.pathname.replace(/^\/en(?=\/|$)/, "").replace(/\/$/, "") || "/";
+const path = withoutBase(Astro.url.pathname).replace(/^\/en(?=\/|$)/, "").replace(/\/$/, "") || "/";
 const active: AppNavKey | null =
   path === "/" || path.startsWith("/protocols")
     ? "protocols"
@@ -63,7 +65,7 @@ const headerTitle = heading ?? pages.find((i) => i.key === active)?.label ?? "";
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description ?? defaultDescription} />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href={`${SITE_BASE}/favicon.svg`} />
     <title>{title}</title>
     <!-- The labels of the page's language, read by the islands in the browser (i18n.ts). -->
     <script is:inline type="application/json" id={PAGE_LABELS_ID} set:html={pageLabelsJson(locale)} />
@@ -77,11 +79,12 @@ const headerTitle = heading ?? pages.find((i) => i.key === active)?.label ?? "";
         document.documentElement.classList.add("dark");
       }
     </script>
-    <script is:inline>
+    <script is:inline define:vars={{ siteBase: SITE_BASE }}>
       // A protocol's address (or the app page the 404 page sends it to): the app opens it once
       // loaded. Until then the sidebar's page list and the header's page name stay hidden, rather
       // than showing the protocols' page for a moment (AppContent clears it; at worst, a timeout).
-      if (/^(\/en)?\/protocols\//.test(location.pathname) || new URLSearchParams(location.search).has("p")) {
+      const sitePath = siteBase && location.pathname.startsWith(siteBase + "/") ? location.pathname.slice(siteBase.length) : location.pathname;
+      if (/^(\/en)?\/protocols\//.test(sitePath) || new URLSearchParams(location.search).has("p")) {
         document.documentElement.setAttribute("data-sd-opening", "");
         setTimeout(function () { document.documentElement.removeAttribute("data-sd-opening"); }, 3000);
       }

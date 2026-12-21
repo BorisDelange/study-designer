@@ -2,6 +2,7 @@ import { resolveByIdPrefix, shortenIdAmong } from "@/lib/short-id";
 import { isBuiltinSectionId } from "./sections-config";
 import { firstSection, PAGE_ID, protocolTemplate, templateSectionIds } from "./protocol-template";
 import type { StudyDesignerState, StudyProtocol } from "./types";
+import { SITE_BASE } from "@/lib/base-path";
 
 /**
  * The app's URLs, on Linkr's model: one path per page, the protocol named by a short
@@ -25,9 +26,9 @@ export type Route =
   | { view: "editor"; projectParam: string; sectionId: string | null };
 
 
-/** "/en" for English pages, "" for French ones (served at the root). */
+/** "/en" for English pages, "" for French ones (served at the root), under the site's base (`base-path.ts`). */
 export function localeBase(locale: string): string {
-  return locale === "en" ? "/en" : "";
+  return `${SITE_BASE}${locale === "en" ? "/en" : ""}`;
 }
 
 export function parseRoute(pathname: string, base: string): Route {

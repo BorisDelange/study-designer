@@ -1,0 +1,12 @@
+node_modules
+dist
+.cache
+.astro
+test-results
+playwright-report
+.worktrees
+.claude
+api/.venv
+api/data
+**/__pycache__
+.git

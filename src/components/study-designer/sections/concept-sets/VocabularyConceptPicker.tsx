@@ -4,10 +4,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { useConceptSearch } from "@/hooks/use-concept-search";
 import type { AthenaConcept } from "@/lib/study-designer/vocabularies/athena";
 import ConceptSearchPanel from "../../vocabularies/ConceptSearchPanel";
+import { localeBase } from "@/lib/study-designer/routes";
 
 /** The Vocabularies page, on the tab that imports OHDSI vocabularies. */
 export function vocabulariesHref(locale: string): string {
-  return `${locale === "en" ? "/en" : ""}/vocabularies?section=ohdsi&tab=manage`;
+  return `${localeBase(locale)}/vocabularies?section=ohdsi&tab=manage`;
 }
 
 interface VocabularyConceptPickerProps {

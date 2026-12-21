@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
+import { SITE_BASE } from "@/lib/base-path";
 ---
 
 <!--
@@ -8,12 +9,14 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
   right language with the path in ?p=, and the app restores it (routes.ts). Any other
   unknown path gets the not-found message below.
 -->
-<script is:inline>
+<script is:inline define:vars={{ siteBase: SITE_BASE }}>
   (function () {
-    var m = window.location.pathname.match(/^(\/en)?\/protocols\//);
+    // The site's base (an SPE's /docker-<id>), taken off to read the path and put back on.
+    var here = window.location.pathname;
+    var path = siteBase && here.indexOf(siteBase + "/") === 0 ? here.slice(siteBase.length) : here;
+    var m = path.match(/^(\/en)?\/protocols\//);
     if (m) {
-      var path = window.location.pathname + window.location.search;
-      window.location.replace((m[1] || "") + "/?p=" + encodeURIComponent(path));
+      window.location.replace(siteBase + (m[1] || "") + "/?p=" + encodeURIComponent(here + window.location.search));
     }
   })();
 </script>
@@ -23,7 +26,7 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
     <p class="text-sm font-medium text-violet-600 dark:text-violet-400">404</p>
     <h1 class="mt-2 text-2xl font-bold text-foreground">Page introuvable</h1>
     <p class="mt-2 text-sm text-muted-foreground" lang="en">Page not found</p>
-    <a href="/" class="mt-8 rounded-md border px-4 py-2 text-sm font-medium text-foreground no-underline hover:bg-accent">
+    <a href={`${SITE_BASE}/`} class="mt-8 rounded-md border px-4 py-2 text-sm font-medium text-foreground no-underline hover:bg-accent">
       Retour aux protocoles
     </a>
   </div>

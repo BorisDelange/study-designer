@@ -6,6 +6,7 @@ import { CardGrid } from "@/components/ui/card-grid";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { DataDictionary } from "@/lib/study-designer/vocabularies/dictionary-content";
 import { listDictionaries } from "@/lib/study-designer/vocabularies/vocab-db";
+import { localeBase } from "@/lib/study-designer/routes";
 
 interface DictionarySelectorProps {
   onSelectDictionary: (dictionary: DataDictionary) => void;
@@ -15,7 +16,7 @@ interface DictionarySelectorProps {
 
 /** The Vocabularies page's dictionaries section, manage tab. */
 function manageHref(locale: string): string {
-  return `${locale === "en" ? "/en" : ""}/vocabularies?section=dictionaries&tab=manage`;
+  return `${localeBase(locale)}/vocabularies?section=dictionaries&tab=manage`;
 }
 
 /**

@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     # Serve the built site from this folder (dist/) beside the API: for the journeys and a
     # single-container deployment. Empty in the usual one, where nginx serves the site.
     static_dir: str = ""
+    # With SD_STATIC_DIR, the path the site was built under (BASE_PATH), the API under it too.
+    # Behind nginx, which takes the base off, leave it empty.
+    base_path: str = ""
     # The site's version, shown by /health beside the server's (the image sets it).
     site_version: str = ""
 

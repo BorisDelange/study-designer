@@ -1,3 +1,4 @@
+import { withBase, withoutBase } from "@/lib/base-path";
 export const languages = {
   fr: "Français",
   en: "English",
@@ -4954,9 +4955,9 @@ export function getLocaleFromUrl(url: URL): Locale {
 }
 
 export function getLocalizedPath(path: string, locale: Locale): string {
-  const cleanPath = path.replace(/^\/(en|fr)/, "");
-  if (locale === defaultLocale) return cleanPath || "/";
-  return `/${locale}${cleanPath || "/"}`;
+  const cleanPath = withoutBase(path).replace(/^\/(en|fr)(?=\/|$)/, "");
+  if (locale === defaultLocale) return withBase(cleanPath || "/");
+  return withBase(`/${locale}${cleanPath || "/"}`);
 }
 
 /**

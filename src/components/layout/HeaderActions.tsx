@@ -13,6 +13,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { profileDisplayName, profileInitials } from "@/lib/user-profile";
 import { useProfile } from "@/hooks/use-profile";
 import { cn } from "@/lib/utils";
+import { withBase, withoutBase } from "@/lib/base-path";
 
 export interface HeaderActionsLabels {
   docs: string;
@@ -62,10 +63,10 @@ export default function HeaderActions({ locale, docsHref, aboutHref, aboutActive
   // address has no file behind it: go straight to the app page with it, as the 404 page would
   // send it (`404.astro`), rather than through that page.
   function switchLanguage() {
-    const path = window.location.pathname;
+    const path = withoutBase(window.location.pathname);
     const target = (locale === "fr" ? `/en${path === "/" ? "/" : path}` : path.replace(/^\/en/, "") || "/") + window.location.search;
     const protocol = target.match(/^(\/en)?\/protocols\//);
-    window.location.href = protocol ? `${protocol[1] ?? ""}/?p=${encodeURIComponent(target)}` : target;
+    window.location.href = withBase(protocol ? `${protocol[1] ?? ""}/?p=${encodeURIComponent(withBase(target))}` : target);
   }
 
   const name = profileDisplayName(profile);

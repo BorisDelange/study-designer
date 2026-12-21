@@ -18,6 +18,7 @@ import { costEntryState, useCostImport } from "../cost-references/use-cost-impor
 import { useCostReferences } from "@/hooks/use-cost-references";
 import CatalogBrowser from "./CatalogBrowser";
 import { useCatalog } from "./use-catalog";
+import { localeBase } from "@/lib/study-designer/routes";
 
 /**
  * The Catalog page, Linkr's: the shared protocol templates and data models of a Linkr catalog
@@ -59,7 +60,7 @@ export default function CatalogPage({ t, locale }: { t: (key: string) => string;
   // Where an installed entry opens: its page in the app, found by its lineage.
   function openHref(entry: CatalogEntry): string | null {
     if (!entry.lineageId) return null;
-    const prefix = locale === "en" ? "/en" : "";
+    const prefix = localeBase(locale);
     if (entry.type === TEMPLATE_ENTRY_TYPE) {
       const here = templates.find((e) => e.template.lineageId === entry.lineageId);
       return here ? `${prefix}/templates?${new URLSearchParams({ t: here.template.id })}` : null;

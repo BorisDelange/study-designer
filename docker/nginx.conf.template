@@ -1,0 +1,44 @@
+# Study Designer behind nginx: the static site under ${SD_BASE_PATH}/, the API under
+# ${SD_BASE_PATH}/api/, passed to the API container without the base.
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+
+    # The largest request: a file (SD_MAX_FILE_MB) or a vocabulary chunk (SD_MAX_CHUNK_MB).
+    client_max_body_size 110m;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+    # The site loads its own scripts and styles; Monaco and KaTeX need inline styles and workers.
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' https:; frame-ancestors 'self'; object-src 'none'; base-uri 'self'" always;
+
+    location ${SD_BASE_PATH}/api/ {
+        proxy_pass http://${API_HOST}:8000/api/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # An import of a large vocabulary is a job polled by the page, never one long request.
+        proxy_read_timeout 120s;
+        proxy_request_buffering off;
+    }
+
+    location ${SD_BASE_PATH}/_astro/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
+    location / {
+        try_files $uri $uri/ $uri.html =404;
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+    }
+
+    # A protocol's address has no file: the 404 page sends it to the app (404.astro).
+    error_page 404 ${SD_BASE_PATH}/404.html;
+}

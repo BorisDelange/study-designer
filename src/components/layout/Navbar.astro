@@ -4,6 +4,7 @@ import HeaderActions from "./HeaderActions";
 import type { AppNavItem, AppNavKey } from "./AppSidebar";
 import { getLocaleFromUrl, getStudyDesignerLabels } from "@/lib/i18n";
 import { HEADER_SLOT_ID } from "@/lib/app-sidebar-store";
+import { localeBase } from "@/lib/study-designer/routes";
 
 interface Props {
   /** The page's name, at the left as in Linkr's header. */
@@ -27,7 +28,7 @@ const headerLabels = {
   profile: l["sd.profile.title"],
 };
 
-const prefix = locale === "en" ? "/en" : "";
+const prefix = localeBase(locale);
 const docsHref = "https://linkr.interhop.org/resources/#theme/sdTutorials";
 ---
 
