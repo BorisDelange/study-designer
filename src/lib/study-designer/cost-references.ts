@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { loadZip } from "./zip-guard";
 import type { Authored } from "@/lib/user-profile";
 import { fileSlug } from "./backup";
 import { generateId } from "./defaults";
@@ -455,7 +456,7 @@ export async function readCostTableFolder(zip: JSZip, root: string): Promise<Rea
 export async function unpackCostTables(data: ArrayBuffer | Uint8Array): Promise<ReadCostTable[]> {
   let zip: JSZip;
   try {
-    zip = await JSZip.loadAsync(data);
+    zip = await loadZip(data);
   } catch {
     throw new Error("not-a-cost-table");
   }

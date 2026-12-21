@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { loadZip } from "./zip-guard";
 import { generateId } from "./defaults";
 import { fileSlug } from "./backup";
 import DEFAULT_TEMPLATE_SOURCE_FILE from "./default-template/source.json" with { type: "json" };
@@ -372,7 +373,7 @@ export async function packTemplate(entry: LibraryTemplate, files: Map<string, Ar
  * archive's `templates/<slug>/`). Throws `not-a-template` when it holds none.
  */
 export async function unpackTemplates(data: ArrayBuffer | Uint8Array): Promise<ReadTemplate[]> {
-  const zip = await JSZip.loadAsync(data);
+  const zip = await loadZip(data);
   const roots = Object.keys(zip.files)
     .filter((p) => p === TEMPLATE_STRUCTURE_FILE || p.endsWith(`/${TEMPLATE_STRUCTURE_FILE}`))
     .map((p) => p.slice(0, p.length - TEMPLATE_STRUCTURE_FILE.length));

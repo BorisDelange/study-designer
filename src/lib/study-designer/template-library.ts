@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { loadZip } from "./zip-guard";
 import { fileSlug } from "./backup";
 import { generateId } from "./defaults";
 import type { AuthorDetails, Authored } from "@/lib/user-profile";
@@ -350,7 +351,7 @@ export async function unpackTemplateLibrary(
   data: ArrayBuffer | Uint8Array,
   now = new Date(),
 ): Promise<{ templates: DocxTemplate[]; missing: string[] }> {
-  const zip = await JSZip.loadAsync(data);
+  const zip = await loadZip(data);
   if (isWordPackage(zip)) throw new Error("not-a-library");
   const nested =
     !listsTemplates(await readZipJson(zip, TEMPLATE_MANIFEST)) && listsTemplates(await readZipJson(zip, `templates/${TEMPLATE_MANIFEST}`));

@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { loadZip } from "./zip-guard";
 import { generateId } from "./defaults";
 import {
   CONTENT_FILE,
@@ -231,7 +232,7 @@ export function parsePresetJson(text: string, fileName: string, lang: string): I
  * "Download ZIP") is stripped, and macOS resource forks are skipped.
  */
 export async function readZipTextFiles(data: Blob | ArrayBuffer | Uint8Array): Promise<Record<string, string>> {
-  const zip = await JSZip.loadAsync(data);
+  const zip = await loadZip(data);
   const entries = Object.values(zip.files).filter(
     (f) => !f.dir && !f.name.startsWith("__MACOSX/") && !f.name.split("/").pop()!.startsWith("._"),
   );
