@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
 import { cn } from "@/lib/utils";
@@ -33,6 +33,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useLabels } from "../context/StudyDesignerContext";
 import { applyMarkdownFormat, MARKDOWN_FORMAT_GROUPS, MARKDOWN_FORMATS, type MarkdownFormat } from "@/lib/study-designer/markdown-format";
 import { attachmentMarkdown, attachmentNameFromUrl, opensInBrowser } from "@/lib/study-designer/attachments";
+import { isEmbeddedImage, isWebAddress } from "@/lib/study-designer/markdown-images";
 import { useAttachments } from "../context/AttachmentsContext";
 import { AttachmentPickerDialog } from "../attachments/AttachmentParts";
 
@@ -201,18 +202,23 @@ function MarkdownLink({ children, href }: { children?: React.ReactNode; href?: s
   );
 }
 
-/** An image: an attached one shows from this browser's copy; one not found shows its text. */
+/**
+ * An image: an attached one shows from this browser's copy, an embedded one (`data:`) as it is.
+ * One on the web is a link to it, loaded only when the reader opens it (no request on its own:
+ * the text may come from someone else). One not found shows its text.
+ */
 function MarkdownImage({ src, alt }: { src?: string; alt?: string }) {
   const store = useAttachments();
   const name = attachmentNameFromUrl(src);
-  const url = name === null ? src : store?.urlFor(name);
+  const url = name === null ? (isEmbeddedImage(src) ? src : undefined) : store?.urlFor(name);
+  if (!url && name === null && isWebAddress(src)) return <MarkdownLink href={src}>{alt || src}</MarkdownLink>;
   if (!url) return <span className="text-[13px] italic text-muted-foreground">[{alt || name}]</span>;
   return <img src={url} alt={alt ?? ""} className="my-2 max-w-full rounded-md" />;
 }
 
 // Long-form text: justified, with a generous line height and a clear gap between
 // paragraphs, so a page of context reads like a document rather than a form value.
-const markdownComponents = {
+const markdownComponents: Components = {
   h1: ({ children }: { children?: React.ReactNode }) => <h1 className="text-base font-bold mt-6 mb-2 first:mt-0 text-foreground">{children}</h1>,
   // The footnotes' title comes as an `sr-only` h2: it keeps that class, read but not shown.
   h2: ({ children, className, id }: { children?: React.ReactNode; className?: string; id?: string }) => <h2 id={id} className={cn("text-base font-bold mt-6 mb-2 first:mt-0 text-foreground", className)}>{children}</h2>,
@@ -263,6 +269,9 @@ function useMathPlugins(content: string): MathPlugins | null {
     void Promise.all([import("remark-math"), import("rehype-katex"), import("katex/dist/katex.min.css")]).then(([remark, rehype]) => {
       mathPlugins = { remark: remark.default, rehype: rehype.default };
       if (live) setPlugins(mathPlugins);
+    }).catch((err) => {
+      // Offline after an update, say: the formulas stay as typed.
+      console.error("Could not load the formula renderer:", err);
     });
     return () => {
       live = false;
@@ -280,7 +289,7 @@ export function MarkdownPreview({ content, className }: { content: string; class
         remarkPlugins={math ? [...REMARK_PLUGINS, math.remark as never] : REMARK_PLUGINS}
         rehypePlugins={math ? [math.rehype as never] : []}
         remarkRehypeOptions={{ footnoteLabel: t("sd.md.footnotes"), footnoteBackLabel: t("sd.md.footnoteBack") }}
-        components={markdownComponents as any}
+        components={markdownComponents}
       >
         {content || ""}
       </ReactMarkdown>
@@ -379,10 +388,10 @@ export function MarkdownEditor({
     (format: MarkdownFormat) => {
       const ta = textareaRef.current;
       if (!ta) return;
-      const { text, cursorStart, cursorEnd } = applyMarkdownFormat(ta.value, ta.selectionStart, ta.selectionEnd, format);
+      const { text, cursorStart, cursorEnd } = applyMarkdownFormat(ta.value, ta.selectionStart, ta.selectionEnd, format, t);
       writeEdit(text, cursorStart, cursorEnd);
     },
-    [writeEdit],
+    [writeEdit, t],
   );
 
   const handleInsertRef = useCallback(
