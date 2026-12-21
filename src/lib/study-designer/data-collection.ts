@@ -17,6 +17,7 @@ import type {
   TemporalAnchor,
   VariableDefinition,
 } from "./types";
+import { MAX_IDENTIFIER_LENGTH, isSqlReservedWord } from "./sql-text";
 
 export const DATA_COLLECTION_KINDS: readonly DataCollectionColumnKind[] = [
   "patient_id",
@@ -103,19 +104,23 @@ export function defaultLabelKey(builtIn: DataCollectionBuiltIn): string {
   return `sd.dataCollection.col.${builtIn}`;
 }
 
-export type ColumnNameError = "empty" | "invalid" | "duplicate";
+export type ColumnNameError = "empty" | "invalid" | "reserved" | "tooLong" | "duplicate";
 
 const SQL_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 /**
  * Whether `name` can head a column: a plain SQL identifier (letters, digits, underscores, not
  * starting with a digit), not already used. Unquoted SQL identifiers ignore case, so neither
- * does the comparison.
+ * does the comparison. It also names the variable's part of the wide SQL, so not a reserved
+ * word of PostgreSQL nor `cohort` (the cohort view), and at most 63 characters (PostgreSQL
+ * cuts longer names).
  */
 export function validateColumnName(name: string, takenNames: readonly string[]): ColumnNameError | null {
   const n = name.trim();
   if (!n) return "empty";
   if (!SQL_IDENTIFIER.test(n)) return "invalid";
+  if (isSqlReservedWord(n) || n.toLowerCase() === "cohort") return "reserved";
+  if (n.length > MAX_IDENTIFIER_LENGTH) return "tooLong";
   const lower = n.toLowerCase();
   if (takenNames.some((other) => other.trim().toLowerCase() === lower)) return "duplicate";
   return null;
