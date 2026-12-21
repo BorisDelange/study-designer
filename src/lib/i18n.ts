@@ -4875,6 +4875,81 @@ export function getLocalizedPath(path: string, locale: Locale): string {
   return `/${locale}${cleanPath || "/"}`;
 }
 
-export function getStudyDesignerLabels(locale: Locale): Record<string, string> {
-  return ui[locale] || ui[defaultLocale];
+/**
+ * Keys the browser reads in both languages, whatever the page's: names written into data
+ * in French and English at once. Every other label is read in the page's language only.
+ */
+export const BOTH_LANGUAGES_KEYS = ["sd.ptpl.importedWord", "sd.ptpl.myExports"] as const;
+
+/** The id of the page's labels (`BaseLayout.astro`), which the browser reads. */
+export const PAGE_LABELS_ID = "sd-labels";
+
+/** What a page carries: its language's labels, and the other's `BOTH_LANGUAGES_KEYS`. */
+export interface PageLabels {
+  locale: Locale;
+  labels: Record<string, string>;
+  other: Record<string, string>;
+}
+
+function asLocale(locale: string): Locale {
+  return locale in languages ? (locale as Locale) : defaultLocale;
+}
+
+export function pageLabels(locale: string): PageLabels {
+  const own = asLocale(locale);
+  const otherTable: Record<string, string> = ui[own === "fr" ? "en" : "fr"];
+  return {
+    locale: own,
+    labels: ui[own],
+    other: Object.fromEntries(BOTH_LANGUAGES_KEYS.map((k) => [k, otherTable[k]])),
+  };
+}
+
+/**
+ * The page's labels as JSON for an inline `<script type="application/json">`: `<` is
+ * escaped, so no label can close the script.
+ */
+export function pageLabelsJson(locale: string): string {
+  return JSON.stringify(pageLabels(locale)).replace(/</g, "\\u003c");
+}
+
+/**
+ * A language's labels from what the page carries: the page's language in full; the other
+ * one's `BOTH_LANGUAGES_KEYS`, over the page's labels (a key asked in the other language
+ * that the page does not carry reads in the page's).
+ */
+export function labelsFromPage(page: PageLabels | null, locale: string): Record<string, string> {
+  if (!page) return {};
+  if (asLocale(locale) === page.locale) return page.labels;
+  return { ...page.labels, ...page.other };
+}
+
+let fromPage: { page: PageLabels | null; other?: Record<string, string> } | null = null;
+
+function browserLabels(locale: string): Record<string, string> {
+  if (!fromPage) {
+    let page: PageLabels | null = null;
+    try {
+      const text = typeof document !== "undefined" ? document.getElementById(PAGE_LABELS_ID)?.textContent : null;
+      page = text ? (JSON.parse(text) as PageLabels) : null;
+    } catch {
+      page = null;
+    }
+    fromPage = { page };
+  }
+  if (fromPage.page && asLocale(locale) !== fromPage.page.locale) {
+    return (fromPage.other ??= labelsFromPage(fromPage.page, locale));
+  }
+  return labelsFromPage(fromPage.page, locale);
+}
+
+/**
+ * A language's labels. On the server (and in the unit tests) from the table above; in the
+ * browser from the labels the page carries (`PAGE_LABELS_ID`), so that no script ships
+ * the table: `import.meta.env.SSR` is a constant of each build, and the client's drops
+ * the table with the branch that reads it.
+ */
+export function getStudyDesignerLabels(locale: Locale | string): Record<string, string> {
+  if (import.meta.env.SSR) return ui[asLocale(locale)];
+  return browserLabels(locale);
 }

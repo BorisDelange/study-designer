@@ -1,3 +1,4 @@
+import { getStudyDesignerLabels } from "@/lib/i18n";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useLocation } from "@/hooks/use-location";
 import { VocabLabelsProvider } from "./labels";
@@ -6,7 +7,6 @@ import VocabulariesHome from "./VocabulariesHome";
 import VocabularySection from "./VocabularySection";
 
 interface VocabulariesAppProps {
-  labels: Record<string, string>;
   locale: string;
 }
 
@@ -16,7 +16,8 @@ interface VocabulariesAppProps {
  * with a browse tab and a manage tab. The section is `?section=`, the tab `?tab=`.
  * Everything it holds lives in this browser's IndexedDB (`vocab-db.ts`).
  */
-export default function VocabulariesApp({ labels, locale }: VocabulariesAppProps) {
+export default function VocabulariesApp({ locale }: VocabulariesAppProps) {
+  const labels = getStudyDesignerLabels(locale);
   const section = sectionOf(useLocation());
   return (
     <VocabLabelsProvider labels={labels} locale={locale}>

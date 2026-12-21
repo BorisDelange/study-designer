@@ -1,3 +1,4 @@
+import { getStudyDesignerLabels } from "@/lib/i18n";
 import { useEffect, useId, useMemo, useState } from "react";
 import { PROFESSIONS } from "@/lib/study-designer/person";
 import { Check, Info } from "lucide-react";
@@ -15,7 +16,8 @@ const NONE = "__none__";
  * The user's profile, after Linkr's Profile page (features/settings/ProfilePage.tsx, Account
  * card): who you are, kept in this browser only, and stamped on what you create.
  */
-export default function ProfilePage({ labels }: { labels: Record<string, string> }) {
+export default function ProfilePage({ locale }: { locale: string }) {
+  const labels = getStudyDesignerLabels(locale);
   const t = (key: string) => labels[key] ?? key;
   const ids = useId();
   const [baseline, setBaseline] = useState<UserProfile>(EMPTY_PROFILE);

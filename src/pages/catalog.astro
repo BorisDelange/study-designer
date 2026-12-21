@@ -1,9 +1,6 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
 import CatalogApp from "@/components/study-designer/catalog/CatalogApp";
-import { getStudyDesignerLabels } from "@/lib/i18n";
-
-const labels = getStudyDesignerLabels("fr");
 ---
 
 <BaseLayout
@@ -11,5 +8,5 @@ const labels = getStudyDesignerLabels("fr");
   description="Les templates de protocole et modèles de données partagés dans les catalogues Linkr, à installer en un clic."
   locale="fr"
 >
-  <CatalogApp client:load labels={labels} locale="fr" />
+  <CatalogApp client:load locale="fr" />
 </BaseLayout>
