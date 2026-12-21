@@ -3,6 +3,7 @@ import { createContext, useContext, useReducer, useEffect, useCallback, useMemo,
 import type { StudyDesignerState, StudyDesignerAction, StudyProtocol } from "@/lib/study-designer/types";
 import { downloadFile, mayOverwriteStored, type StateLoad } from "@/lib/study-designer/persistence";
 import { protocolStore } from "@/lib/study-designer/storage/protocol-store";
+import { setOpenProtocol } from "@/lib/study-designer/storage/server-protocols";
 import { releasedAttachmentIds } from "@/lib/study-designer/attachments";
 import { firstSection } from "@/lib/study-designer/protocol-template";
 import { attachmentFileStore } from "@/lib/study-designer/attachment-store";
@@ -196,6 +197,11 @@ export function StudyDesignerProvider({
       setSavingBlocked(false);
     });
   }, [hydrated]);
+
+  // The protocol open here, for the server to say who else has it open (server mode).
+  useEffect(() => {
+    setOpenProtocol(state.view === "editor" ? state.activeProjectId : null);
+  }, [state.view, state.activeProjectId]);
 
   // An attachment's bytes go once no protocol holds it: the attachment or its protocol
   // deleted, a protocol replaced by an import. A duplicate shares its source's.

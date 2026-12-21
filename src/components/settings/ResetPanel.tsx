@@ -6,7 +6,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import ConfirmDialog from "@/components/study-designer/ui/ConfirmDialog";
 import { InfoTip } from "@/components/study-designer/ui/InfoTip";
-import { RESET_SCOPES, ResetBlockedError, resetData, type ResetScope } from "@/lib/study-designer/reset";
+import { Input } from "@/components/ui/input";
+import { RESET_SCOPES, ResetBlockedError, resetData, resetServerData, type ResetScope } from "@/lib/study-designer/reset";
+import { isServerMode } from "@/lib/deployment";
+import { useSession } from "@/hooks/use-session";
+import { useStoredValue } from "@/hooks/use-stored-value";
+import { instanceInfoStore } from "@/lib/study-designer/instance-info";
+import { localizedText } from "@/lib/study-designer/protocol-template";
 
 /** The address flag that says, after the reload that follows a reset, that it went through. */
 const DONE_PARAM = "reset";
@@ -14,8 +20,15 @@ const DONE_PARAM = "reset";
 /**
  * Erasing what this browser holds, one kind per line, every kind ticked at first. The page
  * reloads after a reset, so the theme, the sidebar and the header start again from nothing.
+ * In server mode it erases the instance's documents: the admin's only, once the instance's name
+ * is typed.
  */
-export default function ResetPanel({ t, versioningHref }: { t: (key: string) => string; versioningHref: string }) {
+export default function ResetPanel({ t, locale, versioningHref }: { t: (key: string) => string; locale: string; versioningHref: string }) {
+  const server = isServerMode();
+  const admin = useSession()?.user.role === "admin";
+  const info = useStoredValue(instanceInfoStore).value;
+  const instanceName = (info && localizedText(info.name, locale)) || "Study Designer";
+  const [typed, setTyped] = useState("");
   const [scopes, setScopes] = useState<Set<ResetScope>>(() => new Set(RESET_SCOPES));
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -45,7 +58,7 @@ export default function ResetPanel({ t, versioningHref }: { t: (key: string) => 
   async function reset() {
     setBusy(true);
     try {
-      await resetData(picked);
+      await (server ? resetServerData(picked) : resetData(picked));
       const url = new URL(window.location.href);
       url.searchParams.set(DONE_PARAM, "done");
       window.location.replace(url);
@@ -55,6 +68,8 @@ export default function ResetPanel({ t, versioningHref }: { t: (key: string) => 
       setBusy(false);
     }
   }
+
+  if (server && !admin) return <p className="py-10 text-center text-xs text-muted-foreground">{t("sd.settings.resetAdminOnly")}</p>;
 
   return (
     <Card className="gap-4">
@@ -99,8 +114,14 @@ export default function ResetPanel({ t, versioningHref }: { t: (key: string) => 
           </p>
         )}
       </CardContent>
-      <CardFooter className="justify-end border-t pt-4">
-        <Button variant="destructive" disabled={picked.length === 0 || busy} onClick={() => setConfirming(true)}>
+      <CardFooter className="flex-wrap justify-end gap-3 border-t pt-4">
+        {server && (
+          <div className="mr-auto min-w-0 space-y-1">
+            <Label htmlFor="reset-instance-name" className="text-xs font-normal">{t("sd.settings.resetTypeName").replace("{name}", instanceName)}</Label>
+            <Input id="reset-instance-name" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" className="w-64" />
+          </div>
+        )}
+        <Button variant="destructive" disabled={picked.length === 0 || busy || (server && typed.trim() !== instanceName)} onClick={() => setConfirming(true)}>
           <RotateCcw size={14} />
           {t("sd.settings.resetButton")}
         </Button>

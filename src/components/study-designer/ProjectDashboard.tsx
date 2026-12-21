@@ -30,6 +30,24 @@ import { asCopy, asReplacement, partitionImport } from "@/lib/study-designer/imp
 import { ImportConflictDialog } from "@/components/ui/import-conflict-dialog";
 import { projectDisplayName as displayName } from "@/lib/study-designer/project-names";
 import { cardMenuTriggerClass } from "@/lib/utils";
+import { useServerProtocols } from "@/hooks/use-server-protocols";
+import { useCan } from "@/hooks/use-session";
+import { Users as UsersIcon } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
+/** A protocol shared with the whole instance (server mode). */
+function SharedMark({ t }: { t: (key: string) => string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span tabIndex={0} className="flex items-center text-muted-foreground" aria-label={t("sd.members.sharedInstance")}>
+          <UsersIcon size={12} />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="top" className="text-xs">{t("sd.members.sharedInstance")}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 /** Who made the protocol, as Linkr's cards show it; a protocol made before authoring shows its first listed author. */
 function cardAuthor(project: StudyProtocol, locale: string): { name: string; details?: AuthorDetails } | null {
@@ -44,6 +62,8 @@ function cardAuthor(project: StudyProtocol, locale: string): { name: string; det
 
 export default function ProjectDashboard({ locale }: { locale: string }) {
   const { state, dispatch, t } = useStudyDesigner();
+  const server = useServerProtocols();
+  const can = useCan();
   const professionLabel = (p: string | undefined) => (p ? (t(`sd.profession.${p}`).startsWith("sd.") ? p : t(`sd.profession.${p}`)) : undefined);
   const [query, setQuery] = useState<ProjectQuery>(EMPTY_PROJECT_QUERY);
   const { categories } = useBadgeCategories();
@@ -95,14 +115,18 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
         description={t("sd.dashboard.description")}
         actions={
           <>
-            <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setImportOpen(true)}>
-              <Upload size={14} />
-              {t("sd.export.importJson")}
-            </Button>
-            <Button size="sm" className="gap-1 text-xs" onClick={() => setCreateOpen(true)}>
-              <Plus size={14} />
-              {t("sd.dashboard.newProject")}
-            </Button>
+            {can("edit") && (
+              <>
+                <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setImportOpen(true)}>
+                  <Upload size={14} />
+                  {t("sd.export.importJson")}
+                </Button>
+                <Button size="sm" className="gap-1 text-xs" onClick={() => setCreateOpen(true)}>
+                  <Plus size={14} />
+                  {t("sd.dashboard.newProject")}
+                </Button>
+              </>
+            )}
           </>
         }
       />
@@ -234,8 +258,10 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
                     ]}
                     createdAt={project.createdAt}
                     updatedAt={project.updatedAt}
+                    updatedBy={server.meta.get(project.id)?.updatedBy ?? undefined}
                     locale={locale}
-                    labels={{ created: t("sd.common.created"), modified: t("sd.common.modified") }}
+                    labels={{ created: t("sd.common.created"), modified: t("sd.common.modified"), modifiedBy: t("sd.common.modifiedBy") }}
+                    trailing={server.meta.get(project.id)?.visibility === "instance" ? <SharedMark t={t} /> : undefined}
                   />
                 </div>
               </Card>

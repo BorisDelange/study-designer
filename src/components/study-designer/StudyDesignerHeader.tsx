@@ -7,6 +7,29 @@ import { projectDisplayName as displayName } from "@/lib/study-designer/project-
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { LUCIDE_ICONS } from "./icons";
+import { useEffect } from "react";
+import { Users } from "lucide-react";
+import { useServerProtocols } from "@/hooks/use-server-protocols";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+
+/** Who else has this protocol open (server mode): their count, their names on hover. */
+function PresentBadge({ names, t }: { names: string[]; t: (key: string) => string }) {
+  return (
+    <TooltipProvider delayDuration={200}>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Badge variant="outline" tabIndex={0} className="shrink-0 gap-1 text-[11px]" aria-label={t("sd.presence.label").replace("{names}", names.join(", "))}>
+          <Users size={12} />
+          {names.length}
+        </Badge>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="text-xs">
+        {t("sd.presence.label").replace("{names}", names.join(", "))}
+      </TooltipContent>
+    </Tooltip>
+    </TooltipProvider>
+  );
+}
 
 /**
  * The open protocol's part of the page header (rendered into the header's slot,
@@ -16,6 +39,13 @@ import { LUCIDE_ICONS } from "./icons";
  */
 export default function StudyDesignerHeader({ onToggleMobile }: { onToggleMobile?: () => void }) {
   const { state, dispatch, t, locale, activeProject } = useStudyDesigner();
+  const server = useServerProtocols();
+  const readOnly = !!activeProject && server.meta.get(activeProject.id)?.role === "viewer";
+  const present = server.present;
+  // A protocol this account reads only never opens for editing.
+  useEffect(() => {
+    if (readOnly && state.editMode) dispatch({ type: "TOGGLE_EDIT_MODE" });
+  }, [readOnly, state.editMode, dispatch]);
 
   const currentSection = templateSection(protocolTemplate(activeProject), state.activeSectionId, t, locale);
   const SectionIcon = currentSection ? LUCIDE_ICONS[currentSection.icon] : null;
@@ -74,7 +104,11 @@ export default function StudyDesignerHeader({ onToggleMobile }: { onToggleMobile
         <h1 className="truncate text-[13px] font-medium text-foreground">{currentSection?.label ?? ""}</h1>
       </div>
 
-      {/* Read / edit, beside the page it applies to. Changes are saved as they are made: no "saved" mark. */}
+      {/* Read / edit, beside the page it applies to. Changes are saved as they are made: no "saved" mark.
+          A protocol this account only reads (server mode) has no edit. */}
+      {readOnly ? (
+        <Badge variant="secondary" className="shrink-0 text-[11px]">{t("sd.members.readOnly")}</Badge>
+      ) : (
       <button
         type="button"
         onClick={() => dispatch({ type: "TOGGLE_EDIT_MODE" })}
@@ -88,7 +122,9 @@ export default function StudyDesignerHeader({ onToggleMobile }: { onToggleMobile
         {state.editMode ? <Eye className="size-3" /> : <Pencil className="size-3" />}
         <span className="hidden sm:inline">{state.editMode ? t("sd.view") : t("sd.edit")}</span>
       </button>
+      )}
       <div className="flex-1" />
+      {present.length > 0 && <PresentBadge names={present.map((p) => p.displayName)} t={t} />}
     </>
   );
 }

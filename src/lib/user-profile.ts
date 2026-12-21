@@ -76,6 +76,7 @@ export function serializeProfile(profile: UserProfile): string {
 
 /** The user's profile, where this build keeps it. */
 export const profileStore = storedValue<UserProfile>({
+  kind: "profile",
   key: PROFILE_STORAGE_KEY,
   event: PROFILE_CHANGED_EVENT,
   parse: parseProfile,

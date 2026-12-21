@@ -3,6 +3,8 @@ import { Copy, Pencil, Trash2 } from "lucide-react";
 import { stampAuthored } from "@/lib/user-profile";
 import { useStudyDesigner } from "./context/StudyDesignerContext";
 import ProjectEditDialog from "./ProjectEditDialog";
+import { useServerProtocols } from "@/hooks/use-server-protocols";
+import { useCan } from "@/hooks/use-session";
 import ConfirmDialog from "./ui/ConfirmDialog";
 import {
   DropdownMenu,
@@ -32,6 +34,11 @@ interface ProjectMenuProps {
  */
 export default function ProjectMenu({ project, trigger, align = "end", isOpen = false }: ProjectMenuProps) {
   const { dispatch, t } = useStudyDesigner();
+  // Server mode: the account's role in this protocol and on the instance (null client-only: everything).
+  const role = useServerProtocols().meta.get(project.id)?.role;
+  const can = useCan();
+  const writes = !role || role === "owner" || role === "editor";
+  const owns = !role || role === "owner";
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -63,11 +70,14 @@ export default function ProjectMenu({ project, trigger, align = "end", isOpen = 
             if (byPointer.current) e.preventDefault();
           }}
         >
-          <DropdownMenuItem onClick={() => setEditOpen(true)}>
-            <Pencil size={14} />
-            {t("sd.project.edit")}
-          </DropdownMenuItem>
+          {writes && (
+            <DropdownMenuItem onClick={() => setEditOpen(true)}>
+              <Pencil size={14} />
+              {t("sd.project.edit")}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
+            disabled={!can("edit")}
             onClick={() =>
               dispatch({
                 type: "DUPLICATE_PROJECT",
@@ -81,11 +91,15 @@ export default function ProjectMenu({ project, trigger, align = "end", isOpen = 
             <Copy size={14} />
             {t("sd.project.duplicate")}
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
-            <Trash2 size={14} />
-            {t("sd.project.delete")}
-          </DropdownMenuItem>
+          {owns && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
+                <Trash2 size={14} />
+                {t("sd.project.delete")}
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 

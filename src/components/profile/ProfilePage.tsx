@@ -4,6 +4,8 @@ import { PROFESSIONS } from "@/lib/study-designer/person";
 import { Check, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import AccountPanel from "@/components/server/AccountPanel";
+import { isServerMode } from "@/lib/deployment";
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -128,6 +130,7 @@ export default function ProfilePage({ locale }: { locale: string }) {
           </div>
         </form>
       </Card>
+      {isServerMode() && <AccountPanel t={t} locale={locale} />}
       <ErrorDialog open={storageError} onClose={() => setStorageError(false)} title={t("sd.profile.errorTitle")} message={t("sd.profile.storageError")} />
     </PageContainer>
   );

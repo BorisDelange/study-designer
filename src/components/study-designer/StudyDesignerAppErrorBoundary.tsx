@@ -1,3 +1,4 @@
+import { isServerMode } from "@/lib/deployment";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { AlertTriangle, Download, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,7 @@ export default class StudyDesignerAppErrorBoundary extends Component<StudyDesign
           <AlertTriangle size={16} className="mt-0.5 shrink-0 text-destructive" />
           <div className="min-w-0 space-y-3">
             <p className="text-sm font-semibold text-foreground">{t("sd.errorBoundary.title")}</p>
-            <p className="text-xs leading-relaxed text-muted-foreground">{t("sd.errorBoundary.message")}</p>
+            <p className="text-xs leading-relaxed text-muted-foreground">{t(isServerMode() ? "sd.errorBoundary.serverMessage" : "sd.errorBoundary.message")}</p>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" className="gap-1 text-xs" onClick={() => window.location.reload()}>
                 <RotateCw size={14} />

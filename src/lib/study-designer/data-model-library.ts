@@ -72,6 +72,7 @@ function legacyLibrary(): SchemaPresetSaved[] {
 
 /** The library, where this build keeps it; never stored, the app state's older list. */
 export const dataModelStore = storedValue<SchemaPresetSaved[]>({
+  kind: "data-models",
   key: DATA_MODEL_LIBRARY_KEY,
   event: DATA_MODEL_LIBRARY_CHANGED_EVENT,
   parse: (raw) => (raw === null ? legacyLibrary() : parseDataModelLibrary(raw)),

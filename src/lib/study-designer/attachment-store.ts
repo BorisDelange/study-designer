@@ -1,3 +1,5 @@
+import { isServerMode } from "@/lib/deployment";
+import { getFile, putFile, removeFile } from "./storage/api-files";
 /**
  * Where the bytes of the protocols' attachments live: IndexedDB, which holds files that
  * localStorage cannot. One record per attachment id (`ProtocolAttachment.id`); the
@@ -100,8 +102,23 @@ function deleteAttachmentFiles(ids: Iterable<string>): Promise<void> {
   });
 }
 
-/**
- * The attachments' files for this build. Client-only, IndexedDB.
- * TODO(server): the API's implementation when `isServerMode()` (dual-mode-plan.md, step 5).
- */
-export const attachmentFileStore: FileStore = { put: putAttachmentFiles, get: getAttachmentFiles, remove: deleteAttachmentFiles };
+/** The attachments' files on the server (server mode), each read with its type kept. */
+const serverAttachmentFiles: FileStore = {
+  async put(files) {
+    for (const [id, data] of files) await putFile(id, data, "attachment", { type: data.type });
+  },
+  async get(ids) {
+    const out = new Map<string, Blob>();
+    for (const id of new Set(ids)) {
+      const blob = await getFile(id);
+      if (blob) out.set(id, blob);
+    }
+    return out;
+  },
+  async remove(ids) {
+    for (const id of ids) await removeFile(id);
+  },
+};
+
+/** The attachments' files for this build: the server's in server mode, this browser's IndexedDB otherwise. */
+export const attachmentFileStore: FileStore = isServerMode() ? serverAttachmentFiles : { put: putAttachmentFiles, get: getAttachmentFiles, remove: deleteAttachmentFiles };

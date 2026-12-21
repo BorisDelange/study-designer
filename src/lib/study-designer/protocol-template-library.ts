@@ -78,6 +78,7 @@ export function serializeTemplateLibrary(list: LibraryTemplate[]): string {
 
 /** The user's protocol templates, where this build keeps them. */
 export const templateLibraryStore = storedValue<LibraryTemplate[]>({
+  kind: "protocol-templates",
   key: PROTOCOL_TEMPLATES_KEY,
   event: PROTOCOL_TEMPLATES_CHANGED_EVENT,
   parse: templateLibraryOf,

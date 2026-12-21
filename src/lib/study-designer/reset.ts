@@ -122,3 +122,31 @@ export async function resetData(scopes: readonly ResetScope[]): Promise<void> {
   if (attachments.length) await attachmentFileStore.remove(attachments);
   for (const name of databasesToReset(scopes)) await deleteDatabase(name);
 }
+
+/**
+ * The admin's reset of the instance (server mode), one kind at a time: each kind's documents on the
+ * server. The preferences are this browser's, cleared here as client-only; the profile is the
+ * account's own.
+ */
+export async function resetServerData(scopes: readonly ResetScope[]): Promise<void> {
+  const { apiJson } = await import("@/lib/api/client");
+  const del = (path: string) => apiJson(path, { method: "DELETE" });
+  const libraries: Partial<Record<ResetScope, string[]>> = {
+    authors: ["people", "organizations"],
+    templates: ["protocol-templates"],
+    dataModels: ["data-models"],
+    costReferences: ["cost-tables"],
+    instance: ["instance-info", "instance-organization", "catalogs", "badge-categories"],
+  };
+  for (const scope of scopes) {
+    if (scope === "protocols") await del("/protocols");
+    if (scope === "templates") await del("/files?scope=word-template");
+    if (scope === "vocabularies") await del("/vocabularies");
+    if (scope === "profile") await apiJson("/auth/me/profile", { method: "PUT", json: {} });
+    for (const kind of libraries[scope] ?? []) await del(`/libraries/${kind}`);
+  }
+  if (scopes.includes("preferences")) {
+    const stored = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k): k is string => k !== null);
+    for (const key of keysToReset(["preferences"], stored)) if (key !== "linkr-sd-session") localStorage.removeItem(key);
+  }
+}

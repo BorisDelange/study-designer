@@ -3,6 +3,8 @@ import "@/styles/global.css";
 import Navbar from "@/components/layout/Navbar.astro";
 import Footer from "@/components/layout/Footer.astro";
 import AppSidebar, { type AppNavItem, type AppNavKey } from "@/components/layout/AppSidebar";
+import AuthGate from "@/components/server/AuthGate";
+import { isServerMode } from "@/lib/deployment";
 import { getStudyDesignerLabels, PAGE_LABELS_ID, pageLabelsJson } from "@/lib/i18n";
 import {
   SIDEBAR_COLLAPSE_BELOW,
@@ -105,6 +107,8 @@ const headerTitle = heading ?? pages.find((i) => i.key === active)?.label ?? "";
     </script>
   </head>
   <body class="flex h-dvh overflow-hidden">
+    {/* Server mode: the first run, the sign-in or "server unreachable", over the page until a session exists. */}
+    {isServerMode() && <AuthGate client:load />}
     <AppSidebar
       client:load
       homeHref={`${prefix}/`}

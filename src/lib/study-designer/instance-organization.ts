@@ -33,6 +33,7 @@ export function serializeInstanceOrganization(fields: OrganizationFields | null)
 
 /** The organisation, where this build keeps it. */
 export const instanceOrganizationStore = storedValue<OrganizationFields | null>({
+  kind: "instance-organization",
   key: INSTANCE_ORGANIZATION_KEY,
   event: INSTANCE_ORGANIZATION_CHANGED_EVENT,
   parse: parseInstanceOrganization,

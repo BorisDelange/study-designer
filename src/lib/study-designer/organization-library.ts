@@ -187,6 +187,7 @@ export function serializeOrganizationLibrary(list: Organization[]): string {
 
 /** The directory's organisations, where this build keeps them. */
 export const organizationStore = storedValue<Organization[]>({
+  kind: "organizations",
   key: ORGANIZATION_LIBRARY_KEY,
   event: ORGANIZATION_LIBRARY_CHANGED_EVENT,
   parse: (raw) => parseOrganizationLibrary(raw),

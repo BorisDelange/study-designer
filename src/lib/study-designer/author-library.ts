@@ -285,6 +285,7 @@ export function serializeAuthorLibrary(authors: LibraryAuthor[]): string {
 
 /** The directory, where this build keeps it. */
 export const authorStore = storedValue<LibraryAuthor[]>({
+  kind: "people",
   key: AUTHOR_LIBRARY_KEY,
   event: AUTHOR_LIBRARY_CHANGED_EVENT,
   parse: (raw) => parseAuthorLibrary(raw),

@@ -77,6 +77,7 @@ export const CATALOG_SOURCES_CHANGED_EVENT = "study-designer:catalogs-changed";
  * whatever the mode (`loadCachedCatalog`).
  */
 export const catalogSettingsStore = storedValue<CatalogSettings>({
+  kind: "catalogs",
   key: CATALOG_SOURCES_KEY,
   event: CATALOG_SOURCES_CHANGED_EVENT,
   parse: parseCatalogSettings,

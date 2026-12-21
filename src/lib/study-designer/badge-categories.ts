@@ -85,6 +85,7 @@ export function serializeBadgeCategories(categories: BadgeCategory[]): string {
 
 /** The badge categories, where this build keeps them. */
 export const badgeCategoryStore = storedValue<BadgeCategory[]>({
+  kind: "badge-categories",
   key: BADGE_CATEGORIES_KEY,
   event: BADGE_CATEGORIES_CHANGED_EVENT,
   parse: (raw) => parseBadgeCategories(raw),

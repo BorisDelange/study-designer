@@ -108,7 +108,9 @@ def get_file(file_id: str, _: User = Depends(current_user), db: Session = Depend
     if not row or not path or not path.exists():
         raise refusal(404, "not_found", "No such file.")
     # Never shown by the browser as a page of this origin: downloaded, or read as bytes by the site.
-    return FileResponse(path, media_type="application/octet-stream", headers={"Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff"})
+    # Its type travels beside it (X-SD-Content-Type), for the site to make a blob: of that type.
+    headers = {"Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff", "X-SD-Content-Type": row.content_type}
+    return FileResponse(path, media_type="application/octet-stream", headers=headers)
 
 
 @router.delete("/{file_id}", status_code=204)

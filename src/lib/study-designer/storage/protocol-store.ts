@@ -1,3 +1,5 @@
+import { isServerMode } from "@/lib/deployment";
+import { apiProtocolStore } from "./api-protocol-store";
 import { readState, readStoredProjectList, readStoredProtocols, storeState, updateStoredProtocols, STORAGE_KEY, type StateLoad } from "../persistence";
 import type { StudyDesignerState, StudyProtocol } from "../types";
 
@@ -67,8 +69,5 @@ export const localProtocolStore: ProtocolStore = {
   },
 };
 
-/**
- * The protocols' store for this build. Client-only, the only one there is.
- * TODO(server): the API's implementation when `isServerMode()` (dual-mode-plan.md, step 5).
- */
-export const protocolStore: ProtocolStore = localProtocolStore;
+/** The protocols' store for this build: the server's in server mode, this browser's otherwise. */
+export const protocolStore: ProtocolStore = isServerMode() ? apiProtocolStore : localProtocolStore;

@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EntityDialogTabs } from "@/components/ui/entity-dialog-tabs";
+import MembersPanel from "@/components/server/MembersPanel";
+import { isServerMode } from "@/lib/deployment";
 import { VersionField } from "@/components/ui/version-field";
 import { RequiredMark } from "@/components/ui/required-mark";
 import type { ProtocolBadge, StudyProtocol, StudyStatus } from "@/lib/study-designer/types";
@@ -116,6 +118,7 @@ export default function ProjectEditDialog({
     >
       <EntityDialogTabs
         generalIncomplete={creating && !acronym.trim()}
+        extraTabs={isServerMode() && project && !creating ? [{ value: "members", label: t("sd.members.tab"), content: <MembersPanel protocolId={project.id} t={t} /> }] : []}
         general={
           <>
             <div className="space-y-1.5">

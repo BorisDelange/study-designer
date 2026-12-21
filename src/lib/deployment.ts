@@ -1,9 +1,10 @@
 /**
  * Which of the two deployments this build is, decided at build time as in Linkr
  * (`isServerMode()` in apps/web/src/lib/api-client.ts): an API URL means a
- * server is behind the app. Study Designer has no server yet, so today this is
- * always false; the footer already shows the mode so both apps read the same.
+ * server is behind the app: true for a build with `PUBLIC_API_URL` (`/` for the
+ * site's own origin; docs/architecture.md, *Server mode*).
  */
 export function isServerMode(): boolean {
-  return !!import.meta.env.PUBLIC_API_URL;
+  // `import.meta.env` is Vite's: absent when a module is loaded by Node itself (the journeys' helpers).
+  return !!import.meta.env?.PUBLIC_API_URL;
 }

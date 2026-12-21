@@ -419,6 +419,7 @@ export function costLibraryOf(raw: string | null): LibraryCostTable[] {
 
 /** The cost tables, where this build keeps them. */
 export const costLibraryStore = storedValue<LibraryCostTable[]>({
+  kind: "cost-tables",
   key: COST_REFERENCES_KEY,
   event: COST_REFERENCES_CHANGED_EVENT,
   parse: costLibraryOf,

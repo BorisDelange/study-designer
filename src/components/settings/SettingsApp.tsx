@@ -7,8 +7,13 @@ import { useUrlTab } from "@/hooks/use-url-tab";
 import BadgeCategoriesPanel from "./BadgeCategoriesPanel";
 import OrganizationPanel from "./OrganizationPanel";
 import ResetPanel from "./ResetPanel";
+import UsersPanel from "./UsersPanel";
+import RolesPanel from "./RolesPanel";
+import ActivityPanel from "./ActivityPanel";
+import { isServerMode } from "@/lib/deployment";
+import { useSession } from "@/hooks/use-session";
 
-const TABS = ["badges", "reset", "organization", "users", "roles"] as const;
+const TABS = ["badges", "reset", "organization", "users", "roles", "activity"] as const;
 type SettingsTab = (typeof TABS)[number];
 
 interface SettingsAppProps {
@@ -18,14 +23,16 @@ interface SettingsAppProps {
 /**
  * Island of the Settings page, in the sidebar's bottom entry. It needs no protocol, so it
  * stands outside the app's provider. Two groups of tabs, as Linkr's: Study Designer's own
- * settings, then its accounts (its organisation; users and roles, for the server mode, said
- * not to be here in the client mode).
+ * settings, then its accounts (its organisation; users, roles and, for the admin, the activity
+ * log in server mode, said not to be here in the client mode).
  */
 export default function SettingsApp({ locale }: SettingsAppProps) {
   const labels = getStudyDesignerLabels(locale);
   const t = useCallback((key: string) => labels[key] || key, [labels]);
   const [tab, setTab] = useUrlTab<SettingsTab>({ key: "settings", tabs: TABS, defaultTab: "badges" });
   const prefix = locale === "en" ? "/en" : "";
+  const server = isServerMode();
+  const admin = useSession()?.user.role === "admin";
   const serverOnly = <ServerModeNotice title={t("sd.server.requiresTitle")} lines={[t("sd.server.requiresLine1"), t("sd.server.requiresLine2")]} />;
 
   return (
@@ -56,6 +63,11 @@ export default function SettingsApp({ locale }: SettingsAppProps) {
               <TabsTrigger value="roles" className="px-3">
                 {t("sd.settings.tab.roles")}
               </TabsTrigger>
+              {server && admin && (
+                <TabsTrigger value="activity" className="px-3">
+                  {t("sd.settings.tab.activity")}
+                </TabsTrigger>
+              )}
             </TabsList>
           </div>
         </div>
@@ -63,13 +75,14 @@ export default function SettingsApp({ locale }: SettingsAppProps) {
           <BadgeCategoriesPanel t={t} locale={locale} />
         </TabsContent>
         <TabsContent value="reset">
-          <ResetPanel t={t} versioningHref={`${prefix}/versioning`} />
+          <ResetPanel t={t} locale={locale} versioningHref={`${prefix}/versioning`} />
         </TabsContent>
         <TabsContent value="organization">
           <OrganizationPanel t={t} locale={locale} />
         </TabsContent>
-        <TabsContent value="users">{serverOnly}</TabsContent>
-        <TabsContent value="roles">{serverOnly}</TabsContent>
+        <TabsContent value="users">{server ? <UsersPanel t={t} /> : serverOnly}</TabsContent>
+        <TabsContent value="roles">{server ? <RolesPanel t={t} /> : serverOnly}</TabsContent>
+        <TabsContent value="activity">{server && admin ? <ActivityPanel t={t} locale={locale} /> : serverOnly}</TabsContent>
       </Tabs>
     </PageContainer>
   );

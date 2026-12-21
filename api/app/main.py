@@ -63,7 +63,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             CORSMiddleware,
             allow_origins=settings.cors_list,
             allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-            allow_headers=["Authorization", "Content-Type", "X-File-Name"],
+            allow_headers=["Authorization", "Content-Type"],
+            expose_headers=["X-SD-Content-Type"],
         )
     if settings.static_dir:
         _serve_site(app, Path(settings.static_dir))

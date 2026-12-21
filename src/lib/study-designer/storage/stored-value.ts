@@ -1,3 +1,5 @@
+import { isServerMode } from "@/lib/deployment";
+import { apiValue } from "./api-value";
 /**
  * One kind's stored value (the author directory, the data models, the profile…), whatever
  * holds it: this browser's `localStorage` today, the server's API in server mode
@@ -92,10 +94,13 @@ export function localValue<T>({ key, event, parse, serialize }: LocalValueOption
   };
 }
 
-/**
- * The store of a kind for this build. Client-only, the only one there is.
- * TODO(server): the API's implementation when `isServerMode()`, keyed by the kind (dual-mode-plan.md, step 5).
- */
-export function storedValue<T>(options: LocalValueOptions<T>): StoredValue<T> {
-  return localValue(options);
+/** A kind, as each module declares its store. */
+export interface StoredValueOptions<T> extends LocalValueOptions<T> {
+  /** Its name on the server: `/libraries/<kind>`, or `profile` for the account's profile. */
+  kind: string;
+}
+
+/** The store of a kind for this build: the server's in server mode, this browser's otherwise. */
+export function storedValue<T>(options: StoredValueOptions<T>): StoredValue<T> {
+  return isServerMode() ? apiValue(options) : localValue(options);
 }

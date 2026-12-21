@@ -46,14 +46,16 @@ interface CardMetaFooterProps {
   createdAt?: string;
   updatedAt?: string;
   locale: string;
-  labels: { created: string; modified: string };
+  labels: { created: string; modified: string; modifiedBy?: string };
+  /** Who changed it last (server mode), named in the dates' tooltip. */
+  updatedBy?: string;
   /** The licence chip, as Linkr's: its name, or `noLicense` in italics. Omitted, no chip. */
   license?: { name?: string; noLicense: string };
   trailing?: ReactNode;
   className?: string;
 }
 
-export function CardMetaFooter({ author, authorRows = [], authorGroups = [], createdAt, updatedAt, locale, labels, license, trailing, className }: CardMetaFooterProps) {
+export function CardMetaFooter({ author, authorRows = [], authorGroups = [], createdAt, updatedAt, updatedBy, locale, labels, license, trailing, className }: CardMetaFooterProps) {
   const created = formatCardDate(createdAt, locale);
   const updated = formatCardDate(updatedAt, locale);
   const shown = updated || created;
@@ -113,6 +115,7 @@ export function CardMetaFooter({ author, authorRows = [], authorGroups = [], cre
                 <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                   {created && (<><span className="opacity-70">{labels.created}</span><span>{created}</span></>)}
                   {updated && (<><span className="opacity-70">{labels.modified}</span><span>{updated}</span></>)}
+                  {updatedBy && labels.modifiedBy && (<><span className="opacity-70">{labels.modifiedBy}</span><span>{updatedBy}</span></>)}
                 </div>
               </TooltipContent>
             </Tooltip>

@@ -1,5 +1,7 @@
 import type { DocxTemplate } from "./template-library";
 import { missingDefaultFiles } from "./default-template-files";
+import { isServerMode } from "@/lib/deployment";
+import { getFile, listFiles, putFile, removeFile } from "./storage/api-files";
 
 /**
  * Where the user's Word templates live: IndexedDB, which holds binary files that
@@ -85,11 +87,32 @@ function deleteTemplate(id: string): Promise<void> {
   return write((store) => store.delete(id));
 }
 
-/**
- * The Word files for this build. Client-only, IndexedDB.
- * TODO(server): the API's implementation when `isServerMode()` (dual-mode-plan.md, step 5).
- */
-export const wordFileStore: WordFileStore = { list: listTemplates, put: saveTemplates, remove: deleteTemplate };
+/** The Word files on the server (server mode): the bytes as files, the details beside them. */
+const serverWordFiles: WordFileStore = {
+  async list() {
+    const files = await listFiles("word-template");
+    const stored: DocxTemplate[] = [];
+    for (const f of files) {
+      const blob = await getFile(f.id);
+      if (blob) stored.push({ ...(f.meta as unknown as Omit<DocxTemplate, "data">), id: f.id, data: await blob.arrayBuffer() });
+    }
+    const missing = await missingDefaultFiles(stored);
+    if (!missing.length) return stored;
+    await serverWordFiles.put(missing).catch(() => {
+      // A role that uploads nothing still reads the default template's files, from the site.
+    });
+    return [...stored, ...missing];
+  },
+  async put(templates) {
+    for (const { data, ...meta } of templates) await putFile(meta.id, new Blob([data]), "word-template", meta as unknown as Record<string, unknown>, meta.fileName);
+  },
+  async remove(id) {
+    await removeFile(id);
+  },
+};
+
+/** The Word files for this build: the server's in server mode, this browser's IndexedDB otherwise. */
+export const wordFileStore: WordFileStore = isServerMode() ? serverWordFiles : { list: listTemplates, put: saveTemplates, remove: deleteTemplate };
 
 export function getLastUsedTemplateId(): string | null {
   try {

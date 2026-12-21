@@ -59,6 +59,7 @@ export function serializeInstanceInfo(info: InstanceInfo): string | null {
 
 /** What this Study Designer is, where this build keeps it. */
 export const instanceInfoStore = storedValue<InstanceInfo>({
+  kind: "instance-info",
   key: INSTANCE_INFO_KEY,
   event: INSTANCE_INFO_CHANGED_EVENT,
   parse: parseInstanceInfo,
