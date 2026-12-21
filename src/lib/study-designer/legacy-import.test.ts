@@ -33,8 +33,8 @@ const variable = (p: StudyProtocol, name: string) => p.variables.find((v) => v.n
 /** The README's part listing what found no place, from its heading on. */
 const fallbackSection = (p: StudyProtocol) => {
   const heading = `## ${en["sd.legacyImport.sectionTitle"]}`;
-  // Written in the labels' language, it stands for both.
-  expect(p.readme?.fr).toBe(p.readme?.en);
+  // Written in the labels' language (English here), and in it only.
+  expect(p.readme?.fr).toBeUndefined();
   return p.readme?.en?.startsWith(heading) ? p.readme.en : undefined;
 };
 
@@ -217,6 +217,8 @@ describe("conversion of the saved file", () => {
     expect(groups(p).map((g) => g.label)).toEqual(["Critères d'inclusion", "Critères de non-inclusion"]);
     const [byDefault] = importProjectsJson(JSON.stringify(legacyFile));
     expect(byDefault.readme?.fr).toMatch(/^## Importé de l'ancienne version\n/);
+    expect(byDefault.readme?.en).toBeUndefined();
+    expect(p.readme?.en).toBeUndefined();
   });
 
   it("writes no README when everything found a place", () => {
