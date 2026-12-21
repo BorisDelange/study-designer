@@ -14,6 +14,7 @@ import {
   type ReportExportOptions,
 } from "@/lib/study-designer/report/report-options";
 import { cn } from "@/lib/utils";
+import { useStudyDesigner } from "../context/StudyDesignerContext";
 
 export type ReportFormat = "pdf" | "html";
 
@@ -36,6 +37,7 @@ interface ReportOptionsDialogProps {
  */
 export default function ReportOptionsDialog({ format, onClose, project, stem, onExport, t }: ReportOptionsDialogProps) {
   const open = format !== null;
+  const { state } = useStudyDesigner();
   const [options, setOptions] = useState<ReportExportOptions | null>(null);
   const [landscapeOpen, setLandscapeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -62,7 +64,7 @@ export default function ReportOptionsDialog({ format, onClose, project, stem, on
     if (!options || !format) return;
     setBusy(true);
     try {
-      saveReportExportOptions(project.id, options);
+      saveReportExportOptions(project.id, options, state.projects.map((p) => p.id));
       if (await onExport(format, options)) onClose();
     } finally {
       setBusy(false);

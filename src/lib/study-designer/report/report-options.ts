@@ -9,9 +9,11 @@
  *
  * Landscape picks are element keys (`LANDSCAPE_ELEMENTS`). A key the protocol no
  * longer has (its variables deleted, say) stays stored and is ignored, so it comes
- * back checked if the element does.
+ * back checked if the element does. The options of a protocol no longer in this
+ * browser are dropped when options are saved.
  */
 import type { StudyProtocol } from "../types";
+import { documentProtocol } from "../document-view";
 import { orderedAnchors } from "./anchor-timeline";
 
 export const REPORT_OPTIONS_STORAGE_KEY = "linkr-sd-report-options";
@@ -56,8 +58,12 @@ export function ganttPhases(protocol: StudyProtocol) {
     .sort((a, b) => a.order - b.order);
 }
 
-/** The landscape-eligible elements this protocol's report holds (render-html.ts draws them under the same conditions). */
-export function landscapeCandidates(protocol: StudyProtocol): { key: LandscapeElementKey; label: string }[] {
+/**
+ * The landscape-eligible elements this protocol's report holds (render-html.ts draws them under
+ * the same conditions, on what its template holds: `documentProtocol`).
+ */
+export function landscapeCandidates(source: StudyProtocol): { key: LandscapeElementKey; label: string }[] {
+  const protocol = documentProtocol(source);
   const has: Record<LandscapeElementKey, boolean> = {
     "concept-sets-table": protocol.conceptSets.length > 0,
     "variables-table": protocol.variables.length > 0,
@@ -101,10 +107,17 @@ export function loadReportExportOptions(projectId: string): ReportExportOptions 
   return normalizeReportExportOptions(store.projects[projectId] ?? store.last ?? DEFAULT_REPORT_EXPORT_OPTIONS);
 }
 
-/** Keeps the options for this protocol, and as the ones a protocol without its own starts from. */
-export function saveReportExportOptions(projectId: string, options: ReportExportOptions): void {
+/**
+ * Keeps the options for this protocol, and as the ones a protocol without its own starts from.
+ * `protocolIds`: the protocols in this browser; the options of any other are dropped.
+ */
+export function saveReportExportOptions(projectId: string, options: ReportExportOptions, protocolIds?: Iterable<string>): void {
   const store = readStore();
   const clean = normalizeReportExportOptions(options);
+  if (protocolIds) {
+    const kept = new Set(protocolIds);
+    for (const id of Object.keys(store.projects)) if (id !== projectId && !kept.has(id)) delete store.projects[id];
+  }
   store.projects[projectId] = clean;
   store.last = clean;
   try {

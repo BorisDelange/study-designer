@@ -7,7 +7,10 @@ import {
   normalizeReportExportOptions,
   reportFileName,
   saveReportExportOptions,
+  landscapeCandidates,
 } from "./report-options";
+import { createExampleProtocol } from "../example-study";
+import { DEFAULT_TEMPLATE } from "../protocol-template";
 
 function memoryStorage() {
   const data = new Map<string, string>();
@@ -26,6 +29,22 @@ describe("report export options", () => {
   it("starts from the defaults: sections flowing, all portrait, no date", () => {
     expect(loadReportExportOptions("p1")).toEqual({ sectionPageBreak: false, landscape: [], fileDate: "none" });
     expect(DEFAULT_REPORT_EXPORT_OPTIONS.fileDate).toBe("none");
+  });
+
+  it("forgets the choices of a protocol no longer in this browser when saving", () => {
+    saveReportExportOptions("gone", { sectionPageBreak: true, landscape: [], fileDate: "date" });
+    saveReportExportOptions("kept", { sectionPageBreak: true, landscape: [], fileDate: "datetime" });
+    saveReportExportOptions("p1", { sectionPageBreak: false, landscape: [], fileDate: "none" }, ["p1", "kept"]);
+    const stored = JSON.parse(localStorage.getItem(REPORT_OPTIONS_STORAGE_KEY)!) as { projects: Record<string, unknown> };
+    expect(Object.keys(stored.projects).sort()).toEqual(["kept", "p1"]);
+  });
+
+  it("offers landscape only for what the protocol's template holds", () => {
+    const p = createExampleProtocol();
+    expect(landscapeCandidates(p).map((c) => c.key)).toContain("data-collection-table");
+    // A template without the data collection: its table is not in the report, so not offered.
+    const template = { ...DEFAULT_TEMPLATE, sections: DEFAULT_TEMPLATE.sections.map((s) => ({ ...s, tabs: s.tabs?.map((tab) => ({ ...tab, fields: tab.fields.filter((f) => f.block !== "data-collection") })), fields: s.fields?.filter((f) => f.block !== "data-collection") })) };
+    expect(landscapeCandidates({ ...p, template }).map((c) => c.key)).not.toContain("data-collection-table");
   });
 
   it("keeps the choices per protocol", () => {
