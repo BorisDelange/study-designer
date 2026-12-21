@@ -92,7 +92,10 @@ export default function StudyDesignerSidebar({
         {Icon && <Icon className={color} />}
         {!collapsed && <span>{label}</span>}
         {!collapsed && (toDo.get(section.id) ?? 0) > 0 && (
-          <span aria-hidden title={t("sd.fields.pageToDo").replace("{n}", String(toDo.get(section.id)))} className="ml-auto size-1.5 shrink-0 rounded-full bg-amber-500" />
+          <>
+            <span aria-hidden className="ml-auto size-1.5 shrink-0 rounded-full bg-amber-500" />
+            <span className="sr-only">{t("sd.fields.pageToDo").replace("{n}", String(toDo.get(section.id)))}</span>
+          </>
         )}
       </button>
     );

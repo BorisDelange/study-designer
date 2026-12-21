@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { BookOpen, Info, Languages, Moon, Sun, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,6 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { profileDisplayName, profileInitials } from "@/lib/user-profile";
 import { useProfile } from "@/hooks/use-profile";
 import { cn } from "@/lib/utils";
@@ -49,7 +50,11 @@ export default function HeaderActions({ locale, docsHref, aboutHref, aboutActive
     const next = !dark;
     setDark(next);
     document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("theme", next ? "dark" : "light");
+    try {
+      localStorage.setItem("theme", next ? "dark" : "light");
+    } catch {
+      // Site data blocked: the theme holds until the page is left.
+    }
   }
 
   // The app changes the address as you move around (a protocol, a section, a tab):
@@ -67,34 +72,42 @@ export default function HeaderActions({ locale, docsHref, aboutHref, aboutActive
   const initials = profileInitials(profile);
 
   return (
+    <TooltipProvider>
     <div className="flex items-center gap-0.5">
-      <Button
-        variant="ghost"
-        size="sm"
-        asChild
-        title={labels.docs}
-        className="gap-1.5 border border-amber-200 bg-amber-50 text-xs text-amber-700 hover:bg-amber-100 hover:text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-400 dark:hover:bg-amber-900"
-      >
-        <a href={docsHref} target="_blank" rel="noopener noreferrer" data-testid="header-docs">
-          <BookOpen size={14} />
-          {labels.docsShort}
-        </a>
-      </Button>
+      <Tip label={labels.docs}>
+        <Button
+          variant="ghost"
+          size="sm"
+          asChild
+          className="gap-1.5 border border-amber-200 bg-amber-50 text-xs text-amber-700 hover:bg-amber-100 hover:text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-400 dark:hover:bg-amber-900"
+        >
+          <a href={docsHref} target="_blank" rel="noopener noreferrer" data-testid="header-docs">
+            <BookOpen size={14} />
+            {labels.docsShort}
+          </a>
+        </Button>
+      </Tip>
 
-      <Button variant="ghost" size="icon-sm" asChild className={cn("ml-1", aboutActive && "bg-accent text-accent-foreground")} title={labels.about}>
-        <a href={aboutHref} aria-label={labels.about} aria-current={aboutActive ? "page" : undefined}>
-          <Info size={15} />
-        </a>
-      </Button>
+      <Tip label={labels.about}>
+        <Button variant="ghost" size="icon-sm" asChild className={cn("ml-1", aboutActive && "bg-accent text-accent-foreground")}>
+          <a href={aboutHref} aria-label={labels.about} aria-current={aboutActive ? "page" : undefined}>
+            <Info size={15} />
+          </a>
+        </Button>
+      </Tip>
 
-      <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={switchLanguage} aria-label={labels.switchLanguage} title={labels.switchLanguage}>
-        <Languages size={14} />
-        {locale.toUpperCase()}
-      </Button>
+      <Tip label={labels.switchLanguage}>
+        <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={switchLanguage} aria-label={labels.switchLanguage}>
+          <Languages size={14} />
+          {locale.toUpperCase()}
+        </Button>
+      </Tip>
 
-      <Button variant="ghost" size="icon-sm" onClick={toggleTheme} aria-label={labels.toggleTheme} title={labels.toggleTheme}>
-        {dark ? <Sun size={15} /> : <Moon size={15} />}
-      </Button>
+      <Tip label={labels.toggleTheme}>
+        <Button variant="ghost" size="icon-sm" onClick={toggleTheme} aria-label={labels.toggleTheme}>
+          {dark ? <Sun size={15} /> : <Moon size={15} />}
+        </Button>
+      </Tip>
 
       <div className="ml-1">
         <DropdownMenu>
@@ -129,5 +142,15 @@ export default function HeaderActions({ locale, docsHref, aboutHref, aboutActive
       </div>
 
     </div>
+    </TooltipProvider>
+  );
+}
+
+function Tip({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="bottom">{label}</TooltipContent>
+    </Tooltip>
   );
 }
