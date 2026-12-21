@@ -76,7 +76,15 @@ export default function BudgetUpdatesDialog({ updates, tables, currency, onClose
                     <span className="block text-xs text-muted-foreground">{tableName(u.table.lineageId)}</span>
                   </td>
                   <td className="px-2 py-2 text-xs whitespace-nowrap tabular-nums">
-                    {u.line.source?.version} <ArrowRight size={11} className="inline" /> {u.table.version}
+                    {u.line.source?.version === u.table.version ? (
+                      <>
+                        {u.table.version} <span className="text-muted-foreground">· {t("sd.budget.tableEdited")}</span>
+                      </>
+                    ) : (
+                      <>
+                        {u.line.source?.version} <ArrowRight size={11} className="inline" /> {u.table.version}
+                      </>
+                    )}
                   </td>
                   {u.row ? (
                     <>

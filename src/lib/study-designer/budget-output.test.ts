@@ -82,3 +82,18 @@ describe("a budget in the documents", () => {
     expect(html).toContain('<tr class="total"><td>Total</td><td class="num"></td><td class="num">35 000,00 €</td></tr>');
   });
 });
+
+describe("a line's cost, step by step", () => {
+  it("shows its amount, share of time or quantity, and periods, then its cost", async () => {
+    const { lineFormula } = await import("./budget-output");
+    const f = lineFormula(line({ nature: "personnel", amount: 240000, per: "month", quantity: 0.5, duration: 12 }), "EUR", t, "fr");
+    expect(f.steps.map(plain)).toEqual(["2 400,00 € / mois", "× 0,5 ETP", "× 12 mois"]);
+    expect(plain(f.total)).toBe("14 400,00 €");
+    expect(lineFormula(line({ amount: 100000, per: "once", quantity: 2 }), "EUR", t, "fr").steps.map(plain)).toEqual(["1 000,00 € / forfait (une fois)", "× 2"]);
+    expect(lineFormula(line({ amount: 2550, per: "unit", unit: { fr: "To" }, quantity: 4 }), "EUR", t, "fr").steps.map(plain)).toEqual(["25,50 € / To", "× 4 To"]);
+    const en = getStudyDesignerLabels("en");
+    const tEn = (key: string) => en[key] ?? key;
+    expect(lineFormula(line({ amount: 100, per: "year", quantity: 1, duration: 1 }), "EUR", tEn, "en").steps).toEqual(["€1.00 / year", "× 1 year"]);
+    expect(lineFormula(line({ amount: 100, per: "year", quantity: 1, duration: 3 }), "EUR", tEn, "en").steps[1]).toBe("× 3 years");
+  });
+});

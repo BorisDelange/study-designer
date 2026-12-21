@@ -79,9 +79,26 @@ export interface BudgetLine {
   duration?: number;
   organizations: BudgetShare[];
   /** The cost reference row its values were copied from. */
-  source?: { tableLineageId: string; version: string; rowId: string };
+  source?: BudgetSource;
   note?: string;
 }
+
+/**
+ * The cost reference row a line's values were copied from: its table (lineage, version), the
+ * row, and the row's values as they were copied, so that a change of the table shows even when
+ * its version stays the same (and a change made to the line itself is not taken for one).
+ */
+export interface BudgetSource {
+  tableLineageId: string;
+  version: string;
+  rowId: string;
+  copied?: CopiedRow;
+}
+
+/** What a line copies from a cost row. */
+export type CopiedRow = Pick<CostRow, "amount" | "per" | "nature" | "unit">;
+
+const copiedOf = (row: CopiedRow): CopiedRow => ({ amount: row.amount, per: row.per, nature: row.nature, ...(row.per === "unit" && row.unit ? { unit: { ...row.unit } } : {}) });
 
 export interface ProtocolBudget {
   lines: BudgetLine[];
@@ -179,6 +196,16 @@ export function readBudgetConfig(raw: unknown): BudgetConfig {
   return { currency: (CURRENCIES as readonly string[]).includes(str(raw.currency)) ? (raw.currency as Currency) : "EUR", sections, rules };
 }
 
+function readSource(raw: Obj): BudgetSource {
+  const c = isObj(raw.copied) ? raw.copied : null;
+  const per = c && (COST_PERIODS as readonly string[]).includes(str(c.per)) ? (c.per as CostPeriod) : null;
+  const copied: CopiedRow | undefined =
+    c && per && int(c.amount) !== undefined
+      ? copiedOf({ amount: Math.max(0, int(c.amount)!), per, nature: (COST_NATURES as readonly string[]).includes(str(c.nature)) ? (c.nature as CostNature) : "other", unit: text(c.unit) })
+      : undefined;
+  return { tableLineageId: str(raw.tableLineageId), version: str(raw.version), rowId: str(raw.rowId), ...(copied ? { copied } : {}) };
+}
+
 /** A protocol's budget from storage or a file, made safe. */
 export function readBudget(raw: unknown): ProtocolBudget {
   if (!isObj(raw)) return emptyBudget();
@@ -188,7 +215,7 @@ export function readBudget(raw: unknown): ProtocolBudget {
     const per = (COST_PERIODS as readonly string[]).includes(str(l.per)) ? (l.per as CostPeriod) : "month";
     const unit = text(l.unit);
     const duration = num(l.duration);
-    const source = isObj(l.source) && str(l.source.tableLineageId) && str(l.source.rowId) ? { tableLineageId: str(l.source.tableLineageId), version: str(l.source.version), rowId: str(l.source.rowId) } : undefined;
+    const source = isObj(l.source) && str(l.source.tableLineageId) && str(l.source.rowId) ? readSource(l.source) : undefined;
     lines.push({
       id: str(l.id) || generateId(),
       sectionId: str(l.sectionId),
@@ -260,7 +287,7 @@ export function lineFromCostRow(row: CostRow, table: { lineageId: string; versio
     quantity: 1,
     ...(countsPeriods(row.per) ? { duration: row.nature === "personnel" && row.per === "month" ? 12 : 1 } : {}),
     organizations: [],
-    source: { tableLineageId: table.lineageId, version: table.version, rowId: row.id },
+    source: { tableLineageId: table.lineageId, version: table.version, rowId: row.id, copied: copiedOf(row) },
   };
 }
 
@@ -560,18 +587,28 @@ export function updateLineFromRow(line: BudgetLine, row: CostRow, table: Pick<Co
     ...(row.per === "unit" && row.unit ? { unit: { ...row.unit } } : {}),
     // A duration where the new period counts periods: the line's, else one as a new line has.
     ...(periods ? { duration: duration ?? (row.nature === "personnel" && row.per === "month" ? 12 : 1) } : {}),
-    source: { tableLineageId: table.lineageId, version: table.version, rowId: row.id },
+    source: { tableLineageId: table.lineageId, version: table.version, rowId: row.id, copied: copiedOf(row) },
   };
 }
 
-/** The lines taken from a cost table that has a newer version in the library: what an update would change. */
+/** Whether a row's values differ from those a line copied. */
+const differs = (a: CopiedRow, b: CopiedRow) => a.amount !== b.amount || a.per !== b.per || a.nature !== b.nature || (a.per === "unit" && unitKey(a.unit) !== unitKey(b.unit));
+
+/**
+ * The lines taken from a cost table that changed since: its row's values no longer those the line
+ * copied (the table edited, its version the same or not), or the table at a newer version. What
+ * an update would change. A line copied before the copied values were kept compares with its own.
+ */
 export function budgetUpdates(budget: Pick<ProtocolBudget, "lines">, tables: readonly CostTableVersion[]): BudgetLineUpdate[] {
   const out: BudgetLineUpdate[] = [];
   for (const line of budget.lines) {
     if (!line.source) continue;
     const table = tables.find((x) => x.lineageId === line.source!.tableLineageId);
-    if (!table || compareVersions(table.version, line.source.version) <= 0) continue;
+    if (!table) continue;
+    const newer = compareVersions(table.version, line.source.version) > 0;
     const row = table.rows.find((r) => r.id === line.source!.rowId) ?? null;
+    // A row gone is said once the table has a newer version: an update can do nothing for it.
+    if (!row ? !newer : !newer && !differs(row, line.source.copied ?? line)) continue;
     const next = row ? updateLineFromRow(line, row, table) : line;
     const changes = row ? (["amount", "per", "nature"] as const).filter((k) => next[k] !== line[k] || (k === "per" && unitKey(next.unit) !== unitKey(line.unit))) : [];
     out.push({ line, table, row, next, changes: [...changes] });

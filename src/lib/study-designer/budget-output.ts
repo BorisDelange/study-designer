@@ -102,3 +102,20 @@ export function capText(cap: import("./budget").BudgetCap, currency: BudgetConfi
   if (cap.share !== undefined) parts.push(`≤ ${formatRate(cap.share, locale)} ${t(cap.of === "direct" ? "sd.budget.capOfDirect" : "sd.budget.capOfTotal")}`);
   return parts.join(" · ");
 }
+
+/**
+ * How a line's cost is counted, a step a line, as its cost cell's tooltip shows it:
+ * "2 400,00 € / mois", "× 0,5 ETP", "× 12 mois", then the cost. A step that multiplies by 1
+ * (a quantity of one, an amount once) is left out.
+ */
+export function lineFormula(line: BudgetLine, currency: BudgetConfig["currency"], t: T, locale: string): { steps: string[]; total: string } {
+  const plural = new Intl.PluralRules(locale === "en" ? "en-GB" : "fr-FR");
+  const steps = [`${formatAmount(line.amount, currency, locale)} / ${perText(line, t, locale)}`];
+  if (line.nature === "personnel") steps.push(`× ${decimal(line.quantity, locale)} ${t("sd.budget.fteShort")}`);
+  else if (line.quantity !== 1) steps.push(`× ${decimal(line.quantity, locale)}${line.per === "unit" ? ` ${perText(line, t, locale)}` : ""}`);
+  if (countsPeriods(line.per)) {
+    const n = line.duration ?? 0;
+    steps.push(`× ${decimal(n, locale)} ${t(`sd.budget.periods.${line.per}.${plural.select(n) === "one" ? "one" : "other"}`)}`);
+  }
+  return { steps, total: formatAmount(lineTotal(line), currency, locale) };
+}

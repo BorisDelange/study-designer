@@ -1181,13 +1181,20 @@ caps of their own) shows its cap beside its name, amber once its total goes over
 lists the caps exceeded at its top. A warning, never a block.
 
 **Updates from the cost references** (`budgetUpdates`, `applyBudgetUpdates`): a line copied from
-a cost row keeps the table's lineage, version and row; when the library holds a newer version of
-that table (`compareVersions`), the block says so above the sections (and the line shows a mark)
-and *See the updates…* opens a dialog (`BudgetUpdatesDialog`) listing each line side by side: its
-table and versions, its amount and its cost before and after. The lines picked take the newer
-row's amount, period and nature (`updateLineFromRow`; their label, quantity, duration and
-organisations kept, the source's version moved on); a line the newer version no longer has is
-shown, not updated. Nothing changes until the user applies it.
+a cost row keeps the table's lineage, version and row, and the row's values as they were copied
+(`source.copied`). When the row's values in the library no longer match them (the table edited,
+its version the same or not; a line changed by hand is no table change), or the table is at a
+newer version (`compareVersions`), the block says so above the sections, in reading as in
+editing (and the line shows a mark). While editing, *See the updates…* opens a dialog
+(`BudgetUpdatesDialog`) listing each line side by side: its table and versions (*table edited*
+at the same version), its amount and its cost before and after. The lines picked take the row's
+current amount, period and nature (`updateLineFromRow`; their label, quantity, duration and
+organisations kept, the source's version and copied values moved on); a line whose row is gone
+from a newer version is shown, not updated. Nothing changes until the user applies it. A line
+copied before the copied values were kept compares the row with its own values.
+
+A line's cost cell shows, on hover, how it is counted (`lineFormula`): its amount per its period,
+× its share of time or quantity, × its periods, then the cost.
 
 **The computation** (`lib/study-designer/budget.ts`, unit tested, pure): a line costs its amount ×
 its quantity × its periods (`lineTotal`; no periods for a unit or a flat amount); a section's total

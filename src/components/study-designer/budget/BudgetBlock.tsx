@@ -65,7 +65,8 @@ import { useConfirmDelete } from "../ui/useConfirmDelete";
 import { NatureSwitch, perText } from "../cost-references/CostRowsEditor";
 import { BudgetRuleDialog, ruleBaseText } from "./BudgetRules";
 import BudgetUpdatesDialog from "./BudgetUpdatesDialog";
-import { capText } from "@/lib/study-designer/budget-output";
+import { capText, lineFormula } from "@/lib/study-designer/budget-output";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 type T = (key: string) => string;
 const lang = (locale: string): "fr" | "en" => (locale === "en" ? "en" : "fr");
@@ -196,13 +197,17 @@ export default function BudgetBlock({ field, label, help, locale }: { field?: Te
           {t("sd.budget.total")} : <strong className="text-base text-foreground tabular-nums" data-testid="budget-total">{money(totals.total)}</strong>
         </span>
       </div>
-      {editable && updates.length > 0 && (
+      {updates.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-sky-500/40 bg-sky-500/5 px-4 py-2.5 text-sm" data-testid="budget-updates">
           <RefreshCw size={14} className="shrink-0 text-sky-700 dark:text-sky-400" />
           <span className="min-w-0 flex-1">{t(updates.length === 1 ? "sd.budget.updateAvailable" : "sd.budget.updatesAvailable").replace("{count}", String(updates.length))}</span>
-          <Button variant="outline" size="sm-tight" onClick={() => setReviewing(true)}>
-            {t("sd.budget.reviewUpdates")}
-          </Button>
+          {editable ? (
+            <Button variant="outline" size="sm-tight" onClick={() => setReviewing(true)}>
+              {t("sd.budget.reviewUpdates")}
+            </Button>
+          ) : (
+            <span className="text-xs text-muted-foreground">{t("sd.budget.updatesReadOnly")}</span>
+          )}
         </div>
       )}
       {exceeded.length > 0 && (
@@ -424,7 +429,32 @@ function LinesTable({ lines, config, editable, updatable, onEdit, onRemove, onMo
     },
     { id: "quantity", header: t("sd.budget.quantity"), accessor: (l) => l.quantity, align: "right", width: 90, cell: (l) => <span className="tabular-nums">{decimalInput(l.quantity, locale)}</span> },
     { id: "duration", header: t("sd.budget.duration"), accessor: (l) => (countsPeriods(l.per) ? (l.duration ?? 0) : null), align: "right", width: 70, cell: (l) => <span className="tabular-nums">{countsPeriods(l.per) ? decimalInput(l.duration ?? 0, locale) : "—"}</span> },
-    { id: "total", header: t("sd.budget.lineTotal"), accessor: (l) => lineTotal(l), align: "right", width: 110, cell: (l) => <span className="font-medium tabular-nums">{money(lineTotal(l))}</span> },
+    {
+      id: "total",
+      header: t("sd.budget.lineTotal"),
+      accessor: (l) => lineTotal(l),
+      align: "right",
+      width: 110,
+      // How it is counted, on hover: the amount, the share of time or quantity, the periods, the cost.
+      cell: (l) => {
+        const f = lineFormula(l, config.currency, t, locale);
+        return (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="cursor-help font-medium tabular-nums underline decoration-muted-foreground/40 decoration-dotted underline-offset-2" data-testid="budget-line-cost">
+                {money(lineTotal(l))}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side="left" className="text-right tabular-nums" data-testid="budget-line-formula">
+              {f.steps.map((s, i) => (
+                <div key={i}>{s}</div>
+              ))}
+              <div className="mt-1 border-t border-current/30 pt-1 font-semibold">{f.total}</div>
+            </TooltipContent>
+          </Tooltip>
+        );
+      },
+    },
   ];
   if (editable)
     columns.push({

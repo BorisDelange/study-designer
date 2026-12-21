@@ -213,7 +213,7 @@ async function drag(page: Page, handle: Locator, target: Locator) {
   await page.mouse.up();
 }
 
-test("a budget: a section's cap set in the template, warned in the protocol; its lines updated from a newer version of their cost table", async ({ page }) => {
+test("a budget: a section's cap set in the template, warned in the protocol; its lines updated from their cost table edited since; a line's cost counted on hover", async ({ page }) => {
   // A cost table, its row a month.
   await page.goto("/cost-references");
   await waitForIsland(page, "CostReferencesApp");
@@ -283,7 +283,7 @@ test("a budget: a section's cap set in the template, warned in the protocol; its
   await expect(page.getByTestId("budget-cap-warnings")).toContainText(/Personnel : 60\s000,00\s€, au-delà de 50\s000,00\s€/);
   await expect(page.getByTestId("budget-updates")).toHaveCount(0);
 
-  // The table's next version: the engineer at 5 250 € a month.
+  // The table edited, its version the same: the engineer at 5 250 € a month.
   await page.goto("/cost-references");
   await waitForIsland(page, "CostReferencesApp");
   await page.getByRole("button", { name: "Grille fictive", exact: true }).click();
@@ -291,25 +291,23 @@ test("a budget: a section's cap set in the template, warned in the protocol; its
   const edit = page.getByRole("dialog", { name: "Modifier la ligne" });
   await edit.getByLabel(/^Montant/).fill("5250");
   await edit.getByRole("button", { name: "Enregistrer" }).click();
-  await page.getByRole("banner").getByRole("button", { name: "Actions de la table Grille fictive" }).click();
-  await page.getByRole("menuitem", { name: "Modifier" }).click();
-  const meta = page.getByRole("dialog", { name: "Modifier la table de coûts" });
-  await meta.getByRole("tab", { name: "Métadonnées" }).click();
-  await meta.getByRole("button", { name: /^Mineur/ }).click();
-  await meta.getByRole("button", { name: "Enregistrer" }).click();
 
   // Back in the protocol: the update offered, shown side by side, applied.
   await openApp(page);
   await page.getByRole("button", { name: "PLAF", exact: true }).click();
   await page.locator("aside").first().getByRole("button", { name: "Financement" }).click();
-  await expect(page.getByTestId("budget-updates")).toContainText("Une ligne vient d'une table de coûts qui a une version plus récente.");
+  await expect(page.getByTestId("budget-updates")).toContainText("Une ligne vient d'une ligne des coûts de référence qui a changé depuis qu'elle a été copiée.");
   await page.getByRole("button", { name: "Voir les mises à jour…" }).click();
   const review = page.getByRole("dialog", { name: "Mettre à jour depuis les coûts de référence" });
   const row = review.getByTestId("budget-updates-table").getByRole("row").filter({ hasText: "Ingénieur de recherche" });
-  await expect(row).toContainText(/0\.1\.0.*0\.2\.0/);
+  await expect(row).toContainText("0.1.0 · table modifiée");
   await expect(row).toContainText(/60\s000,00\s€.*63\s000,00\s€.*\(\+3\s000,00\s€\)/);
   await review.getByRole("button", { name: "Mettre à jour (1)" }).click();
   await expect(review).toBeHidden();
   await expect(page.getByTestId("budget-section-total")).toHaveText(/63\s000,00\s€/);
   await expect(page.getByTestId("budget-updates")).toHaveCount(0);
+
+  // A line's cost, counted step by step on hover.
+  await page.getByTestId("budget-line-cost").hover();
+  await expect(page.getByTestId("budget-line-formula").first()).toHaveText(/5\s250,00\s€ \/ mois.*× 1 ETP.*× 12 mois.*63\s000,00\s€/);
 });

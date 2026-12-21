@@ -256,6 +256,24 @@ describe("updates from the cost references", () => {
     expect(budgetUpdates(b, [{ lineageId: "grid", version: "2.0.0", rows: [row] }])[0].changes).toEqual([]);
   });
 
+  it("see a table edited at the same version, not a line edited by hand; once applied, nothing left to update", async () => {
+    const { budgetUpdates, applyBudgetUpdates } = await import("./budget");
+    const b: ProtocolBudget = { rates: {}, lines: [taken] };
+    const edited = [{ lineageId: "grid", version: "1.2.0", rows: [{ ...row, amount: 510000 }] }];
+    const [u] = budgetUpdates(b, edited);
+    expect(u.next.amount).toBe(510000);
+    // The line's own amount changed, the table not: no update.
+    expect(budgetUpdates({ lines: [{ ...taken, amount: 450000 }] }, [{ lineageId: "grid", version: "1.2.0", rows: [row] }])).toEqual([]);
+    expect(budgetUpdates(applyBudgetUpdates(b, [u]), edited)).toEqual([]);
+    // A line kept before the copied values were: compared with its own values.
+    const { copied: _c, ...old } = taken.source!;
+    expect(budgetUpdates({ lines: [{ ...taken, source: old }] }, edited)).toHaveLength(1);
+    // Kept across a reload.
+    expect(readBudget(JSON.parse(JSON.stringify(b))).lines[0].source).toEqual(taken.source);
+    // A row gone at the same version: nothing to say until a newer version.
+    expect(budgetUpdates(b, [{ lineageId: "grid", version: "1.2.0", rows: [] }])).toEqual([]);
+  });
+
   it("follow a new period, and say when the newer version no longer has the row", async () => {
     const { budgetUpdates, applyBudgetUpdates } = await import("./budget");
     const b: ProtocolBudget = { rates: {}, lines: [taken] };
