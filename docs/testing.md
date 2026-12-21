@@ -24,7 +24,13 @@ migrations, exports. React components are not unit-tested; their behaviour is co
   …)`, see `persistence.test.ts`) rather than switching the whole suite to a DOM environment.
 - **Labels**: `src/lib/i18n.test.ts` fails when a key exists in one locale only or a label is empty.
 - **Old files**: `persistence.test.ts` imports full backups written at version 1 (`ethics`) and 2,
-  so a migration change cannot break them. `legacy-import.test.ts` reads a file of the previous
+  so a migration change cannot break them. It also holds the checks every protocol goes through
+  (`protocol-shape.ts`: what is no protocol, ids missing or repeated, a later version, a criteria
+  tree that is no tree, sections of the wrong kind, attachments' names) and the load that never
+  loses stored protocols (one unreadable protocol, a value that is no state, a copy the browser
+  refuses, a refused save). `tab-sync.test.ts`: the merge of two tabs' protocols;
+  `app-reducer.test.ts`: the reducer (a duplicate keeping its texts, a change of template keeping
+  them, a merge); `zip-guard.test.ts`: the bounds of a ZIP import. `legacy-import.test.ts` reads a file of the previous
   Study Designer, `testing/legacy-study-file.json`: synthetic, invented content covering every
   criterion type, `between`, string criteria, anchor indexes (one pointing nowhere), each
   aggregate, time windows in mixed units, empty concepts and missing keys. Keep real protocols out
@@ -79,7 +85,13 @@ protocol, delete) and an ATHENA download (import in the worker, search, remove),
 built in the test, with no network. `e2e/data-collection.spec.ts`: the Data collection page (add
 a column, a taken name refused, drag to reorder, example ids in the preview, the column menu,
 delete after confirming, read mode), the Excel export's data collection header read back with
-ExcelJS, and the columns kept after a reload. `e2e/report.spec.ts`: the protocol report's pagination on the fixtures of `testing/report-fixtures.ts` (empty, short, the example study, a long protocol), each in three layouts (sections flowing, each section on a new page, every wide element in landscape): rendered and paginated in Chromium, nothing cut or lost, no heading alone at the foot of a page, no table starting with fewer than three rows, no description row parted from its variable, the appendix on its own page, page numbers in order, sheets at A4 in their orientation with landscape blocks only on landscape sheets; the PDF (`page.pdf`) with a landscape page for each landscape sheet; the anchor timeline's tooltip on hover, hidden in print. `e2e/report-export.spec.ts`: the export options dialog (PDF and HTML cards), its choices in the downloaded report and its dated file name (clock frozen), kept after a reload, and taken by a new protocol. `e2e/versioning.spec.ts`: the Versioning & export page, reached from the sidebar: an archive exported with one kind unticked (its ZIP's manifest and folders checked), imported in a fresh browser context and its elements found on their pages; an archive imported back where it came from (conflicts across kinds, one kept as a copy, one cancelled, the summary), a file it does not read, a protocol backup recognized; the English page.
+ExcelJS, and the columns kept after a reload. `e2e/report.spec.ts`: the protocol report's pagination on the fixtures of `testing/report-fixtures.ts` (empty, short, the example study, a long protocol), each in three layouts (sections flowing, each section on a new page, every wide element in landscape): rendered and paginated in Chromium, nothing cut or lost, no heading alone at the foot of a page, no table starting with fewer than three rows, no description row parted from its variable, the appendix on its own page, page numbers in order, sheets at A4 in their orientation with landscape blocks only on landscape sheets; the PDF (`page.pdf`) with a landscape page for each landscape sheet; the anchor timeline's tooltip on hover, hidden in print. `e2e/report-export.spec.ts`: the export options dialog (PDF and HTML cards), its choices in the downloaded report and its dated file name (clock frozen), kept after a reload, and taken by a new protocol. `e2e/versioning.spec.ts`: the Versioning & export page, reached from the sidebar: an archive exported with one kind unticked (its ZIP's manifest and folders checked), imported in a fresh browser context and its elements found on their pages; an archive imported back where it came from (conflicts across kinds, one kept as a copy, one cancelled, the summary), a file it does not read, a protocol backup recognized; the English page. `e2e/texts.spec.ts`: a protocol's texts in each language, written in the page's
+language, the other language's text shown and named until written. `e2e/storage.spec.ts`: this
+browser's storage: a stored value that is no state kept aside, never saved over, offered as a copy
+to download, and saved over only once a protocol is made; a stored protocol that cannot be read
+leaving the others shown, with a notice; two tabs each showing the protocols the other makes; a
+save the browser refuses said, and tried again on the next change. `e2e/catalog.spec.ts` also: an
+entry with malformed fields still shown, one whose repository is on another site asking first.
 
 Unit tests of the report (`report/render-html.test.ts`): one self-contained file, labels and
 escaping, rich text rendered as Markdown (bold included), the authors' cards, the concept sets'
@@ -111,7 +123,9 @@ folder named stripped, a missing or private repository, too large, offline, not 
 
 Unit tests of the archive (`archive.test.ts`, `archive-import.test.ts`): the round trip of every
 kind, each element readable by its own page's parser, the manifest checks (other format, malformed
-or later version), what is reported and what is kept from a damaged archive, selection filtering,
+or later version), an archive of version 3 (READMEs as strings), a protocol backup of a later
+version reported, an attachment id this browser keeps read under a new one, a ZIP over the
+bounds, what is reported and what is kept from a damaged archive, selection filtering,
 the older files (protocol backups, migrated; the author directory; the templates library, a plain
 ZIP, a `.docx`; a Linkr preset ZIP, a schema JSON), conflict planning and resolution across kinds,
 and the import's tally.
