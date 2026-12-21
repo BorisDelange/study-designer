@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   CatalogError,
+  catalogEntriesOf,
   fetchCatalogEntries,
-  fetchTemplateFiles,
-  isEntryOfType,
+  normalizeCatalogEntry,
   TEMPLATE_ENTRY_TYPE,
   filterCatalog,
   parseGitUrl,
@@ -11,8 +11,6 @@ import {
   type CatalogEntry,
 } from "./linkr-catalog";
 import { pickLocalized } from "./linkr-preset-io";
-import { newLibraryTemplate, readTemplateFiles } from "./protocol-template-library";
-import { DEFAULT_TEMPLATE } from "./protocol-template";
 
 const SCHEMA: CatalogEntry = {
   id: "omop-cdm-5-4",
@@ -65,7 +63,7 @@ describe("fetchCatalogEntries", () => {
       ],
     };
     const entries = await fetchCatalogEntries(COMMUNITY, fakeFetch({ [catalogUrl]: JSON.stringify(catalog) }));
-    expect(entries.filter((e) => isEntryOfType(e, "schema-preset")).map((e) => (e as CatalogEntry).id)).toEqual(["omop-cdm-5-4"]);
+    expect(catalogEntriesOf(entries, ["schema-preset"]).map((e) => e.id)).toEqual(["omop-cdm-5-4"]);
   });
 
   it("refuses a newer catalog format, and says when the network or the file fails", async () => {
@@ -88,7 +86,7 @@ describe("filterCatalog", () => {
 });
 
 describe("protocol templates in a catalog", () => {
-  it("lists a catalog's protocol templates and installs one with its Word files", async () => {
+  it("lists a catalog's protocol templates", async () => {
     const entry: CatalogEntry = {
       id: "chu-rennes",
       type: TEMPLATE_ENTRY_TYPE,
@@ -97,22 +95,48 @@ describe("protocol templates in a catalog", () => {
       description: {},
       lineageId: "lin-chu",
     };
-    const library = newLibraryTemplate(DEFAULT_TEMPLATE, { fr: "CHU" });
-    library.template.exports = [...(library.template.exports ?? []), { id: "w1", format: "docx", name: { fr: "CPP" } }];
-    const raw = (file: string) => `https://framagit.org/api/v4/projects/org%2Ftemplates/repository/files/${encodeURIComponent(`chu/${file}`)}/raw?ref=main`;
-    const fetchFn = async (url: string) => {
-      if (url === catalogUrl) return new Response(JSON.stringify({ schemaVersion: 1, entries: [entry, SCHEMA, { id: "x", type: TEMPLATE_ENTRY_TYPE, git: { url: "http://insecure" } }] }));
-      if (url === raw("template.json")) return new Response(JSON.stringify({ template: library.template, versions: [] }));
-      if (url === raw("exports/w1.docx")) return new Response(new Uint8Array([7, 8]));
-      return new Response("", { status: 404 });
-    };
+    const fetchFn = async (url: string) =>
+      url === catalogUrl
+        ? new Response(JSON.stringify({ schemaVersion: 1, entries: [entry, SCHEMA, { id: "x", type: TEMPLATE_ENTRY_TYPE, git: { url: "http://insecure" } }] }))
+        : new Response("", { status: 404 });
     const all = await fetchCatalogEntries(parseGitUrl("https://framagit.org/interhop/linkr/linkr-catalog")!, fetchFn);
-    expect(all.filter((e) => isEntryOfType(e, TEMPLATE_ENTRY_TYPE)).map((e) => (e as CatalogEntry).id)).toEqual(["chu-rennes"]);
+    expect(catalogEntriesOf(all, [TEMPLATE_ENTRY_TYPE])).toEqual([entry]);
+  });
+});
 
-    const files = await fetchTemplateFiles(entry, fetchFn);
-    expect(Object.keys(files).sort()).toEqual(["exports/w1.docx", "template.json"]);
-    const read = await readTemplateFiles(files);
-    expect(read?.entry.template.lineageId).toBe(library.template.lineageId);
-    expect(new Uint8Array(read!.files.get("w1")!)).toEqual(new Uint8Array([7, 8]));
+describe("normalizeCatalogEntry", () => {
+  it("gives an entry the shape the Catalog page renders, whatever its fields hold", () => {
+    const raw = {
+      ...SCHEMA,
+      git: { url: SCHEMA.git.url, branch: null, subdir: 3 },
+      name: { en: "OMOP", fr: 5 },
+      description: ["not", "text"],
+      author: { name: 42, orcid: { id: 1 }, email: "a@b.org", affiliation: { en: "Inserm" } },
+      organization: { name: { fr: "CHU" }, website: null },
+      badges: ["omop", 3, null],
+      version: 1.2,
+      status: "gone",
+      license: "CC-BY-4.0",
+    };
+    expect(normalizeCatalogEntry(raw)).toEqual({
+      id: SCHEMA.id,
+      type: SCHEMA.type,
+      git: { url: SCHEMA.git.url, branch: "" },
+      name: { en: "OMOP" },
+      description: "",
+      author: { email: "a@b.org", affiliation: { en: "Inserm" } },
+      organization: { name: { fr: "CHU" } },
+      badges: ["omop"],
+      license: "CC-BY-4.0",
+      lineageId: SCHEMA.lineageId,
+    });
+    // A well-formed entry is kept as it is.
+    expect(normalizeCatalogEntry(SCHEMA)).toEqual(SCHEMA);
+  });
+
+  it("drops what is no entry it can list: no id, no type, no https repository", () => {
+    for (const e of [null, "x", { ...SCHEMA, id: 3 }, { ...SCHEMA, type: undefined }, { ...SCHEMA, git: "https://x/y" }, { ...SCHEMA, git: { url: "http://x/y" } }]) {
+      expect(normalizeCatalogEntry(e)).toBeNull();
+    }
   });
 });

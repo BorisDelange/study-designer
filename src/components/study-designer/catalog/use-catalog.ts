@@ -5,7 +5,7 @@ import {
   saveCatalogSettings,
   storeCachedCatalog,
   forgetCachedCatalog,
-  isInstallableEntry,
+  installableEntries,
   type CachedCatalog,
   type CatalogSettings,
   type CatalogSource,
@@ -52,7 +52,7 @@ export function useCatalog(): CatalogState {
     setLoading(true);
     setError(null);
     try {
-      const entries = (await fetchCatalogEntries(git)).filter(isInstallableEntry);
+      const entries = installableEntries(await fetchCatalogEntries(git));
       const next = { fetchedAt: new Date().toISOString(), entries };
       storeCachedCatalog(source, next);
       setCatalogs((c) => ({ ...c, [source.id]: next }));

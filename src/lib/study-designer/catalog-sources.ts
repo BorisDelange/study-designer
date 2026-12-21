@@ -1,4 +1,4 @@
-import { DEFAULT_CATALOG_BRANCH, DEFAULT_CATALOG_URL, isEntryOfType, parseGitUrl, TEMPLATE_ENTRY_TYPE, type CatalogEntry } from "./linkr-catalog";
+import { catalogEntriesOf, DEFAULT_CATALOG_BRANCH, DEFAULT_CATALOG_URL, parseGitUrl, TEMPLATE_ENTRY_TYPE, type CatalogEntry } from "./linkr-catalog";
 
 /**
  * The catalogs this browser reads, as Linkr's catalog settings: Linkr's community catalog by
@@ -37,8 +37,9 @@ export const DEFAULT_CATALOG_SETTINGS: CatalogSettings = { sources: [COMMUNITY_C
 export const INSTALLABLE_TYPES = [TEMPLATE_ENTRY_TYPE, "schema-preset", "cost-reference"] as const;
 export type InstallableType = (typeof INSTALLABLE_TYPES)[number];
 
-export function isInstallableEntry(e: unknown): e is CatalogEntry {
-  return INSTALLABLE_TYPES.some((type) => isEntryOfType(e, type));
+/** The entries Study Designer installs among a catalog's, each in the shape the Catalog page renders. */
+export function installableEntries(raw: readonly unknown[]): CatalogEntry[] {
+  return catalogEntriesOf(raw, INSTALLABLE_TYPES);
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -136,7 +137,8 @@ export interface CachedCatalog {
 
 /**
  * The catalog's last load, or null: none, unreadable, or loaded from another address (the
- * catalog was edited since). Entries Study Designer cannot install are dropped, as on a fetch.
+ * catalog was edited since). Entries Study Designer cannot install are dropped, and the others
+ * normalized, as on a fetch: a copy written by an older version, or edited, renders as well.
  */
 export function parseCachedCatalog(raw: string | null, source: CatalogSource): CachedCatalog | null {
   if (!raw) return null;
@@ -149,7 +151,7 @@ export function parseCachedCatalog(raw: string | null, source: CatalogSource): C
   if (!isObj(parsed) || parsed.version !== CACHE_VERSION) return null;
   if (parsed.url !== source.url || parsed.branch !== source.branch) return null;
   if (typeof parsed.fetchedAt !== "string" || Number.isNaN(Date.parse(parsed.fetchedAt)) || !Array.isArray(parsed.entries)) return null;
-  return { fetchedAt: parsed.fetchedAt, entries: parsed.entries.filter(isInstallableEntry) };
+  return { fetchedAt: parsed.fetchedAt, entries: installableEntries(parsed.entries) };
 }
 
 export function loadCachedCatalog(source: CatalogSource, storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): CachedCatalog | null {

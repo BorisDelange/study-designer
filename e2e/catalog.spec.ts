@@ -196,3 +196,33 @@ test("importing a protocol from its git repository: its backup's files, read fro
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("button", { name: "LEGACY-TEST", exact: true })).toBeVisible();
 });
+
+test("the catalog page: an entry with malformed fields still shows, and one read from another site asks first", async ({ page }) => {
+  await page.route(/^https:\/\/(framagit\.org|gitlab\.example\.org)\/api\/v4\/projects\//, async (route) => {
+    const url = decodeURIComponent(route.request().url());
+    if (url.includes("linkr-catalog/repository/files/catalog.json")) {
+      return route.fulfill({ json: { schemaVersion: 1, entries: [
+        { id: "odd", type: "protocol-template", lineageId: "lin-shared", git: { url: "https://gitlab.example.org/org/shared", branch: null }, name: { fr: "Appel ailleurs" }, description: 3, author: { name: 42, orcid: {} }, organization: { website: null }, badges: ["tag", 7], version: { major: 1 } },
+      ] } });
+    }
+    const repo = gitRepo(url, "org/shared", { "template.json": TEMPLATE });
+    if (repo) return route.fulfill(repo);
+    return route.fulfill({ status: 404, body: "" });
+  });
+  await openCatalog(page);
+  await page.getByRole("button", { name: "Charger le catalogue" }).click();
+  const card = page.getByRole("button", { name: "Appel ailleurs", exact: true });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("tag");
+
+  await card.getByRole("button", { name: "Installer" }).click();
+  const ask = page.getByRole("alertdialog", { name: "Installer depuis un autre site ?" });
+  await expect(ask).toContainText("gitlab.example.org");
+  await expect(ask).toContainText("framagit.org");
+  await ask.getByRole("button", { name: "Annuler" }).click();
+  await expect(card.getByRole("button", { name: "Installer" })).toBeVisible();
+
+  await card.getByRole("button", { name: "Installer" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Installer" }).click();
+  await expect(card.getByRole("button", { name: "Installé" })).toBeVisible();
+});

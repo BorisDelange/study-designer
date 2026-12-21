@@ -18,6 +18,7 @@ import { isAppTooOld, LINKR_TARGET_VERSION } from "@/lib/study-designer/linkr-fo
 import { pickLocalized } from "@/lib/study-designer/linkr-preset-io";
 import { cardMenuTriggerClass, cn } from "@/lib/utils";
 import CatalogSourcesDialog, { catalogName } from "./CatalogSourcesDialog";
+import ConfirmDialog from "../ui/ConfirmDialog";
 import type { CatalogState } from "./use-catalog";
 
 /** Whether an entry is here: not yet, here at its version, or here at another (offered as an update). */
@@ -68,17 +69,26 @@ export default function CatalogBrowser({ catalog, types, initialType, stateOf, o
   const [sort, setSort] = useState<SortValue>(null);
   const [search, setSearch] = useState("");
   const [installing, setInstalling] = useState<string | null>(null);
+  // An entry whose repository is on another site than the catalog's, waiting for the user's yes.
+  const [elsewhere, setElsewhere] = useState<{ entry: CatalogEntry; host: string } | null>(null);
   const text = (v: LocalizedValue | undefined) => pickLocalized(v, locale);
 
   if (!settings) return null;
 
-  async function install(entry: CatalogEntry) {
+  async function runInstall(entry: CatalogEntry) {
     setInstalling(entry.id);
     try {
       await onInstall(entry);
     } finally {
       setInstalling(null);
     }
+  }
+
+  // A catalog may list a repository on any site: one that is not the catalog's own is named first.
+  function install(entry: CatalogEntry) {
+    const entryHost = parseGitUrl(entry.git.url, entry.git.branch)?.host ?? "";
+    if (entryHost && host && entryHost.toLowerCase() !== host.toLowerCase()) setElsewhere({ entry, host: entryHost });
+    else void runInstall(entry);
   }
 
   const entries = (catalog.catalog?.entries ?? []).filter((e) => (types as readonly string[]).includes(e.type));
@@ -250,6 +260,19 @@ export default function CatalogBrowser({ catalog, types, initialType, stateOf, o
       )}
       {body}
       <CatalogSourcesDialog open={sourcesOpen} onOpenChange={setSourcesOpen} settings={settings} onChange={catalog.update} t={t} />
+      <ConfirmDialog
+        open={elsewhere !== null}
+        onClose={() => setElsewhere(null)}
+        onConfirm={() => {
+          if (elsewhere) void runInstall(elsewhere.entry);
+          setElsewhere(null);
+        }}
+        title={t("sd.catalog.otherHostTitle")}
+        message={elsewhere ? t("sd.catalog.otherHost").replace("{name}", text(elsewhere.entry.name) || elsewhere.entry.id).replace("{host}", elsewhere.host).replace("{catalog}", host) : ""}
+        confirmLabel={t("sd.catalog.install")}
+        cancelLabel={t("sd.dialog.cancel")}
+        variant="default"
+      />
     </div>
   );
 }
