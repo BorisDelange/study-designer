@@ -61,3 +61,75 @@ class Activity(Base):
     target_kind: Mapped[str] = mapped_column(String(40), default="")
     target_id: Mapped[str] = mapped_column(String(200), default="")
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class Protocol(Base):
+    """A protocol: its document (`body`, the protocol as the site holds it, never read here) and the
+    envelope the server needs: its ids, its format version, its revision, who made and changed it,
+    and who reads it (`visibility`: its members, or every account of the instance)."""
+
+    __tablename__ = "protocols"
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    lineage_id: Mapped[str] = mapped_column(String(100), index=True)
+    name: Mapped[str] = mapped_column(String(500), default="")
+    format_version: Mapped[int] = mapped_column(Integer, default=0)
+    # Bumped by every write: a write based on an older one is refused (409), for the site to merge.
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    body: Mapped[dict] = mapped_column(JSON)
+    visibility: Mapped[str] = mapped_column(String(20), default="members")
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class ProtocolMember(Base):
+    """A protocol's member and their role in it: owner, editor or viewer."""
+
+    __tablename__ = "protocol_members"
+
+    protocol_id: Mapped[str] = mapped_column(ForeignKey("protocols.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
+    role: Mapped[str] = mapped_column(String(20), default="editor")
+
+
+class Presence(Base):
+    """Who has a protocol open, as of their last poll (a heartbeat, every 10 s)."""
+
+    __tablename__ = "presence"
+
+    protocol_id: Mapped[str] = mapped_column(ForeignKey("protocols.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class Library(Base):
+    """One kind of the instance's libraries (the people, the templates, the data models…) or of its
+    settings (its summary, its organisation, its catalogs): the document the browser stores under
+    that kind client-only, whole, with a revision as a protocol has."""
+
+    __tablename__ = "libraries"
+
+    kind: Mapped[str] = mapped_column(String(60), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    body: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class StoredFile(Base):
+    """A file's details; its bytes are in the data folder, under `_files/<sha256>` (shared by the
+    files with the same bytes). `scope` says what it belongs to: a protocol's or a cost table's
+    attachment (`attachment`), a template's Word file (`word-template`, its details in `meta`)."""
+
+    __tablename__ = "files"
+
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    sha256: Mapped[str] = mapped_column(String(64), index=True)
+    size: Mapped[int] = mapped_column(Integer)
+    content_type: Mapped[str] = mapped_column(String(200), default="application/octet-stream")
+    scope: Mapped[str] = mapped_column(String(30), default="attachment", index=True)
+    meta: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

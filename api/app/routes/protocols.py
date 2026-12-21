@@ -1,0 +1,219 @@
+"""The protocols: each a document with an envelope, read by its members (or by every account when
+shared with the instance), written with the revision it was based on.
+
+A write based on a revision that has moved is refused with a 409 carrying the protocol as stored,
+for the site to merge section by section and write again (dual-mode-plan.md, §3.4).
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
+from sqlalchemy import delete, or_, select
+from sqlalchemy.orm import Session
+
+from app import activity
+from app.config import Settings
+from app.db import get_db
+from app.deps import current_user, get_settings, refusal, require
+from app.models import Presence, Protocol, ProtocolMember, User, now
+from app.permissions import allows
+from app.schemas import display_name
+
+router = APIRouter(prefix="/protocols", tags=["protocols"])
+
+MEMBER_ROLES = ("owner", "editor", "viewer")
+RANK = {"viewer": 1, "editor": 2, "owner": 3}
+PRESENCE_WINDOW = timedelta(seconds=30)
+
+
+class ProtocolWrite(BaseModel):
+    body: dict
+    # The revision the write is based on; None for a new protocol.
+    revision: int | None = None
+    format_version: int = 0
+
+
+class Member(BaseModel):
+    userId: int
+    role: str
+
+
+class Sharing(BaseModel):
+    members: list[Member]
+    visibility: str = "members"
+
+
+def role_in(db: Session, user: User, protocol: Protocol) -> str | None:
+    """The user's role in the protocol: their membership's, `viewer` when it is shared with the
+    instance, `owner` for whoever may act on every protocol (the admin)."""
+    if allows(user.role, "protocol:any"):
+        return "owner"
+    m = db.get(ProtocolMember, (protocol.id, user.id))
+    if m:
+        # A viewer of the instance never writes, whatever a membership says.
+        return "viewer" if user.role == "viewer" else m.role
+    return "viewer" if protocol.visibility == "instance" else None
+
+
+def _names(db: Session, ids: set[int | None]) -> dict[int, str]:
+    ids = {i for i in ids if i}
+    if not ids:
+        return {}
+    return {u.id: display_name(u) for u in db.scalars(select(User).where(User.id.in_(ids)))}
+
+
+def protocol_out(db: Session, p: Protocol, role: str | None, names: dict[int, str] | None = None) -> dict:
+    names = names if names is not None else _names(db, {p.created_by, p.updated_by})
+    return {
+        "id": p.id,
+        "lineageId": p.lineage_id,
+        "revision": p.revision,
+        "formatVersion": p.format_version,
+        "visibility": p.visibility,
+        "role": role,
+        "createdBy": names.get(p.created_by) if p.created_by else None,
+        "updatedBy": names.get(p.updated_by) if p.updated_by else None,
+        "updatedById": p.updated_by,
+        "updatedAt": p.updated_at.isoformat(),
+        "body": p.body,
+    }
+
+
+def readable(db: Session, user: User):  # noqa: ANN201
+    q = select(Protocol)
+    if allows(user.role, "protocol:any"):
+        return q
+    member_of = select(ProtocolMember.protocol_id).where(ProtocolMember.user_id == user.id)
+    return q.where(or_(Protocol.id.in_(member_of), Protocol.visibility == "instance"))
+
+
+def _get(db: Session, user: User, protocol_id: str, at_least: str = "viewer") -> tuple[Protocol, str]:
+    p = db.get(Protocol, protocol_id)
+    role = role_in(db, user, p) if p else None
+    if not p or not role:
+        raise refusal(404, "not_found", "No such protocol, or it is not shared with you.")
+    if RANK[role] < RANK[at_least]:
+        raise refusal(403, "forbidden", f"Your role in this protocol ({role}) does not allow this.", role=role)
+    return p, role
+
+
+@router.get("")
+def list_protocols(user: User = Depends(current_user), db: Session = Depends(get_db)) -> list[dict]:
+    rows = list(db.scalars(readable(db, user).order_by(Protocol.created_at)))
+    names = _names(db, {i for p in rows for i in (p.created_by, p.updated_by)})
+    return [protocol_out(db, p, role_in(db, user, p), names) for p in rows]
+
+
+@router.get("/revisions")
+def revisions(open: str | None = Query(None, max_length=100), user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    """Each readable protocol's revision, for the site to notice what changed, and, for the protocol
+    it has open (`open`), who else has it open; its own presence is recorded by the call."""
+    rows = db.execute(readable(db, user).with_only_columns(Protocol.id, Protocol.revision, Protocol.updated_by)).all()
+    present: list[dict] = []
+    if open and any(r.id == open for r in rows):
+        mark = db.get(Presence, (open, user.id))
+        if mark:
+            mark.seen_at = now()
+        else:
+            db.add(Presence(protocol_id=open, user_id=user.id))
+        db.commit()
+        since = now() - PRESENCE_WINDOW
+        others = db.scalars(select(Presence).where(Presence.protocol_id == open, Presence.user_id != user.id, Presence.seen_at >= since))
+        names = _names(db, {o.user_id for o in others})
+        present = [{"userId": i, "displayName": n} for i, n in names.items()]
+    return {"revisions": {r.id: r.revision for r in rows}, "present": present}
+
+
+@router.get("/{protocol_id}")
+def get_protocol(protocol_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p, role = _get(db, user, protocol_id)
+    return protocol_out(db, p, role)
+
+
+def _check_envelope(protocol_id: str, body: dict) -> None:
+    if body.get("id") != protocol_id:
+        raise refusal(422, "envelope_mismatch", "The document's id is not the protocol's.")
+    if not isinstance(body.get("lineageId"), str) or not body["lineageId"]:
+        raise refusal(422, "envelope_invalid", "The document has no lineage.")
+
+
+@router.put("/{protocol_id}")
+def put_protocol(protocol_id: str, write: ProtocolWrite, user: User = Depends(current_user), db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    _check_envelope(protocol_id, write.body)
+    p = db.get(Protocol, protocol_id)
+    name = str(write.body.get("name") or "")[:500]
+    if p is None:
+        if not allows(user.role, "protocol:create"):
+            raise refusal(403, "forbidden", "Your role does not allow creating protocols.", permission="protocol:create")
+        p = Protocol(id=protocol_id, lineage_id=write.body["lineageId"], name=name, format_version=write.format_version, body=write.body, created_by=user.id, updated_by=user.id)
+        db.add(p)
+        db.add(ProtocolMember(protocol_id=protocol_id, user_id=user.id, role="owner"))
+        activity.log(db, user, "protocol.create", "protocol", protocol_id, name=name, retention_days=settings.activity_retention_days)
+        db.commit()
+        return protocol_out(db, p, "owner")
+    role = role_in(db, user, p)
+    if not role:
+        # Another's protocol, not shared: its id says nothing.
+        raise refusal(409, "id_taken", "Another protocol has this id.")
+    if RANK[role] < RANK["editor"]:
+        raise refusal(403, "forbidden", "You read this protocol; you do not edit it.", role=role)
+    if write.revision != p.revision:
+        raise refusal(409, "revision_conflict", "The protocol changed since this edit began.", current=protocol_out(db, p, role))
+    p.body = write.body
+    p.name = name
+    p.lineage_id = write.body["lineageId"]
+    p.format_version = write.format_version
+    p.revision += 1
+    p.updated_by = user.id
+    p.updated_at = now()
+    db.commit()
+    return protocol_out(db, p, role)
+
+
+@router.delete("/{protocol_id}", status_code=204)
+def delete_protocol(protocol_id: str, user: User = Depends(current_user), db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> None:
+    p, _ = _get(db, user, protocol_id, "owner")
+    activity.log(db, user, "protocol.delete", "protocol", protocol_id, name=p.name, retention_days=settings.activity_retention_days)
+    db.delete(p)
+    db.commit()
+
+
+@router.delete("", status_code=204)
+def delete_all(user: User = Depends(require("instance:reset")), db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> None:
+    """The instance's reset of its protocols, by the admin."""
+    db.execute(delete(Protocol))
+    activity.log(db, user, "instance.reset", "protocols", retention_days=settings.activity_retention_days)
+    db.commit()
+
+
+@router.get("/{protocol_id}/members")
+def members(protocol_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    p, _ = _get(db, user, protocol_id)
+    rows = list(db.scalars(select(ProtocolMember).where(ProtocolMember.protocol_id == protocol_id)))
+    names = _names(db, {m.user_id for m in rows})
+    return {"visibility": p.visibility, "members": [{"userId": m.user_id, "role": m.role, "displayName": names.get(m.user_id, "")} for m in rows]}
+
+
+@router.put("/{protocol_id}/members")
+def share(protocol_id: str, body: Sharing, user: User = Depends(current_user), db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    p, _ = _get(db, user, protocol_id, "owner")
+    if body.visibility not in ("members", "instance"):
+        raise refusal(422, "unknown_visibility", "No such visibility.")
+    wanted = {m.userId: m.role for m in body.members}
+    if any(r not in MEMBER_ROLES for r in wanted.values()):
+        raise refusal(422, "unknown_role", "No such role in a protocol.")
+    if "owner" not in wanted.values():
+        raise refusal(422, "no_owner", "A protocol keeps an owner.")
+    known = set(db.scalars(select(User.id).where(User.id.in_(wanted))))
+    if known != set(wanted):
+        raise refusal(422, "unknown_user", "No such account.")
+    db.execute(delete(ProtocolMember).where(ProtocolMember.protocol_id == protocol_id))
+    for uid, role in wanted.items():
+        db.add(ProtocolMember(protocol_id=protocol_id, user_id=uid, role=role))
+    p.visibility = body.visibility
+    activity.log(db, user, "protocol.share", "protocol", protocol_id, visibility=body.visibility, members=wanted, retention_days=settings.activity_retention_days)
+    db.commit()
+    return members(protocol_id, user, db)
