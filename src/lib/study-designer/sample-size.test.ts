@@ -164,8 +164,17 @@ describe("group comparisons and precision (textbook formulas)", () => {
     expect(twoProportions(0.3, 0.5, 0.05, 0.8)).toEqual({ perGroup: 93, total: 186 });
     expect(twoProportions(0.3, 0.3, 0.05, 0.8)).toBeNull();
   });
-  it("two means, d = 0.5, α 0.05, power 80%: 63 per group (normal approximation)", () => {
-    expect(twoMeans(0.5, 0.05, 0.8)).toEqual({ perGroup: 63, total: 126 });
+  it("two means, d = 0.5, α 0.05, power 80%: 64 per group (t test, as G*Power and pwr.t.test)", () => {
+    expect(twoMeans(0.5, 0.05, 0.8)).toEqual({ perGroup: 64, total: 128 });
+    // pwr.t.test: d = 0.8 → 25.52, d = 0.2 → 393.4, power 90 % with d = 0.5 → 85.03.
+    expect(twoMeans(0.8, 0.05, 0.8)?.perGroup).toBe(26);
+    expect(twoMeans(0.2, 0.05, 0.8)?.perGroup).toBe(394);
+    expect(twoMeans(0.5, 0.05, 0.9)?.perGroup).toBe(86);
+  });
+  it("Student's quantile meets the normal one past 1,000 degrees of freedom", () => {
+    expect(studentQuantile(0.975, 10)).toBeCloseTo(2.228139, 5);
+    expect(studentQuantile(0.975, 1000)).toBeCloseTo(1.962339, 5);
+    expect(studentQuantile(0.975, 100000)).toBeCloseTo(1.959964, 5);
   });
   it("chi-squared with 1 df: N = (z₁₋α/₂ + z₁₋β)² / w²", () => {
     // λ = 7.849 for α 0.05 and power 80%: w = 0.5 → 31.4, rounded up.
