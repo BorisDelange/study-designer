@@ -68,6 +68,12 @@ describe("ATHENA files", () => {
     expect(conceptFromRow(splitRow("12\tX\tDrug\t", "\t"), header)).toBeNull();
   });
 
+  it("takes an id of digits only: an empty cell is no concept 0", () => {
+    const header = readHeader(CONCEPT_HEADER);
+    for (const id of ["", " ", "0x1F", "1e3", "-5", "3.5"]) expect(conceptFromRow(splitRow(`${id}\tX\tDrug\tRxNorm`, "\t"), header), id).toBeNull();
+    expect(conceptFromRow(splitRow("0\tNo matching concept\tMetadata\tNone", "\t"), header)?.conceptId).toBe(0);
+  });
+
   it("reads VOCABULARY rows and the release stamped on `None`", () => {
     const header = readHeader("vocabulary_id\tvocabulary_name\tvocabulary_reference\tvocabulary_version\tvocabulary_concept_id");
     const rows = [

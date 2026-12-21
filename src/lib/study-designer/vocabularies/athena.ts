@@ -108,7 +108,9 @@ export const CONCEPT_COLUMNS = ["concept_id", "concept_name", "vocabulary_id"] a
 export const VOCABULARY_COLUMNS = ["vocabulary_id"] as const;
 
 export function conceptFromRow(fields: string[], header: TableHeader): AthenaConcept | null {
-  const conceptId = Number(column(fields, header, "concept_id"));
+  // Digits only: `Number("")` is 0 (an empty cell would overwrite concept 0), and hex or `1e3` are no ids.
+  const id = column(fields, header, "concept_id");
+  const conceptId = /^\d+$/.test(id) ? Number(id) : NaN;
   const vocabularyId = column(fields, header, "vocabulary_id");
   if (!Number.isSafeInteger(conceptId) || !vocabularyId) return null;
   return {
