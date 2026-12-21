@@ -883,7 +883,8 @@ labels' fallback. The example protocol's anchors, analyses and phases are writte
 description and the study type's and objective's *other*, every text and list tied to its data
 (context, objectives, data sources, sample size, missing data, regulatory), its criteria groups'
 names and free-text criteria, its budget lines' notes, and its template's own text, Markdown and
-list fields. Not the codes, numbers, dates, SQL, concepts, references or the acronym. The protocol
+list fields, the text cells of its tables (`fields.<id>.<row>.<column>`) and the affiliations of its
+People fields (`fields.<id>.<person>.affiliation`). Not the codes, numbers, dates, SQL, concepts, references or the acronym. The protocol
 keeps each where the app reads it, the English text else the French one, and beside them `texts`
 (`{ fr, en }`, by key: `context.content`, `criteria.<id>.label`, `fields.<id>`). The app's reducer
 runs on the stored protocols (`reduceInLanguage`): the page shows each in its language

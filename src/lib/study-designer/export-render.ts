@@ -10,6 +10,7 @@ import type { ReportLayout } from "./report/report-options";
 import { markdownFragments } from "./export-markdown";
 import { APP_VERSION } from "../version";
 import { readmeText } from "./readme";
+import { protocolView } from "./protocol-texts";
 
 /**
  * The HTML and Markdown exports of a template (docs/planning/protocol-templates-plan.md,
@@ -61,7 +62,9 @@ const usedTags = (source: string): Set<string> => new Set([...source.matchAll(TA
  * (`report.<id>.title`, `report.label.*`) are written in the page's language. `layout`: the
  * report's options a paginated export was asked with (its landscape blocks).
  */
-export function buildExportData(protocol: StudyProtocol, t: (key: string) => string, locale: string, layout?: ReportLayout): ExportData {
+export function buildExportData(source: StudyProtocol, t: (key: string) => string, locale: string, layout?: ReportLayout): ExportData {
+  // Its free texts in that language (`protocol-texts.ts`).
+  const protocol = protocolView(source, locale);
   const text = { ...buildTemplateData(protocol, t, locale), ...exportLabelTags(protocolTemplate(protocol), t, locale) };
   const markdown: Record<string, string> = {
     context: protocol.context.content ?? "",

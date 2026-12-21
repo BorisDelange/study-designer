@@ -14,6 +14,7 @@ import { exportToMarkdown } from "./export-markdown";
 import { resolvedScripts } from "./scripts";
 import { ENTITY_MANIFEST, linkrAuthorDetails, slugify, versionStamp, withProvenanceLast } from "./linkr-format";
 import { linkrEventLabel } from "./linkr-schema";
+import { protocolView } from "./protocol-texts";
 
 /**
  * A protocol as a Linkr project ZIP, in the layout Linkr 2.4.7 writes and reads
@@ -142,27 +143,34 @@ function projectName(protocol: StudyProtocol, t: (key: string) => string): strin
 
 /** Every file of the Linkr project, by path. */
 export function linkrProjectFiles(
-  protocol: StudyProtocol,
+  source: StudyProtocol,
   t: (key: string) => string,
   options: LinkrProjectOptions = {},
 ): Record<string, string> {
   const now = (options.now ?? new Date()).toISOString();
   const locale = options.locale ?? "fr";
+  // Its free texts in that language (`protocol-texts.ts`); its name and description in each of Linkr's.
+  const protocol = protocolView(source, locale);
   const gi = protocol.generalInfo;
-  const name = projectName(protocol, t);
+  const summaryOf = (p: StudyProtocol) => p.generalInfo.description?.trim() || stripMarkdown(p.objectives.primaryObjective || p.context.content || "").slice(0, 200);
+  const perLanguage = (text: (p: StudyProtocol) => string): Record<string, string> => {
+    const out: Record<string, string> = {};
+    for (const l of ["en", "fr"] as const) {
+      const v = text(protocolView(source, l));
+      if (v) out[l] = v;
+    }
+    return out;
+  };
   const files: Record<string, string> = {};
-
-  const summary = gi.description?.trim()
-    || stripMarkdown(protocol.objectives.primaryObjective || protocol.context.content || "").slice(0, 200);
   const author = gi.authors.find((a) => a.firstName || a.lastName);
   const authorName = author ? [author.firstName, author.lastName].filter(Boolean).join(" ") : "";
 
   files[ENTITY_MANIFEST] = json({
     entityId: slugify(gi.acronym || gi.title || protocol.name || "protocol"),
     type: "project",
-    name: bilingual(name),
-    description: bilingual(summary),
-    shortDescription: bilingual(summary.slice(0, 200)),
+    name: perLanguage((p) => projectName(p, t)),
+    description: perLanguage(summaryOf),
+    shortDescription: perLanguage((p) => summaryOf(p).slice(0, 200)),
     config: {},
     status: gi.status ? LINKR_STATUS[gi.status] : "draft",
     // Linkr writes badges only when there are some.

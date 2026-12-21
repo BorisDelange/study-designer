@@ -23,6 +23,13 @@ describe("exportToMarkdown", () => {
     expect(md).toContain("Fréquence cardiaque (moyenne)");
   });
 
+  it("writes the protocol's free texts in the language asked", () => {
+    const fr = exportToMarkdown(createExampleProtocol(), t, "fr");
+    expect(fr).toContain("La mortalité hospitalière reste un enjeu majeur en réanimation.");
+    expect(fr).not.toContain("In-hospital mortality remains a major challenge");
+    expect(exportToMarkdown(createExampleProtocol(), t, "en")).toContain("In-hospital mortality remains a major challenge");
+  });
+
   it("writes the anchors, analyses and phases in the language asked", () => {
     const md = exportToMarkdown(createExampleProtocol(), t, "fr");
     expect(md).toContain("Admission à l'hôpital");

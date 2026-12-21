@@ -6,6 +6,7 @@ import { localizedLabel } from "./localized-labels";
 import { protocolTemplate, ownFieldsPage } from "./protocol-template";
 import { fieldsPageOutput, type PageOutput } from "./fields-output";
 import { stripMarkdown } from "./export-data";
+import { protocolView } from "./protocol-texts";
 
 const HEADER_FILL = {
   type: "pattern" as const,
@@ -24,6 +25,8 @@ export async function exportToExcel(
   /** The language of the labels written in each language (a variable's name). */
   locale = "fr",
 ): Promise<Blob> {
+  // Its free texts in that language (`protocol-texts.ts`).
+  protocol = protocolView(protocol, locale);
   const wb = new ExcelJS.Workbook();
   wb.creator = "Linkr Study Designer";
   wb.created = new Date();

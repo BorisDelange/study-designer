@@ -22,6 +22,7 @@ import { fieldValueText, readFieldValue, tableCellText, type TableRow } from "./
 import { fieldsPageOutput, type PageOutput } from "./fields-output";
 import { budgetTables } from "./budget-output";
 import { BUDGET_BLOCK } from "./template-builtins";
+import { protocolView } from "./protocol-texts";
 
 
 // ── Markdown stripping ──
@@ -197,10 +198,12 @@ function anchorsToText(anchors: TemporalAnchor[], locale: string): string {
  * template's own pages is `fields.<id>` and each such page `pages.<id>` (its written fields).
  */
 export function buildTemplateData(
-  protocol: StudyProtocol,
+  source: StudyProtocol,
   t: (key: string) => string,
   locale: string,
 ): Record<string, string> {
+  // Its free texts in that language (`protocol-texts.ts`).
+  const protocol = protocolView(source, locale);
   const {
     generalInfo: gi,
     context,

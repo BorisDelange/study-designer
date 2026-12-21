@@ -8,7 +8,7 @@ exports[`exportToMarkdown > renders the example study stably 1`] = `
 **Study type**: Retrospective cohort
 **Study objective**: Predictive (machine learning)
 **Period**: 2026-09-01 — 2027-06-30
-**Version**: 1.0.1
+**Version**: 1.0.2
 **Status**: Draft
 
 ---

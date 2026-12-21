@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultProtocol } from "./defaults";
+import { protocolTemplate } from "./protocol-template";
 import { exportProjectsJson, importProjectsJson } from "./persistence";
 import { commitView, fallbackTexts, protocolView, readProtocolTexts, reduceInLanguage, stateInLanguage, textEntries, writtenIn } from "./protocol-texts";
 import type { StudyDesignerAction, StudyDesignerState } from "./types";
@@ -75,6 +76,26 @@ describe("a protocol's free texts in each language", () => {
     expect(protocolView(p, "en").objectives.secondaryObjectives).toEqual(["Describe"]);
     p = edit(p, "fr", (v) => ({ ...v, criteria: { ...v.criteria, label: "Inclusion" } }));
     expect(p.texts?.fr?.[`criteria.${p.criteria.id}.label`]).toBe("Inclusion");
+  });
+
+  it("keeps a table's text cells per language, by row; its numbers are one", () => {
+    const base = createDefaultProtocol();
+    const page = { kind: "fields" as const, id: "team", group: "g", label: { fr: "Équipe" }, fields: [{ id: "partners", type: "table" as const, label: { fr: "Partenaires" }, columns: [{ id: "name", type: "text" as const, label: { fr: "Nom" } }, { id: "share", type: "number" as const, label: { fr: "Part" } }] }] };
+    let p = { ...base, template: { ...protocolTemplate(base), sections: [...protocolTemplate(base).sections, page] }, fields: { partners: [{ id: "r1", cells: { name: "Hôpital", share: "50" } }] } } as StudyProtocol;
+    expect(textEntries(p).map((e) => e.key)).toContain("fields.partners.r1.name");
+    expect(textEntries(p).map((e) => e.key)).not.toContain("fields.partners.r1.share");
+    p = edit(p, "en", (v) => ({ ...v, fields: { partners: [{ id: "r1", cells: { name: "Hospital", share: "60" } }] } }));
+    expect(protocolView(p, "fr").fields?.partners).toEqual([{ id: "r1", cells: { name: "Hôpital", share: "60" } }]);
+    expect(protocolView(p, "en").fields?.partners).toEqual([{ id: "r1", cells: { name: "Hospital", share: "60" } }]);
+  });
+
+  it("keeps a People field's affiliations per language, its names as they are", () => {
+    const base = createDefaultProtocol();
+    const page = { kind: "fields" as const, id: "team", group: "g", label: { fr: "Équipe" }, fields: [{ id: "team", type: "people" as const, label: { fr: "Équipe" } }] };
+    let p = { ...base, template: { ...protocolTemplate(base), sections: [...protocolTemplate(base).sections, page] }, fields: { team: [{ id: "t1", name: "Dr Smith", affiliation: "Hôpital" }] } } as StudyProtocol;
+    expect(textEntries(p).map((e) => e.key)).toContain("fields.team.t1.affiliation");
+    p = edit(p, "en", (v) => ({ ...v, fields: { team: [{ id: "t1", name: "Dr Smith", affiliation: "Hospital" }] } }));
+    expect(protocolView(p, "fr").fields?.team).toEqual([{ id: "t1", name: "Dr Smith", affiliation: "Hôpital" }]);
   });
 
   it("forgets the texts of what is gone, and leaves the other fields as the page set them", () => {

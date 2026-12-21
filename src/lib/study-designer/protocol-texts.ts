@@ -6,7 +6,7 @@ import type { CriteriaTreeNode, StudyDesignerAction, StudyDesignerState, StudyPr
 
 /**
  * A protocol's free texts in each language (its title, its description, its sections' texts, its
- * template's text fields, its criteria's and budget lines' notes…), as Linkr keeps a text in each
+ * template's text fields, its tables' text cells and its people's affiliations, its criteria's and budget lines' notes…), as Linkr keeps a text in each
  * language. Codes, numbers, dates, SQL, concepts and the acronym are not texts of a language.
  *
  * The protocol keeps each text where the app reads it (`context.content`…): the English one, else
@@ -83,11 +83,31 @@ function criteriaEntries(node: CriteriaTreeNode, path: Step[], out: TextEntry[])
   }
 }
 
-/** The template's own text fields, whose values the protocol keeps in `fields`. */
-function ownTextFields(protocol: StudyProtocol): TemplateField[] {
+/** The template's own fields, whose values the protocol keeps in `fields`. */
+function ownFields(protocol: StudyProtocol): TemplateField[] {
   return protocolTemplate(protocol)
     .sections.flatMap((page) => pageFields(page))
-    .filter((f) => f.type !== "block" && !f.target && (f.type === "text" || f.type === "markdown" || f.type === "list"));
+    .filter((f) => f.type !== "block" && !f.target);
+}
+
+/** A People field's affiliations, by person (`fields.<field>.<person>.affiliation`); a name is a name. */
+function peopleEntries(protocol: StudyProtocol, field: TemplateField, out: TextEntry[]): void {
+  const people = protocol.fields?.[field.id];
+  if (!Array.isArray(people)) return;
+  for (const person of people) {
+    if (isObj(person) && typeof person.id === "string") out.push({ key: `fields.${field.id}.${person.id}.affiliation`, path: ["fields", field.id, { id: person.id }, "affiliation"], holder: { field: field.id } });
+  }
+}
+
+/** A table field's text cells, by row id (`fields.<field>.<row>.<column>`). */
+function tableCellEntries(protocol: StudyProtocol, field: TemplateField, out: TextEntry[]): void {
+  const rows = protocol.fields?.[field.id];
+  if (!Array.isArray(rows)) return;
+  const columns = (field.columns ?? []).filter((c) => c.type === "text");
+  for (const row of rows) {
+    if (!isObj(row) || typeof row.id !== "string") continue;
+    for (const c of columns) out.push({ key: `fields.${field.id}.${row.id}.${c.id}`, path: ["fields", field.id, { id: row.id }, "cells", c.id], holder: { field: field.id } });
+  }
 }
 
 /** The protocol's free texts, each where the protocol keeps it. */
@@ -101,7 +121,11 @@ export function textEntries(protocol: StudyProtocol): TextEntry[] {
   ];
   if (protocol.criteria) criteriaEntries(protocol.criteria, ["criteria"], out);
   for (const line of protocol.budget?.lines ?? []) out.push({ key: `budget.${line.id}.note`, path: ["budget", "lines", { id: line.id }, "note"], holder: { block: "budget" }, labelKey: "sd.cost.note" });
-  for (const f of ownTextFields(protocol)) out.push({ key: `fields.${f.id}`, path: ["fields", f.id], holder: { field: f.id } });
+  for (const f of ownFields(protocol)) {
+    if (f.type === "text" || f.type === "markdown" || f.type === "list") out.push({ key: `fields.${f.id}`, path: ["fields", f.id], holder: { field: f.id } });
+    else if (f.type === "table") tableCellEntries(protocol, f, out);
+    else if (f.type === "people") peopleEntries(protocol, f, out);
+  }
   return out;
 }
 
@@ -139,19 +163,27 @@ function textIn(protocol: StudyProtocol, entry: TextEntry, lang: LabelLanguage):
   return getIn(protocol, entry.path);
 }
 
-const views = new WeakMap<StudyProtocol, Partial<Record<LabelLanguage, StudyProtocol>>>();
-
 /** The protocol in the page's language: each free text in it, else in the other language. The same object when it holds none. */
 export function protocolView(protocol: StudyProtocol, locale: string): StudyProtocol {
   if (!protocol.texts) return protocol;
   const lang = asLabelLanguage(locale);
-  const cached = views.get(protocol)?.[lang];
-  if (cached) return cached;
   let view = protocol;
   for (const entry of textEntries(protocol)) {
     const shown = textIn(protocol, entry, lang);
     if (shown !== undefined && !sameText(shown, getIn(view, entry.path))) view = setIn(view, entry.path, shown);
   }
+  return view;
+}
+
+// The app's stored protocols are never changed in place: each one's view is made once per language,
+// so that a protocol left unchanged keeps the same view (its page does not render again).
+const views = new WeakMap<StudyProtocol, Partial<Record<LabelLanguage, StudyProtocol>>>();
+
+function storedView(protocol: StudyProtocol, locale: string): StudyProtocol {
+  const lang = asLabelLanguage(locale);
+  const cached = views.get(protocol)?.[lang];
+  if (cached) return cached;
+  const view = protocolView(protocol, lang);
   views.set(protocol, { ...views.get(protocol), [lang]: view });
   return view;
 }
@@ -219,7 +251,7 @@ function withTexts(protocol: StudyProtocol, texts: ProtocolTexts, entries: TextE
 
 /** The app's state as a page in `locale` shows it: each protocol in its view. */
 export function stateInLanguage(stored: StudyDesignerState, locale: string): StudyDesignerState {
-  const projects = stored.projects.map((p) => protocolView(p, locale));
+  const projects = stored.projects.map((p) => storedView(p, locale));
   return projects.every((p, i) => p === stored.projects[i]) ? stored : { ...stored, projects };
 }
 
@@ -235,7 +267,7 @@ export function reduceInLanguage(reducer: (state: StudyDesignerState, action: St
   const id = action.type === "UPDATE_SECTION" ? action.projectId : action.project.id;
   const before = stored.projects.find((p) => p.id === id);
   if (!before) return reducer(stored, action);
-  const view = protocolView(before, locale);
+  const view = storedView(before, locale);
   const next = reducer({ ...stored, projects: stored.projects.map((p) => (p.id === id ? view : p)) }, action);
   return { ...next, projects: next.projects.map((p) => (p.id === id && p !== view ? commitView(before, view, p, locale) : p.id === id ? before : p)) };
 }

@@ -4,16 +4,17 @@ test("a protocol's texts in each language: written in the page's, the other's sh
   await openApp(page);
   const nav = page.locator("aside").first();
 
-  // IMPACT's context, of before, stands for both languages; rewritten in French, the English stays.
+  // IMPACT is written in both: its context in French here, in English on the English site,
+  // each edited apart.
   await page.getByRole("button", { name: "IMPACT", exact: true }).click();
   await nav.getByRole("button", { name: "Contexte et justification" }).click();
   const fr = page.getByRole("textbox", { name: "Contexte et justification" });
-  const original = await fr.inputValue();
+  await expect(fr).toHaveValue(/^La mortalité hospitalière reste un enjeu majeur/);
   await fr.fill("Le contexte, en français.");
   await page.getByRole("button", { name: "Passer en anglais" }).click();
   await waitForIsland(page, "StudyDesignerApp");
   const en = page.getByRole("textbox", { name: "Context & Rationale" });
-  await expect(en).toHaveValue(original);
+  await expect(en).toHaveValue(/^In-hospital mortality remains a major challenge/);
   await en.fill("The context, in English.");
   await page.getByRole("button", { name: "Switch to French" }).click();
   await waitForIsland(page, "StudyDesignerApp");

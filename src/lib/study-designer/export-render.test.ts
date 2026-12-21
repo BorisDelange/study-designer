@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { StudyProtocol } from "./types";
 import { getStudyDesignerLabels } from "@/lib/i18n";
 import { createDefaultProtocol } from "./defaults";
 import { createExampleProtocol } from "./example-study";
@@ -67,7 +68,8 @@ describe("the HTML and Markdown exports", () => {
   });
 
   it("lay an HTML export out as the app's report: its sections written by the report, numbered, a table of contents", () => {
-    const p = createExampleProtocol();
+    // One value per text, as written here (the example's French and English set aside).
+    const p: StudyProtocol = { ...createExampleProtocol(), texts: undefined };
     p.generalInfo.title = "Mortalité <en réa>";
     const data = buildExportData(p, t, "fr");
     const { source, style } = starterHtml(DEFAULT_TEMPLATE, t, "fr");
@@ -102,7 +104,8 @@ describe("the HTML and Markdown exports", () => {
   });
 
   it("fill the Markdown starter as the app's Markdown: its sections, their table of contents, an empty one left out", () => {
-    const p = createExampleProtocol();
+    // One value per text, as written here (the example's French and English set aside).
+    const p: StudyProtocol = { ...createExampleProtocol(), texts: undefined };
     p.generalInfo.title = "Mortalité <en réa>";
     const data = buildExportData(p, t, "fr");
     const md = renderMarkdownExport(starterMarkdown(DEFAULT_TEMPLATE, t, "fr"), data);

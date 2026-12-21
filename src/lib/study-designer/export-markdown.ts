@@ -7,6 +7,7 @@ import { licenseName, licenseUrl } from "./protocol-summary";
 import { personAffiliation, professionLabel } from "./person";
 import { fieldsPagesPlacement, protocolTemplate } from "./protocol-template";
 import { fieldsPageOutput, type PageOutput } from "./fields-output";
+import { protocolView } from "./protocol-texts";
 
 /** The built-in sections the Markdown writes, in its order: the template's own pages go among them. */
 const MARKDOWN_SECTIONS = ["general-info", "context", "objectives", "data-sources", "criteria", "concept-sets", "variables", "sample-size", "missing-data", "analysis", "timeline", "regulatory", "references", "attachments"];
@@ -52,7 +53,8 @@ export function exportToMarkdown(
   /** The language of the labels written in each language (a variable's name). */
   locale = "fr",
 ): string {
-  return writeMarkdown(source, appT, locale).lines.join("\n");
+  // Its free texts in that language (`protocol-texts.ts`).
+  return writeMarkdown(protocolView(source, locale), appT, locale).lines.join("\n");
 }
 
 /** The report section a part of the Markdown fills, as an export's placeholder (`reportSectionTag`). */

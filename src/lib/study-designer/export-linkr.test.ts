@@ -59,7 +59,7 @@ describe("linkrProjectFiles", () => {
     expect(manifest).toMatchObject({
       entityId: "impact",
       type: "project",
-      name: { en: "IMPACT — ICU Mortality Prediction And Clinical Trajectories", fr: "IMPACT — ICU Mortality Prediction And Clinical Trajectories" },
+      name: { en: "IMPACT — ICU Mortality Prediction And Clinical Trajectories", fr: "IMPACT — Prédiction de la mortalité en réanimation et trajectoires cliniques" },
       config: {},
       status: "draft",
       readmeLang: "fr",
@@ -71,6 +71,7 @@ describe("linkrProjectFiles", () => {
       minAppVersion: "2.4.6",
     });
     expect((manifest.description as Obj).en).toMatch(/^Retrospective ICU cohort/);
+    expect((manifest.description as Obj).fr).toMatch(/^Cohorte rétrospective de réanimation/);
     // Instance fields Linkr strips from its own exports.
     for (const key of ["uid", "ownerId", "updatedAt", "projectId"]) expect(manifest).not.toHaveProperty(key);
     const keys = Object.keys(manifest);

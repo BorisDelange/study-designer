@@ -1,8 +1,8 @@
 {
   "url": "https://framagit.org/interhop/linkr/linkr-public-content/study-designers/demo-study-designer.git",
-  "ref": "v1.0.2",
-  "commit": "5d144d8cefeb2daf54c4db2aefa7228c11d3c993",
-  "version": "1.0.2",
+  "ref": "v1.0.3",
+  "commit": "4f4f051cedbeba77def95c87cda8ffc75a6537e9",
+  "version": "1.0.3",
   "links": [
     {
       "type": "protocol-template",
@@ -32,17 +32,17 @@
       "type": "study-protocol",
       "folder": "demo-impact",
       "url": "https://framagit.org/interhop/linkr/linkr-public-content/protocols/demo-impact",
-      "ref": "v1.0.1",
-      "commit": "de66bfd5a4b4dff5ec9d93b6611a6b9adc8a9ae3",
-      "version": "1.0.1"
+      "ref": "v1.0.2",
+      "commit": "fde10f70ac678d4f655a2eeea8e467ca47e0988a",
+      "version": "1.0.2"
     },
     {
       "type": "study-protocol",
       "folder": "demo-readmit",
       "url": "https://framagit.org/interhop/linkr/linkr-public-content/protocols/demo-readmit",
-      "ref": "v1.0.1",
-      "commit": "8b659df12fa54e1dd9a8972eacfc39946af904d4",
-      "version": "1.0.1"
+      "ref": "v1.0.2",
+      "commit": "683683cd16dece631dc6d82131725960b6211a87",
+      "version": "1.0.2"
     }
   ]
 }

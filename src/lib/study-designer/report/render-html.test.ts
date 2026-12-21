@@ -4,7 +4,7 @@ import { getStudyDesignerLabels } from "@/lib/i18n";
 import { createDefaultProtocol } from "../defaults";
 import { createExampleProtocol } from "../example-study";
 import { newBadgeCategory } from "../badge-categories";
-import type { CriterionNode } from "../types";
+import type { CriterionNode, StudyProtocol } from "../types";
 import { describeCriterion } from "./describe-criteria";
 import { numericCell, renderProtocolHtml } from "./render-html";
 import { protocolInLanguage } from "../localized-labels";
@@ -268,7 +268,8 @@ describe("report: attachments", () => {
   });
 
   it("lists the attachments with their description in the report's language", () => {
-    const p = createExampleProtocol();
+    // One value per text, as written here (the example's French and English set aside).
+    const p: StudyProtocol = { ...createExampleProtocol(), texts: undefined };
     p.context = { ...p.context, content: "![Flow](attachments/flow.png)" };
     p.attachments = [
       { id: "a", fileName: "flow.png", mimeType: "image/png", size: 2048, description: "Flow chart", translations: { fr: { description: "Diagramme de flux" }, en: { description: "Flow chart" } }, createdAt: "2026-01-01T00:00:00Z" },
