@@ -13,8 +13,8 @@ const PASSWORD = "a long enough password";
 
 async function signIn(page: Page, username: string): Promise<void> {
   await page.goto("./");
-  await page.getByLabel("Identifiant").fill(username);
-  await page.getByLabel("Mot de passe").fill(PASSWORD);
+  await page.getByLabel("Nom d'utilisateur").fill(username);
+  await page.getByLabel(/^Mot de passe/).fill(PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await waitForIsland(page, "StudyDesignerApp");
   await expect(page.getByRole("heading", { name: "Mes protocoles" })).toBeVisible();
@@ -38,11 +38,23 @@ async function makeAccount(page: Page, username: string, role: string, firstName
 
 test("first run: the wizard creates the admin and the example protocols, the admin adds an account", async ({ page }) => {
   await page.goto("./");
-  await expect(page.getByText("Première configuration")).toBeVisible();
-  await page.getByLabel("Prénom").fill("Ada");
-  await page.getByLabel("Mot de passe", { exact: true }).fill(PASSWORD);
+  // Step 1: the database the server runs on.
+  await expect(page.getByRole("heading", { name: "Bienvenue sur Study Designer" })).toBeVisible();
+  await expect(page.getByText("SQLite", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Suivant" }).click();
+  // Step 2: the admin's account; the rules are said under the field before the request.
+  await page.getByLabel("Nom d'utilisateur").fill("admin");
+  await page.getByLabel(/^Mot de passe/).fill("too short");
+  await page.getByLabel("Confirmer le mot de passe").fill("too short");
+  await expect(page.getByText("Au moins 10 caractères sont requis.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Créer le compte" })).toBeDisabled();
+  await page.getByLabel(/^Mot de passe/).fill(PASSWORD);
+  await expect(page.getByText("Les mots de passe ne correspondent pas.")).toBeVisible();
   await page.getByLabel("Confirmer le mot de passe").fill(PASSWORD);
-  await page.getByRole("button", { name: "Créer le compte administrateur" }).click();
+  await page.getByRole("button", { name: "Créer le compte" }).click();
+  // Step 3: the example protocols.
+  await expect(page.getByRole("checkbox", { name: "Installer les protocoles d'exemple" })).toBeChecked();
+  await page.getByRole("button", { name: "Installer et terminer" }).click();
   await waitForIsland(page, "StudyDesignerApp");
   await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toBeVisible();
   await expect(page.getByRole("contentinfo")).toContainText("Serveur");
@@ -51,9 +63,9 @@ test("first run: the wizard creates the admin and the example protocols, the adm
   await page.goto("settings?tab=users");
   await page.getByRole("button", { name: "Ajouter un compte" }).click();
   const dialog = page.getByRole("dialog", { name: "Ajouter un compte" });
-  await dialog.getByLabel("Identifiant").fill("eve");
+  await dialog.getByLabel("Nom d'utilisateur").fill("eve");
   await dialog.getByLabel("Prénom").fill("Eve");
-  await dialog.getByLabel("Mot de passe").fill(PASSWORD);
+  await dialog.getByLabel(/^Mot de passe/).fill(PASSWORD);
   await dialog.getByRole("button", { name: "Enregistrer" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("cell", { name: "eve", exact: true })).toBeVisible();
@@ -64,10 +76,10 @@ test("first run: the wizard creates the admin and the example protocols, the adm
 
 test("a wrong password is refused, and an editor sees only what is shared with them", async ({ page }) => {
   await page.goto("./");
-  await page.getByLabel("Identifiant").fill("eve");
-  await page.getByLabel("Mot de passe").fill("not the password at all");
+  await page.getByLabel("Nom d'utilisateur").fill("eve");
+  await page.getByLabel(/^Mot de passe/).fill("not the password at all");
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Identifiant ou mot de passe incorrect.");
+  await expect(page.getByRole("alert")).toHaveText("Nom d'utilisateur ou mot de passe incorrect.");
 
   await signIn(page, "eve");
   // The admin's example protocols are not shared with eve.

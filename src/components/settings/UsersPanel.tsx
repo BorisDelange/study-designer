@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { DialogShell } from "@/components/ui/dialog-shell";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -114,7 +116,10 @@ function UserDialog({ t, user, onClose, onSaved }: { t: T; user: SessionUser | n
     >
       <div className="space-y-5">
         <div className="space-y-1.5">
-          <Label htmlFor={id("username")}>{t("sd.server.username")}</Label>
+          <Label htmlFor={id("username")}>
+            {t("sd.server.username")}
+            {!user && <RequiredMark />}
+          </Label>
           <Input id={id("username")} value={username} disabled={!!user} onChange={(e) => setUsername(e.target.value)} autoComplete="off" />
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -148,8 +153,11 @@ function UserDialog({ t, user, onClose, onSaved }: { t: T; user: SessionUser | n
           <p className="text-[11px] text-muted-foreground">{t(`sd.role.${role}.desc`)}</p>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor={id("password")}>{user ? t("sd.users.newPassword") : t("sd.server.password")}</Label>
-          <Input id={id("password")} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
+          <Label htmlFor={id("password")}>
+            {user ? t("sd.users.newPassword") : t("sd.server.password")}
+            {!user && <RequiredMark />}
+          </Label>
+          <PasswordInput id={id("password")} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" aria-required={!user || undefined} />
         </div>
         {user && (
           <div className="flex items-center gap-2">

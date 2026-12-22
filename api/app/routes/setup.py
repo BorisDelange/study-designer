@@ -5,14 +5,14 @@ from __future__ import annotations
 
 import hmac
 
-from fastapi import APIRouter, Depends
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, Request
+from sqlalchemy import func, make_url, select
 from sqlalchemy.orm import Session
 
 from app import activity, trusted_header
 from app.config import Settings
 from app.db import get_db
-from app.deps import get_settings, refusal
+from app.deps import current_user, get_settings, refusal
 from app.models import User, now
 from app.schemas import Initialize, clean_profile
 from app.security import hash_password, password_policy_error
@@ -33,6 +33,29 @@ def status(db: Session = Depends(get_db), settings: Settings = Depends(get_setti
         "trustedHeader": trusted_header.enabled(settings),
         "passwordMinLength": settings.password_min_length,
     }
+
+
+def describe_database(settings: Settings) -> dict:
+    """The database the server runs on, without its password: its engine and where it is."""
+    url = make_url(settings.resolved_database_url)
+    engine = url.get_backend_name()
+    if engine == "sqlite":
+        location = url.database or ""
+    else:
+        host = url.host or "localhost"
+        location = f"{host}:{url.port}/{url.database}" if url.port else f"{host}/{url.database}"
+    return {"engine": engine, "location": location, "dataDir": str(settings.data_dir.resolve())}
+
+
+@router.get("/db-info")
+def db_info(request: Request, db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
+    """What the wizard's first step shows. Anyone's before the first account, the admin's after: it
+    says where the instance keeps its data."""
+    if initialized(db):
+        user = current_user(request, db, settings)
+        if user.role != "admin":
+            raise refusal(403, "forbidden", "Your role does not allow this.")
+    return describe_database(settings)
 
 
 @router.post("/initialize")

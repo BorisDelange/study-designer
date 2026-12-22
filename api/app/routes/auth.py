@@ -72,7 +72,7 @@ def put_profile(body: dict, user: User = Depends(current_user), db: Session = De
 def change_password(body: PasswordChange, user: User = Depends(current_user), db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
     if user.password_hash is not None and not verify_password(body.current_password, user.password_hash):
         raise refusal(403, "invalid_credentials", "The current password is wrong.")
-    problem = password_policy_error(body.new_password, user.username, settings.password_min_length)
+    problem = password_policy_error(body.new_password, user.username, settings.password_min_length, current=body.current_password if user.password_hash else None)
     if problem:
         raise refusal(422, **problem)
     user.password_hash = hash_password(body.new_password)

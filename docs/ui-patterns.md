@@ -78,6 +78,7 @@ Write `<Button>`, `<Badge>` and `<DialogTitle>` with no size class: the primitiv
 | `Button` | Every button. Defaults to `size="sm"`; `icon-sm`, `icon-xs` for icon-only buttons (give them an `aria-label`). Icons inside at `size={14}`. |
 | `Card` | Every card surface. A list card is `Card` + `flex min-h-44 cursor-pointer flex-col gap-0 py-0 hover:bg-accent` (see `ProjectDashboard`). |
 | `CardGrid` | A grid of cards: as many ≥20rem columns as fit. Never `grid sm:grid-cols-2` for a card list. |
+| `PasswordInput`, `FieldError` | Linkr's: a password field with its show/hide button; why the field above is refused, under it (warning icon, `text-destructive`). `server/NewPasswordFields` pairs a new password with its confirmation, as Linkr's. |
 | `CardMetaFooter` | The bottom strip of a card: author · date, each with a tooltip. Reduced from Linkr's (no user directory, no licence). |
 | `PageHeader` + `PageContainer` | Title, description and actions of a full page; `width="wide"` for card grids. |
 | `Input`, `Textarea`, `Select` (`ui/`) | Every field, as Linkr's: 32 px, 13 px text, `border-input`, and on focus the `--ring` border and 3 px ring (never a colour of our own). A field that cannot be one of them (a native `<select>`, a hand-made picker's trigger) takes `INPUT_CLASS` / `TEXTAREA_CLASS`, with `px-2 text-xs` in dense rows (criteria, timeline); a table's column filter takes `FILTER_INPUT_CLASS` (`ui/data-table`). A native `<select>` shows the trigger's muted chevron (`global.css`). |

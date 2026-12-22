@@ -23,6 +23,35 @@ def test_the_setup_token_guards_a_new_instance(tmp_path):
         assert c.post("/api/v1/setup/initialize", json={"username": "a", "password": PASSWORD, "setup_token": "t0ken"}).status_code == 200
 
 
+def test_the_wizard_shows_the_database_to_anyone_before_the_first_account_then_to_the_admin(client, settings):
+    info = client.get("/api/v1/setup/db-info").json()
+    assert info["engine"] == "sqlite"
+    assert info["location"].endswith("study-designer.db")
+    assert info["dataDir"] == str(settings.data_dir.resolve())
+    admin = bearer(client.post("/api/v1/setup/initialize", json={"username": "admin", "password": PASSWORD}).json())
+    client.post("/api/v1/users", headers=admin, json={"username": "eve", "password": PASSWORD, "role": "editor"})
+    editor = bearer(client.post("/api/v1/auth/login", json={"username": "eve", "password": PASSWORD}).json())
+    assert client.get("/api/v1/setup/db-info").status_code == 401
+    assert client.get("/api/v1/setup/db-info", headers=editor).status_code == 403
+    assert client.get("/api/v1/setup/db-info", headers=admin).json()["engine"] == "sqlite"
+
+
+def test_the_database_is_described_without_its_password(tmp_path):
+    from app.config import Settings
+    from app.routes.setup import describe_database
+
+    info = describe_database(Settings(data_dir=tmp_path, _env_file=None, database_url="postgresql+psycopg://sd:s3cret@db.chu.local:5433/sd"))
+    assert info["engine"] == "postgresql"
+    assert info["location"] == "db.chu.local:5433/sd"
+    assert "s3cret" not in str(info)
+
+
+def test_a_new_password_differs_from_the_current_one(client, admin):
+    r = client.post("/api/v1/auth/me/password", headers=admin, json={"current_password": PASSWORD, "new_password": PASSWORD})
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "password_same_as_current"
+
+
 def test_the_password_policy(client):
     for bad, code in [("short", "password_too_short"), ("motdepasse123", "password_common"), ("adminadminadmin", "password_is_username")]:
         r = client.post("/api/v1/setup/initialize", json={"username": "adminadminadmin", "password": bad})

@@ -26,15 +26,17 @@ COMMON_PASSWORDS = frozenset(
 )
 
 
-def password_policy_error(password: str, username: str, min_length: int) -> dict | None:
+def password_policy_error(password: str, username: str, min_length: int, current: str | None = None) -> dict | None:
     """Why `password` may not be set for `username` (the detail of a 422, its `code` translated by
-    the site), or None when it may."""
+    the site), or None when it may. `current`: the password it replaces, when the user typed it."""
     if len(password) < min_length:
         return {"code": "password_too_short", "minLength": min_length, "message": f"At least {min_length} characters."}
     if len(password.encode()) > PASSWORD_MAX_BYTES:
         return {"code": "password_too_long", "maxBytes": PASSWORD_MAX_BYTES, "message": "At most 72 bytes."}
     if password.strip().lower() == username.strip().lower():
         return {"code": "password_is_username", "message": "The password may not be the username."}
+    if current is not None and password == current:
+        return {"code": "password_same_as_current", "message": "The new password must differ from the current one."}
     if password.lower() in COMMON_PASSWORDS:
         return {"code": "password_common", "message": "This password is among the most common ones."}
     return None

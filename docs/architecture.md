@@ -1874,9 +1874,15 @@ are in `app/routes/`, under `/api/v1`.
   401, and turns a network failure into `ApiError` `unreachable`. `useSession` and `useCan`
   (`hooks/use-session.ts`) give the account and what its role allows; client-only, everything is
   allowed.
-- **`AuthGate`** (`components/server/AuthGate.tsx`) covers the page until there is a session: the
-  first-run wizard (which can install the example protocols), the sign-in, or *Server
-  unreachable* with a retry.
+- **`AuthGate`** (`components/server/AuthGate.tsx`) covers the page until there is a session:
+  the first-run wizard, the sign-in (Linkr's card), or *Server unreachable* with a retry. The
+  wizard (`SetupWizard.tsx`) has Linkr's three steps: the database the server runs on, read only
+  (`GET /setup/db-info`: anyone's before the first account, the admin's after); the admin's
+  username and password (the setup token when `SD_SETUP_TOKEN` is set), the rules said under each
+  field before the request (`lib/password-policy.ts`, `NewPasswordFields`); then the example
+  protocols, installed or not. The session the account opens is kept until the last step, so the
+  pages beneath read the instance once its protocols are in. The profile (names, e-mail) is filled
+  in later, on the profile page.
 - **The stores' API implementations** (step 1's interfaces): `apiValue` (`storage/api-value.ts`)
   for each `StoredValue` kind, by its `kind` (`/libraries/<kind>`, the profile at `/auth/me`): a
   write shows at once and is sent after 400 ms, the writes made meanwhile as one; on 409 a list of

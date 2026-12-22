@@ -3,10 +3,14 @@ import { KeyRound, LogOut, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useSession } from "@/hooks/use-session";
-import { apiJson, signOut, storeSession, type Session } from "@/lib/api/client";
+import { ApiError, apiJson, signOut, storeSession, type Session } from "@/lib/api/client";
+import { newPasswordReady, passwordRuleFromDetail, type PasswordRuleError } from "@/lib/password-policy";
+import { NewPasswordFields } from "./NewPasswordFields";
 import { serverErrorMessage } from "@/lib/api/errors";
 
 type T = (key: string) => string;
@@ -27,6 +31,9 @@ export default function AccountPanel({ t, locale }: { t: T; locale: string }) {
   const session = useSession();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [policyError, setPolicyError] = useState<PasswordRuleError | null>(null);
+  const [minLength, setMinLength] = useState(10);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [keyName, setKeyName] = useState("");
@@ -34,6 +41,7 @@ export default function AccountPanel({ t, locale }: { t: T; locale: string }) {
 
   useEffect(() => {
     apiJson<ApiKey[]>("/auth/me/api-keys").then(setKeys, () => undefined);
+    apiJson<{ passwordMinLength: number }>("/setup/status", { anonymous: true }).then((s) => setMinLength(s.passwordMinLength), () => undefined);
   }, []);
   if (!session) return null;
   const user = session.user;
@@ -44,9 +52,12 @@ export default function AccountPanel({ t, locale }: { t: T; locale: string }) {
       storeSession(await apiJson<Session>("/auth/me/password", { method: "POST", json: { current_password: current, new_password: next } }));
       setCurrent("");
       setNext("");
+      setConfirm("");
       setMessage({ ok: true, text: t("sd.account.passwordChanged") });
     } catch (err) {
-      setMessage({ ok: false, text: serverErrorMessage(err, t) });
+      const rule = err instanceof ApiError ? passwordRuleFromDetail({ ...err.detail, code: err.code }) : null;
+      if (rule) setPolicyError(rule);
+      else setMessage({ ok: false, text: serverErrorMessage(err, t) });
     }
   };
   const makeKey = async () => {
@@ -76,19 +87,33 @@ export default function AccountPanel({ t, locale }: { t: T; locale: string }) {
       {user.hasPassword && (
         <div className="space-y-3">
           <h3 className="flex items-center gap-1.5 text-xs font-semibold"><KeyRound size={14} />{t("sd.account.password")}</h3>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="sd-account-current">{t("sd.account.currentPassword")}</Label>
-              <Input id="sd-account-current" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="sd-account-new">{t("sd.users.newPassword")}</Label>
-              <Input id="sd-account-new" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
-            </div>
+          <div className="space-y-1.5 sm:w-1/2 sm:pr-2">
+            <Label htmlFor="sd-account-current">
+              {t("sd.account.currentPassword")}
+              <RequiredMark />
+            </Label>
+            <PasswordInput id="sd-account-current" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} aria-required />
           </div>
+          <NewPasswordFields
+            password={next}
+            confirm={confirm}
+            onPasswordChange={(v) => {
+              setNext(v);
+              setPolicyError(null);
+            }}
+            onConfirmChange={setConfirm}
+            username={user.username}
+            current={current || undefined}
+            minLength={minLength}
+            serverError={policyError}
+            passwordLabel={t("sd.users.newPassword")}
+            confirmLabel={t("sd.server.passwordConfirm")}
+            required
+            columns
+          />
           {message && <p role="status" className={message.ok ? "text-xs text-emerald-700 dark:text-emerald-400" : "text-xs text-destructive"}>{message.text}</p>}
           <div className="flex justify-end">
-            <Button size="sm" variant="outline" disabled={!current || !next} onClick={() => void changePassword()}>
+            <Button size="sm" variant="outline" disabled={!current || !newPasswordReady(next, confirm, { minLength, username: user.username, current }) || !!policyError} onClick={() => void changePassword()}>
               {t("sd.account.changePassword")}
             </Button>
           </div>

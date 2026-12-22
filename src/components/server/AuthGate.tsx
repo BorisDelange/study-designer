@@ -1,21 +1,17 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Loader2, LogIn, Server, ServerCrash } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Loader2, ServerCrash } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+import { RequiredMark } from "@/components/ui/required-mark";
+import { PasswordInput } from "@/components/ui/password-input";
 import { LinkrLogo } from "@/components/ui/linkr-logo";
 import { ApiError, apiJson, apiRoot, currentSession, SESSION_CHANGED_EVENT, storeSession, type Session } from "@/lib/api/client";
 import { isServerMode } from "@/lib/deployment";
 import { uiLabel } from "@/lib/ui-labels";
 import { serverErrorMessage } from "@/lib/api/errors";
-
-interface SetupStatus {
-  initialized: boolean;
-  setupTokenRequired: boolean;
-  trustedHeader: boolean;
-  passwordMinLength: number;
-}
+import { SetupWizard, type SetupStatus } from "./SetupWizard";
 
 type Gate = { kind: "checking" } | { kind: "unreachable" } | { kind: "setup"; status: SetupStatus } | { kind: "login"; status: SetupStatus } | { kind: "open" };
 
@@ -77,12 +73,8 @@ function ServerGate() {
 
   if (gate.kind === "open") return null;
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-background p-4">
-      <div className="w-full max-w-sm space-y-5 rounded-xl border bg-card p-6 shadow-sm">
-        <div className="flex items-center gap-2">
-          <LinkrLogo size={24} />
-          <span className="text-sm font-semibold">Study Designer</span>
-        </div>
+    <div className="fixed inset-0 z-[60] flex justify-center overflow-y-auto bg-background p-4">
+      <div className="my-auto flex w-full justify-center py-8">
         {gate.kind === "checking" && (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 size={14} className="animate-spin" />
@@ -90,35 +82,24 @@ function ServerGate() {
           </p>
         )}
         {gate.kind === "unreachable" && (
-          <Panel icon={<ServerCrash size={16} className="text-destructive" />} title={t("sd.server.unreachableTitle")}>
-            <p className="text-xs text-muted-foreground">{t("sd.server.unreachableLine")}</p>
-            <p className="font-mono text-[11px] text-muted-foreground">{apiRoot()}</p>
-            <Button size="sm" onClick={() => void check()}>
-              {t("sd.server.retry")}
-            </Button>
-          </Panel>
+          <Card className="w-full max-w-sm gap-4 p-6 text-center">
+            <ServerCrash size={32} className="mx-auto text-destructive" />
+            <h1 className="text-lg font-semibold">{t("sd.server.unreachableTitle")}</h1>
+            <p className="text-sm text-muted-foreground">{t("sd.server.unreachableLine")}</p>
+            <p className="font-mono text-[11px] break-all text-muted-foreground">{apiRoot()}</p>
+            <Button onClick={() => void check()}>{t("sd.server.retry")}</Button>
+          </Card>
         )}
         {gate.kind === "login" && <LoginForm t={t} onDone={() => setGate({ kind: "open" })} />}
-        {gate.kind === "setup" && <SetupForm t={t} status={gate.status} onDone={() => setGate({ kind: "open" })} />}
+        {gate.kind === "setup" && <SetupWizard status={gate.status} onDone={() => setGate({ kind: "open" })} />}
       </div>
-    </div>
-  );
-}
-
-function Panel({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
-  return (
-    <div className="space-y-3">
-      <h1 className="flex items-center gap-2 text-base font-semibold">
-        {icon}
-        {title}
-      </h1>
-      {children}
     </div>
   );
 }
 
 type T = (key: string) => string;
 
+/** The sign-in, Linkr's `LoginPage` card. */
 function LoginForm({ t, onDone }: { t: T; onDone: () => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -126,6 +107,7 @@ function LoginForm({ t, onDone }: { t: T; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!username || !password) return;
     setBusy(true);
     setError("");
     try {
@@ -138,95 +120,37 @@ function LoginForm({ t, onDone }: { t: T; onDone: () => void }) {
     }
   };
   return (
-    <Panel icon={<LogIn size={16} className="text-primary" />} title={t("sd.server.signIn")}>
+    <Card className="w-full max-w-sm gap-0 p-6">
+      <div className="mb-6 flex flex-col items-center gap-2 text-center">
+        <LinkrLogo size={48} />
+        <h1 className="text-2xl font-semibold">Study Designer</h1>
+        <p className="text-sm text-muted-foreground">{t("sd.login.subtitle")}</p>
+      </div>
       <form className="space-y-4" onSubmit={submit}>
         <div className="space-y-1.5">
-          <Label htmlFor="sd-login-user">{t("sd.server.username")}</Label>
-          <Input id="sd-login-user" autoComplete="username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} required />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="sd-login-password">{t("sd.server.password")}</Label>
-          <Input id="sd-login-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </div>
-        {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
-        <Button type="submit" size="sm" className="w-full" disabled={busy || !username || !password}>
-          {t("sd.server.signIn")}
-        </Button>
-      </form>
-    </Panel>
-  );
-}
-
-function SetupForm({ t, status, onDone }: { t: T; status: SetupStatus; onDone: () => void }) {
-  const [form, setForm] = useState({ username: "admin", password: "", confirm: "", firstName: "", lastName: "", email: "", token: "" });
-  const [examples, setExamples] = useState(true);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (form.password !== form.confirm) return setError(t("sd.server.passwordsDiffer"));
-    setBusy(true);
-    setError("");
-    try {
-      const session = await apiJson<Session>("/setup/initialize", {
-        method: "POST",
-        anonymous: true,
-        json: { username: form.username, password: form.password, setup_token: form.token, profile: { firstName: form.firstName, lastName: form.lastName, email: form.email } },
-      });
-      // The example protocols, before the session opens the pages: they read them once there.
-      if (examples) await installExamples(session);
-      storeSession(session);
-      onDone();
-    } catch (err) {
-      setError(serverErrorMessage(err, t));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const field = (key: keyof typeof form, label: string, props: Record<string, unknown> = {}) => (
-    <div className="space-y-1.5">
-      <Label htmlFor={`sd-setup-${key}`}>{label}</Label>
-      <Input id={`sd-setup-${key}`} value={form[key]} onChange={set(key)} {...props} />
-    </div>
-  );
-  return (
-    <Panel icon={<Server size={16} className="text-primary" />} title={t("sd.server.setupTitle")}>
-      <p className="text-xs text-muted-foreground">{t("sd.server.setupLine")}</p>
-      <form className="space-y-4" onSubmit={submit}>
-        {status.setupTokenRequired && field("token", t("sd.server.setupToken"), { required: true, autoComplete: "off" })}
-        {field("username", t("sd.server.username"), { required: true, autoComplete: "username" })}
-        <div className="grid grid-cols-2 gap-3">
-          {field("firstName", t("sd.profile.firstName"))}
-          {field("lastName", t("sd.profile.lastName"))}
-        </div>
-        {field("email", t("sd.profile.email"), { type: "email" })}
-        {field("password", t("sd.server.password"), { type: "password", required: true, autoComplete: "new-password", minLength: status.passwordMinLength })}
-        {field("confirm", t("sd.server.passwordConfirm"), { type: "password", required: true, autoComplete: "new-password" })}
-        <p className="text-[11px] text-muted-foreground">{t("sd.server.passwordRule").replace("{n}", String(status.passwordMinLength))}</p>
-        <div className="flex items-center gap-2">
-          <Checkbox id="sd-setup-examples" checked={examples} onCheckedChange={(v) => setExamples(v === true)} />
-          <Label htmlFor="sd-setup-examples" className="text-xs font-normal">
-            {t("sd.server.setupExamples")}
+          <Label htmlFor="sd-login-user">
+            {t("sd.server.username")}
+            <RequiredMark />
           </Label>
+          <Input id="sd-login-user" autoComplete="username" autoFocus value={username} onChange={(e) => setUsername(e.target.value)} aria-required />
         </div>
-        {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
-        <Button type="submit" size="sm" className="w-full" disabled={busy}>
-          {t("sd.server.setupCreate")}
+        <div className="space-y-1.5">
+          <Label htmlFor="sd-login-password">
+            {t("sd.server.password")}
+            <RequiredMark />
+          </Label>
+          <PasswordInput id="sd-login-password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} aria-required />
+        </div>
+        {error && (
+          <p className="text-sm text-destructive" role="alert">
+            {error}
+          </p>
+        )}
+        <Button type="submit" className="w-full" disabled={busy || !username || !password}>
+          {busy && <Loader2 size={16} className="animate-spin" />}
+          {busy ? t("sd.login.signingIn") : t("sd.server.signIn")}
         </Button>
       </form>
-    </Panel>
+    </Card>
   );
-}
-
-/** The protocols a first visit of the client-only site installs, written to the new instance. */
-async function installExamples(session: Session): Promise<void> {
-  const [{ defaultProtocols, CURRENT_VERSION }] = await Promise.all([import("@/lib/study-designer/persistence")]);
-  for (const p of defaultProtocols()) {
-    await fetch(`${apiRoot()}/protocols/${encodeURIComponent(p.id)}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-      body: JSON.stringify({ body: p, revision: null, format_version: CURRENT_VERSION }),
-    }).catch(() => undefined);
-  }
 }
