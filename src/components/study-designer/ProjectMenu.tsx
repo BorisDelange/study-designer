@@ -77,7 +77,7 @@ export default function ProjectMenu({ project, trigger, align = "end", isOpen = 
             </DropdownMenuItem>
           )}
           <DropdownMenuItem
-            disabled={!can("edit")}
+            disabled={!can("protocol:create")}
             onClick={() =>
               dispatch({
                 type: "DUPLICATE_PROJECT",

@@ -18,7 +18,7 @@ import { apiJson, type SessionUser } from "@/lib/api/client";
 import { serverErrorMessage } from "@/lib/api/errors";
 
 type T = (key: string) => string;
-const ROLES = ["admin", "editor", "viewer"] as const;
+const ROLES = ["admin", "editor", "investigator", "reviewer", "viewer"] as const;
 
 /** The instance's accounts (server mode): the admin creates them, sets their role, deactivates them. */
 export default function UsersPanel({ t }: { t: T }) {
@@ -81,7 +81,7 @@ function UserDialog({ t, user, onClose, onSaved }: { t: T; user: SessionUser | n
   const [firstName, setFirstName] = useState(user?.profile.firstName ?? "");
   const [lastName, setLastName] = useState(user?.profile.lastName ?? "");
   const [email, setEmail] = useState(user?.profile.email ?? "");
-  const [role, setRole] = useState<string>(user?.role ?? "editor");
+  const [role, setRole] = useState<string>(user?.role ?? "investigator");
   const [active, setActive] = useState(user?.active ?? true);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");

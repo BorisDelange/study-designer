@@ -1838,15 +1838,19 @@ are in `app/routes/`, under `/api/v1`.
   in an account a proxy authenticated. The activity log (`app/activity.py`) keeps
   `SD_ACTIVITY_RETENTION_DAYS`.
 - **Roles in code** (`app/permissions.py`): `admin` has every permission; `editor` creates
-  protocols, edits the libraries and sends files; `viewer` reads. The *Roles* tab lists them
-  (`GET /roles`).
+  protocols, edits the libraries and sends files; `investigator` (a new account's role) creates
+  protocols and sends files, the libraries read only; `reviewer` reads every protocol, the activity
+  and the statistics, and edits none; `viewer` reads what is shared with them. The account carries
+  its permissions (`user.permissions`), which `useCan(permission)` reads. The *Roles* tab lists
+  them (`GET /roles`).
 - **Protocols** (`routes/protocols.py`): each is one document, the JSON the browser stores, with
   its envelope (owner, revision, `format_version`, who changed it and when). A write carries the
   revision it was based on; a stale one gets 409 `revision_conflict` with the current document.
   The server does not read the format: the migrations stay in TypeScript, and a protocol a later
   Study Designer wrote is never written over by an older one. Its members (`owner`, `editor`,
   `viewer`) and its visibility (`members`, or `instance`: every account reads it) are set in the
-  *Members* tab of its edit dialog; `protocol:any` (the admin) counts as owner everywhere.
+  *Members* tab of its edit dialog; `protocol:edit-any` (the admin) counts as owner everywhere,
+  `protocol:read-any` (the reviewer) as a viewer of every protocol it is not a member of.
   `GET /protocols/revisions?open=<id>` gives every revision at once and records who has a protocol
   open (`Presence`).
 - **Libraries** (`routes/libraries.py`): one document per kind, the text the browser stores

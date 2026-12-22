@@ -28,6 +28,26 @@ def test_a_protocol_is_its_members_and_written_with_its_revision(client, admin, 
     assert stale.json()["detail"]["current"]["body"]["name"] == "P2"
 
 
+def test_an_investigator_writes_their_own_protocols_and_a_reviewer_reads_every_one(client, make_user):
+    ivy, rex = make_user("ivy", "investigator"), make_user("rex", "reviewer")
+    assert put(client, ivy, "p1", doc("p1")).json()["role"] == "owner"
+    # The libraries are the editors'.
+    assert client.put("/api/v1/libraries/cost-tables", headers=ivy, json={"body": [], "revision": 0}).status_code == 403
+    # The reviewer reads every protocol without being a member, writes none, creates none.
+    assert [p["id"] for p in client.get("/api/v1/protocols", headers=rex).json()] == ["p1"]
+    assert client.get("/api/v1/protocols/p1", headers=rex).json()["role"] == "viewer"
+    assert put(client, rex, "p1", doc("p1"), 1).status_code == 403
+    assert put(client, rex, "p2", doc("p2")).status_code == 403
+    # Their permissions come with the account.
+    me = client.get("/api/v1/auth/me", headers=rex).json()
+    assert me["role"] == "reviewer" and "stats:read" in me["permissions"] and "protocol:create" not in me["permissions"]
+
+
+def test_a_new_account_is_an_investigator_unless_another_role_is_picked(client, admin):
+    r = client.post("/api/v1/users", headers=admin, json={"username": "new", "password": "a long enough password"})
+    assert r.status_code == 201 and r.json()["role"] == "investigator"
+
+
 def test_the_envelope_is_checked_and_the_body_kept_as_sent(client, make_user):
     eve = make_user("eve")
     assert put(client, eve, "p1", doc("other")).json()["detail"]["code"] == "envelope_mismatch"

@@ -47,15 +47,16 @@ class Sharing(BaseModel):
 
 
 def role_in(db: Session, user: User, protocol: Protocol) -> str | None:
-    """The user's role in the protocol: their membership's, `viewer` when it is shared with the
-    instance, `owner` for whoever may act on every protocol (the admin)."""
-    if allows(user.role, "protocol:any"):
+    """The user's role in the protocol: `owner` for whoever may edit every protocol (the admin),
+    else their membership's, else `viewer` when it is shared with the instance or when they may read
+    every protocol (a reviewer)."""
+    if allows(user.role, "protocol:edit-any"):
         return "owner"
     m = db.get(ProtocolMember, (protocol.id, user.id))
     if m:
         # A viewer of the instance never writes, whatever a membership says.
         return "viewer" if user.role == "viewer" else m.role
-    return "viewer" if protocol.visibility == "instance" else None
+    return "viewer" if protocol.visibility == "instance" or allows(user.role, "protocol:read-any") else None
 
 
 def _names(db: Session, ids: set[int | None]) -> dict[int, str]:
@@ -84,7 +85,7 @@ def protocol_out(db: Session, p: Protocol, role: str | None, names: dict[int, st
 
 def readable(db: Session, user: User):  # noqa: ANN201
     q = select(Protocol)
-    if allows(user.role, "protocol:any"):
+    if allows(user.role, "protocol:read-any") or allows(user.role, "protocol:edit-any"):
         return q
     member_of = select(ProtocolMember.protocol_id).where(ProtocolMember.user_id == user.id)
     return q.where(or_(Protocol.id.in_(member_of), Protocol.visibility == "instance"))

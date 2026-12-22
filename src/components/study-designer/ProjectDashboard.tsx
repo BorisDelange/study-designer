@@ -115,7 +115,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
         description={t("sd.dashboard.description")}
         actions={
           <>
-            {can("edit") && (
+            {can("protocol:create") && (
               <>
                 <Button variant="outline" size="sm" className="gap-1 text-xs" onClick={() => setImportOpen(true)}>
                   <Upload size={14} />

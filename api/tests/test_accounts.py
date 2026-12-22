@@ -98,7 +98,7 @@ def test_the_admin_manages_accounts_and_keeps_one_admin(client, admin, make_user
 
 def test_roles_are_in_code(client, admin):
     roles = client.get("/api/v1/roles", headers=admin).json()
-    assert [r["id"] for r in roles["roles"]] == ["admin", "editor", "viewer"]
+    assert [r["id"] for r in roles["roles"]] == ["admin", "editor", "investigator", "reviewer", "viewer"]
     assert "user:manage" in roles["permissions"]
 
 

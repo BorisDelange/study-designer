@@ -25,7 +25,7 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(150), unique=True, index=True)
     # None for an account that signs in only through the trusted header.
     password_hash: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    role: Mapped[str] = mapped_column(String(30), default="editor")
+    role: Mapped[str] = mapped_column(String(30), default="investigator")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     profile: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

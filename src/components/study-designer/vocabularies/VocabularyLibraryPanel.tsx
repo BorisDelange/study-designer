@@ -25,7 +25,7 @@ export default function VocabularyLibraryPanel() {
   const [removing, setRemoving] = useState<string | null>(null);
   const [error, setError] = useState<VocabError | null>(null);
   // In server mode, the instance's vocabularies: the admin imports and removes them.
-  const canImport = useCan()("admin");
+  const canImport = useCan()("vocabulary:import");
 
   const reload = useCallback(() => {
     listVocabularies()

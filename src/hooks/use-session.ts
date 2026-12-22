@@ -12,12 +12,31 @@ export function useSession(): Session | null {
   return useSyncExternalStore(subscribe, () => (isServerMode() ? currentSession() : null), () => null);
 }
 
-/** Whether the signed-in account's role allows this (server mode); always true client-only, where there are no roles. */
-export function useCan(): (what: "admin" | "edit") => boolean {
+/**
+ * A permission of the server's (`api/app/permissions.py`), or `admin` (the admin's role). Client-only,
+ * where there are no roles, everything is allowed.
+ */
+export type Permission =
+  | "admin"
+  | "protocol:create"
+  | "library:edit"
+  | "file:write"
+  | "vocabulary:import"
+  | "instance:edit"
+  | "instance:reset"
+  | "user:manage"
+  | "activity:read"
+  | "protocol:read-any"
+  | "protocol:edit-any"
+  | "stats:read";
+
+/** Whether the signed-in account's role allows this (server mode); always true client-only. */
+export function useCan(): (what: Permission) => boolean {
   const session = useSession();
   return (what) => {
     if (!isServerMode()) return true;
-    const role = session?.user.role;
-    return what === "admin" ? role === "admin" : role === "admin" || role === "editor";
+    const user = session?.user;
+    if (!user) return false;
+    return what === "admin" ? user.role === "admin" : (user.permissions ?? []).includes(what);
   };
 }

@@ -16,7 +16,9 @@ export const SESSION_CHANGED_EVENT = "study-designer:session-changed";
 export interface SessionUser {
   id: number;
   username: string;
-  role: "admin" | "editor" | "viewer";
+  role: "admin" | "editor" | "investigator" | "reviewer" | "viewer";
+  /** What the role allows (`api/app/permissions.py`). */
+  permissions?: string[];
   active: boolean;
   profile: Record<string, string>;
   displayName: string;

@@ -30,7 +30,7 @@ interface DictionaryCardProps {
 /** An installed dictionary, as the app's other cards: a click lists its concept sets, the "…" menu updates or deletes it. */
 function DictionaryCard({ dictionary: d, onBrowse, onUpdate, onDelete }: DictionaryCardProps) {
   const { t, locale } = useVocabLabels();
-  const canEdit = useCan()("admin");
+  const canEdit = useCan()("vocabulary:import");
   const repo = d.sourceRepo?.replace(/\.git$/, "");
   const line = (Icon: typeof ListTree, text: string) => (
     <div className="flex min-w-0 items-center gap-1.5">
@@ -130,7 +130,7 @@ export default function DictionariesPanel({ onBrowse }: { onBrowse: (dictionary:
   const [toDelete, setToDelete] = useState<DataDictionary | null>(null);
   const [error, setError] = useState<VocabError | null>(null);
   // In server mode, the instance's dictionaries: the admin installs, updates and removes them.
-  const canEdit = useCan()("admin");
+  const canEdit = useCan()("vocabulary:import");
 
   const reload = useCallback(() => {
     listDictionaries()
