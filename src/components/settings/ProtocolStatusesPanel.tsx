@@ -200,7 +200,7 @@ function StatusRow({
 }
 
 /** A label in one language, saved when the field is left; one language at least stays filled. */
-function LabelField({ id, label, value, other, disabled, t, onCommit }: { id: string; label: string; value: string; other: string; disabled: boolean; t: T; onCommit: (v: string) => void }) {
+export function LabelField({ id, label, value, other, disabled, t, onCommit }: { id: string; label: string; value: string; other: string; disabled: boolean; t: T; onCommit: (v: string) => void }) {
   const [draft, setDraft] = useState(value);
   useEffect(() => setDraft(value), [value]);
   const empty = !draft.trim() && !other.trim();

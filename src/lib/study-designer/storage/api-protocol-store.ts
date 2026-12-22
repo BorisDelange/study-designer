@@ -27,6 +27,7 @@ interface ServerProtocol {
   createdBy: string | null;
   updatedBy: string | null;
   updatedAt: string;
+  functions?: ProtocolMeta["functions"];
   body: unknown;
 }
 
@@ -40,7 +41,7 @@ const known = new Map<string, { revision: number; text: string }>();
 const unreadable = new Set<string>();
 
 function metaOf(p: ServerProtocol): ProtocolMeta {
-  return { role: p.role, visibility: p.visibility, createdBy: p.createdBy, updatedBy: p.updatedBy, updatedAt: p.updatedAt };
+  return { role: p.role, visibility: p.visibility, createdBy: p.createdBy, updatedBy: p.updatedBy, updatedAt: p.updatedAt, functions: p.functions ?? [] };
 }
 
 /** The protocol of a server's document, read and migrated as a file's is; null when it cannot be. */

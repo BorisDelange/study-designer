@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import json
 from datetime import timedelta
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
@@ -40,6 +41,7 @@ class ProtocolWrite(BaseModel):
 class Member(BaseModel):
     userId: int
     role: str
+    functions: list[Annotated[str, Field(min_length=1, max_length=60)]] = Field(default_factory=list, max_length=20)
 
 
 class Sharing(BaseModel):
@@ -67,8 +69,21 @@ def _names(db: Session, ids: set[int | None]) -> dict[int, str]:
     return {u.id: display_name(u) for u in db.scalars(select(User).where(User.id.in_(ids)))}
 
 
-def protocol_out(db: Session, p: Protocol, role: str | None, names: dict[int, str] | None = None) -> dict:
+def _functions(db: Session, protocol_ids: list[str]) -> dict[str, list[dict]]:
+    """Each protocol's members who hold a function in it, with their names: its assignees and the
+    like, which the cards and the filters show."""
+    rows = list(db.scalars(select(ProtocolMember).where(ProtocolMember.protocol_id.in_(protocol_ids))))
+    held = [m for m in rows if m.functions]
+    names = _names(db, {m.user_id for m in held})
+    out: dict[str, list[dict]] = {}
+    for m in held:
+        out.setdefault(m.protocol_id, []).append({"userId": m.user_id, "displayName": names.get(m.user_id, ""), "functions": list(m.functions)})
+    return out
+
+
+def protocol_out(db: Session, p: Protocol, role: str | None, names: dict[int, str] | None = None, functions: dict[str, list[dict]] | None = None) -> dict:
     names = names if names is not None else _names(db, {p.created_by, p.updated_by})
+    functions = functions if functions is not None else _functions(db, [p.id])
     return {
         "id": p.id,
         "lineageId": p.lineage_id,
@@ -80,6 +95,7 @@ def protocol_out(db: Session, p: Protocol, role: str | None, names: dict[int, st
         "updatedBy": names.get(p.updated_by) if p.updated_by else None,
         "updatedById": p.updated_by,
         "updatedAt": p.updated_at.isoformat(),
+        "functions": functions.get(p.id, []),
         "body": p.body,
     }
 
@@ -106,7 +122,8 @@ def _get(db: Session, user: User, protocol_id: str, at_least: str = "viewer") ->
 def list_protocols(user: User = Depends(current_user), db: Session = Depends(get_db)) -> list[dict]:
     rows = list(db.scalars(readable(db, user).order_by(Protocol.created_at)))
     names = _names(db, {i for p in rows for i in (p.created_by, p.updated_by)})
-    return [protocol_out(db, p, role_in(db, user, p), names) for p in rows]
+    functions = _functions(db, [p.id for p in rows])
+    return [protocol_out(db, p, role_in(db, user, p), names, functions) for p in rows]
 
 
 @router.get("/revisions")
@@ -235,7 +252,7 @@ def members(protocol_id: str, user: User = Depends(current_user), db: Session = 
     p, _ = _get(db, user, protocol_id)
     rows = list(db.scalars(select(ProtocolMember).where(ProtocolMember.protocol_id == protocol_id)))
     names = _names(db, {m.user_id for m in rows})
-    return {"visibility": p.visibility, "members": [{"userId": m.user_id, "role": m.role, "displayName": names.get(m.user_id, "")} for m in rows]}
+    return {"visibility": p.visibility, "members": [{"userId": m.user_id, "role": m.role, "functions": list(m.functions or []), "displayName": names.get(m.user_id, "")} for m in rows]}
 
 
 @router.put("/{protocol_id}/members")
@@ -244,6 +261,7 @@ def share(protocol_id: str, body: Sharing, user: User = Depends(current_user), d
     if body.visibility not in ("members", "instance"):
         raise refusal(422, "unknown_visibility", "No such visibility.")
     wanted = {m.userId: m.role for m in body.members}
+    held = {m.userId: list(dict.fromkeys(m.functions)) for m in body.members}
     if any(r not in MEMBER_ROLES for r in wanted.values()):
         raise refusal(422, "unknown_role", "No such role in a protocol.")
     if "owner" not in wanted.values():
@@ -253,8 +271,8 @@ def share(protocol_id: str, body: Sharing, user: User = Depends(current_user), d
         raise refusal(422, "unknown_user", "No such account.")
     db.execute(delete(ProtocolMember).where(ProtocolMember.protocol_id == protocol_id))
     for uid, role in wanted.items():
-        db.add(ProtocolMember(protocol_id=protocol_id, user_id=uid, role=role))
+        db.add(ProtocolMember(protocol_id=protocol_id, user_id=uid, role=role, functions=held[uid]))
     p.visibility = body.visibility
-    activity.log(db, user, "protocol.share", "protocol", protocol_id, visibility=body.visibility, members=wanted, retention_days=settings.activity_retention_days)
+    activity.log(db, user, "protocol.share", "protocol", protocol_id, visibility=body.visibility, members=wanted, functions={k: v for k, v in held.items() if v}, retention_days=settings.activity_retention_days)
     db.commit()
     return members(protocol_id, user, db)

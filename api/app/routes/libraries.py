@@ -33,6 +33,7 @@ KINDS: dict[str, str] = {
     "protocol-templates": "library:edit",
     "badge-categories": "library:edit",
     "protocol-statuses": "instance:edit",
+    "member-functions": "instance:edit",
     "instance-info": "instance:edit",
     "instance-organization": "instance:edit",
     "catalogs": "instance:edit",

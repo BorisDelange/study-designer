@@ -11,6 +11,15 @@ export interface ProtocolMeta {
   createdBy: string | null;
   updatedBy: string | null;
   updatedAt: string;
+  /** The members holding a function in the project (`member-functions.ts`): its referent… */
+  functions: readonly MemberFunctions[];
+}
+
+/** A member and the functions they hold in a protocol. */
+export interface MemberFunctions {
+  userId: number;
+  displayName: string;
+  functions: readonly string[];
 }
 
 /** A section both this page and a co-author changed: theirs was kept (or this page's), said once. */

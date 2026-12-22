@@ -45,6 +45,14 @@ describe("filtering the protocols page", () => {
     expect(names(filterProjects([impact, tagged, sepsis2], { ...EMPTY_PROJECT_QUERY, search: "icu" }))).toEqual(["Sepsis 10"]);
   });
 
+  it("keeps the protocols assigned to one of the chosen accounts", () => {
+    const assigned = (p: { id: string }) => (p.id === sepsis.id ? [7, 9] : p.id === impact.id ? [9] : []);
+    expect(names(filterProjects(all, { ...EMPTY_PROJECT_QUERY, assignees: ["7"] }, "fr", assigned))).toEqual(["Sepsis 10"]);
+    expect(names(filterProjects(all, { ...EMPTY_PROJECT_QUERY, assignees: ["9"] }, "fr", assigned))).toEqual(["IMPACT", "Sepsis 10"]);
+    expect(filterProjects(all, { ...EMPTY_PROJECT_QUERY, assignees: ["7"] })).toEqual([]);
+    expect(activeQueryCount({ ...EMPTY_PROJECT_QUERY, assignees: ["7"] })).toBe(1);
+  });
+
   it("counts the filters and the sort that are on", () => {
     expect(activeQueryCount(EMPTY_PROJECT_QUERY)).toBe(0);
     expect(activeQueryCount({ ...EMPTY_PROJECT_QUERY, statuses: ["draft", "approved"], sort: { key: "name", dir: "asc" } })).toBe(3);

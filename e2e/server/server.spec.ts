@@ -104,12 +104,24 @@ test("eve shares a protocol with bob; both edit it, each sees the other's change
   await edit.getByRole("combobox", { name: "Ajouter" }).click();
   await eve.getByRole("option", { name: /Bob/ }).click();
   await edit.getByRole("button", { name: "Ajouter", exact: true }).click();
+  // Bob is the protocol's referent, a function flagged assignee.
+  await edit.getByRole("button", { name: "Fonctions de Bob" }).click();
+  await eve.getByRole("menuitemcheckbox", { name: "Référent" }).click();
+  await eve.keyboard.press("Escape");
+  await expect(edit.getByRole("button", { name: "Fonctions de Bob" })).toContainText("Référent");
   await edit.getByLabel("Partager avec toute l'instance").check();
   await edit.getByRole("button", { name: "Enregistrer les membres" }).click();
   await expect(edit.getByRole("status")).toHaveText("Membres enregistrés.");
   await eve.keyboard.press("Escape");
 
   const bob = await signedIn(browser, "bob");
+  // His card says he is assigned, and Assigned to: Me keeps it.
+  const card = bob.getByTestId("protocol-card").filter({ hasText: "SHARED" });
+  await expect(card.getByTestId("card-assignee")).toHaveText("Bob");
+  await bob.getByRole("button", { name: "Filtres" }).click();
+  await bob.getByRole("menuitemcheckbox", { name: "Moi (Bob)" }).click();
+  await bob.keyboard.press("Escape");
+  await expect(bob.getByTestId("protocol-card")).toHaveCount(1);
   await bob.getByRole("button", { name: "SHARED", exact: true }).click();
   await expect(bob.locator("aside").first()).toBeVisible();
   const shortPath = new URL(bob.url()).pathname;

@@ -20,11 +20,13 @@ export interface ProjectQuery {
   studyTypes: string[];
   /** Badge labels: a protocol with any of them is kept; empty keeps every protocol. */
   badges: string[];
+  /** Accounts (their ids, as text) a protocol is assigned to; empty keeps every protocol (server mode). */
+  assignees: string[];
   /** Null keeps the store's order (most recently changed first). */
   sort: ProjectSort | null;
 }
 
-export const EMPTY_PROJECT_QUERY: ProjectQuery = { search: "", statuses: [], studyTypes: [], badges: [], sort: null };
+export const EMPTY_PROJECT_QUERY: ProjectQuery = { search: "", statuses: [], studyTypes: [], badges: [], assignees: [], sort: null };
 
 function searchText(p: StudyProtocol): string {
   const g = p.generalInfo;
@@ -36,12 +38,14 @@ function sortName(p: StudyProtocol): string {
   return (p.generalInfo?.acronym || p.generalInfo?.title || p.name || "").toLowerCase();
 }
 
-export function filterProjects(projects: StudyProtocol[], query: ProjectQuery, locale = "fr"): StudyProtocol[] {
+/** `assigneesOf`: the accounts a protocol is assigned to (server mode), for the *Assigned to* filter. */
+export function filterProjects(projects: StudyProtocol[], query: ProjectQuery, locale = "fr", assigneesOf: (p: StudyProtocol) => readonly number[] = () => []): StudyProtocol[] {
   const words = query.search.toLowerCase().split(/\s+/).filter(Boolean);
   const kept = projects.filter((p) => {
     if (query.statuses.length && !query.statuses.includes(p.generalInfo?.status ?? "")) return false;
     if (query.studyTypes.length && !query.studyTypes.includes(p.generalInfo?.studyType ?? "")) return false;
     if (!hasAnyBadge(p, query.badges)) return false;
+    if (query.assignees.length && !assigneesOf(p).some((id) => query.assignees.includes(String(id)))) return false;
     if (!words.length) return true;
     const text = searchText(p);
     return words.every((w) => text.includes(w));
@@ -60,5 +64,5 @@ export function filterProjects(projects: StudyProtocol[], query: ProjectQuery, l
 
 /** How many filters and sorts are on: the count on the toolbar's filter button. */
 export function activeQueryCount(query: ProjectQuery): number {
-  return query.statuses.length + query.studyTypes.length + query.badges.length + (query.sort ? 1 : 0);
+  return query.statuses.length + query.studyTypes.length + query.badges.length + query.assignees.length + (query.sort ? 1 : 0);
 }

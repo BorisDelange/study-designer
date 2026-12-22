@@ -67,6 +67,20 @@ def test_a_status_reserved_to_the_research_team_is_set_and_left_only_by_it(clien
     assert actions.count("protocol.status") == 2
 
 
+def test_members_hold_functions_which_every_reader_sees_with_the_protocol(client, make_user):
+    eve, bob = make_user("eve"), make_user("bob")
+    put(client, eve, "p1", doc("p1"))
+    r = client.put("/api/v1/protocols/p1/members", headers=eve, json={"members": [{"userId": eve.id, "role": "owner", "functions": ["sponsor"]}, {"userId": bob.id, "role": "viewer", "functions": ["referent", "referent"]}]})
+    assert r.status_code == 200
+    assert {m["displayName"]: m["functions"] for m in r.json()["members"]} == {"Eve": ["sponsor"], "Bob": ["referent"]}
+    listed = client.get("/api/v1/protocols", headers=bob).json()[0]
+    assert sorted((f["displayName"], f["functions"][0]) for f in listed["functions"]) == [("Bob", "referent"), ("Eve", "sponsor")]
+    assert client.get("/api/v1/protocols/p1", headers=eve).json()["functions"] == listed["functions"]
+    # Bounded: a function is a short id.
+    too_long = client.put("/api/v1/protocols/p1/members", headers=eve, json={"members": [{"userId": eve.id, "role": "owner", "functions": ["x" * 61]}]})
+    assert too_long.status_code == 422
+
+
 def test_a_new_account_is_an_investigator_unless_another_role_is_picked(client, admin):
     r = client.post("/api/v1/users", headers=admin, json={"username": "new", "password": "a long enough password"})
     assert r.status_code == 201 and r.json()["role"] == "investigator"

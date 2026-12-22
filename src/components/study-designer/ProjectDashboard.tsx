@@ -11,7 +11,7 @@ import { StatusPill } from "./ui/StatusPill";
 import { readBackupFile } from "@/lib/study-designer/protocol-backup";
 import { localAttachmentIds, storeAttachmentBytes } from "@/lib/study-designer/archive-store";
 import type { StudyProtocol } from "@/lib/study-designer/types";
-import { ClipboardList, MoreHorizontal, Plus, Search, Upload } from "lucide-react";
+import { ClipboardList, MoreHorizontal, Plus, Search, Upload, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -22,6 +22,9 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { ListPageToolbar } from "@/components/ui/list-page-toolbar";
 import { EMPTY_PROJECT_QUERY, filterProjects, type ProjectQuery, type ProjectSortKey } from "@/lib/study-designer/project-filter";
 import { useProtocolStatuses } from "@/hooks/use-protocol-statuses";
+import { useMemberFunctions } from "@/hooks/use-member-functions";
+import { useSession } from "@/hooks/use-session";
+import { assigneesOf, functionName } from "@/lib/study-designer/member-functions";
 import { statusName, statusStyle } from "@/lib/study-designer/protocol-statuses";
 import { BadgeStrip } from "./ui/ProtocolBadges";
 import { badgeFilterOptions } from "@/lib/study-designer/badge-categories";
@@ -78,7 +81,13 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
   // The attachments' bytes of the file being imported, written as each protocol is taken.
   const importedFiles = useRef<Map<string, Uint8Array>>(new Map());
 
-  const filtered = filterProjects(state.projects, query, locale);
+  const { functions: memberFunctions } = useMemberFunctions();
+  const me = useSession()?.user;
+  const assigned = (p: StudyProtocol) => assigneesOf(server.meta.get(p.id)?.functions ?? [], memberFunctions);
+  const filtered = filterProjects(state.projects, query, locale, (p) => assigned(p).map((a) => a.userId));
+  // The accounts some protocol is assigned to, the signed-in one first as *Me*.
+  const assigneesHere = new Map<number, string>();
+  for (const p of state.projects) for (const a of assigned(p)) assigneesHere.set(a.userId, a.displayName);
   // Only the values some protocol has are offered as filters.
   const statusesHere = new Set(state.projects.map((p) => p.generalInfo?.status ?? ""));
   const { statuses } = useProtocolStatuses();
@@ -166,6 +175,19 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
               selected: query.badges,
               onChange: (badges) => setQuery((q) => ({ ...q, badges })),
             },
+            ...(assigneesHere.size
+              ? [
+                  {
+                    key: "assignees",
+                    label: t("sd.dashboard.filterAssignee"),
+                    options: [...assigneesHere]
+                      .sort(([a], [b]) => (a === me?.id ? -1 : b === me?.id ? 1 : 0))
+                      .map(([id, name]) => ({ value: String(id), label: id === me?.id ? `${t("sd.dashboard.assignedToMe")} (${name})` : name })),
+                    selected: query.assignees,
+                    onChange: (assignees: string[]) => setQuery((q) => ({ ...q, assignees })),
+                  },
+                ]
+              : []),
           ]}
           sort={{
             options: [
@@ -250,6 +272,21 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
                     <div className="mt-1.5 flex h-5 min-w-0 items-center gap-1.5">
                       <Badge variant="outline" className="shrink-0 font-mono">v{project.generalInfo?.version || "1.0.0"}</Badge>
                       <BadgeStrip badges={project.badges ?? []} locale={locale} />
+                      {assigned(project).length > 0 && (
+                        <span className="ml-auto flex shrink-0 items-center gap-2">
+                          {assigned(project).map((a) => (
+                            <span
+                              key={a.userId}
+                              data-testid="card-assignee"
+                              title={a.functions.map((f) => functionName(f, locale, memberFunctions)).join(", ")}
+                              className="inline-flex items-center gap-1 text-[11px] text-muted-foreground"
+                            >
+                              <UserRound size={12} aria-hidden />
+                              {a.displayName}
+                            </span>
+                          ))}
+                        </span>
+                      )}
                     </div>
                   </div>
                   <CardMetaFooter

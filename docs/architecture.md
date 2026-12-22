@@ -157,6 +157,21 @@ that have it, shown by its id in grey and marked unknown (`StatusPill`).
   `status-author.ts`: the account, else the profile). A protocol that had a status before its
   first change starts its history with it, undated. `reachedAt(protocol, status)` reads it.
 
+## Member functions (assignees)
+
+Server mode: what a member does in a project (referent, project lead, methodologist, data
+manager, DPO), apart from their access role in it. The instance's list
+(`lib/study-designer/member-functions.ts`, `hooks/use-member-functions.ts`; Settings, *Functions*
+tab, `MemberFunctionsPanel`; the library `member-functions`, written with `instance:edit`) gives
+each function labels in French and English, a colour and an **assignee** flag, as GitLab's. The
+owner picks a member's functions in the *Members* tab, beside their role (`MembersPanel`,
+`FunctionPicker`); the server stores their ids on the membership (`ProtocolMember.functions`,
+migration `0004`) and serves them to every reader with the protocol (`functions`:
+`[{userId, displayName, functions}]`, in `ProtocolMeta.functions`). An assignee shows on the
+protocol's card (`card-assignee`), and the protocols list filters on them (*Assigned to*, *Me*
+first: `filterProjects(…, assigneesOf)`). A function removed from the list stays on the members
+that hold it, by its id. Client-only there are no members, so the tab says it is server only.
+
 ## Badges
 
 As in Linkr, a protocol carries `badges` (`ProtocolBadge`: id, free label, one of Linkr's preset
@@ -1871,13 +1886,15 @@ are in `app/routes/`, under `/api/v1`.
   Study Designer wrote is never written over by an older one. Its members (`owner`, `editor`,
   `viewer`) and its visibility (`members`, or `instance`: every account reads it) are set in the
   *Members* tab of its edit dialog; `protocol:edit-any` (the admin) counts as owner everywhere,
-  `protocol:read-any` (the reviewer) as a viewer of every protocol it is not a member of.
+  `protocol:read-any` (the reviewer) as a viewer of every protocol it is not a member of. A
+  member also holds functions (see *Member functions*), which the owner sets there too.
   `GET /protocols/revisions?open=<id>` gives every revision at once and records who has a protocol
   open (`Presence`).
 - **Libraries** (`routes/libraries.py`): one document per kind, the text the browser stores
   client-only for it, with a revision: `people`, `organizations`, `data-models`, `cost-tables`,
   `protocol-templates`, `badge-categories` (`library:edit`), and the instance's settings
-  `instance-info`, `instance-organization`, `catalogs` (`instance:edit`). A kind never written
+  `instance-info`, `instance-organization`, `catalogs`, `protocol-statuses`, `member-functions`
+  (`instance:edit`). A kind never written
   answers `body: null`, which the site reads as a first visit does: its default content.
 - **Files** (`routes/files.py`): attachments and the Word files of templates, kept by their
   SHA-256 under `_files/`, written to a temporary file then moved. Any account reads a file it

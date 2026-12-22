@@ -86,13 +86,15 @@ class Protocol(Base):
 
 
 class ProtocolMember(Base):
-    """A protocol's member and their role in it: owner, editor or viewer."""
+    """A protocol's member: their role in it (owner, editor or viewer: what they may do) and their
+    functions in the project (the ids of the instance's `member-functions`: referent, sponsor…)."""
 
     __tablename__ = "protocol_members"
 
     protocol_id: Mapped[str] = mapped_column(ForeignKey("protocols.id", ondelete="CASCADE"), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
     role: Mapped[str] = mapped_column(String(20), default="editor")
+    functions: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
 
 
 class Presence(Base):
