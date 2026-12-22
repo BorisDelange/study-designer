@@ -52,7 +52,7 @@ def current_user(request: Request, db: Session = Depends(get_db), settings: Sett
 
 def require(permission: str) -> Callable[[User], User]:
     def check(user: User = Depends(current_user)) -> User:
-        if not allows(user.role, permission):
+        if not allows(user, permission):
             raise refusal(403, "forbidden", "Your role does not allow this.", permission=permission)
         return user
 

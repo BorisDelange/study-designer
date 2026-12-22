@@ -57,7 +57,7 @@ export default function DataModelPage({ model, listHref, onBack, onExport, onDel
   return (
     <PageContainer width="wide">
       <PageHeader
-        above={
+        back={
           <a
             href={listHref}
             onClick={back}

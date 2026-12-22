@@ -35,7 +35,7 @@ export default function NavbarMobile({ items, active, label }: Props) {
                 const { icon: Icon, color } = NAV_ICONS[item.key];
                 const isActive = item.key === active;
                 return (
-                  <li key={item.href}>
+                  <li key={item.href} data-sd-needs={item.permission}>
                     <a
                       href={item.href}
                       aria-current={isActive ? "page" : undefined}

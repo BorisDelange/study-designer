@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProtocolFacets } from "./portfolio-facets";
-import { computeWidget, DEFAULT_DASHBOARDS, median, parseDashboards, periodKey, periodRange, serializeDashboards, widgetCsv, type PortfolioRow, type Widget } from "./portfolio-stats";
+import { computeWidget, DEFAULT_DASHBOARDS, GRID, median, parseDashboards, periodKey, periodRange, placeWidgets, readLayout, serializeDashboards, widgetCsv, type PortfolioRow, type Widget } from "./portfolio-stats";
 import { DEFAULT_PROTOCOL_STATUSES } from "./protocol-statuses";
 
 const t = (key: string) => ({ "sd.stats.noValue": "None", "sd.fields.yes": "Yes", "sd.fields.no": "No" })[key] ?? key;
@@ -117,5 +117,31 @@ describe("portfolio statistics", () => {
       { id: "w", title: { fr: "", en: "" }, measure: { kind: "count" }, filters: {}, display: "number" },
       { id: "w2", title: { fr: "", en: "" }, measure: { kind: "sum", of: { indicator: "budget" } }, groupBy: { kind: "period", date: "status:approved", unit: "year" }, filters: { badges: ["AAP::Datae"], period: { date: "created", from: "2026-01-01" } }, display: "bar" },
     ]);
+  });
+});
+
+describe("the dashboard's grid", () => {
+  const widget = (id: string, display: Widget["display"], layout?: Widget["layout"]): Widget => ({ id, title: { fr: id, en: id }, measure: { kind: "count" }, filters: {}, display, ...(display === "number" ? {} : { groupBy: { kind: "status" } }), ...(layout ? { layout } : {}) });
+
+  it("keeps a stored place and puts the others at the first free spot, at their display's size", () => {
+    const placed = placeWidgets([widget("a", "bar", { x: 0, y: 0, w: 6, h: 9 }), widget("b", "number"), widget("c", "table")]);
+    expect(placed.map((w) => w.layout)).toEqual([
+      { x: 0, y: 0, w: 6, h: 9 },
+      { x: 6, y: 0, w: 3, h: 4 },
+      // Under the small one: the first row where six columns are free.
+      { x: 6, y: 4, w: 6, h: 7 },
+    ]);
+  });
+
+  it("brings a stored place back within the grid, and drops one it cannot read", () => {
+    expect(readLayout({ x: 11, y: -3, w: 40, h: 1 })).toEqual({ x: 0, y: 0, w: GRID.cols, h: GRID.minH });
+    expect(readLayout({ x: 10.4, y: 2, w: 4, h: 5 })).toEqual({ x: 8, y: 2, w: 4, h: 5 });
+    expect(readLayout({ x: "1", y: 0, w: 4, h: 4 })).toBeUndefined();
+    expect(readLayout(null)).toBeUndefined();
+  });
+
+  it("keeps the places through a save and a read", () => {
+    const back = parseDashboards(serializeDashboards([...DEFAULT_DASHBOARDS]));
+    expect(back[0].widgets.map((w) => w.layout)).toEqual(DEFAULT_DASHBOARDS[0].widgets.map((w) => w.layout));
   });
 });

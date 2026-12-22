@@ -19,6 +19,7 @@ export function useSession(): Session | null {
 export type Permission =
   | "admin"
   | "protocol:create"
+  | "protocol:write"
   | "library:edit"
   | "file:write"
   | "vocabulary:import"

@@ -5,6 +5,7 @@ import Footer from "@/components/layout/Footer.astro";
 import AppSidebar, { type AppNavItem, type AppNavKey } from "@/components/layout/AppSidebar";
 import AuthGate from "@/components/server/AuthGate";
 import { isServerMode } from "@/lib/deployment";
+import { PERMISSIONS_STYLE_ID, SESSION_KEY } from "@/lib/api/client";
 import { localeBase } from "@/lib/study-designer/routes";
 import { SITE_BASE, withoutBase } from "@/lib/base-path";
 import { getStudyDesignerLabels, PAGE_LABELS_ID, pageLabelsJson } from "@/lib/i18n";
@@ -90,6 +91,21 @@ const headerTitle = heading ?? pages.find((i) => i.key === active)?.label ?? "";
         setTimeout(function () { document.documentElement.removeAttribute("data-sd-opening"); }, 3000);
       }
     </script>
+    {isServerMode() && (
+      <script is:inline define:vars={{ sessionKey: SESSION_KEY, styleId: PERMISSIONS_STYLE_ID }}>
+        // The links some roles may not open (`data-sd-needs`), hidden before paint from the kept
+        // session: `permissionsCss` in client.ts, which writes it again on each change of session.
+        let perms = [];
+        try {
+          const s = JSON.parse(localStorage.getItem(sessionKey) || "null");
+          if (s && s.user && Array.isArray(s.user.permissions)) perms = s.user.permissions.filter((p) => /^[a-z:-]+$/.test(p));
+        } catch {}
+        const style = document.createElement("style");
+        style.id = styleId;
+        style.textContent = "[data-sd-needs]" + perms.map((p) => ':not([data-sd-needs="' + p + '"])').join("") + "{display:none!important}";
+        document.head.appendChild(style);
+      </script>
+    )}
     <script
       is:inline
       define:vars={{
@@ -111,8 +127,9 @@ const headerTitle = heading ?? pages.find((i) => i.key === active)?.label ?? "";
     </script>
   </head>
   <body class="flex h-dvh overflow-hidden">
-    {/* Server mode: the first run, the sign-in or "server unreachable", over the page until a session exists. */}
-    {isServerMode() && <AuthGate client:load />}
+    {/* Server mode: the first run, the sign-in or "server unreachable", over the page until a session exists.
+        Rendered in the browser only: it knows there whether a session is kept, and opens the page at once if so. */}
+    {isServerMode() && <AuthGate client:only="react" />}
     <AppSidebar
       client:load
       homeHref={`${prefix}/`}

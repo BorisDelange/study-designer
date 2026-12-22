@@ -34,7 +34,7 @@ export default function VocabularySection({ section }: VocabularySectionProps) {
   return (
     <PageContainer width="5xl">
       <PageHeader
-        above={
+        back={
           <a
             href={sectionHref("home")}
             onClick={back}

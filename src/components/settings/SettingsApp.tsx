@@ -93,8 +93,8 @@ export default function SettingsApp({ locale }: SettingsAppProps) {
         <TabsContent value="organization">
           <OrganizationPanel t={t} locale={locale} />
         </TabsContent>
-        <TabsContent value="users">{server ? <UsersPanel t={t} /> : serverOnly}</TabsContent>
-        <TabsContent value="roles">{server ? <RolesPanel t={t} /> : serverOnly}</TabsContent>
+        <TabsContent value="users">{server ? <UsersPanel t={t} locale={locale} /> : serverOnly}</TabsContent>
+        <TabsContent value="roles">{server ? <RolesPanel t={t} locale={locale} /> : serverOnly}</TabsContent>
         <TabsContent value="activity">{server && admin ? <ActivityPanel t={t} locale={locale} /> : serverOnly}</TabsContent>
       </Tabs>
     </PageContainer>

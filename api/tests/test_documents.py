@@ -141,6 +141,20 @@ def test_sharing_with_members_and_the_instance(client, make_user):
     assert client.delete("/api/v1/protocols/p1", headers=eve).status_code == 204
 
 
+def test_a_membership_writes_only_with_the_roles_protocol_write(client, admin, make_user):
+    eve, rex = make_user("eve"), make_user("rex", "reviewer")
+    put(client, eve, "p1", doc("p1"))
+    client.put("/api/v1/protocols/p1/members", headers=eve, json={"members": [{"userId": eve.id, "role": "owner"}, {"userId": rex.id, "role": "editor"}]})
+    # A reviewer has no `protocol:write`: an editor's membership still reads only.
+    assert client.get("/api/v1/protocols/p1", headers=rex).json()["role"] == "viewer"
+    assert put(client, rex, "p1", doc("p1"), 1).status_code == 403
+    # Given it, the membership is what it says.
+    perms = next(r for r in client.get("/api/v1/roles", headers=admin).json()["roles"] if r["id"] == "reviewer")["permissions"]
+    client.patch("/api/v1/roles/reviewer", headers=admin, json={"permissions": [*perms, "protocol:write"]})
+    assert client.get("/api/v1/protocols/p1", headers=rex).json()["role"] == "editor"
+    assert put(client, rex, "p1", doc("p1", name="by Rex"), 1).status_code == 200
+
+
 def test_revisions_and_who_else_has_it_open(client, make_user):
     eve, bob = make_user("eve"), make_user("bob")
     put(client, eve, "p1", doc("p1"))

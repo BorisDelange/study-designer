@@ -367,7 +367,7 @@ function ItemMenu({
           </>
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={!onDelete} onClick={onDelete} className="text-destructive focus:text-destructive">
+        <DropdownMenuItem disabled={!onDelete} onClick={onDelete} variant="destructive">
           <Trash2 size={14} className="text-destructive" />
           {t("sd.ptpl.delete")}
         </DropdownMenuItem>

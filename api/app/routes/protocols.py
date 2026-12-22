@@ -68,13 +68,13 @@ def role_in(db: Session, user: User, protocol: Protocol) -> str | None:
     """The user's role in the protocol: `owner` for whoever may edit every protocol (the admin),
     else their membership's, else `viewer` when it is shared with the instance or when they may read
     every protocol (a reviewer)."""
-    if allows(user.role, "protocol:edit-any"):
+    if allows(user, "protocol:edit-any"):
         return "owner"
     m = db.get(ProtocolMember, (protocol.id, user.id))
     if m:
-        # A viewer of the instance never writes, whatever a membership says.
-        return "viewer" if user.role == "viewer" else m.role
-    return "viewer" if protocol.visibility == "instance" or allows(user.role, "protocol:read-any") else None
+        # A role without `protocol:write` (a viewer, a reviewer) never writes, whatever a membership says.
+        return m.role if allows(user, "protocol:write") else "viewer"
+    return "viewer" if protocol.visibility == "instance" or allows(user, "protocol:read-any") else None
 
 
 def _names(db: Session, ids: set[int | None]) -> dict[int, str]:
@@ -117,7 +117,7 @@ def protocol_out(db: Session, p: Protocol, role: str | None, names: dict[int, st
 
 def readable(db: Session, user: User):  # noqa: ANN201
     q = select(Protocol)
-    if allows(user.role, "protocol:read-any") or allows(user.role, "protocol:edit-any"):
+    if allows(user, "protocol:read-any") or allows(user, "protocol:edit-any"):
         return q
     member_of = select(ProtocolMember.protocol_id).where(ProtocolMember.user_id == user.id)
     return q.where(or_(Protocol.id.in_(member_of), Protocol.visibility == "instance"))
@@ -213,7 +213,7 @@ def restricted_statuses(db: Session) -> set[str]:
 
 def _check_status_change(db: Session, user: User, before: str, after: str) -> None:
     """Setting a reserved status, or leaving one, needs `status:restricted`."""
-    if before == after or allows(user.role, "status:restricted"):
+    if before == after or allows(user, "status:restricted"):
         return
     reserved = restricted_statuses(db)
     if before in reserved or after in reserved:
@@ -227,7 +227,7 @@ def put_protocol(protocol_id: str, write: ProtocolWrite, user: User = Depends(cu
     p = db.get(Protocol, protocol_id)
     name = str(write.body.get("name") or "")[:500]
     if p is None:
-        if not allows(user.role, "protocol:create"):
+        if not allows(user, "protocol:create"):
             raise refusal(403, "forbidden", "Your role does not allow creating protocols.", permission="protocol:create")
         _check_status_change(db, user, "", _status(write.body))
         p = Protocol(id=protocol_id, lineage_id=write.body["lineageId"], name=name, format_version=write.format_version, body=write.body, facets=write.facets, created_by=user.id, updated_by=user.id)

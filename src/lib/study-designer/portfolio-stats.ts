@@ -63,6 +63,52 @@ export interface Widget {
   splitBy?: Dimension;
   filters: WidgetFilters;
   display: WidgetDisplay;
+  /** Where it sits on the dashboard's grid; placed after the others when it has no place yet. */
+  layout?: WidgetLayout;
+}
+
+/** A widget's place on the grid: column and row of its top left corner, its width and height in cells. */
+export interface WidgetLayout {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** The dashboard's grid: its columns, a widget's bounds in cells. */
+export const GRID = { cols: 12, minW: 2, minH: 3, maxH: 30 } as const;
+
+/** The size a widget takes when it is placed: a number is small, a chart or a table wider and taller. */
+export function defaultWidgetSize(display: WidgetDisplay): { w: number; h: number } {
+  return display === "number" ? { w: 3, h: 4 } : display === "bar" ? { w: 4, h: 7 } : { w: 6, h: 7 };
+}
+
+/**
+ * Every widget with its place: a stored one kept (within the grid), each other one put at the first
+ * free spot from the top left, in the dashboard's order, at its display's size.
+ */
+export function placeWidgets(widgets: readonly Widget[]): (Widget & { layout: WidgetLayout })[] {
+  const taken: WidgetLayout[] = [];
+  const overlaps = (a: WidgetLayout) => taken.some((b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h);
+  const placed = widgets.map((w) => {
+    if (!w.layout) return null;
+    taken.push(w.layout);
+    return { ...w, layout: w.layout };
+  });
+  return widgets.map((w, i) => {
+    const kept = placed[i];
+    if (kept) return kept;
+    const { w: width, h } = defaultWidgetSize(w.display);
+    for (let y = 0; ; y++) {
+      for (let x = 0; x + width <= GRID.cols; x++) {
+        const spot = { x, y, w: width, h };
+        if (!overlaps(spot)) {
+          taken.push(spot);
+          return { ...w, layout: spot };
+        }
+      }
+    }
+  });
 }
 
 export interface Dashboard {
@@ -363,11 +409,11 @@ export const DEFAULT_DASHBOARDS: readonly Dashboard[] = [
     id: "overview",
     title: { fr: "Vue d'ensemble", en: "Overview" },
     widgets: [
-      { id: "total", title: { fr: "Protocoles", en: "Protocols" }, measure: { kind: "count" }, filters: {}, display: "number" },
-      { id: "by-status", title: { fr: "Par statut", en: "By status" }, measure: { kind: "count" }, groupBy: { kind: "status" }, filters: {}, display: "bar" },
-      { id: "by-template", title: { fr: "Par template", en: "By template" }, measure: { kind: "count" }, groupBy: { kind: "template" }, filters: {}, display: "bar" },
-      { id: "by-quarter", title: { fr: "Créés par trimestre", en: "Created per quarter" }, measure: { kind: "count" }, groupBy: { kind: "period", date: "created", unit: "quarter" }, filters: {}, display: "line" },
-      { id: "by-type", title: { fr: "Par type d'étude", en: "By study type" }, measure: { kind: "count" }, groupBy: { kind: "studyType" }, splitBy: { kind: "stage" }, filters: {}, display: "table" },
+      { id: "total", title: { fr: "Protocoles", en: "Protocols" }, measure: { kind: "count" }, filters: {}, display: "number", layout: { x: 0, y: 0, w: 3, h: 7 } },
+      { id: "by-status", title: { fr: "Par statut", en: "By status" }, measure: { kind: "count" }, groupBy: { kind: "status" }, filters: {}, display: "bar", layout: { x: 3, y: 0, w: 4, h: 7 } },
+      { id: "by-template", title: { fr: "Par template", en: "By template" }, measure: { kind: "count" }, groupBy: { kind: "template" }, filters: {}, display: "bar", layout: { x: 7, y: 0, w: 5, h: 7 } },
+      { id: "by-quarter", title: { fr: "Créés par trimestre", en: "Created per quarter" }, measure: { kind: "count" }, groupBy: { kind: "period", date: "created", unit: "quarter" }, filters: {}, display: "line", layout: { x: 0, y: 7, w: 6, h: 7 } },
+      { id: "by-type", title: { fr: "Par type d'étude", en: "By study type" }, measure: { kind: "count" }, groupBy: { kind: "studyType" }, splitBy: { kind: "stage" }, filters: {}, display: "table", layout: { x: 6, y: 7, w: 6, h: 7 } },
     ],
   },
 ];
@@ -447,7 +493,18 @@ export function readWidget(v: unknown): Widget | null {
     ...(splitBy ? { splitBy } : {}),
     filters: readFilters(v.filters),
     display: groupBy ? display : "number",
+    ...(readLayout(v.layout) ? { layout: readLayout(v.layout) } : {}),
   };
+}
+
+/** A stored place on the grid, kept whole numbers within its bounds; none when unreadable. */
+export function readLayout(v: unknown): WidgetLayout | undefined {
+  if (!isObj(v)) return undefined;
+  const n = (k: string) => (typeof v[k] === "number" && Number.isFinite(v[k]) ? Math.round(v[k] as number) : NaN);
+  const [x, y, w, h] = [n("x"), n("y"), n("w"), n("h")];
+  if ([x, y, w, h].some(Number.isNaN)) return undefined;
+  const width = Math.min(GRID.cols, Math.max(GRID.minW, w));
+  return { x: Math.min(GRID.cols - width, Math.max(0, x)), y: Math.min(10_000, Math.max(0, y)), w: width, h: Math.min(GRID.maxH, Math.max(GRID.minH, h)) };
 }
 
 /** The stored dashboards, ids unique; the default one when none is stored or readable. */

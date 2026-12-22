@@ -217,3 +217,18 @@ select:not([multiple]):not([size]) {
 .dark select:not([multiple]):not([size]) {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-opacity='0.7' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
+
+/* The Statistics dashboard's grid (react-grid-layout): the spot a widget is moved to, in the
+   primary colour rather than the library's red; the resize corner readable in dark mode. */
+.react-grid-item.react-grid-placeholder {
+  background: var(--primary);
+  opacity: 0.15;
+  border-radius: var(--radius);
+}
+.dark .react-grid-item > .react-resizable-handle {
+  filter: invert(1);
+}
+/* Out of edit mode the library marks each widget, without hiding its corner. */
+.react-grid-item.react-resizable-hide > .react-resizable-handle {
+  display: none;
+}

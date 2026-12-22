@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, BarChart3, Download, MoreHorizontal, Pencil, Plus, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { BarChart3, Download, GripVertical, LayoutGrid, Lock, MoreHorizontal, Pencil, Plus, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { getStudyDesignerLabels } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -7,11 +7,10 @@ import { DialogShell } from "@/components/ui/dialog-shell";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorDialog } from "@/components/ui/error-dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import ConfirmDialog from "@/components/study-designer/ui/ConfirmDialog";
+import { LocalizedTextField } from "@/components/study-designer/ui/LocalizedTextField";
 import { useMemberFunctions } from "@/hooks/use-member-functions";
 import { useProtocolStatuses } from "@/hooks/use-protocol-statuses";
 import { useCan } from "@/hooks/use-session";
@@ -20,10 +19,12 @@ import { useStoredValue } from "@/hooks/use-stored-value";
 import { isServerMode } from "@/lib/deployment";
 import { randomUUID } from "@/lib/random-uuid";
 import { downloadFile } from "@/lib/study-designer/persistence";
-import { computeWidget, dashboardStore, DEFAULT_DASHBOARDS, widgetCsv, type Dashboard, type StatsContext, type Widget } from "@/lib/study-designer/portfolio-stats";
+import { computeWidget, dashboardStore, DEFAULT_DASHBOARDS, placeWidgets, widgetCsv, type Dashboard, type StatsContext, type Widget, type WidgetLayout } from "@/lib/study-designer/portfolio-stats";
 import { localizedText } from "@/lib/study-designer/protocol-template";
 import { readPortfolio, recomputeFacets, type Portfolio } from "@/lib/study-designer/storage/portfolio-source";
 import { serverErrorMessage } from "@/lib/api/errors";
+import { cn } from "@/lib/utils";
+import { DashboardGrid, DRAG_HANDLE_CLASS } from "./DashboardGrid";
 import { WidgetEditor } from "./WidgetEditor";
 import { WidgetView } from "./WidgetView";
 
@@ -31,7 +32,8 @@ type T = (key: string) => string;
 
 /**
  * The Statistics page (docs/planning/research-portfolio-plan.md §5): the instance's dashboards,
- * each a grid of widgets counting the protocols. Server mode: every protocol's facets, for
+ * each a grid of widgets counting the protocols, laid out in edit mode as Linkr's (moved by their
+ * header, resized by their corner). Server mode: every protocol's facets, for
  * `stats:read` (admin, reviewer); the dashboards are the admin's (`instance:edit`), who can also
  * work every protocol's facets out again. Client-only: the browser's own protocols.
  */
@@ -56,6 +58,7 @@ export default function StatisticsApp({ locale }: { locale: string }) {
   const [naming, setNaming] = useState<{ dashboard: Dashboard; isNew: boolean } | null>(null);
   const [confirm, setConfirm] = useState<"delete" | "reset" | null>(null);
   const [failed, setFailed] = useState(false);
+  const [editMode, setEditMode] = useState(false);
   const [recompute, setRecompute] = useState<{ busy: boolean; text?: string }>({ busy: false });
 
   useEffect(() => {
@@ -80,15 +83,11 @@ export default function StatisticsApp({ locale }: { locale: string }) {
   };
   const putDashboard = (d: Dashboard) => store(dashboards.some((x) => x.id === d.id) ? dashboards.map((x) => (x.id === d.id ? d : x)) : [...dashboards, d]);
   const putWidget = (w: Widget) => {
-    const widgets = dashboard.widgets.some((x) => x.id === w.id) ? dashboard.widgets.map((x) => (x.id === w.id ? w : x)) : [...dashboard.widgets, w];
+    // A new widget takes the first free spot, now, so that it keeps it when the others move.
+    const widgets = dashboard.widgets.some((x) => x.id === w.id) ? dashboard.widgets.map((x) => (x.id === w.id ? w : x)) : placeWidgets([...dashboard.widgets, w]);
     void putDashboard({ ...dashboard, widgets });
   };
-  const moveWidget = (i: number, by: number) => {
-    const widgets = [...dashboard.widgets];
-    const [w] = widgets.splice(i, 1);
-    widgets.splice(i + by, 0, w);
-    void putDashboard({ ...dashboard, widgets });
-  };
+  const putLayout = (places: Record<string, WidgetLayout>) => void putDashboard({ ...dashboard, widgets: dashboard.widgets.map((w) => (places[w.id] ? { ...w, layout: places[w.id] } : w)) });
   const runRecompute = async () => {
     setRecompute({ busy: true });
     const { sent, failed: bad } = await recomputeFacets(protocols ?? []);
@@ -123,9 +122,15 @@ export default function StatisticsApp({ locale }: { locale: string }) {
       )}
       {canEdit && (
         <>
-          <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => setEditing({ widget: { id: randomUUID(), title: { fr: "", en: "" }, measure: { kind: "count" }, groupBy: { kind: "status" }, filters: {}, display: "bar" }, isNew: true })}>
-            <Plus size={14} />
-            {t("sd.stats.addWidget")}
+          {editMode && (
+            <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => setEditing({ widget: { id: randomUUID(), title: { fr: "", en: "" }, measure: { kind: "count" }, groupBy: { kind: "status" }, filters: {}, display: "bar" }, isNew: true })}>
+              <Plus size={14} />
+              {t("sd.stats.addWidget")}
+            </Button>
+          )}
+          <Button size="sm" variant={editMode ? "default" : "outline"} className="h-8 gap-1" aria-pressed={editMode} onClick={() => setEditMode((on) => !on)}>
+            {editMode ? <Lock size={14} /> : <LayoutGrid size={14} />}
+            {t(editMode ? "sd.stats.lockLayout" : "sd.stats.editLayout")}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -153,7 +158,7 @@ export default function StatisticsApp({ locale }: { locale: string }) {
                 <RotateCcw size={14} />
                 {t("sd.stats.reset")}
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={dashboards.length < 2} className="text-destructive" onSelect={() => setConfirm("delete")}>
+              <DropdownMenuItem disabled={dashboards.length < 2} variant="destructive" onSelect={() => setConfirm("delete")}>
                 <Trash2 size={14} />
                 {t("sd.stats.deleteDashboard")}
               </DropdownMenuItem>
@@ -171,22 +176,22 @@ export default function StatisticsApp({ locale }: { locale: string }) {
       {recompute.text && <p className="mt-4 text-sm text-muted-foreground" role="status">{recompute.text}</p>}
       {portfolio && portfolio.missing > 0 && <p className="mt-4 text-xs text-muted-foreground">{t("sd.stats.missing").replace("{count}", String(portfolio.missing))}</p>}
       {portfolio && dashboard.widgets.length === 0 && <EmptyState icon={BarChart3} title={t("sd.stats.noWidget")} description={canEdit ? t("sd.stats.noWidgetEdit") : undefined} className="mt-10" />}
-      {portfolio && (
-        <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {dashboard.widgets.map((w, i) => (
-            <WidgetCard
-              key={w.id}
-              widget={w}
-              portfolio={portfolio}
-              ctx={ctx}
-              canEdit={canEdit}
-              first={i === 0}
-              last={i === dashboard.widgets.length - 1}
-              onEdit={() => setEditing({ widget: w, isNew: false })}
-              onDelete={() => void putDashboard({ ...dashboard, widgets: dashboard.widgets.filter((x) => x.id !== w.id) })}
-              onMove={(by) => moveWidget(i, by)}
-            />
-          ))}
+      {editMode && <p className="mt-4 text-xs text-muted-foreground">{t("sd.stats.editLayoutInfo")}</p>}
+      {portfolio && dashboard.widgets.length > 0 && (
+        <div className="mt-6">
+          <DashboardGrid widgets={dashboard.widgets} editMode={editMode} onLayout={putLayout}>
+            {(w) => (
+              <WidgetCard
+                widget={w}
+                portfolio={portfolio}
+                ctx={ctx}
+                canEdit={canEdit}
+                editMode={editMode}
+                onEdit={() => setEditing({ widget: w, isNew: false })}
+                onDelete={() => void putDashboard({ ...dashboard, widgets: dashboard.widgets.filter((x) => x.id !== w.id) })}
+              />
+            )}
+          </DashboardGrid>
         </div>
       )}
       {editing && (
@@ -206,6 +211,7 @@ export default function StatisticsApp({ locale }: { locale: string }) {
           dashboard={naming.dashboard}
           isNew={naming.isNew}
           t={t}
+          locale={locale}
           onClose={() => setNaming(null)}
           onSave={(d) => {
             setNaming(null);
@@ -229,6 +235,7 @@ export default function StatisticsApp({ locale }: { locale: string }) {
         message={t(confirm === "reset" ? "sd.stats.resetDesc" : "sd.stats.deleteDesc")}
         confirmLabel={t(confirm === "reset" ? "sd.stats.reset" : "sd.stats.deleteDashboard")}
         cancelLabel={t("sd.dialog.cancel")}
+        variant="destructive"
       />
       <ErrorDialog open={failed} onClose={() => setFailed(false)} title={t("sd.badgeCategories.saveError")} message={t("sd.badgeCategories.saveErrorDesc")} />
     </PageContainer>
@@ -240,21 +247,17 @@ function WidgetCard({
   portfolio,
   ctx,
   canEdit,
-  first,
-  last,
+  editMode,
   onEdit,
   onDelete,
-  onMove,
 }: {
   widget: Widget;
   portfolio: Portfolio;
   ctx: StatsContext & { rows: Portfolio["rows"]; locale: string };
   canEdit: boolean;
-  first: boolean;
-  last: boolean;
+  editMode: boolean;
   onEdit: () => void;
   onDelete: () => void;
-  onMove: (by: number) => void;
 }) {
   const { locale, t } = ctx;
   const result = useMemo(() => computeWidget(widget, portfolio.rows, ctx), [widget, portfolio, ctx]);
@@ -266,8 +269,9 @@ function WidgetCard({
       "text/csv;charset=utf-8",
     );
   return (
-    <Card className="flex flex-col gap-3 px-4 py-4" data-testid="stats-widget" aria-label={title}>
-      <div className="flex items-start gap-2">
+    <Card className={cn("flex h-full flex-col gap-3 overflow-hidden px-4 py-4", editMode && "ring-1 ring-primary/30")} data-testid="stats-widget" aria-label={title}>
+      <div className={cn("flex items-start gap-2", editMode && cn(DRAG_HANDLE_CLASS, "cursor-move select-none"))}>
+        {editMode && <GripVertical size={14} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden />}
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-sm font-medium">{title}</h2>
           {result.mixedCurrencies && <p className="text-[11px] text-amber-700 dark:text-amber-400">{t("sd.stats.mixedCurrencies")}</p>}
@@ -287,16 +291,8 @@ function WidgetCard({
                 <Pencil size={14} />
                 {t("sd.stats.editWidget")}
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={first} onSelect={() => onMove(-1)}>
-                <ArrowUp size={14} />
-                {t("sd.stats.moveBefore")}
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={last} onSelect={() => onMove(1)}>
-                <ArrowDown size={14} />
-                {t("sd.stats.moveAfter")}
-              </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-destructive" onSelect={onDelete}>
+              <DropdownMenuItem variant="destructive" onSelect={onDelete}>
                 <Trash2 size={14} />
                 {t("sd.stats.deleteWidget")}
               </DropdownMenuItem>
@@ -304,14 +300,16 @@ function WidgetCard({
           </DropdownMenu>
         )}
       </div>
-      <WidgetView widget={widget} result={result} locale={locale} t={t} />
+      <div className="min-h-0 flex-1 overflow-auto">
+        <WidgetView widget={widget} result={result} locale={locale} t={t} />
+      </div>
     </Card>
   );
 }
 
-function DashboardDialog({ dashboard, isNew, t, onSave, onClose }: { dashboard: Dashboard; isNew: boolean; t: T; onSave: (d: Dashboard) => void; onClose: () => void }) {
+/** A dashboard's name, written in the page's language. */
+function DashboardDialog({ dashboard, isNew, t, locale, onSave, onClose }: { dashboard: Dashboard; isNew: boolean; t: T; locale: string; onSave: (d: Dashboard) => void; onClose: () => void }) {
   const [title, setTitle] = useState(dashboard.title);
-  const ids = useId();
   return (
     <DialogShell
       open
@@ -321,14 +319,7 @@ function DashboardDialog({ dashboard, isNew, t, onSave, onClose }: { dashboard: 
       confirmLabel={t("sd.dialog.save")}
       confirmDisabled={!title.fr?.trim() && !title.en?.trim()}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        {(["fr", "en"] as const).map((lang) => (
-          <div key={lang} className="space-y-1.5">
-            <Label htmlFor={`${ids}-${lang}`}>{t(`sd.statuses.label.${lang}`)}</Label>
-            <Input id={`${ids}-${lang}`} value={title[lang] ?? ""} onChange={(e) => setTitle((x) => ({ ...x, [lang]: e.target.value }))} />
-          </div>
-        ))}
-      </div>
+      <LocalizedTextField label={t("sd.stats.dashboardName")} text={title} locale={locale} required t={t} onChange={setTitle} />
     </DialogShell>
   );
 }

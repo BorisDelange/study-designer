@@ -224,8 +224,40 @@ test("a reviewer reads the statistics of every protocol, without editing the das
   const total = rita.getByTestId("stats-widget").filter({ has: rita.getByRole("heading", { name: "Protocoles", exact: true }) });
   await expect(total.getByTestId("widget-number")).toHaveText(String(cards));
   await expect(rita.getByRole("button", { name: "Ajouter un widget" })).toHaveCount(0);
+  await expect(rita.getByRole("button", { name: "Modifier la disposition" })).toHaveCount(0);
 
   const eve = await signedIn(browser, "eve");
   await expect(eve.locator("aside").first().getByRole("link", { name: "Protocoles" })).toBeVisible();
-  await expect(eve.locator("aside").first().getByRole("link", { name: "Statistiques" })).toHaveCount(0);
+  // The link stays in the page, hidden by the permissions style before the first paint.
+  await expect(eve.locator("aside").first().getByRole("link", { name: "Statistiques" })).toBeHidden();
+});
+
+test("the admin adds a role in Settings, ticks what it allows, and an account given it sees the statistics", async ({ browser }) => {
+  const admin = await signedIn(browser, "admin");
+  await admin.goto("settings?tab=roles");
+  const matrix = admin.getByTestId("roles-matrix");
+  await expect(matrix.getByRole("columnheader", { name: /Investigateur/ })).toBeVisible();
+  await admin.getByRole("button", { name: "Ajouter un rôle" }).click();
+  const dialog = admin.getByRole("dialog", { name: "Nouveau rôle" });
+  await dialog.getByRole("textbox", { name: "Nom", exact: true }).fill("Analyste");
+  await dialog.getByRole("combobox", { name: "Partir des permissions de" }).click();
+  await admin.getByRole("option", { name: "Aucun rôle (aucune permission)" }).click();
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(matrix.getByRole("columnheader", { name: /Analyste/ })).toBeVisible();
+
+  await matrix.getByRole("checkbox", { name: "stats:read pour Analyste" }).check();
+  await matrix.getByRole("checkbox", { name: "protocol:read-any pour Analyste" }).check();
+  // The admin's column: every permission, not to be changed.
+  await expect(matrix.getByRole("checkbox", { name: "stats:read pour Administrateur" })).toBeDisabled();
+  await admin.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(admin.getByRole("button", { name: "Enregistrer", exact: true })).toBeDisabled();
+
+  await makeAccount(admin, "ana", "analyste", "Ana");
+  const ana = await signedIn(browser, "ana");
+  await expect(ana.locator("aside").first().getByRole("link", { name: "Statistiques" })).toBeVisible();
+
+  // Held by an account, it cannot be deleted.
+  await admin.reload();
+  await expect(matrix.getByRole("button", { name: "Supprimer le rôle Analyste" })).toBeDisabled();
 });

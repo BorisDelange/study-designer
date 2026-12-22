@@ -90,7 +90,7 @@ export default function LibraryAuthorCard({ author, organizations = [], t, local
                   {t("sd.authors.edit")}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
+                <DropdownMenuItem onClick={onDelete} variant="destructive">
                   <Trash2 size={14} className="text-destructive" />
                   {t("sd.authors.delete")}
                 </DropdownMenuItem>

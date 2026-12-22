@@ -5,11 +5,11 @@ test("protocol statuses: one added in Settings is offered to a protocol, shown o
   await waitForIsland(page, "SettingsApp");
   const panel = page.getByTestId("protocol-statuses");
   await expect(panel.getByRole("listitem")).toHaveCount(4);
-  await panel.getByLabel("Libellé (français)").last().fill("En relecture");
-  await panel.getByLabel("Libellé (anglais)").last().fill("In review");
+  // One field, in the page's language (French here): the English label is written on the English site.
+  await panel.getByLabel("Libellé", { exact: true }).last().fill("En relecture");
   await panel.getByRole("button", { name: "Ajouter", exact: true }).click();
   await expect(panel.getByRole("listitem")).toHaveCount(5);
-  await expect(panel.getByRole("listitem", { name: "En relecture" })).toContainText("in-review");
+  await expect(panel.getByRole("listitem", { name: "En relecture" })).toContainText("en-relecture");
   // Moved up, before Approuvé.
   await panel.getByRole("listitem", { name: "En relecture" }).getByRole("button", { name: "Monter" }).click();
   await panel.getByRole("listitem", { name: "En relecture" }).getByRole("button", { name: "Monter" }).click();
@@ -31,13 +31,16 @@ test("protocol statuses: one added in Settings is offered to a protocol, shown o
   await page.getByRole("button", { name: "Filtres" }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "En relecture" })).toBeVisible();
   await page.keyboard.press("Escape");
-  const history = await page.evaluate(() => {
-    const state = JSON.parse(localStorage.getItem("linkr-study-designer") ?? "{}");
-    const p = (state.projects ?? []).find((x: { generalInfo?: { acronym?: string } }) => x.generalInfo?.acronym === "IMPACT");
-    return p?.statusHistory ?? [];
-  });
-  expect(history.at(-1)).toMatchObject({ status: "in-review" });
-  expect(Date.parse(history.at(-1).at)).toBeGreaterThan(0);
+  const readHistory = () =>
+    page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem("linkr-study-designer") ?? "{}");
+      const p = (state.projects ?? []).find((x: { generalInfo?: { acronym?: string } }) => x.generalInfo?.acronym === "IMPACT");
+      return (p?.statusHistory ?? []) as { status: string; at: string }[];
+    });
+  // The page writes the protocols a moment after the change.
+  await expect.poll(async () => (await readHistory()).at(-1)?.status).toBe("en-relecture");
+  const history = await readHistory();
+  expect(Date.parse(history.at(-1)!.at)).toBeGreaterThan(0);
 
   // Removed in Settings, the protocol keeps it, shown as unknown.
   await page.goto("/settings?tab=statuses");
@@ -47,5 +50,5 @@ test("protocol statuses: one added in Settings is offered to a protocol, shown o
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer" }).click();
   await expect(panel.getByRole("listitem")).toHaveCount(4);
   await openApp(page);
-  await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toContainText("in-review");
+  await expect(page.getByRole("button", { name: "IMPACT", exact: true })).toContainText("en-relecture");
 });

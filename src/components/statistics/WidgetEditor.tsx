@@ -4,6 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MultiSelectFilter } from "@/components/ui/multi-select-filter";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LocalizedTextField } from "@/components/study-designer/ui/LocalizedTextField";
 import { tableLabels } from "@/components/study-designer/ui/table-labels";
 import { CATEGORY_SEPARATOR } from "@/lib/study-designer/badge-categories";
 import { localizedText } from "@/lib/study-designer/protocol-template";
@@ -141,10 +143,14 @@ function BinsInput({ value, onChange, t }: { value: number[] | undefined; onChan
   );
 }
 
-/** A widget's settings: its titles, what it counts, by what, over which protocols, and how it is drawn. */
+/**
+ * A widget's settings, in two tabs: *Content* (its title in the page's language, how it is drawn,
+ * what it counts and by what) and *Protocols counted* (the filters).
+ */
 export function WidgetEditor({ widget, isNew, onSave, onClose, ctx }: { widget: Widget; isNew: boolean; onSave: (w: Widget) => void; onClose: () => void; ctx: Context }) {
   const { rows, statuses, locale, t } = ctx;
   const [w, setW] = useState<Widget>(widget);
+  const [tab, setTab] = useState<"content" | "filters">("content");
   const ids = useId();
   const fields = useMemo(() => knownFields(rows).filter((f) => f.type === "number"), [rows]);
   const select = tableLabels(t).select!;
@@ -177,6 +183,7 @@ export function WidgetEditor({ widget, isNew, onSave, onClose, ctx }: { widget: 
     patch({ filters: next.from || next.to ? { ...rest, period: next } : rest });
   };
   const valid = w.display === "number" || !!w.groupBy;
+  const activeFilters = [filters.statuses?.length, filters.stages?.length, filters.templates?.length, filters.badges?.length, filters.period ? 1 : 0].filter(Boolean).length;
 
   return (
     <DialogShell
@@ -188,81 +195,85 @@ export function WidgetEditor({ widget, isNew, onSave, onClose, ctx }: { widget: 
       confirmLabel={t("sd.dialog.save")}
       confirmDisabled={!valid}
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        {(["fr", "en"] as const).map((lang) => (
-          <div key={lang} className="space-y-1.5">
-            <Label htmlFor={`${ids}-${lang}`}>{t(`sd.statuses.label.${lang}`)}</Label>
-            <Input id={`${ids}-${lang}`} value={w.title[lang] ?? ""} onChange={(e) => patch({ title: { ...w.title, [lang]: e.target.value } })} />
+      <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="min-h-[24rem]">
+        <TabsList>
+          <TabsTrigger value="content">{t("sd.stats.tab.content")}</TabsTrigger>
+          <TabsTrigger value="filters">
+            {t("sd.stats.filters")}
+            {activeFilters > 0 && <span className="ml-1.5 rounded-full bg-primary/10 px-1.5 text-[10px] font-medium text-primary">{activeFilters}</span>}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="content" className="space-y-4">
+          <LocalizedTextField label={t("sd.stats.widgetTitle")} text={w.title} locale={locale} placeholder={t("sd.stats.untitled")} t={t} onChange={(title) => patch({ title })} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor={`${ids}-display`}>{t("sd.stats.display")}</Label>
+              <PlainSelect id={`${ids}-display`} value={w.display} onChange={setDisplay} options={DISPLAYS.map((d) => ({ value: d, label: t(`sd.stats.display.${d}`) }))} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`${ids}-measure`}>{t("sd.stats.measure")}</Label>
+              <PlainSelect id={`${ids}-measure`} value={w.measure.kind} onChange={(k) => setMeasure(k)} options={(["count", "sum", "median"] as const).map((m) => ({ value: m, label: t(`sd.stats.measure.${m}`) }))} />
+              {w.measure.kind !== "count" && <PlainSelect label={t("sd.stats.measureOf")} value={sourceValue} onChange={(s) => setMeasure(w.measure.kind, s)} options={sources} />}
+            </div>
           </div>
-        ))}
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor={`${ids}-display`}>{t("sd.stats.display")}</Label>
-          <PlainSelect id={`${ids}-display`} value={w.display} onChange={setDisplay} options={DISPLAYS.map((d) => ({ value: d, label: t(`sd.stats.display.${d}`) }))} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor={`${ids}-measure`}>{t("sd.stats.measure")}</Label>
-          <PlainSelect id={`${ids}-measure`} value={w.measure.kind} onChange={(k) => setMeasure(k)} options={(["count", "sum", "median"] as const).map((m) => ({ value: m, label: t(`sd.stats.measure.${m}`) }))} />
-          {w.measure.kind !== "count" && <PlainSelect label={t("sd.stats.measureOf")} value={sourceValue} onChange={(s) => setMeasure(w.measure.kind, s)} options={sources} />}
-        </div>
-      </div>
-      {w.display !== "number" && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          <DimensionPicker label={t("sd.stats.groupBy")} value={w.groupBy} onChange={(groupBy) => patch({ groupBy })} optional={false} ctx={ctx} />
-          {w.display === "table" && <DimensionPicker label={t("sd.stats.splitBy")} value={w.splitBy} onChange={(splitBy) => patch({ splitBy })} optional ctx={ctx} />}
-        </div>
-      )}
-      {w.display !== "number" && !w.groupBy && <p className="text-xs text-destructive">{t("sd.stats.groupByNeeded")}</p>}
-      <fieldset className="space-y-3 rounded-md border p-3">
-        <legend className="px-1 text-sm font-medium">{t("sd.stats.filters")}</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label>{t("sd.stats.dim.status")}</Label>
-            <MultiSelectFilter
-              value={filters.statuses ?? []}
-              options={statuses.map((s) => ({ value: s.id, label: statusName(s.id, locale, statuses) }))}
-              placeholder={t("sd.stats.dim.status")}
-              onChange={(v) => patch({ filters: { ...filters, statuses: v.length ? v : undefined } })}
-              labels={select}
-              triggerClass={TRIGGER} emptyLabel={t("sd.stats.any")}
-            />
+          {w.display !== "number" && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <DimensionPicker label={t("sd.stats.groupBy")} value={w.groupBy} onChange={(groupBy) => patch({ groupBy })} optional={false} ctx={ctx} />
+              {w.display === "table" && <DimensionPicker label={t("sd.stats.splitBy")} value={w.splitBy} onChange={(splitBy) => patch({ splitBy })} optional ctx={ctx} />}
+            </div>
+          )}
+          {w.display !== "number" && !w.groupBy && <p className="text-xs text-destructive">{t("sd.stats.groupByNeeded")}</p>}
+        </TabsContent>
+        <TabsContent value="filters" className="space-y-4">
+          <p className="text-xs text-muted-foreground">{t("sd.stats.filtersInfo")}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label>{t("sd.stats.dim.status")}</Label>
+              <MultiSelectFilter
+                value={filters.statuses ?? []}
+                options={statuses.map((s) => ({ value: s.id, label: statusName(s.id, locale, statuses) }))}
+                placeholder={t("sd.stats.dim.status")}
+                onChange={(v) => patch({ filters: { ...filters, statuses: v.length ? v : undefined } })}
+                labels={select}
+                triggerClass={TRIGGER} emptyLabel={t("sd.stats.any")}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>{t("sd.stats.dim.stage")}</Label>
+              <MultiSelectFilter
+                value={filters.stages ?? []}
+                options={STATUS_STAGES.map((s) => ({ value: s, label: t(`sd.statuses.stage.${s}`) }))}
+                placeholder={t("sd.stats.dim.stage")}
+                onChange={(v) => patch({ filters: { ...filters, stages: v.length ? (v as StatusStage[]) : undefined } })}
+                labels={select}
+                triggerClass={TRIGGER} emptyLabel={t("sd.stats.any")}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>{t("sd.stats.dim.template")}</Label>
+              <MultiSelectFilter value={filters.templates ?? []} options={templateOptions} placeholder={t("sd.stats.dim.template")} onChange={(v) => patch({ filters: { ...filters, templates: v.length ? v : undefined } })} labels={select} triggerClass={TRIGGER} emptyLabel={t("sd.stats.any")} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>{t("sd.stats.allOfBadges")}</Label>
+              <MultiSelectFilter value={filters.badges ?? []} options={badgeOptions} placeholder={t("sd.stats.dim.badge")} onChange={(v) => patch({ filters: { ...filters, badges: v.length ? v : undefined } })} labels={select} triggerClass={TRIGGER} emptyLabel={t("sd.stats.any")} />
+            </div>
           </div>
-          <div className="space-y-1.5">
-            <Label>{t("sd.stats.dim.stage")}</Label>
-            <MultiSelectFilter
-              value={filters.stages ?? []}
-              options={STATUS_STAGES.map((s) => ({ value: s, label: t(`sd.statuses.stage.${s}`) }))}
-              placeholder={t("sd.stats.dim.stage")}
-              onChange={(v) => patch({ filters: { ...filters, stages: v.length ? (v as StatusStage[]) : undefined } })}
-              labels={select}
-              triggerClass={TRIGGER} emptyLabel={t("sd.stats.any")}
-            />
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <Label htmlFor={`${ids}-pdate`}>{t("sd.stats.periodOn")}</Label>
+              <PlainSelect id={`${ids}-pdate`} value={period.date} onChange={(date) => setPeriod({ date })} options={dateSources(statuses, locale, t)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`${ids}-from`}>{t("sd.stats.from")}</Label>
+              <Input id={`${ids}-from`} type="date" value={period.from ?? ""} onChange={(e) => setPeriod({ from: e.target.value || undefined })} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`${ids}-to`}>{t("sd.stats.to")}</Label>
+              <Input id={`${ids}-to`} type="date" value={period.to ?? ""} onChange={(e) => setPeriod({ to: e.target.value || undefined })} />
+            </div>
           </div>
-          <div className="space-y-1.5">
-            <Label>{t("sd.stats.dim.template")}</Label>
-            <MultiSelectFilter value={filters.templates ?? []} options={templateOptions} placeholder={t("sd.stats.dim.template")} onChange={(v) => patch({ filters: { ...filters, templates: v.length ? v : undefined } })} labels={select} triggerClass={TRIGGER} emptyLabel={t("sd.stats.any")} />
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t("sd.stats.allOfBadges")}</Label>
-            <MultiSelectFilter value={filters.badges ?? []} options={badgeOptions} placeholder={t("sd.stats.dim.badge")} onChange={(v) => patch({ filters: { ...filters, badges: v.length ? v : undefined } })} labels={select} triggerClass={TRIGGER} emptyLabel={t("sd.stats.any")} />
-          </div>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="space-y-1.5">
-            <Label htmlFor={`${ids}-pdate`}>{t("sd.stats.periodOn")}</Label>
-            <PlainSelect id={`${ids}-pdate`} value={period.date} onChange={(date) => setPeriod({ date })} options={dateSources(statuses, locale, t)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor={`${ids}-from`}>{t("sd.stats.from")}</Label>
-            <Input id={`${ids}-from`} type="date" value={period.from ?? ""} onChange={(e) => setPeriod({ from: e.target.value || undefined })} />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor={`${ids}-to`}>{t("sd.stats.to")}</Label>
-            <Input id={`${ids}-to`} type="date" value={period.to ?? ""} onChange={(e) => setPeriod({ to: e.target.value || undefined })} />
-          </div>
-        </div>
-      </fieldset>
+        </TabsContent>
+      </Tabs>
     </DialogShell>
   );
 }

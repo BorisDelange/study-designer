@@ -7,7 +7,9 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { RequiredMark } from "@/components/ui/required-mark";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { useRoles } from "@/hooks/use-roles";
 import { useSession } from "@/hooks/use-session";
+import { roleName } from "@/lib/api/roles";
 import { ApiError, apiJson, signOut, storeSession, type Session } from "@/lib/api/client";
 import { newPasswordReady, passwordRuleFromDetail, type PasswordRuleError } from "@/lib/password-policy";
 import { NewPasswordFields } from "./NewPasswordFields";
@@ -28,6 +30,7 @@ interface ApiKey {
  * the API keys a script signs in with (each shown once, when made).
  */
 export default function AccountPanel({ t, locale }: { t: T; locale: string }) {
+  const roles = useRoles().catalogue?.roles;
   const session = useSession();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -76,7 +79,7 @@ export default function AccountPanel({ t, locale }: { t: T; locale: string }) {
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-sm font-semibold">{t("sd.account.title")}</h2>
         <span className="font-mono text-xs text-muted-foreground">{user.username}</span>
-        <Badge variant="secondary">{t(`sd.role.${user.role}`)}</Badge>
+        <Badge variant="secondary">{roleName(user.role, roles, locale)}</Badge>
         <div className="flex-1" />
         <Button variant="outline" size="sm" onClick={signOut}>
           <LogOut size={14} />

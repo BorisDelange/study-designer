@@ -67,7 +67,7 @@ export default function CostTablePage({ entry, listHref, onBack, onChange, onExp
   return (
     <PageContainer width="wide">
       <PageHeader
-        above={
+        back={
           <a href={listHref} onClick={back} className="inline-flex items-center gap-1 text-xs text-muted-foreground no-underline transition-colors hover:text-foreground">
             <ArrowLeft size={13} />
             {t("sd.cost.back")}

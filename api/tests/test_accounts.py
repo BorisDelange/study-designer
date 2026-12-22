@@ -96,10 +96,53 @@ def test_the_admin_manages_accounts_and_keeps_one_admin(client, admin, make_user
     assert client.post("/api/v1/users", headers=admin, json={"username": "EVE", "password": PASSWORD}).status_code == 409
 
 
-def test_roles_are_in_code(client, admin):
+def test_the_instance_starts_with_five_system_roles(client, admin):
     roles = client.get("/api/v1/roles", headers=admin).json()
     assert [r["id"] for r in roles["roles"]] == ["admin", "editor", "investigator", "reviewer", "viewer"]
+    assert all(r["system"] for r in roles["roles"])
     assert "user:manage" in roles["permissions"]
+    by_id = {r["id"]: r for r in roles["roles"]}
+    # The admin holds every permission and cannot be changed.
+    assert by_id["admin"]["permissions"] == list(roles["permissions"]) and not by_id["admin"]["editable"]
+    assert by_id["admin"]["users"] == 1
+    assert by_id["investigator"]["label"] == {"fr": "Investigateur", "en": "Investigator"}
+    assert client.patch("/api/v1/roles/admin", headers=admin, json={"permissions": []}).json()["detail"]["code"] == "admin_role"
+
+
+def test_the_admin_makes_a_role_gives_it_to_an_account_and_removes_it_once_unused(client, admin, make_user):
+    r = client.post("/api/v1/roles", headers=admin, json={"label": {"fr": "Data scientiste", "en": "Data scientist"}, "permissions": ["stats:read", "protocol:read-any"]})
+    assert r.status_code == 201, r.text
+    role = r.json()
+    assert role["id"] == "data-scientist" and not role["system"]
+    # Kept in the catalogue's order, whatever order they were sent in.
+    assert role["permissions"] == ["protocol:read-any", "stats:read"]
+    assert client.post("/api/v1/roles", headers=admin, json={"label": {"fr": "", "en": "Data scientist"}}).json()["id"] == "data-scientist-2"
+    assert client.post("/api/v1/roles", headers=admin, json={"label": {"fr": "x"}, "permissions": ["root:all"]}).json()["detail"]["code"] == "unknown_permission"
+    assert client.post("/api/v1/roles", headers=admin, json={"label": {"fr": " "}}).json()["detail"]["code"] == "label_required"
+
+    dana = make_user("dana", "data-scientist")
+    me = client.get("/api/v1/auth/me", headers=dana).json()
+    assert me["role"] == "data-scientist" and me["permissions"] == ["protocol:read-any", "stats:read"]
+    assert client.get("/api/v1/protocols/facets", headers=dana).status_code == 200
+
+    # Its permissions changed: the account's follow at once.
+    assert client.patch("/api/v1/roles/data-scientist", headers=admin, json={"permissions": ["protocol:read-any"]}).status_code == 200
+    assert client.get("/api/v1/protocols/facets", headers=dana).status_code == 403
+    renamed = client.patch("/api/v1/roles/data-scientist", headers=admin, json={"label": {"fr": "Analyste", "en": "Analyst"}, "description": {"fr": "Lit tout.", "en": "Reads everything."}}).json()
+    assert renamed["label"]["en"] == "Analyst" and renamed["description"]["fr"] == "Lit tout." and renamed["users"] == 1
+
+    assert client.delete("/api/v1/roles/data-scientist", headers=admin).json()["detail"] == {"code": "role_in_use", "message": "Accounts hold this role: give them another first.", "count": 1}
+    assert client.patch(f"/api/v1/users/{dana.id}", headers=admin, json={"role": "viewer"}).status_code == 200
+    assert client.delete("/api/v1/roles/data-scientist", headers=admin).status_code == 204
+    assert client.delete("/api/v1/roles/viewer", headers=admin).json()["detail"]["code"] == "system_role"
+    assert client.post("/api/v1/users", headers=admin, json={"username": "zed", "password": PASSWORD, "role": "data-scientist"}).json()["detail"]["code"] == "unknown_role"
+
+
+def test_only_user_manage_edits_the_roles(client, make_user):
+    eve = make_user("eve", "editor")
+    assert client.get("/api/v1/roles", headers=eve).status_code == 200
+    assert client.post("/api/v1/roles", headers=eve, json={"label": {"en": "Mine"}}).status_code == 403
+    assert client.patch("/api/v1/roles/editor", headers=eve, json={"permissions": ["user:manage"]}).status_code == 403
 
 
 def test_api_keys_sign_in_and_are_shown_once(client, admin):

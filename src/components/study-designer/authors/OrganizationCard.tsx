@@ -59,7 +59,7 @@ export default function OrganizationCard({ organization: org, people, t, locale,
                 {t("sd.authors.edit")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
+              <DropdownMenuItem onClick={onDelete} variant="destructive">
                 <Trash2 size={14} className="text-destructive" />
                 {t("sd.authors.delete")}
               </DropdownMenuItem>

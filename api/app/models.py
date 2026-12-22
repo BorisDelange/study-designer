@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 
@@ -14,8 +14,24 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
+class Role(Base):
+    """A role: the permissions of the catalogue in code (permissions.py) it holds, its name and its
+    description in French and English. A system role (the five the instance starts with) is never
+    removed; the admin's holds every permission whatever is stored."""
+
+    __tablename__ = "roles"
+
+    id: Mapped[str] = mapped_column(String(50), primary_key=True)
+    label: Mapped[dict] = mapped_column(JSON, default=dict)
+    description: Mapped[dict] = mapped_column(JSON, default=dict)
+    system: Mapped[bool] = mapped_column(Boolean, default=False)
+    permissions: Mapped[list] = mapped_column(JSON, default=list)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class User(Base):
-    """An account. `role` is one of the roles in code (permissions.py); `profile` is what the
+    """An account. `role` is one of the roles (`roles`, permissions.py); `profile` is what the
     browser's profile holds client-only (first and last name, email, affiliation, profession,
     ORCID), which the authoring of what they create copies."""
 
@@ -31,6 +47,10 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     # Sessions issued before it are refused: a password change signs out everywhere.
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # The role's row, read through `role` (no foreign key: an account keeps its role's id if the
+    # role is gone, and then holds no permission).
+    role_def: Mapped[Role | None] = relationship(Role, primaryjoin="foreign(User.role) == Role.id", viewonly=True, lazy="select")
 
 
 class ApiKey(Base):

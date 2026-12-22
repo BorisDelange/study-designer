@@ -7,8 +7,8 @@ interface PageHeaderProps {
   description?: ReactNode
   /** Buttons on the title row, right-aligned (create, import, …). */
   actions?: ReactNode
-  /** Rendered above the title — typically a back link. */
-  above?: ReactNode
+  /** A back link, on the title's row before it (the page it came from). */
+  back?: ReactNode
   className?: string
 }
 
@@ -17,13 +17,15 @@ interface PageHeaderProps {
  * other pages were copying by hand; use it so the page title stays one decision
  * rather than one per screen.
  */
-export function PageHeader({ title, description, actions, above, className }: PageHeaderProps) {
+export function PageHeader({ title, description, actions, back, className }: PageHeaderProps) {
   return (
     <div className={className}>
-      {above && <div className="mb-1">{above}</div>}
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold text-foreground">{title}</h1>
+          <div className="flex min-w-0 items-center gap-3">
+            {back && <div className="flex shrink-0 items-center border-r border-border pr-3">{back}</div>}
+            <h1 className="min-w-0 text-2xl font-bold text-foreground">{title}</h1>
+          </div>
           {description ? (
             <p className="mt-1 text-sm text-muted-foreground">{description}</p>
           ) : null}

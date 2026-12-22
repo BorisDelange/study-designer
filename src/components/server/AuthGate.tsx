@@ -28,7 +28,10 @@ export default function AuthGate() {
 
 function ServerGate() {
   const t = uiLabel;
-  const [gate, setGate] = useState<Gate>({ kind: "checking" });
+  // A session kept from an earlier page opens this one at once: the account is checked behind it,
+  // and only a refusal brings the gate back. Covering each page until the server answers made every
+  // change of page blink (the site is one page per address, each loaded anew).
+  const [gate, setGate] = useState<Gate>(() => (currentSession() ? { kind: "open" } : { kind: "checking" }));
 
   const check = async () => {
     setGate({ kind: "checking" });
@@ -61,8 +64,22 @@ function ServerGate() {
     setGate({ kind: "login", status });
   };
 
+  /** The kept session's account, read again: its role may have changed since. */
+  const verify = async () => {
+    try {
+      const user = await apiJson<Session["user"]>("/auth/me");
+      const session = currentSession();
+      if (session) storeSession({ ...session, user });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 0) setGate({ kind: "unreachable" });
+      // A session that has ended is dropped by the client, which brings the gate back (below).
+      else if (currentSession()) void check();
+    }
+  };
+
   useEffect(() => {
-    void check();
+    if (currentSession()) void verify();
+    else void check();
     // Signed out, or the session ended: the sign-in again.
     const onChange = () => {
       if (!currentSession()) void check();

@@ -1,10 +1,9 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorDialog } from "@/components/ui/error-dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useProtocolStatuses } from "@/hooks/use-protocol-statuses";
@@ -14,16 +13,16 @@ import { DEFAULT_PROTOCOL_STATUSES, STATUS_STAGES, statusIdFor, type ProtocolSta
 import type { BadgeColor } from "@/lib/study-designer/types";
 import ConfirmDialog from "@/components/study-designer/ui/ConfirmDialog";
 import { InfoTip } from "@/components/study-designer/ui/InfoTip";
+import { LocalizedTextField } from "@/components/study-designer/ui/LocalizedTextField";
 import { BadgeColorButton } from "@/components/study-designer/ui/ProtocolBadges";
 import { SubsectionHeader } from "@/components/study-designer/ui/SectionHeader";
 import { StatusPill } from "@/components/study-designer/ui/StatusPill";
 
 type T = (key: string) => string;
-const LANGS = ["fr", "en"] as const;
 
 /**
- * The statuses a protocol can have (`protocol-statuses.ts`), in their order: each with its labels
- * in French and English, its colour, its stage, whether only the research team sets it, how many
+ * The statuses a protocol can have (`protocol-statuses.ts`), in their order: each with its label
+ * (written in the page's language, the other's kept), its colour, its stage, whether only the research team sets it, how many
  * protocols have it; moved up or down, removed (its protocols keep the id, shown as unknown); then a
  * form to add one, and the defaults to go back to. Server mode: the admin's (`instance:edit`).
  */
@@ -77,7 +76,7 @@ export default function ProtocolStatusesPanel({ t, locale }: { t: T; locale: str
       </ul>
       {canEdit && (
         <>
-          <AddStatusForm statuses={statuses} t={t} onAdd={(s) => store([...statuses, s])} />
+          <AddStatusForm statuses={statuses} t={t} locale={locale} onAdd={(s) => store([...statuses, s])} />
           <div className="flex justify-end">
             <Button variant="ghost" size="sm" onClick={() => setResetting(true)}>
               <RotateCcw size={14} />
@@ -110,6 +109,7 @@ export default function ProtocolStatusesPanel({ t, locale }: { t: T; locale: str
         title={t("sd.statuses.resetTitle")}
         message={t("sd.statuses.resetDesc")}
         confirmLabel={t("sd.statuses.reset")}
+        variant="destructive"
         cancelLabel={t("sd.dialog.cancel")}
       />
       <ErrorDialog open={failed} onClose={() => setFailed(false)} title={t("sd.badgeCategories.saveError")} message={t("sd.badgeCategories.saveErrorDesc")} />
@@ -189,45 +189,15 @@ function StatusRow({
             )}
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {LANGS.map((lang) => (
-            <LabelField key={lang} id={`${ids}-${lang}`} label={t(`sd.statuses.label.${lang}`)} value={status.label[lang]} other={status.label[lang === "fr" ? "en" : "fr"]} disabled={!canEdit} t={t} onCommit={(v) => onPatch({ label: { ...status.label, [lang]: v } })} />
-          ))}
+        <div className="max-w-md">
+          <LocalizedTextField label={t("sd.statuses.labelName")} text={status.label} locale={locale} commitOnBlur required disabled={!canEdit} t={t} onChange={(label) => onPatch({ label })} />
         </div>
       </Card>
     </li>
   );
 }
 
-/** A label in one language, saved when the field is left; one language at least stays filled. */
-export function LabelField({ id, label, value, other, disabled, t, onCommit }: { id: string; label: string; value: string; other: string; disabled: boolean; t: T; onCommit: (v: string) => void }) {
-  const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  const empty = !draft.trim() && !other.trim();
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        value={draft}
-        disabled={disabled}
-        aria-invalid={empty || undefined}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => {
-          if (!empty && draft.trim() !== value.trim()) onCommit(draft.trim());
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-          if (e.key === "Escape") setDraft(value);
-        }}
-      />
-      {empty && <p className="text-xs text-destructive">{t("sd.statuses.labelRequired")}</p>}
-    </div>
-  );
-}
-
-function AddStatusForm({ statuses, t, onAdd }: { statuses: readonly ProtocolStatusDef[]; t: T; onAdd: (s: ProtocolStatusDef) => Promise<boolean> }) {
-  const ids = useId();
+function AddStatusForm({ statuses, t, locale, onAdd }: { statuses: readonly ProtocolStatusDef[]; t: T; locale: string; onAdd: (s: ProtocolStatusDef) => Promise<boolean> }) {
   const [label, setLabel] = useState({ fr: "", en: "" });
   const [color, setColor] = useState<BadgeColor>("violet");
   const [stage, setStage] = useState<StatusStage>("active");
@@ -241,18 +211,9 @@ function AddStatusForm({ statuses, t, onAdd }: { statuses: readonly ProtocolStat
     <Card className="gap-3 px-3 py-3">
       <p className="text-sm font-medium">{t("sd.statuses.add")}</p>
       <div className="flex flex-wrap items-end gap-2">
-        {LANGS.map((lang) => (
-          <div key={lang} className="min-w-40 flex-1 space-y-1.5">
-            <Label htmlFor={`${ids}-${lang}`}>{t(`sd.statuses.label.${lang}`)}</Label>
-            <Input
-              id={`${ids}-${lang}`}
-              value={label[lang]}
-              onChange={(e) => setLabel((l) => ({ ...l, [lang]: e.target.value }))}
-              onKeyDown={(e) => e.key === "Enter" && add()}
-              placeholder={t(`sd.statuses.placeholder.${lang}`)}
-            />
-          </div>
-        ))}
+        <div className="min-w-48 flex-1" onKeyDown={(e) => e.key === "Enter" && add()}>
+          <LocalizedTextField label={t("sd.statuses.labelName")} text={label} locale={locale} placeholder={t("sd.statuses.placeholder")} t={t} onChange={setLabel} />
+        </div>
         <Select value={stage} onValueChange={(v) => setStage(v as StatusStage)}>
           <SelectTrigger className="w-32" aria-label={t("sd.statuses.stage")}>
             <SelectValue />

@@ -4,7 +4,7 @@ import { LinkrLogo } from "@/components/ui/linkr-logo";
 import { SidebarGroupLabel, SidebarMenuList, SidebarToggleButton, sidebarItemClass } from "./sidebar-parts";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAppSidebar } from "@/hooks/use-app-sidebar";
-import { useCan, type Permission } from "@/hooks/use-session";
+import type { Permission } from "@/hooks/use-session";
 import { RESIZE_HANDLE_ACTIVE, RESIZE_HANDLE_CLASS } from "@/hooks/use-resizable-sidebar";
 import {
   SIDEBAR_COLLAPSE_BELOW,
@@ -65,8 +65,6 @@ interface AppSidebarProps {
  */
 export default function AppSidebar({ homeHref, items, bottomItems, active, labels }: AppSidebarProps) {
   const { width, mode } = useAppSidebar();
-  const can = useCan();
-  const shown = items.filter((i) => !i.permission || can(i.permission));
   const rail = isRail(width);
   const [resizing, setResizing] = useState(false);
   const drag = useRef<{ startX: number; startW: number } | null>(null);
@@ -133,7 +131,8 @@ export default function AppSidebar({ homeHref, items, bottomItems, active, label
       </a>
     );
     return (
-      <li key={item.key}>
+      // A page some roles may not open stays in the HTML: the permissions style hides it (client.ts).
+      <li key={item.key} data-sd-needs={item.permission}>
         {rail ? (
           <Tooltip>
             <TooltipTrigger asChild>{link}</TooltipTrigger>
@@ -176,7 +175,7 @@ export default function AppSidebar({ homeHref, items, bottomItems, active, label
         {mode === "app" && (
           <nav data-sd-site-nav aria-label={labels.menu} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
             {!rail && <SidebarGroupLabel>{labels.menu}</SidebarGroupLabel>}
-            <SidebarMenuList rail={rail}>{shown.map(renderItem)}</SidebarMenuList>
+            <SidebarMenuList rail={rail}>{items.map(renderItem)}</SidebarMenuList>
           </nav>
         )}
         {/* The open protocol's navigation, rendered here by the protocol app. */}

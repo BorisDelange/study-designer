@@ -5,7 +5,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from app.models import User
-from app.permissions import DEFAULT_ROLE, ROLES
+from app.permissions import DEFAULT_ROLE, permissions_of
 
 PROFILE_FIELDS = ("firstName", "lastName", "email", "affiliation", "profession", "orcid")
 
@@ -27,7 +27,7 @@ def user_out(user: User) -> dict:
         "id": user.id,
         "username": user.username,
         "role": user.role,
-        "permissions": sorted(ROLES.get(user.role, set())),
+        "permissions": sorted(permissions_of(user)),
         "active": user.active,
         "profile": clean_profile(user.profile),
         "displayName": display_name(user),

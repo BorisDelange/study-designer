@@ -13,15 +13,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { EmptyState } from "@/components/ui/empty-state";
 import { tableLabels } from "@/components/study-designer/ui/table-labels";
 import { useColumnVisibility } from "@/hooks/use-column-visibility";
+import { useRoles } from "@/hooks/use-roles";
 import { useSession } from "@/hooks/use-session";
+import { roleName, type RoleDef } from "@/lib/api/roles";
+import { localizedText } from "@/lib/study-designer/protocol-template";
 import { apiJson, type SessionUser } from "@/lib/api/client";
 import { serverErrorMessage } from "@/lib/api/errors";
 
 type T = (key: string) => string;
-const ROLES = ["admin", "editor", "investigator", "reviewer", "viewer"] as const;
 
 /** The instance's accounts (server mode): the admin creates them, sets their role, deactivates them. */
-export default function UsersPanel({ t }: { t: T }) {
+export default function UsersPanel({ t, locale }: { t: T; locale: string }) {
+  const roles = useRoles().catalogue?.roles ?? [];
   const session = useSession();
   const admin = session?.user.role === "admin";
   const [users, setUsers] = useState<SessionUser[] | null>(null);
@@ -38,7 +41,7 @@ export default function UsersPanel({ t }: { t: T }) {
     () => [
       { id: "username", header: t("sd.server.username"), accessor: (u) => u.username, sortable: true, filter: true, cellClassName: "font-mono" },
       { id: "name", header: t("sd.users.name"), accessor: (u) => u.displayName, sortable: true, filter: true },
-      { id: "role", header: t("sd.users.role"), accessor: (u) => t(`sd.role.${u.role}`), sortable: true, filter: "select" },
+      { id: "role", header: t("sd.users.role"), accessor: (u) => roleName(u.role, roles, locale), sortable: true, filter: "select" },
       { id: "active", header: t("sd.users.active"), accessor: (u) => (u.active ? 1 : 0), align: "center", cell: (u) => (u.active ? <Check size={14} className="mx-auto" /> : <span className="text-muted-foreground/50">–</span>) },
       ...(admin
         ? [{ id: "actions", header: "", align: "right" as const, cell: (u: SessionUser) => (
@@ -48,7 +51,7 @@ export default function UsersPanel({ t }: { t: T }) {
           ) }]
         : []),
     ],
-    [t, admin],
+    [t, admin, roles, locale],
   );
 
   if (users === null) return error ? <p className="text-xs text-destructive">{error}</p> : null;
@@ -71,12 +74,12 @@ export default function UsersPanel({ t }: { t: T }) {
           <EmptyState icon={Users} title={t("sd.users.none")} />
         )}
       </CardContent>
-      {editing && <UserDialog t={t} user={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
+      {editing && <UserDialog t={t} locale={locale} roles={roles} user={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
     </Card>
   );
 }
 
-function UserDialog({ t, user, onClose, onSaved }: { t: T; user: SessionUser | null; onClose: () => void; onSaved: () => void }) {
+function UserDialog({ t, locale, roles, user, onClose, onSaved }: { t: T; locale: string; roles: readonly RoleDef[]; user: SessionUser | null; onClose: () => void; onSaved: () => void }) {
   const [username, setUsername] = useState(user?.username ?? "");
   const [firstName, setFirstName] = useState(user?.profile.firstName ?? "");
   const [lastName, setLastName] = useState(user?.profile.lastName ?? "");
@@ -143,14 +146,14 @@ function UserDialog({ t, user, onClose, onSaved }: { t: T; user: SessionUser | n
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {ROLES.map((r) => (
-                <SelectItem key={r} value={r}>
-                  {t(`sd.role.${r}`)}
+              {roles.map((r) => (
+                <SelectItem key={r.id} value={r.id}>
+                  {roleName(r.id, roles, locale)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <p className="text-[11px] text-muted-foreground">{t(`sd.role.${role}.desc`)}</p>
+          <p className="text-[11px] text-muted-foreground">{localizedText(roles.find((r) => r.id === role)?.description, locale)}</p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={id("password")}>

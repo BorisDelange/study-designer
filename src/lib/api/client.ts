@@ -16,7 +16,8 @@ export const SESSION_CHANGED_EVENT = "study-designer:session-changed";
 export interface SessionUser {
   id: number;
   username: string;
-  role: "admin" | "editor" | "investigator" | "reviewer" | "viewer";
+  /** The id of one of the instance's roles (`GET /roles`): `admin`, `editor`… or one the admin added. */
+  role: string;
   /** What the role allows (`api/app/permissions.py`). */
   permissions?: string[];
   active: boolean;
@@ -65,6 +66,31 @@ export function readSession(): Session | null {
 
 let waiting: (() => void)[] = [];
 
+/** The id of the style that hides what the account may not open (`permissionsCss`). */
+export const PERMISSIONS_STYLE_ID = "sd-permissions";
+
+/**
+ * The CSS that hides each element marked `data-sd-needs="<permission>"` the account lacks; every
+ * one of them without an account. BaseLayout writes it before the first paint from the kept session
+ * (the same rule, inline), so a link of the sidebar neither appears late nor shows a moment for a
+ * role without it; each change of session writes it again.
+ */
+export function permissionsCss(permissions: readonly string[] | null | undefined): string {
+  const kept = (permissions ?? []).filter((p) => /^[a-z:-]+$/.test(p));
+  return `[data-sd-needs]${kept.map((p) => `:not([data-sd-needs="${p}"])`).join("")}{display:none!important}`;
+}
+
+function showPermissions(session: Session | null): void {
+  if (typeof document === "undefined") return;
+  let style = document.getElementById(PERMISSIONS_STYLE_ID);
+  if (!style) {
+    style = document.createElement("style");
+    style.id = PERMISSIONS_STYLE_ID;
+    document.head.appendChild(style);
+  }
+  style.textContent = permissionsCss(session?.user?.permissions);
+}
+
 export function storeSession(session: Session | null): void {
   try {
     if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
@@ -73,6 +99,7 @@ export function storeSession(session: Session | null): void {
     // Storage blocked: the session lasts as long as the page.
   }
   memory = session;
+  showPermissions(session);
   if (session) {
     const ready = waiting;
     waiting = [];

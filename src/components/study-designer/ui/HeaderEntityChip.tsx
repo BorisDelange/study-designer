@@ -27,7 +27,7 @@ export function HeaderEntityChip({ icon: Icon, name, menuLabel, actions }: { ico
   const plain = actions.filter((a) => !a.destructive);
   const destructive = actions.filter((a) => a.destructive);
   const item = (a: ChipAction) => (
-    <DropdownMenuItem key={a.label} onClick={a.onClick} className={cn(a.destructive && "text-destructive focus:text-destructive")}>
+    <DropdownMenuItem key={a.label} onClick={a.onClick} variant={a.destructive ? "destructive" : "default"}>
       <a.icon size={14} className={cn(a.destructive && "text-destructive")} />
       {a.label}
     </DropdownMenuItem>

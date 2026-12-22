@@ -86,7 +86,7 @@ function DictionaryCard({ dictionary: d, onBrowse, onUpdate, onDelete }: Diction
                     {t("sd.dictionaries.update")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={onDelete} className="cursor-pointer text-destructive focus:text-destructive">
+                  <DropdownMenuItem onClick={onDelete} variant="destructive" className="cursor-pointer">
                     <Trash2 size={14} className="text-destructive" />
                     {t("sd.dictionaries.delete")}
                   </DropdownMenuItem>

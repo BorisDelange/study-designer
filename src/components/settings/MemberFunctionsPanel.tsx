@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorDialog } from "@/components/ui/error-dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMemberFunctions } from "@/hooks/use-member-functions";
 import { useCan } from "@/hooks/use-session";
@@ -17,14 +16,13 @@ import ConfirmDialog from "@/components/study-designer/ui/ConfirmDialog";
 import { InfoTip } from "@/components/study-designer/ui/InfoTip";
 import { BadgeColorButton } from "@/components/study-designer/ui/ProtocolBadges";
 import { SubsectionHeader } from "@/components/study-designer/ui/SectionHeader";
-import { LabelField } from "./ProtocolStatusesPanel";
+import { LocalizedTextField } from "@/components/study-designer/ui/LocalizedTextField";
 
 type T = (key: string) => string;
-const LANGS = ["fr", "en"] as const;
 
 /**
- * The functions a protocol's members can hold (`member-functions.ts`), in their order: labels in
- * French and English, colour, and whether a function is an assignee (on the card, in *Assigned
+ * The functions a protocol's members can hold (`member-functions.ts`), in their order: a label
+ * (written in the page's language, the other's kept), colour, and whether a function is an assignee (on the card, in *Assigned
  * to*). Removed, it stays on the members that hold it, by its id. The admin's (`instance:edit`).
  */
 export default function MemberFunctionsPanel({ t, locale }: { t: T; locale: string }) {
@@ -85,10 +83,8 @@ export default function MemberFunctionsPanel({ t, locale }: { t: T; locale: stri
                   )}
                 </div>
               </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {LANGS.map((lang) => (
-                  <LabelField key={lang} id={`${ids}-${f.id}-${lang}`} label={t(`sd.statuses.label.${lang}`)} value={f.label[lang]} other={f.label[lang === "fr" ? "en" : "fr"]} disabled={!canEdit} t={t} onCommit={(v) => patch(f.id, { label: { ...f.label, [lang]: v } })} />
-                ))}
+              <div className="max-w-md">
+                <LocalizedTextField label={t("sd.statuses.labelName")} text={f.label} locale={locale} commitOnBlur required disabled={!canEdit} t={t} onChange={(label) => patch(f.id, { label })} />
               </div>
             </Card>
           </li>
@@ -96,7 +92,7 @@ export default function MemberFunctionsPanel({ t, locale }: { t: T; locale: stri
       </ul>
       {canEdit && (
         <>
-          <AddFunctionForm functions={functions} t={t} onAdd={(f) => store([...functions, f])} />
+          <AddFunctionForm functions={functions} t={t} locale={locale} onAdd={(f) => store([...functions, f])} />
           <div className="flex justify-end">
             <Button variant="ghost" size="sm" onClick={() => setResetting(true)}>
               <RotateCcw size={14} />
@@ -115,6 +111,7 @@ export default function MemberFunctionsPanel({ t, locale }: { t: T; locale: stri
         title={t("sd.functions.resetTitle")}
         message={t("sd.functions.resetDesc")}
         confirmLabel={t("sd.functions.reset")}
+        variant="destructive"
         cancelLabel={t("sd.dialog.cancel")}
       />
       <ErrorDialog open={failed} onClose={() => setFailed(false)} title={t("sd.badgeCategories.saveError")} message={t("sd.badgeCategories.saveErrorDesc")} />
@@ -122,7 +119,7 @@ export default function MemberFunctionsPanel({ t, locale }: { t: T; locale: stri
   );
 }
 
-function AddFunctionForm({ functions, t, onAdd }: { functions: readonly MemberFunctionDef[]; t: T; onAdd: (f: MemberFunctionDef) => Promise<boolean> }) {
+function AddFunctionForm({ functions, t, locale, onAdd }: { functions: readonly MemberFunctionDef[]; t: T; locale: string; onAdd: (f: MemberFunctionDef) => Promise<boolean> }) {
   const ids = useId();
   const [label, setLabel] = useState({ fr: "", en: "" });
   const [color, setColor] = useState<BadgeColor>("rose");
@@ -137,12 +134,9 @@ function AddFunctionForm({ functions, t, onAdd }: { functions: readonly MemberFu
     <Card className="gap-3 px-3 py-3">
       <p className="text-sm font-medium">{t("sd.functions.add")}</p>
       <div className="flex flex-wrap items-end gap-2">
-        {LANGS.map((lang) => (
-          <div key={lang} className="min-w-40 flex-1 space-y-1.5">
-            <Label htmlFor={`${ids}-${lang}`}>{t(`sd.statuses.label.${lang}`)}</Label>
-            <Input id={`${ids}-${lang}`} value={label[lang]} onChange={(e) => setLabel((l) => ({ ...l, [lang]: e.target.value }))} onKeyDown={(e) => e.key === "Enter" && add()} placeholder={t(`sd.functions.placeholder.${lang}`)} />
-          </div>
-        ))}
+        <div className="min-w-48 flex-1" onKeyDown={(e) => e.key === "Enter" && add()}>
+          <LocalizedTextField label={t("sd.statuses.labelName")} text={label} locale={locale} placeholder={t("sd.functions.placeholder")} t={t} onChange={setLabel} />
+        </div>
         <div className="flex h-9 items-center gap-1.5">
           <Checkbox id={`${ids}-assignee`} checked={assignee} onCheckedChange={(v) => setAssignee(v === true)} />
           <Label htmlFor={`${ids}-assignee`} className="text-xs font-normal">

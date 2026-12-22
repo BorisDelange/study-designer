@@ -66,18 +66,18 @@ def library_out(db: Session, kind: str, row: Library | None) -> dict:
 @router.get("")
 def list_libraries(user: User = Depends(current_user), db: Session = Depends(get_db)) -> list[dict]:
     rows = {r.kind: r for r in db.scalars(select(Library))}
-    return [library_out(db, k, rows.get(k)) | {"writable": allows(user.role, p)} for k, p in KINDS.items()]
+    return [library_out(db, k, rows.get(k)) | {"writable": allows(user, p)} for k, p in KINDS.items()]
 
 
 @router.get("/{kind}")
 def get_library(kind: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
-    return library_out(db, _kind(kind), db.get(Library, kind)) | {"writable": allows(user.role, KINDS[kind])}
+    return library_out(db, _kind(kind), db.get(Library, kind)) | {"writable": allows(user, KINDS[kind])}
 
 
 @router.put("/{kind}")
 def put_library(kind: str, write: LibraryWrite, user: User = Depends(current_user), db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
     permission = KINDS[_kind(kind)]
-    if not allows(user.role, permission):
+    if not allows(user, permission):
         raise refusal(403, "forbidden", "Your role does not allow editing this.", permission=permission)
     row = db.get(Library, kind)
     current = row.revision if row else 0

@@ -204,6 +204,14 @@ browser's own protocols) shows the instance's **dashboards**, each a grid of **w
 - **Dashboards**: the library `dashboards` (`instance:edit`; `localStorage`
   `linkr-sd-dashboards` client-only), the default overview until one is stored (count, by
   status, by template, made per quarter, by study type and stage).
+- **Layout** (`DashboardGrid.tsx`, `react-grid-layout`, MIT, as Linkr's): a grid of 12 columns;
+  each widget keeps its place (`layout`: x, y, w, h in cells, `readLayout` keeps it within the
+  grid), and one with none takes the first free spot at its display's size (`placeWidgets`).
+  *Edit layout* (Linkr's *Edit*) lets the admin move a widget by its title and resize it by its
+  corner, and shows *Add a widget*; each move is saved when it ends; *Lock layout* fixes it.
+  Narrower than 720 px, the widgets stack in reading order.
+- **The widget's dialog**: two tabs, *Content* (its title in the page's language, display,
+  measure, groups) and *Protocols counted* (the filters, their count on the tab).
 - **Charts** (`WidgetView.tsx`): drawn in HTML and SVG, no charting library: one series in one
   hue, values in the text colours, a tooltip on each bar and a crosshair on the line.
 
@@ -1908,12 +1916,19 @@ are in `app/routes/`, under `/api/v1`.
   (`SD_TRUSTED_HEADER`, only from `SD_TRUSTED_PROXIES` and with `SD_TRUSTED_PROXY_SECRET`) signs
   in an account a proxy authenticated. The activity log (`app/activity.py`) keeps
   `SD_ACTIVITY_RETENTION_DAYS`.
-- **Roles in code** (`app/permissions.py`): `admin` has every permission; `editor` creates
-  protocols, edits the libraries and sends files; `investigator` (a new account's role) creates
-  protocols and sends files, the libraries read only; `reviewer` reads every protocol, the activity
-  and the statistics, and edits none; `viewer` reads what is shared with them. The account carries
-  its permissions (`user.permissions`), which `useCan(permission)` reads. The *Roles* tab lists
-  them (`GET /roles`).
+- **Roles**, as Linkr's: the catalogue of permissions is code (`app/permissions.py`), the roles
+  are rows of `roles` (migration 0006), each the permissions it holds and its name and description
+  in French and English. The instance starts with five **system** roles, which stay (their
+  permissions can change): `admin` holds every permission whatever is stored (so that no change of
+  roles locks everyone out); `editor` creates protocols, edits the libraries and sends files;
+  `investigator` (a new account's role) creates protocols and sends files, the libraries read only;
+  `reviewer` reads every protocol, the activity and the statistics, and edits none; `viewer` reads
+  what is shared with them. `protocol:write` is what lets a membership of editor or owner write: a
+  role without it reads only, whatever the membership says. Whoever holds `user:manage` adds a role
+  (from another's permissions), renames it, ticks its permissions in the *Roles* tab's matrix and
+  saves (`POST`, `PATCH`, `DELETE /roles`), and removes a role no account holds. The account
+  carries its permissions (`user.permissions`), which `useCan(permission)` reads; the site reads
+  the roles with `useRoles` (`lib/api/roles.ts`).
 - **Protocols** (`routes/protocols.py`): each is one document, the JSON the browser stores, with
   its envelope (owner, revision, `format_version`, who changed it and when). A write carries the
   revision it was based on; a stale one gets 409 `revision_conflict` with the current document.
@@ -1952,8 +1967,12 @@ are in `app/routes/`, under `/api/v1`.
   401, and turns a network failure into `ApiError` `unreachable`. `useSession` and `useCan`
   (`hooks/use-session.ts`) give the account and what its role allows; client-only, everything is
   allowed.
-- **`AuthGate`** (`components/server/AuthGate.tsx`) covers the page until there is a session:
-  the first-run wizard, the sign-in (Linkr's card), or *Server unreachable* with a retry. The
+- **`AuthGate`** (`components/server/AuthGate.tsx`, rendered in the browser only) covers the page
+  until there is a session; a session kept from an earlier page opens the next one at once, and
+  `/auth/me` is read behind it (a page change used to blink while the gate waited for the server).
+  A link some roles may not open (`data-sd-needs`, the sidebar's *Statistics*) stays in the HTML:
+  a style written before the first paint from the kept session hides it (`permissionsCss`), so it
+  neither appears late nor shows a moment. The gate shows the first-run wizard, the sign-in (Linkr's card), or *Server unreachable* with a retry. The
   wizard (`SetupWizard.tsx`) has Linkr's three steps: the database the server runs on, read only
   (`GET /setup/db-info`: anyone's before the first account, the admin's after); the admin's
   username and password (the setup token when `SD_SETUP_TOKEN` is set), the rules said under each
