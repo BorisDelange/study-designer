@@ -1,5 +1,5 @@
 import type { StudyProtocol } from "./types";
-import { generateId } from "./defaults";
+import { createDefaultProtocol, generateId } from "./defaults";
 import { defaultProtocolFile } from "./default-content";
 
 /**
@@ -11,8 +11,12 @@ import { defaultProtocolFile } from "./default-content";
  */
 export const EXAMPLE_LINEAGE_ID = "example-impact";
 
-/** IMPACT as its repository has it, under a new local id. */
+/**
+ * IMPACT as its repository has it, under a new local id; an empty protocol when the default content
+ * installs no IMPACT (a portal's content may hold only its templates).
+ */
 export function createExampleProtocol(): StudyProtocol {
-  const protocol = structuredClone((defaultProtocolFile("demo-impact") as { projects: StudyProtocol[] }).projects[0]);
-  return { ...protocol, id: generateId() };
+  const example = (defaultProtocolFile("demo-impact") as { projects?: StudyProtocol[] } | undefined)?.projects?.[0];
+  if (!example) return createDefaultProtocol();
+  return { ...structuredClone(example), id: generateId() };
 }
