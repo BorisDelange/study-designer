@@ -4,10 +4,13 @@ import { copyAcronym } from "./project-names";
 import { applyRoute } from "./routes";
 import { generateId } from "./defaults";
 import { mergeStoredProtocols } from "./tab-sync";
+import { withStatusHistory } from "./protocol-statuses";
+import { statusAuthor } from "./status-author";
 
 /**
  * The protocol app's reducer, on the protocols as stored (the context runs it through
- * `reduceInLanguage`, `protocol-texts.ts`, for a page in one language). Pure.
+ * `reduceInLanguage`, `protocol-texts.ts`, for a page in one language). Pure but for the clock
+ * and, when a status changes, who changes it (`statusAuthor`), for the status's history.
  */
 export function studyDesignerReducer(
   state: StudyDesignerState,
@@ -90,24 +93,22 @@ export function studyDesignerReducer(
       };
     }
 
-    case "UPDATE_SECTION":
+    case "UPDATE_SECTION": {
+      const at = new Date().toISOString();
       return {
         ...state,
-        projects: state.projects.map((p) =>
-          p.id === action.projectId
-            ? {
-                ...p,
-                [action.section]: action.data,
-                updatedAt: new Date().toISOString(),
-              }
-            : p,
-        ),
+        projects: state.projects.map((p) => {
+          if (p.id !== action.projectId) return p;
+          const next = { ...p, [action.section]: action.data, updatedAt: at } as StudyProtocol;
+          return action.section === "generalInfo" ? withStatusHistory(p, next, at, statusAuthor()) : next;
+        }),
       };
+    }
 
     case "REPLACE_PROJECT":
       return {
         ...state,
-        projects: state.projects.map((p) => (p.id === action.project.id ? action.project : p)),
+        projects: state.projects.map((p) => (p.id === action.project.id ? withStatusHistory(p, action.project, new Date().toISOString(), statusAuthor()) : p)),
       };
 
     case "IMPORT_PROJECTS":

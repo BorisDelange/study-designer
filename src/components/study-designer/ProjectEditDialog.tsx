@@ -11,7 +11,9 @@ import { VersionField } from "@/components/ui/version-field";
 import { RequiredMark } from "@/components/ui/required-mark";
 import type { ProtocolBadge, StudyProtocol, StudyStatus } from "@/lib/study-designer/types";
 import { InfoTip } from "./ui/InfoTip";
-import { STATUS_STYLE } from "./ui/StatusPill";
+import { useProtocolStatuses } from "@/hooks/use-protocol-statuses";
+import { useCan } from "@/hooks/use-session";
+import { statusChoices, statusName, statusStyle } from "@/lib/study-designer/protocol-statuses";
 import { cn } from "@/lib/utils";
 import { badgeSuggestions } from "@/lib/study-designer/badges";
 import { BadgeEditor } from "./ui/ProtocolBadges";
@@ -22,7 +24,6 @@ import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
 import { DEFAULT_TEMPLATE_ID, localizedText, protocolTemplate, withFieldDefaults } from "@/lib/study-designer/protocol-template";
 import { currentVersion, ownTemplates } from "@/lib/study-designer/protocol-template-library";
 
-const STATUSES: StudyStatus[] = ["draft", "submitted", "approved", "archived"];
 
 /**
  * Edit what a protocol is called and what it is about, as Linkr's project dialog: General
@@ -52,6 +53,10 @@ export default function ProjectEditDialog({
   const [description, setDescription] = useState("");
   const [badges, setBadges] = useState<ProtocolBadge[]>([]);
   const [status, setStatus] = useState<StudyStatus | "">("draft");
+  const { statuses } = useProtocolStatuses();
+  const mayRestricted = useCan()("status:restricted");
+  // Against the status the protocol has, not the one being picked: leaving a restricted status is restricted too.
+  const statusChoice = statusChoices(statuses, project?.generalInfo?.status ?? "", mayRestricted);
   const [version, setVersion] = useState("1.0.0");
   const ids = useId();
 
@@ -176,21 +181,24 @@ export default function ProjectEditDialog({
           <>
             <div className="space-y-1.5">
               <Label htmlFor={`${ids}-status`}>{t("sd.generalInfo.status")}</Label>
-              <Select value={status || undefined} onValueChange={(v) => setStatus(v as StudyStatus)}>
+              <Select value={status || undefined} onValueChange={(v) => setStatus(v as StudyStatus)} disabled={statusChoice.locked}>
                 <SelectTrigger id={`${ids}-status`} className="w-48">
                   <SelectValue placeholder={t("sd.generalInfo.noStatus")} />
                 </SelectTrigger>
                 <SelectContent>
-                  {STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>
+                  {statusChoice.choices.map((c) => (
+                    <SelectItem key={c.id} value={c.id} disabled={c.disabled}>
                       <span className="flex items-center gap-2">
-                        <span aria-hidden className={cn("size-2 rounded-full", STATUS_STYLE[s].dot)} />
-                        {t(`sd.status.${s}`)}
+                        <span aria-hidden className={cn("size-2 rounded-full", statusStyle(c.id, statuses).dot)} />
+                        {statusName(c.id, locale, statuses)}
                       </span>
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {(statusChoice.locked || statusChoice.choices.some((c) => c.disabled)) && (
+                <p className="text-[11px] text-muted-foreground">{t(statusChoice.locked ? "sd.status.lockedHint" : "sd.status.restrictedHint")}</p>
+              )}
             </div>
             <BadgeEditor value={badges} onChange={setBadges} suggestions={badgeSuggestions(state.projects, badges, project?.id ?? "")} t={t} />
             <div className="space-y-1.5">

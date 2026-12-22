@@ -13,7 +13,10 @@ import { ClipboardList, FlaskConical, Compass, CircleDot, Tag } from "lucide-rea
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { EmptyValue, FactTile, IconSquare, STATUS_STYLE, StatusPill, ValueChip } from "./parts";
+import { EmptyValue, FactTile, IconSquare, StatusPill, ValueChip } from "./parts";
+import { useProtocolStatuses } from "@/hooks/use-protocol-statuses";
+import { useCan } from "@/hooks/use-session";
+import { statusChoices, statusName, statusStyle } from "@/lib/study-designer/protocol-statuses";
 import { StudyPeriodCard } from "./StudyPeriodCard";
 import AuthorsPanel from "./AuthorsPanel";
 import { VersionField } from "@/components/ui/version-field";
@@ -28,7 +31,6 @@ const STUDY_TYPES: StudyType[] = [
   "other",
 ];
 const STUDY_OBJECTIVES: StudyObjective[] = ["descriptive", "etiological", "prognostic", "diagnostic", "therapeutic", "predictive", "other"];
-const STATUSES: StudyStatus[] = ["draft", "submitted", "approved", "archived"];
 
 /** A choice among a few short values, as a row of chips: every option is visible, the chosen one coloured. */
 function ChipChoice<V extends string>({
@@ -38,7 +40,7 @@ function ChipChoice<V extends string>({
   label,
   selectedClass,
 }: {
-  options: { value: V; label: string }[];
+  options: { value: V; label: string; disabled?: boolean }[];
   value: string;
   onChange: (v: V) => void;
   label: string;
@@ -54,9 +56,10 @@ function ChipChoice<V extends string>({
             type="button"
             role="radio"
             aria-checked={selected}
+            disabled={o.disabled}
             onClick={() => onChange(o.value)}
             className={cn(
-              "rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
               selected ? cn("border-transparent", selectedClass(o.value)) : "text-muted-foreground hover:bg-accent hover:text-foreground",
             )}
           >
@@ -210,21 +213,27 @@ export function StudyObjectiveBlock({ label, help }: BlockProps) {
   );
 }
 
-export function StatusBlock({ label, help }: BlockProps) {
+export function StatusBlock({ label, help, locale }: BlockProps) {
   const { info, update, readOnly, t } = useGeneralInfo();
+  const { statuses } = useProtocolStatuses();
+  const mayRestricted = useCan()("status:restricted");
   if (!info) return null;
+  const { choices, locked } = statusChoices(statuses, info.status, mayRestricted);
   return (
     <FactTile icon={CircleDot} hue="rose" label={label || t("sd.generalInfo.status")} info={help || t("sd.generalInfo.statusInfo")}>
       {readOnly ? (
-        info.status ? <StatusPill status={info.status} label={t(`sd.status.${info.status}`)} /> : <EmptyValue />
+        info.status ? <StatusPill status={info.status} /> : <EmptyValue />
       ) : (
-        <ChipChoice
-          label={label || t("sd.generalInfo.status")}
-          options={STATUSES.map((v) => ({ value: v, label: t(`sd.status.${v}`) }))}
-          value={info.status}
-          onChange={(v) => update({ status: v })}
-          selectedClass={(v) => STATUS_STYLE[v].pill}
-        />
+        <div className="space-y-1">
+          <ChipChoice
+            label={label || t("sd.generalInfo.status")}
+            options={choices.map((c) => ({ value: c.id, label: statusName(c.id, locale, statuses), disabled: c.disabled }))}
+            value={info.status}
+            onChange={(v) => update({ status: v })}
+            selectedClass={(v) => statusStyle(v, statuses).pill}
+          />
+          {(locked || choices.some((c) => c.disabled)) && <p className="text-[11px] text-muted-foreground">{t(locked ? "sd.status.lockedHint" : "sd.status.restrictedHint")}</p>}
+        </div>
       )}
     </FactTile>
   );

@@ -11,6 +11,7 @@ import { protocolView } from "./protocol-texts";
 import { stripMarkdown } from "./markdown-blocks";
 import { criteriaLines } from "./report/describe-criteria";
 import { getConceptSetName } from "./concept-sets";
+import { statusLabel } from "./protocol-statuses";
 
 export { stripMarkdown };
 
@@ -144,7 +145,7 @@ export function buildTemplateData(
     acronym: gi.acronym || "",
     title: gi.title || "",
     version: gi.version || "",
-    status: gi.status ? t(`sd.status.${gi.status}`) : "",
+    status: gi.status ? statusLabel(gi.status, t) : "",
     study_type: gi.studyType
       ? gi.studyType === "other" && gi.studyTypeOther
         ? gi.studyTypeOther

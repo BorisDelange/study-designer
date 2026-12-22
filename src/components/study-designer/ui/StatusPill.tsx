@@ -1,20 +1,22 @@
+import { useProtocolStatuses } from "@/hooks/use-protocol-statuses";
+import { pageLanguage } from "@/hooks/use-badge-categories";
+import { isUnknownStatus, statusName, statusStyle } from "@/lib/study-designer/protocol-statuses";
+import { uiLabel } from "@/lib/ui-labels";
 import { cn } from "@/lib/utils";
 
-/** Linkr's project-status palette, mapped onto the protocol statuses (dashboard cards, General information). */
-export const STATUS_STYLE: Record<string, { pill: string; dot: string }> = {
-  draft: { pill: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300", dot: "bg-amber-500" },
-  submitted: { pill: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300", dot: "bg-blue-500" },
-  approved: { pill: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300", dot: "bg-emerald-500" },
-  archived: { pill: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400", dot: "bg-slate-400" },
-};
-
-export function StatusPill({ status, label }: { status: string; label: string }) {
-  const s = STATUS_STYLE[status] ?? STATUS_STYLE.draft;
+/**
+ * A protocol's status as a chip in its colour (dashboard cards, General information, Summary), after
+ * Linkr's project-status pill. The label is the instance's (`protocol-statuses.ts`); a status the
+ * instance no longer has shows its id, in grey, marked unknown.
+ */
+export function StatusPill({ status, label }: { status: string; label?: string }) {
+  const { statuses } = useProtocolStatuses();
+  const s = statusStyle(status, statuses);
+  const unknown = isUnknownStatus(status, statuses);
   return (
-    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium", s.pill)}>
+    <span title={unknown ? uiLabel("sd.status.unknown") : undefined} className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium", s.pill, unknown && "italic")}>
       <span className={cn("h-1.5 w-1.5 rounded-full", s.dot)} />
-      {label}
+      {label ?? statusName(status, pageLanguage(), statuses)}
     </span>
   );
 }
-

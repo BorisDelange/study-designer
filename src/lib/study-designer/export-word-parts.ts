@@ -3,6 +3,7 @@ import type { CriteriaGroupNode, GeneralInfo } from "./types";
 import type { PageOutput } from "./fields-output";
 import { markdownBlocks, markdownRuns, plainInline, type InlineRun } from "./markdown-blocks";
 import { criteriaLines } from "./report/describe-criteria";
+import { statusLabel } from "./protocol-statuses";
 
 /**
  * The Word document's building blocks (`export-word.ts`): its styles, headings, paragraphs and
@@ -186,7 +187,7 @@ export function writeTitlePage(gi: GeneralInfo, heading: string, children: WordC
   const facts: [string, string][] = [];
   if (gi.studyType) facts.push([t("sd.general.studyType"), gi.studyType === "other" && gi.studyTypeOther ? gi.studyTypeOther : t(`sd.studyType.${gi.studyType}`)]);
   if (gi.version) facts.push([t("sd.general.version"), gi.version]);
-  if (gi.status) facts.push([t("sd.general.status"), t(`sd.status.${gi.status}`)]);
+  if (gi.status) facts.push([t("sd.general.status"), statusLabel(gi.status, t)]);
   for (const [label, value] of facts) {
     children.push(
       new Paragraph({

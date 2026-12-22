@@ -59,7 +59,18 @@ export interface ProtocolBadge {
   color: BadgeColor;
 }
 
-export type StudyStatus = "draft" | "submitted" | "approved" | "archived";
+/**
+ * A status's id, among the instance's statuses (`protocol-statuses.ts`); the defaults are
+ * draft, submitted, approved and archived.
+ */
+export type StudyStatus = string;
+
+/** One change of a protocol's status (`statusHistory`): to which, when (ISO; empty when unknown), by whom. */
+export interface StatusChange {
+  status: string;
+  at: string;
+  by?: string;
+}
 
 export interface Author {
   id: string;
@@ -670,6 +681,8 @@ export interface StudyProtocol {
   createdByDetails?: AuthorDetails;
   /** Tags shown on the protocol's card and filtered on, as Linkr's badges. */
   badges?: ProtocolBadge[];
+  /** Each change of its status, oldest first (`withStatusHistory`). */
+  statusHistory?: StatusChange[];
   name: string;
   createdAt: string;
   updatedAt: string;

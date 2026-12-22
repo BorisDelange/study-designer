@@ -7,6 +7,7 @@ for the site to merge section by section and write again (dual-mode-plan.md, §3
 
 from __future__ import annotations
 
+import json
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Query
@@ -18,7 +19,7 @@ from app import activity
 from app.config import Settings
 from app.db import get_db
 from app.deps import current_user, get_settings, refusal, require
-from app.models import Presence, Protocol, ProtocolMember, User, now
+from app.models import Library, Presence, Protocol, ProtocolMember, User, now
 from app.permissions import allows
 from app.schemas import display_name
 
@@ -141,6 +142,40 @@ def _check_envelope(protocol_id: str, body: dict) -> None:
         raise refusal(422, "envelope_invalid", "The document has no lineage.")
 
 
+# The statuses only the research team sets when the instance has configured none (the site's defaults).
+DEFAULT_RESTRICTED = {"approved"}
+
+
+def _status(body: dict) -> str:
+    info = body.get("generalInfo")
+    status = info.get("status") if isinstance(info, dict) else None
+    return status if isinstance(status, str) else ""
+
+
+def restricted_statuses(db: Session) -> set[str]:
+    """The statuses the instance reserves to the research team (library `protocol-statuses`)."""
+    row = db.get(Library, "protocol-statuses")
+    body = row.body if row else None
+    if isinstance(body, str):
+        try:
+            body = json.loads(body)
+        except ValueError:
+            body = None
+    statuses = body.get("statuses") if isinstance(body, dict) else body
+    if not isinstance(statuses, list) or not statuses:
+        return set(DEFAULT_RESTRICTED)
+    return {s["id"] for s in statuses if isinstance(s, dict) and isinstance(s.get("id"), str) and s.get("restricted") is True}
+
+
+def _check_status_change(db: Session, user: User, before: str, after: str) -> None:
+    """Setting a reserved status, or leaving one, needs `status:restricted`."""
+    if before == after or allows(user.role, "status:restricted"):
+        return
+    reserved = restricted_statuses(db)
+    if before in reserved or after in reserved:
+        raise refusal(403, "status_restricted", "This status is set by the research team.", permission="status:restricted")
+
+
 @router.put("/{protocol_id}")
 def put_protocol(protocol_id: str, write: ProtocolWrite, user: User = Depends(current_user), db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
     _check_envelope(protocol_id, write.body)
@@ -149,6 +184,7 @@ def put_protocol(protocol_id: str, write: ProtocolWrite, user: User = Depends(cu
     if p is None:
         if not allows(user.role, "protocol:create"):
             raise refusal(403, "forbidden", "Your role does not allow creating protocols.", permission="protocol:create")
+        _check_status_change(db, user, "", _status(write.body))
         p = Protocol(id=protocol_id, lineage_id=write.body["lineageId"], name=name, format_version=write.format_version, body=write.body, created_by=user.id, updated_by=user.id)
         db.add(p)
         db.add(ProtocolMember(protocol_id=protocol_id, user_id=user.id, role="owner"))
@@ -163,6 +199,10 @@ def put_protocol(protocol_id: str, write: ProtocolWrite, user: User = Depends(cu
         raise refusal(403, "forbidden", "You read this protocol; you do not edit it.", role=role)
     if write.revision != p.revision:
         raise refusal(409, "revision_conflict", "The protocol changed since this edit began.", current=protocol_out(db, p, role))
+    before, after = _status(p.body), _status(write.body)
+    _check_status_change(db, user, before, after)
+    if before != after:
+        activity.log(db, user, "protocol.status", "protocol", protocol_id, name=name, **{"from": before, "to": after}, retention_days=settings.activity_retention_days)
     p.body = write.body
     p.name = name
     p.lineage_id = write.body["lineageId"]

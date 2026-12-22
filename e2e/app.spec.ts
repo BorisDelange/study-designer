@@ -1235,6 +1235,6 @@ test("a tab shows a focus ring when the keyboard reaches it, none after a click"
   await page.waitForTimeout(300); // the trigger's transition
   expect(await ring("Réinitialisation")).toBe(false);
   await page.keyboard.press("ArrowLeft");
-  await expect(page.getByRole("tab", { name: "Badges" })).toBeFocused();
-  await expect.poll(() => ring("Badges")).toBe(true);
+  await expect(page.getByRole("tab", { name: "Statuts" })).toBeFocused();
+  await expect.poll(() => ring("Statuts")).toBe(true);
 });

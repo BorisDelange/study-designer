@@ -16,6 +16,7 @@ import { ENTITY_MANIFEST, linkrAuthorDetails, slugify, versionStamp, withProvena
 import { linkrEventLabel } from "./linkr-schema";
 import { protocolView } from "./protocol-texts";
 import { stripMarkdown } from "./markdown-blocks";
+import { linkrStatus } from "./protocol-statuses";
 
 /**
  * A protocol as a Linkr project ZIP, in the layout Linkr 2.4.7 writes and reads
@@ -34,13 +35,6 @@ export const LINKR_COHORT_SCHEMA_VERSION = 5;
 
 /** What Linkr's project export ignores in git: data files, never the protocol. */
 const LINKR_GITIGNORE = ["**/*.csv", "**/*.parquet", "**/*.pq", "**/*.xlsx", "**/*.xls", "**/*.edits.json", ".cache/"].join("\n") + "\n";
-
-const LINKR_STATUS: Record<StudyStatus, "draft" | "active" | "archived"> = {
-  draft: "draft",
-  submitted: "active",
-  approved: "active",
-  archived: "archived",
-};
 
 // ── Helpers ──
 
@@ -165,7 +159,7 @@ export function linkrProjectFiles(
     description: perLanguage(summaryOf),
     shortDescription: perLanguage((p) => summaryOf(p).slice(0, 200)),
     config: {},
-    status: gi.status ? LINKR_STATUS[gi.status] : "draft",
+    status: gi.status ? linkrStatus(gi.status) : "draft",
     // Linkr writes badges only when there are some.
     ...(protocol.badges?.length ? { badges: protocol.badges.map(({ id, label, color }) => ({ id, label, color })) } : {}),
     // README.md holds the page's language; Linkr assumes English unless told.

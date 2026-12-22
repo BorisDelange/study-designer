@@ -19,12 +19,13 @@ PERMISSIONS: dict[str, str] = {
     "protocol:read-any": "Read every protocol, whoever its members",
     "protocol:edit-any": "Edit every protocol, whoever its members",
     "stats:read": "Read the statistics of every protocol",
+    "status:restricted": "Set or take off the statuses reserved to the research team",
 }
 
 ROLES: dict[str, set[str]] = {
     "admin": set(PERMISSIONS),
     # Keeps the instance's libraries: templates, people, cost tables, data models.
-    "editor": {"protocol:create", "library:edit", "file:write"},
+    "editor": {"protocol:create", "library:edit", "file:write", "status:restricted"},
     # A new account's: writes their own protocols, reads the libraries.
     "investigator": {"protocol:create", "file:write"},
     # A scientific committee, a DPO: reads every protocol and the statistics, edits none.

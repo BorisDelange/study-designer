@@ -12,6 +12,7 @@ import { toSqlId } from "./data-collection";
 import { getConceptSetName } from "./concept-sets";
 import { conceptLine } from "./export-data";
 import { criteriaLines } from "./report/describe-criteria";
+import { statusLabel } from "./protocol-statuses";
 
 /** The built-in sections the Markdown writes, in its order: the template's own pages go among them. */
 const MARKDOWN_SECTIONS = ["general-info", "context", "objectives", "data-sources", "criteria", "concept-sets", "variables", "sample-size", "missing-data", "analysis", "timeline", "regulatory", "references", "attachments"];
@@ -114,7 +115,7 @@ function writeMarkdown(source: StudyProtocol, appT: (key: string) => string, loc
     const name = licenseName(protocol.license);
     if (name) lines.push(`**${t("sd.report.license")}**: ${url ? `[${name}](${url})` : name}`);
   }
-  if (gi.status) lines.push(`**${t("sd.general.status")}**: ${t(`sd.status.${gi.status}`)}`);
+  if (gi.status) lines.push(`**${t("sd.general.status")}**: ${statusLabel(gi.status, t)}`);
   lines.push("");
 
   // Table of contents

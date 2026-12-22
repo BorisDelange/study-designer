@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FieldInfo } from "../../ui/FormField";
-export { STATUS_STYLE, StatusPill } from "../../ui/StatusPill";
+export { StatusPill } from "../../ui/StatusPill";
 
 /**
  * Hues of the General information page: one per field, so a glance tells

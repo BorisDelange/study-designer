@@ -63,7 +63,7 @@ export default function SummarySection() {
       <div className="shrink-0 pb-2">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-2xl font-bold text-foreground">{name}</h2>
-          <StatusPill status={status} label={t(`sd.status.${status}`)} />
+          <StatusPill status={status} />
           {info.version && <Badge variant="outline">v{info.version}</Badge>}
           <BadgeStrip badges={project.badges ?? []} locale={locale} className="flex-wrap" />
         </div>

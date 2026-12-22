@@ -28,7 +28,8 @@ export type Permission =
   | "activity:read"
   | "protocol:read-any"
   | "protocol:edit-any"
-  | "stats:read";
+  | "stats:read"
+  | "status:restricted";
 
 /** Whether the signed-in account's role allows this (server mode); always true client-only. */
 export function useCan(): (what: Permission) => boolean {

@@ -43,6 +43,30 @@ def test_an_investigator_writes_their_own_protocols_and_a_reviewer_reads_every_o
     assert me["role"] == "reviewer" and "stats:read" in me["permissions"] and "protocol:create" not in me["permissions"]
 
 
+def test_a_status_reserved_to_the_research_team_is_set_and_left_only_by_it(client, admin, make_user):
+    ivy, ed = make_user("ivy", "investigator"), make_user("ed", "editor")
+    info = lambda status: {"generalInfo": {"status": status}}  # noqa: E731
+    assert put(client, ivy, "p1", doc("p1", **info("draft"))).status_code == 200
+    client.put("/api/v1/protocols/p1/members", headers=ivy, json={"members": [{"userId": ivy.id, "role": "owner"}, {"userId": ed.id, "role": "editor"}]})
+    # The defaults reserve "approved": the investigator submits, cannot approve.
+    assert put(client, ivy, "p1", doc("p1", **info("submitted")), 1).status_code == 200
+    r = put(client, ivy, "p1", doc("p1", **info("approved")), 2)
+    assert r.status_code == 403 and r.json()["detail"]["code"] == "status_restricted"
+    assert put(client, ed, "p1", doc("p1", **info("approved")), 2).status_code == 200
+    # Nor take it off, nor create a protocol with it.
+    assert put(client, ivy, "p1", doc("p1", **info("draft")), 3).status_code == 403
+    assert put(client, ivy, "p1", doc("p1", name="other", **info("approved")), 3).status_code == 200
+    assert put(client, ivy, "p2", doc("p2", **info("approved"))).status_code == 403
+    # The instance's own list decides once it has one.
+    statuses = {"version": 1, "statuses": [{"id": "draft", "label": {"fr": "B", "en": "D"}, "restricted": False}, {"id": "funded", "label": {"fr": "F", "en": "F"}, "restricted": True}]}
+    assert client.put("/api/v1/libraries/protocol-statuses", headers=admin, json={"body": statuses, "revision": 0}).status_code == 200
+    assert put(client, ivy, "p2", doc("p2", **info("approved"))).status_code == 200
+    assert put(client, ivy, "p3", doc("p3", **info("funded"))).status_code == 403
+    # Each change of status is in the activity log.
+    actions = [a["action"] for a in client.get("/api/v1/activity", headers=admin).json()]
+    assert actions.count("protocol.status") == 2
+
+
 def test_a_new_account_is_an_investigator_unless_another_role_is_picked(client, admin):
     r = client.post("/api/v1/users", headers=admin, json={"username": "new", "password": "a long enough password"})
     assert r.status_code == 201 and r.json()["role"] == "investigator"

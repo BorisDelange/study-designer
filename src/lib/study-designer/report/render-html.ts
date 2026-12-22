@@ -31,6 +31,7 @@ import { GROUP_HEX, icon, type ReportIcon } from "./report-icons";
 import type { LandscapeElementKey, ReportLayout } from "./report-options";
 import { localizedLabel, protocolInLanguage } from "../localized-labels";
 import { protocolView } from "../protocol-texts";
+import { statusLabel } from "../protocol-statuses";
 
 type T = (key: string) => string;
 
@@ -388,7 +389,7 @@ function reportModel(source: StudyProtocol, t: T, opts: ReportOptions): ReportMo
     fact("studyType", t("sd.generalInfo.studyType"), studyType),
     fact("studyObjective", t("sd.generalInfo.studyObjective"), studyObjective),
     fact("period", t("sd.report.period"), period),
-    fact("status", t("sd.generalInfo.status"), gi.status ? t(`sd.status.${gi.status}`) : ""),
+    fact("status", t("sd.generalInfo.status"), gi.status ? statusLabel(gi.status, t) : ""),
     fact("version", t("sd.generalInfo.version"), gi.version),
     fact("design", t("sd.dataSources.studyDesign"), dataSources.studyDesign ? t(`sd.dataSources.${dataSources.studyDesign}`) : ""),
     fact("unit", t("sd.criteria.statisticalUnit"), unit),

@@ -23,7 +23,7 @@ import { dataModelHref } from "@/lib/study-designer/data-model-routes";
 import { instanceInfoStore, type InstanceInfo } from "@/lib/study-designer/instance-info";
 import { instanceOrganizationStore } from "@/lib/study-designer/instance-organization";
 import type { StudyProtocol } from "@/lib/study-designer/types";
-import { STATUS_STYLE } from "@/components/study-designer/ui/StatusPill";
+import { statusName, statusStyle } from "@/lib/study-designer/protocol-statuses";
 import { EntityReadmePanel } from "@/components/study-designer/ui/EntityReadmePanel";
 import { EntityLicensePanel } from "@/components/study-designer/ui/EntityLicensePanel";
 import { MarkdownPreview } from "@/components/study-designer/ui/MarkdownEditor";
@@ -110,7 +110,7 @@ export default function SummaryApp({ locale }: { locale: string }) {
           .slice(0, MAX_RECENT)
           .map((p) => {
             const status = p.generalInfo?.status || "draft";
-            return { id: p.id, name: projectDisplayName(p, t("sd.project.untitled")), href: protocolPath(prefix, p, protocols, "summary"), badge: { label: t(`sd.status.${status}`), className: STATUS_STYLE[status]?.pill ?? "", dot: STATUS_STYLE[status]?.dot ?? "" } };
+            return { id: p.id, name: projectDisplayName(p, t("sd.project.untitled")), href: protocolPath(prefix, p, protocols, "summary"), badge: { label: statusName(status, locale), className: statusStyle(status).pill, dot: statusStyle(status).dot } };
           }),
       },
       {

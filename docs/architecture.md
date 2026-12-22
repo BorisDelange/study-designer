@@ -136,6 +136,27 @@ app itself uses the `sd.*` label table through its context, each page's island r
 `getStudyDesignerLabels(locale)` (see *i18n*). UI components follow Linkr's: see
 [ui-patterns.md](ui-patterns.md).
 
+## Protocol statuses
+
+A protocol's status (`generalInfo.status`) is the id of one of the instance's statuses
+(`lib/study-designer/protocol-statuses.ts`, `hooks/use-protocol-statuses.ts`; Settings, *Statuses*
+tab, `ProtocolStatusesPanel`; `localStorage` `linkr-sd-protocol-statuses`, the library
+`protocol-statuses` in server mode, written with `instance:edit`). A status has labels in French
+and English, a colour (the badge palette), a **stage** (`open`, `active`, `closed`: what the
+filters and statistics count, whatever the names; the Linkr export's `draft`/`active`/`archived`)
+and **restricted**: in server mode only `status:restricted` (admin, editors) sets it or takes it
+off, which the server checks on each write (`routes/protocols.py`, `status_restricted`) and logs
+(`protocol.status`). Until the instance stores a list, it is the four of before with their ids
+(`approved` restricted), so no protocol needed migrating. A status removed stays on the protocols
+that have it, shown by its id in grey and marked unknown (`StatusPill`).
+
+- **Labels**: the pages through `statusName(id, locale)`, the exports through
+  `statusLabel(id, t)` (the language of `t`, `sd.locale`).
+- **History** (`statusHistory`: status, ISO date, who): each change is appended by the reducer
+  (`withStatusHistory` in `UPDATE_SECTION` of `generalInfo` and `REPLACE_PROJECT`; who is
+  `status-author.ts`: the account, else the profile). A protocol that had a status before its
+  first change starts its history with it, undated. `reachedAt(protocol, status)` reads it.
+
 ## Badges
 
 As in Linkr, a protocol carries `badges` (`ProtocolBadge`: id, free label, one of Linkr's preset

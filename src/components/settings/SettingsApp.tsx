@@ -5,6 +5,7 @@ import { ServerModeNotice } from "@/components/ui/server-mode-notice";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import BadgeCategoriesPanel from "./BadgeCategoriesPanel";
+import ProtocolStatusesPanel from "./ProtocolStatusesPanel";
 import OrganizationPanel from "./OrganizationPanel";
 import ResetPanel from "./ResetPanel";
 import UsersPanel from "./UsersPanel";
@@ -14,7 +15,7 @@ import { isServerMode } from "@/lib/deployment";
 import { useSession } from "@/hooks/use-session";
 import { localeBase } from "@/lib/study-designer/routes";
 
-const TABS = ["badges", "reset", "organization", "users", "roles", "activity"] as const;
+const TABS = ["badges", "statuses", "reset", "organization", "users", "roles", "activity"] as const;
 type SettingsTab = (typeof TABS)[number];
 
 interface SettingsAppProps {
@@ -47,6 +48,9 @@ export default function SettingsApp({ locale }: SettingsAppProps) {
               <TabsTrigger value="badges" className="px-3">
                 {t("sd.settings.tab.badges")}
               </TabsTrigger>
+              <TabsTrigger value="statuses" className="px-3">
+                {t("sd.settings.tab.statuses")}
+              </TabsTrigger>
               <TabsTrigger value="reset" className="px-3">
                 {t("sd.settings.tab.reset")}
               </TabsTrigger>
@@ -74,6 +78,9 @@ export default function SettingsApp({ locale }: SettingsAppProps) {
         </div>
         <TabsContent value="badges">
           <BadgeCategoriesPanel t={t} locale={locale} />
+        </TabsContent>
+        <TabsContent value="statuses">
+          <ProtocolStatusesPanel t={t} locale={locale} />
         </TabsContent>
         <TabsContent value="reset">
           <ResetPanel t={t} locale={locale} versioningHref={`${prefix}/versioning`} />

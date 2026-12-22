@@ -21,7 +21,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { ListPageToolbar } from "@/components/ui/list-page-toolbar";
 import { EMPTY_PROJECT_QUERY, filterProjects, type ProjectQuery, type ProjectSortKey } from "@/lib/study-designer/project-filter";
-import { STATUS_STYLE } from "./ui/StatusPill";
+import { useProtocolStatuses } from "@/hooks/use-protocol-statuses";
+import { statusName, statusStyle } from "@/lib/study-designer/protocol-statuses";
 import { BadgeStrip } from "./ui/ProtocolBadges";
 import { badgeFilterOptions } from "@/lib/study-designer/badge-categories";
 import { useBadgeCategories } from "@/hooks/use-badge-categories";
@@ -80,6 +81,9 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
   const filtered = filterProjects(state.projects, query, locale);
   // Only the values some protocol has are offered as filters.
   const statusesHere = new Set(state.projects.map((p) => p.generalInfo?.status ?? ""));
+  const { statuses } = useProtocolStatuses();
+  // The instance's statuses in their order, then any a protocol keeps that the instance no longer has.
+  const statusOptions = [...statuses.map((s) => s.id), ...[...statusesHere].filter((s) => s && !statuses.some((d) => d.id === s)), ""];
   const typesHere = new Set(state.projects.map((p) => p.generalInfo?.studyType ?? "").filter(Boolean));
 
   function conflictDescription(c: (typeof conflicts)[number] | undefined): string {
@@ -142,9 +146,9 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
             {
               key: "status",
               label: t("sd.dashboard.filterStatus"),
-              options: (["draft", "submitted", "approved", "archived", ""] as const)
+              options: statusOptions
                 .filter((s) => statusesHere.has(s))
-                .map((s) => ({ value: s, label: s ? t(`sd.status.${s}`) : t("sd.dashboard.noStatus"), dotClass: s ? STATUS_STYLE[s].dot : "bg-muted-foreground/30" })),
+                .map((s) => ({ value: s, label: s ? statusName(s, locale, statuses) : t("sd.dashboard.noStatus"), dotClass: s ? statusStyle(s, statuses).dot : "bg-muted-foreground/30" })),
               selected: query.statuses,
               onChange: (statuses) => setQuery((q) => ({ ...q, statuses })),
             },
@@ -217,7 +221,7 @@ export default function ProjectDashboard({ locale }: { locale: string }) {
                         <TruncatedText text={name} className="min-w-0 flex-1 text-sm font-medium text-card-foreground" />
                       </div>
                       <div className="flex shrink-0 items-center gap-1.5">
-                        <StatusPill status={status} label={t(`sd.status.${status}`)} />
+                        <StatusPill status={status} />
                         {/* The menu's dialogs are portals: their clicks must not bubble to the card and open it. */}
                         <div className="contents" onClick={(e) => e.stopPropagation()}>
                           <ProjectMenu

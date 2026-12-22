@@ -7,6 +7,7 @@ import { protocolTemplate, ownFieldsPage } from "./protocol-template";
 import { fieldsPageOutput, type PageOutput } from "./fields-output";
 import { stripMarkdown } from "./markdown-blocks";
 import { protocolView } from "./protocol-texts";
+import { statusLabel } from "./protocol-statuses";
 
 const HEADER_FILL = {
   type: "pattern" as const,
@@ -53,7 +54,7 @@ export async function exportToExcel(
   addRow(t("sd.generalInfo.studyTitle"), gi.title);
   addRow(t("sd.general.studyType"), gi.studyType ? (gi.studyType === "other" && gi.studyTypeOther ? gi.studyTypeOther : t(`sd.studyType.${gi.studyType}`)) : "");
   addRow(t("sd.general.version"), gi.version);
-  addRow(t("sd.general.status"), gi.status ? t(`sd.status.${gi.status}`) : "");
+  addRow(t("sd.general.status"), gi.status ? statusLabel(gi.status, t) : "");
 
   styleHeader(summary);
 

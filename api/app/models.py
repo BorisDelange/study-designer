@@ -64,7 +64,8 @@ class Activity(Base):
 
 
 class Protocol(Base):
-    """A protocol: its document (`body`, the protocol as the site holds it, never read here) and the
+    """A protocol: its document (`body`, the protocol as the site holds it; the server reads only its
+    status, for the statuses reserved to the research team) and the
     envelope the server needs: its ids, its format version, its revision, who made and changed it,
     and who reads it (`visibility`: its members, or every account of the instance)."""
 
