@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, HardDrive, Upload } from "lucide-react";
+import { Download, HardDrive, Server, Upload } from "lucide-react";
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUrlTab } from "@/hooks/use-url-tab";
+import { isServerMode } from "@/lib/deployment";
+import { cn } from "@/lib/utils";
 import { emptyContents, type ArchiveContents } from "@/lib/study-designer/archive";
 import { loadLocalContents, StoredStateUnreadableError } from "@/lib/study-designer/archive-store";
 import ArchiveExportTab from "./ArchiveExportTab";
@@ -18,11 +20,12 @@ interface VersioningPageProps {
 }
 
 /**
- * Linkr's versioning page (`AppVersioningPage`), client-only: an Export tab that writes
- * the archive of everything and an Import tab that reads it back. No Git tab: Study
- * Designer has no server, and makes no network call the user did not ask for.
+ * Linkr's versioning page (`AppVersioningPage`): an Export tab that writes the archive of
+ * everything and an Import tab that reads it back, through each kind's store (the browser's
+ * client-only, the server's in server mode). No Git tab yet (docs/planning).
  */
 export default function VersioningPage({ t, locale }: VersioningPageProps) {
+  const server = isServerMode();
   const [tab, setTab] = useUrlTab<VersioningTab>({ key: "versioning", tabs: TABS, defaultTab: "export" });
   const [local, setLocal] = useState<ArchiveContents | null>(null);
   const [storageError, setStorageError] = useState<{ message: string; detail?: string } | null>(null);
@@ -46,12 +49,13 @@ export default function VersioningPage({ t, locale }: VersioningPageProps) {
     <PageContainer width="4xl" fill>
       <PageHeader title={t("sd.versioning.title")} description={t("sd.versioning.description")} />
 
-      {/* Where the data lives, in orange: clearing the browser loses what was not exported. */}
-      <div role="note" className="mt-6 flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3">
-        <HardDrive size={16} className="mt-0.5 shrink-0 text-warning" />
+      {/* Where the data lives. Client-only, in orange: clearing the browser loses what was not
+          exported. In server mode, on the instance's server, which keeps it. */}
+      <div role="note" className={cn("mt-6 flex items-start gap-3 rounded-lg border px-4 py-3", server ? "border-border bg-muted/40" : "border-warning/40 bg-warning/10")}>
+        {server ? <Server size={16} className="mt-0.5 shrink-0 text-muted-foreground" /> : <HardDrive size={16} className="mt-0.5 shrink-0 text-warning" />}
         <div className="min-w-0">
-          <p className="text-sm font-medium text-foreground">{t("sd.versioning.localTitle")}</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{t("sd.versioning.localMessage")}</p>
+          <p className="text-sm font-medium text-foreground">{t(server ? "sd.versioning.serverTitle" : "sd.versioning.localTitle")}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t(server ? "sd.versioning.serverMessage" : "sd.versioning.localMessage")}</p>
         </div>
       </div>
 
