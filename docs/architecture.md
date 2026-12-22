@@ -620,8 +620,13 @@ the default one whose Word exports are those files (`moveWordTemplates`, flag
 `linkr-sd-word-templates-moved`).
 
 **The Templates page** (`/templates`; `components/study-designer/protocol-templates/`, its own
-island) lists the templates as cards, the default first (*New*, *Import*, a card's menu:
-open, duplicate, export as ZIP, delete). An open template (`/templates?t=<id>&p=<page>`) is laid out
+island) lists the templates as cards (`TemplateCard`: its version, the documents it gives, Word,
+PDF, HTML page or Markdown, how many protocols follow it), the default first (*New*, *Import*, a
+card's menu: edit, *Use by default*, duplicate, export as ZIP, delete), under the dashboard's
+toolbar (`TemplateListToolbar`: search, filters on the documents and the author, sort by name or
+date; `template-picking.ts`, unit tested). *Use by default* marks the entry new protocols start
+with (`LibraryTemplate.preferred`, one at most, in the library itself, so in server mode it is
+the instance's choice; none marked, the default template), badged *Default*. An open template (`/templates?t=<id>&p=<page>`) is laid out
 as an open protocol: its sidebar (rendered into the site's sidebar) is the one its protocols
 will have; the header's chip holds *Edit* and *Delete* (*Reset* for the default template), as
 Linkr's entities: *Edit* opens `TemplateEditDialog`, General (name and description in the page's
@@ -675,8 +680,10 @@ the export block (*Backup & export*) or the identity block (the acronym and titl
 id that cannot be one, a choice field with no choice (blocking), a name not written in one
 language, an empty group, a field of its own with no export tag.
 
-**A protocol and its template.** A new protocol picks its template (the dialog's *Template*, when
-the library has any) and keeps a copy of its current version (`protocol.template`; none for the
+**A protocol and its template.** A new protocol picks its template: the dialog shows the one marked
+*Use by default* as its card, and a click on it opens the picker (`TemplatePickerDialog`: every
+template as a card, with the Templates page's search, filters and sort; a click picks one and
+closes). It keeps a copy of its current version (`protocol.template`; none for the
 default). Its Summary names the template and its version; when the library has a newer version
 of the same lineage, *vX.Y.Z available* opens *Change template* (also in edit mode), which says
 the pages gained and lost and the values written in fields the new template lacks

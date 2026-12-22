@@ -31,6 +31,12 @@ import { storedValue } from "./storage/stored-value";
 export interface LibraryTemplate {
   /** The template, as the editor changes it; its `version` is set by hand. */
   template: ProtocolTemplate;
+  /**
+   * The template a new protocol starts with (*Use by default*), on one entry at most; none means
+   * the default template (`preferredTemplateId`, `template-picking.ts`). Kept in the library, so
+   * that in server mode the instance's choice is everyone's.
+   */
+  preferred?: true;
 }
 
 export const PROTOCOL_TEMPLATES_KEY = "linkr-sd-protocol-templates";
@@ -48,7 +54,7 @@ function readEntry(raw: unknown): LibraryTemplate | null {
   // edited, at its number; the list is not kept.
   const template = parseProtocolTemplate(r.template);
   if (!template || !template.id) return null;
-  return { template };
+  return r.preferred === true ? { template, preferred: true } : { template };
 }
 
 export function parseTemplateLibrary(raw: string | null): LibraryTemplate[] {

@@ -1,17 +1,13 @@
 import { loadEntityAttachmentBytes } from "@/lib/study-designer/archive-store";
 import { useState } from "react";
-import { Copy, Download, LayoutTemplate, MoreHorizontal, Pencil, Plus, Search, Trash2, Upload, RotateCcw } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Copy, Download, LayoutTemplate, MoreHorizontal, Pencil, Plus, Search, Star, Trash2, Upload, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CardGrid } from "@/components/ui/card-grid";
-import { CardMetaFooter } from "@/components/ui/card-meta-footer";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorDialog } from "@/components/ui/error-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { SearchInput } from "@/components/ui/search-input";
-import { TruncatedText } from "@/components/ui/truncated-text";
 import { cardMenuTriggerClass } from "@/lib/utils";
 import { stampAuthored } from "@/lib/user-profile";
 import { APP_VERSION } from "@/lib/version";
@@ -24,7 +20,6 @@ import {
   currentVersion,
   defaultTemplateEntry,
   newLibraryTemplate,
-  ownTemplates,
   packTemplate,
   protocolsUsing,
   templateCopyName,
@@ -43,19 +38,23 @@ import { asLabelLanguage } from "@/lib/study-designer/localized-labels";
 import { goToTemplate } from "./template-url";
 import { loadExportFiles, releaseExportFiles } from "./template-files";
 import { copyLabels, templateEntryState, useTemplateImport } from "./use-template-import";
+import { EMPTY_TEMPLATE_QUERY, filterTemplates, preferredTemplateId, templateItems, withPreferredTemplate, type TemplateQuery } from "@/lib/study-designer/template-picking";
+import { TemplateCard } from "./TemplateCard";
+import { TemplateListToolbar } from "./TemplateListToolbar";
 
 type T = (key: string) => string;
 
 /**
  * The protocol templates, as the protocols' dashboard lists protocols: Import and New in the
- * header, a card each, the default template first (built in; changed, it can be reset). A
- * card opens the template; its "…" menu duplicates, exports and deletes.
+ * header, a card each, the default template first (built in; changed, it can be reset), with the
+ * dashboard's search, filters and sort. A card opens the template; its "…" menu edits, makes it
+ * the one new protocols start with (*Use by default*), duplicates, exports and deletes.
  */
 const NO_PROTOCOLS: StudyProtocol[] = [];
 
 export default function TemplateList({ t, locale }: { t: T; locale: string }) {
   const { templates, loaded, save } = useProtocolTemplates();
-  const [search, setSearch] = useState("");
+  const [query, setQuery] = useState<TemplateQuery>(EMPTY_TEMPLATE_QUERY);
   const [newOpen, setNewOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -66,15 +65,10 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
 
   // The default template first: the app's, or as the user changed it.
   const defaults = defaultTemplateEntry(templates);
-  const all: { entry: LibraryTemplate | null; template: ProtocolTemplate }[] = [
-    { entry: defaults.changed ? defaults.entry : null, template: defaults.entry.template },
-    ...ownTemplates(templates).sort((a, b) => (b.template.updatedAt ?? "").localeCompare(a.template.updatedAt ?? "")).map((entry) => ({ entry, template: entry.template })),
-  ];
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  const shown = all.filter(({ template }) => {
-    const text = `${localizedText(template.name, locale)} ${localizedText(template.description, locale)}`.toLowerCase();
-    return words.every((w) => text.includes(w));
-  });
+  const all = templateItems(templates);
+  const shown = filterTemplates(all, query, locale);
+  const preferred = preferredTemplateId(templates);
+  const searching = query.search !== "" || query.documents.length > 0 || query.authors.length > 0;
 
   function guard(run: () => void | Promise<void>) {
     Promise.resolve()
@@ -123,11 +117,10 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
           }
         />
 
-        <div className="mt-6">
-        <SearchInput value={search} onChange={setSearch} placeholder={t("sd.ptpl.search")} clearLabel={t("sd.common.clear")} />
+        <TemplateListToolbar className="mt-6" items={all} query={query} onChange={setQuery} t={t} locale={locale} />
 
         {!loaded ? null : shown.length === 0 ? (
-          search ? (
+          searching ? (
             <EmptyState icon={Search} title={t("sd.ptpl.noMatch")} variant="filtered" />
           ) : (
             <Card className="mt-4">
@@ -138,94 +131,65 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
           <CardGrid className="mt-4">
             {shown.map(({ entry, template }) => {
               const builtIn = template.id === DEFAULT_TEMPLATE_ID;
-              const name = localizedText(template.name, locale);
-              const used = protocolsUsing(template.lineageId, protocols).length;
               return (
-                <Card
+                <TemplateCard
                   key={template.id}
-                  data-testid="template-card"
-                  role="button"
-                  tabIndex={0}
-                  aria-label={name}
-                  className="relative flex min-h-44 cursor-pointer flex-col gap-0 py-0 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  onClick={() => goToTemplate(template.id)}
-                  onKeyDown={(e) => {
-                    if (e.target !== e.currentTarget) return;
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      goToTemplate(template.id);
-                    }
-                  }}
-                >
-                  <div className="flex flex-1 flex-col px-4 pt-5">
-                    <div className="flex flex-1 flex-col justify-center">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-violet-500/10">
-                            <LayoutTemplate size={20} className="text-violet-600 dark:text-violet-400" />
-                          </div>
-                          <TruncatedText text={name} className="min-w-0 flex-1 text-sm font-medium text-card-foreground" />
-                        </div>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon-sm" className={cardMenuTriggerClass} aria-label={t("sd.common.actions")} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                              <MoreHorizontal size={14} />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                            <DropdownMenuItem onClick={() => setEditing(template.id)}>
-                              <Pencil size={14} />
-                              {t("sd.ptpl.edit")}
+                  template={template}
+                  locale={locale}
+                  t={t}
+                  used={protocolsUsing(template.lineageId, protocols).length}
+                  preferred={template.id === preferred}
+                  onOpen={() => goToTemplate(template.id)}
+                  menu={
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon-sm" className={cardMenuTriggerClass} aria-label={t("sd.common.actions")} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                          <MoreHorizontal size={14} />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                        <DropdownMenuItem onClick={() => setEditing(template.id)}>
+                          <Pencil size={14} />
+                          {t("sd.ptpl.edit")}
+                        </DropdownMenuItem>
+                        {template.id !== preferred && (
+                          <DropdownMenuItem onClick={() => guard(() => save(withPreferredTemplate(templates, template.id)))}>
+                            <Star size={14} />
+                            {t("sd.ptpl.usePreferred")}
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuItem onClick={() => duplicate(template, entry)}>
+                          <Copy size={14} />
+                          {t("sd.ptpl.duplicate")}
+                        </DropdownMenuItem>
+                        {entry && (
+                          <>
+                            <DropdownMenuItem onClick={() => guard(() => exportZip(entry))}>
+                              <Download size={14} />
+                              {t("sd.ptpl.export")}
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => duplicate(template, entry)}>
-                              <Copy size={14} />
-                              {t("sd.ptpl.duplicate")}
-                            </DropdownMenuItem>
-                            {entry && (
-                              <>
-                                <DropdownMenuItem onClick={() => guard(() => exportZip(entry))}>
-                                  <Download size={14} />
-                                  {t("sd.ptpl.export")}
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                {builtIn ? (
-                                  <DropdownMenuItem onClick={() => setDeleteId(template.id)} className="text-destructive focus:text-destructive">
-                                    <RotateCcw size={14} className="text-destructive" />
-                                    {t("sd.ptpl.reset")}
-                                  </DropdownMenuItem>
-                                ) : (
-                                  <DropdownMenuItem onClick={() => setDeleteId(template.id)} className="text-destructive focus:text-destructive">
-                                    <Trash2 size={14} className="text-destructive" />
-                                    {t("sd.ptpl.delete")}
-                                  </DropdownMenuItem>
-                                )}
-                              </>
+                            <DropdownMenuSeparator />
+                            {builtIn ? (
+                              <DropdownMenuItem onClick={() => setDeleteId(template.id)} variant="destructive">
+                                <RotateCcw size={14} />
+                                {t("sd.ptpl.reset")}
+                              </DropdownMenuItem>
+                            ) : (
+                              <DropdownMenuItem onClick={() => setDeleteId(template.id)} variant="destructive">
+                                <Trash2 size={14} />
+                                {t("sd.ptpl.delete")}
+                              </DropdownMenuItem>
                             )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                      <TruncatedText text={localizedText(template.description, locale)} lines={2} className="mt-2 h-8 text-xs leading-4 text-muted-foreground" />
-                      <div className="mt-1.5 flex min-h-5 min-w-0 flex-wrap items-center gap-1.5">
-                        <Badge variant="outline">v{template.version}</Badge>
-                        <span className="text-[10px] text-muted-foreground">{t(used === 1 ? "sd.ptpl.usedOne" : "sd.ptpl.usedMany").replace("{n}", String(used))}</span>
-                      </div>
-                    </div>
-                    <CardMetaFooter
-                      author={template.createdBy}
-                      authorRows={[]}
-                      createdAt={template.createdAt ?? ""}
-                      updatedAt={template.updatedAt ?? ""}
-                      locale={locale}
-                      labels={{ created: t("sd.common.created"), modified: t("sd.common.modified") }}
-                    />
-                  </div>
-                </Card>
+                          </>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  }
+                />
               );
             })}
           </CardGrid>
         )}
-
-        </div>
       </PageContainer>
 
       <NewTemplateDialog

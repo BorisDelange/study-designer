@@ -1,4 +1,4 @@
-import { test, expect, openApp, waitForIsland } from "./fixtures";
+import { test, expect, openApp, waitForIsland, pickTemplate } from "./fixtures";
 
 test("a protocol's texts in each language: written in the page's, the other's shown and named until written", async ({ page }) => {
   await openApp(page);
@@ -75,8 +75,7 @@ test("a template's default written in both languages: a protocol made in French 
   await page.getByRole("button", { name: "Nouveau protocole" }).click();
   const dialog = page.getByRole("dialog", { name: "Nouveau protocole" });
   await dialog.getByLabel("Sigle").fill("BILINGUE");
-  await dialog.getByRole("combobox", { name: "Template" }).click();
-  await page.getByRole("option", { name: "Bilingue · v1.0.0" }).click();
+  await pickTemplate(page, dialog, "Bilingue");
   await dialog.getByRole("button", { name: "Créer" }).click();
   await page.locator("aside").first().getByRole("button", { name: "Accueil" }).click();
   const edit = page.getByRole("banner").getByRole("button", { name: "Modifier", exact: true });

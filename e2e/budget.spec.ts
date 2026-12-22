@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
-import { expect, openApp, test, waitForIsland } from "./fixtures";
+import { expect, openApp, test, waitForIsland, pickTemplate } from "./fixtures";
 
 /** Every figure here is made up. */
 
@@ -69,8 +69,7 @@ test("a budget: set up in a template (sections nested, a rule in percent), fille
   await page.getByRole("button", { name: "Nouveau protocole" }).click();
   const dialog = page.getByRole("dialog", { name: "Nouveau protocole" });
   await dialog.getByLabel("Sigle").fill("BUDG");
-  await dialog.getByRole("combobox", { name: "Template" }).click();
-  await page.getByRole("option", { name: /^Appel fictif/ }).click();
+  await pickTemplate(page, dialog, /^Appel fictif/);
   await dialog.getByRole("button", { name: "Créer" }).click();
   await page.locator("aside").first().getByRole("button", { name: "Financement" }).click();
 
@@ -265,8 +264,7 @@ test("a budget: a section's cap set in the template, warned in the protocol; its
   await page.getByRole("button", { name: "Nouveau protocole" }).click();
   const dialog = page.getByRole("dialog", { name: "Nouveau protocole" });
   await dialog.getByLabel("Sigle").fill("PLAF");
-  await dialog.getByRole("combobox", { name: "Template" }).click();
-  await page.getByRole("option", { name: /^Appel plafonné/ }).click();
+  await pickTemplate(page, dialog, /^Appel plafonné/);
   await dialog.getByRole("button", { name: "Créer" }).click();
   await page.locator("aside").first().getByRole("button", { name: "Financement" }).click();
   const cap = page.getByTestId("budget-cap");
@@ -341,8 +339,7 @@ test("a budget line from a cost table: only tables in the budget's currency offe
   await page.getByRole("button", { name: "Nouveau protocole" }).click();
   const dialog = page.getByRole("dialog", { name: "Nouveau protocole" });
   await dialog.getByLabel("Sigle").fill("ANNU");
-  await dialog.getByRole("combobox", { name: "Template" }).click();
-  await page.getByRole("option", { name: /^Appel Santé numérique 2027/ }).click();
+  await pickTemplate(page, dialog, /^Appel Santé numérique 2027/);
   await dialog.getByRole("button", { name: "Créer" }).click();
   await page.locator("aside").first().getByRole("button", { name: "Budget", exact: true }).click();
 

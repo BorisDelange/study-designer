@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import JSZip from "jszip";
-import { expect, gitRepo, openApp, test, waitForIsland } from "./fixtures";
+import { expect, gitRepo, openApp, test, waitForIsland, pickTemplate } from "./fixtures";
 
 async function openTemplates(page: Page): Promise<void> {
   await page.goto("/templates");
@@ -279,8 +279,7 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   await page.getByRole("button", { name: "Nouveau protocole" }).click();
   const dialog = page.getByRole("dialog", { name: "Nouveau protocole" });
   await dialog.getByLabel("Sigle").fill("CHUTEST");
-  await dialog.getByRole("combobox", { name: "Template" }).click();
-  await page.getByRole("option", { name: "CHU · v1.0.0" }).click();
+  await pickTemplate(page, dialog, "CHU");
   await dialog.getByRole("button", { name: "Créer" }).click();
   const nav = page.locator("aside").first();
   await expect(nav.getByRole("button", { name: "Budget" })).toBeVisible();
@@ -317,6 +316,41 @@ test("a protocol takes a template: its pages, its Word and HTML exports, then it
   await change.getByRole("button", { name: "Changer" }).click();
   await expect(page.locator("aside").first().getByRole("button", { name: "Éthique" })).toBeVisible();
   await expect(page.getByText("CHU · v1.1.0")).toBeVisible();
+});
+
+test("the template used by default: marked from its card, chosen first for a new protocol; the picker searches and filters", async ({ page }) => {
+  await openTemplates(page);
+  await newTemplate(page, "Rennes");
+  await openTemplates(page);
+  await cardMenu(page, "Rennes", "Utiliser par défaut");
+  await expect(card(page, "Rennes").getByText("Par défaut", { exact: true })).toBeVisible();
+  // The page's own filters: Word, which the new template takes from the default one, keeps it.
+  const all = await page.getByTestId("template-card").count();
+  await page.getByRole("button", { name: "Filtres" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Word" }).click();
+  await page.keyboard.press("Escape");
+  await expect(card(page, "Rennes")).toBeVisible();
+
+  await openApp(page);
+  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouveau protocole" });
+  await dialog.getByLabel("Sigle").fill("DEFAUT");
+  const chosen = dialog.getByRole("group", { name: "Template" }).getByTestId("template-card");
+  await expect(chosen).toHaveAccessibleName("Rennes");
+  // The picker: every template as a card, the one chosen pressed, the search narrowing them.
+  await chosen.click();
+  const picker = page.getByRole("dialog", { name: "Choisir un template" });
+  await expect(picker.getByTestId("template-card")).toHaveCount(all);
+  await expect(picker.getByRole("button", { name: "Rennes", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await picker.getByPlaceholder("Rechercher un template…").fill("introuvable");
+  await expect(picker.getByTestId("template-card")).toHaveCount(0);
+  await picker.getByPlaceholder("Rechercher un template…").fill("");
+  await picker.getByRole("button", { name: "Template par défaut", exact: true }).click();
+  await expect(picker).toBeHidden();
+  await expect(chosen).toHaveAccessibleName("Template par défaut");
+  await pickTemplate(page, dialog, "Rennes");
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  await expect(page.getByText("Rennes · v1.0.0")).toBeVisible();
 });
 
 test("the Word templates of before move into a template of their own", async ({ page }) => {
@@ -550,8 +584,7 @@ test("a template's page designed: fields reordered by drag, a tab removed, a fie
   await page.getByRole("button", { name: "Nouveau protocole" }).click();
   const dialog = page.getByRole("dialog", { name: "Nouveau protocole" });
   await dialog.getByLabel("Sigle").fill("CONCEPT");
-  await dialog.getByRole("combobox", { name: "Template" }).click();
-  await page.getByRole("option", { name: "Conception · v1.0.0" }).click();
+  await pickTemplate(page, dialog, "Conception");
   await dialog.getByRole("button", { name: "Créer" }).click();
   await page.locator("aside").first().getByRole("button", { name: "Dossier" }).click();
   const edit = page.getByRole("banner").getByRole("button", { name: "Modifier", exact: true });

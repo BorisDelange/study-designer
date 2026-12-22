@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 
 /** Every journey fails on an uncaught exception in the page. */
 export const test = base.extend<{ pageErrors: Error[] }>({
@@ -49,6 +49,17 @@ export async function createProtocol(page: Page, acronym = "ESSAI"): Promise<voi
   await dialog.getByLabel("Sigle").fill(acronym);
   await dialog.getByRole("button", { name: "Créer" }).click();
   await expect(page.locator("aside").first()).toBeVisible();
+}
+
+/**
+ * In the new protocol dialog, choose its template: a click on the template's card opens the
+ * picker, where a click on a template's card picks it.
+ */
+export async function pickTemplate(page: Page, dialog: Locator, name: string | RegExp): Promise<void> {
+  await dialog.getByRole("group", { name: "Template" }).getByTestId("template-card").click();
+  const picker = page.getByRole("dialog", { name: "Choisir un template" });
+  await picker.getByRole("button", typeof name === "string" ? { name, exact: true } : { name }).click();
+  await expect(picker).toBeHidden();
 }
 
 export { expect };

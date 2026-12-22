@@ -4,6 +4,9 @@ import { DialogShell } from "@/components/ui/dialog-shell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TemplateCard } from "./protocol-templates/TemplateCard";
+import { TemplatePickerDialog } from "./protocol-templates/TemplatePickerDialog";
+import { preferredTemplateId, templateItems } from "@/lib/study-designer/template-picking";
 import { EntityDialogTabs } from "@/components/ui/entity-dialog-tabs";
 import MembersPanel from "@/components/server/MembersPanel";
 import { isServerMode } from "@/lib/deployment";
@@ -21,14 +24,15 @@ import { isAcronymTaken } from "@/lib/study-designer/project-names";
 import { createDefaultProtocol } from "@/lib/study-designer/defaults";
 import { stampAuthored } from "@/lib/user-profile";
 import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
-import { DEFAULT_TEMPLATE_ID, localizedText, protocolTemplate, withFieldDefaults } from "@/lib/study-designer/protocol-template";
-import { currentVersion, ownTemplates } from "@/lib/study-designer/protocol-template-library";
+import { DEFAULT_TEMPLATE_ID, protocolTemplate, withFieldDefaults } from "@/lib/study-designer/protocol-template";
+import { currentVersion } from "@/lib/study-designer/protocol-template-library";
 
 
 /**
  * Edit what a protocol is called and what it is about, as Linkr's project dialog: General
  * holds the acronym (its short name, on cards and in the header chip), the full title, a
- * one-line description and, on create, the template; Metadata holds the status, the badges
+ * one-line description and, on create, the template (its card, which opens the picker of
+ * templates; the one marked *Use by default* to start with); Metadata holds the status, the badges
  * and the version. The same
  * fields are editable in General information; this dialog reaches them from the
  * dashboard card and the header chip's menu without switching to edit mode.
@@ -48,6 +52,7 @@ export default function ProjectEditDialog({
   const { state, dispatch, t, locale } = useStudyDesigner();
   const { templates } = useProtocolTemplates();
   const [templateId, setTemplateId] = useState(DEFAULT_TEMPLATE_ID);
+  const [picking, setPicking] = useState(false);
   const [acronym, setAcronym] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -69,10 +74,12 @@ export default function ProjectEditDialog({
     setBadges(project?.badges ?? []);
     setStatus(project ? (project.generalInfo?.status ?? "") : "draft");
     setVersion(project ? (project.generalInfo?.version ?? "") : "1.0.0");
-    setTemplateId(DEFAULT_TEMPLATE_ID);
+    setTemplateId(preferredTemplateId(templates));
+    // The library as it is when the dialog opens: a change to it later does not move the choice.
   }, [open, project]);
 
   const creating = project === null;
+  const picked = templateItems(templates).find((i) => i.template.id === templateId) ?? templateItems(templates)[0];
   const taken = isAcronymTaken(state.projects, project?.id ?? "", acronym);
   const unchanged =
     !creating &&
@@ -154,25 +161,23 @@ export default function ProjectEditDialog({
                 placeholder={t("sd.project.descriptionPlaceholder")}
               />
             </div>
-            {creating && templates.length > 0 && (
+            {creating && (
               <div className="space-y-1.5">
                 <div className="flex items-center gap-1">
-                  <Label htmlFor={`${ids}-template`}>{t("sd.project.template")}</Label>
+                  <Label id={`${ids}-template`}>{t("sd.project.template")}</Label>
                   <InfoTip label={t("sd.info.field")}>{t("sd.project.templateHint")}</InfoTip>
                 </div>
-                <Select value={templateId} onValueChange={setTemplateId}>
-                  <SelectTrigger id={`${ids}-template`} className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={DEFAULT_TEMPLATE_ID}>{t("sd.templates.defaultName")}</SelectItem>
-                    {ownTemplates(templates).map((e) => (
-                      <SelectItem key={e.template.id} value={e.template.id}>
-                        {localizedText(e.template.name, locale)} · v{currentVersion(e).version}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div aria-labelledby={`${ids}-template`} role="group">
+                  <TemplateCard
+                    template={picked.entry ? currentVersion(picked.entry) : picked.template}
+                    locale={locale}
+                    t={t}
+                    preferred={picked.template.id === preferredTemplateId(templates)}
+                    onOpen={() => setPicking(true)}
+                    className="min-h-0 pb-0"
+                  />
+                </div>
+                <p className="text-[11px] text-muted-foreground">{t("sd.project.changeTemplateHint")}</p>
               </div>
             )}
           </>
@@ -213,6 +218,7 @@ export default function ProjectEditDialog({
           </>
         }
       />
+      <TemplatePickerDialog open={picking} onOpenChange={setPicking} templates={templates} value={templateId} onPick={setTemplateId} t={t} locale={locale} />
     </DialogShell>
   );
 }
