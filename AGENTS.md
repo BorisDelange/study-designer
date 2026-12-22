@@ -28,8 +28,8 @@ npm run test:e2e:server   # server mode's journeys: the API and the site built f
 
 # Server mode (api/, Python 3.12 with uv)
 cd api && uv sync && uv run pytest && uv run ruff check .
-SD_CORS_ORIGINS=http://localhost:4321 uv run uvicorn app.main:app_factory --factory --reload --port 8000
-PUBLIC_API_URL=http://localhost:8000/ npm run dev    # the site against it
+npm run dev:all      # the site in server mode and the API, one terminal (4321 and 8000; Ctrl+C stops both)
+npm run dev:api      # the API alone, with reload (data in api/data/)
 docker compose -f docker/docker-compose.yml up -d --build   # both, as deployed (docker/.env)
 ```
 

@@ -13,6 +13,6 @@ uv run pytest                                  # the tests, each on a data folde
 uv run ruff check .
 ```
 
-The settings are environment variables prefixed `SD_` (see `app/config.py`). Run the site against
-it with `PUBLIC_API_URL=http://localhost:8000/ SD_CORS_ORIGINS=http://localhost:4321`, or build the
+The settings are environment variables prefixed `SD_` (see `app/config.py`). From the repository's
+root, `npm run dev:all` runs the site against it (both with reload, one terminal), or build the
 site with `PUBLIC_API_URL=/` and serve it from the API with `SD_STATIC_DIR=../dist`.
