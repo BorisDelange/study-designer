@@ -1,8 +1,12 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import SummaryApp from "@/components/summary/SummaryApp";
 ---
 
-<BaseLayout title="Résumé · Study Designer" description="Le résumé de ce Study Designer : son README, ses derniers protocoles, templates, tables de coûts et modèles de données." locale="fr">
-  <SummaryApp client:load locale="fr" />
-</BaseLayout>
+<BaseLayout page="summary" locale="fr" description="Le résumé de ce Study Designer : son README, ses derniers protocoles, templates, tables de coûts et modèles de données." />
+
+<!-- The page's code, fetched beside the application's rather than after it, and ready when the application opens it. -->
+<script>
+  import "@/components/summary/SummaryApp";
+  import { preloadPage } from "@/components/app/page-registry";
+  preloadPage("summary");
+</script>

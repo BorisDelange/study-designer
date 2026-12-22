@@ -1,12 +1,12 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import VersioningApp from "@/components/study-designer/versioning/VersioningApp";
 ---
 
-<BaseLayout
-  title="Versioning et export · Study Designer"
-  description="Sauvegardez et restaurez vos protocoles, auteurs, templates et modèles de données en une archive."
-  locale="fr"
->
-  <VersioningApp client:load locale="fr" />
-</BaseLayout>
+<BaseLayout page="versioning" locale="fr" description="Sauvegardez et restaurez vos protocoles, auteurs, templates et modèles de données en une archive." />
+
+<!-- The page's code, fetched beside the application's rather than after it, and ready when the application opens it. -->
+<script>
+  import "@/components/study-designer/versioning/VersioningApp";
+  import { preloadPage } from "@/components/app/page-registry";
+  preloadPage("versioning");
+</script>

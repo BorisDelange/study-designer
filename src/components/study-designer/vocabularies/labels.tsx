@@ -18,8 +18,8 @@ export function fillLabel(text: string, vars?: Vars): string {
 }
 
 /**
- * The Vocabularies page's labels. The page runs outside the protocol app (its
- * own island), so it does not get `useStudyDesigner().t`; it reads the same
+ * The Vocabularies page's labels. The page runs outside the protocol app (a page
+ * of its own), so it does not get `useStudyDesigner().t`; it reads the same
  * `sd.*` table (`getStudyDesignerLabels`).
  */
 export function VocabLabelsProvider({ labels, locale, children }: { labels: Record<string, string>; locale: string; children: ReactNode }) {

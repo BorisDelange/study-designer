@@ -18,7 +18,7 @@ import { adoptProtocolTemplates, libraryTemplateList, docxExportIds, templateLib
 import { newTemplate } from "./template-library";
 
 /**
- * Every kind's store, for the versioning page (its own island, outside the protocol app): the
+ * Every kind's store, for the versioning page (a page of its own, outside the protocol app): the
  * protocols (`storage/protocol-store.ts`), the directory, the templates, the data models, the
  * cost tables and the badge categories (each its `StoredValue`), the files (`FileStore`,
  * `WordFileStore`). Thin on purpose: the logic is in `archive.ts` and `archive-import.ts`.

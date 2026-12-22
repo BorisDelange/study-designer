@@ -1,13 +1,10 @@
 ---
 import "@/styles/global.css";
-import Navbar from "@/components/layout/Navbar.astro";
-import Footer from "@/components/layout/Footer.astro";
-import AppSidebar, { type AppNavItem, type AppNavKey } from "@/components/layout/AppSidebar";
-import AuthGate from "@/components/server/AuthGate";
+import AppShell from "@/components/app/AppShell";
 import { isServerMode } from "@/lib/deployment";
 import { PERMISSIONS_STYLE_ID, SESSION_KEY } from "@/lib/api/client";
-import { localeBase } from "@/lib/study-designer/routes";
-import { SITE_BASE, withoutBase } from "@/lib/base-path";
+import { SITE_BASE } from "@/lib/base-path";
+import { pageTitle, type AppPage } from "@/lib/app-pages";
 import { getStudyDesignerLabels, PAGE_LABELS_ID, pageLabelsJson } from "@/lib/i18n";
 import {
   SIDEBAR_COLLAPSE_BELOW,
@@ -17,48 +14,24 @@ import {
   SIDEBAR_WIDTH_KEY,
 } from "@/lib/app-sidebar-store";
 
+/**
+ * Every address's HTML file: the same application (`AppShell`, docs/planning/single-page-app-plan.md),
+ * with the title and description of the page the address names, so that a link, a reload and the
+ * host find a file. The page itself opens in the browser.
+ */
 interface Props {
-  title: string;
+  /** The page the address names; `null` for the not-found page. */
+  page: AppPage | null;
   description?: string;
   locale?: "fr" | "en";
-  /** The page fills the viewport and scrolls inside its own panes (the app); otherwise the page column scrolls. */
-  fullHeight?: boolean;
-  /** The title shown in the header; by default the name of the sidebar entry the page belongs to. */
-  heading?: string;
 }
 
-const { title, description, locale = "fr", fullHeight = false, heading } = Astro.props;
+const { page, description, locale = "fr" } = Astro.props;
 const defaultDescription =
   locale === "en"
     ? "Linkr Study Designer — design your clinical research protocol."
     : "Linkr Study Designer — concevez votre protocole de recherche clinique.";
-
-const l = getStudyDesignerLabels(locale);
-const prefix = localeBase(locale);
-const navItems: AppNavItem[] = [
-  { key: "summary", label: l["sd.nav.summary"], href: `${prefix}/summary` },
-  { key: "protocols", label: l["sd.nav.protocols"], href: `${prefix}/` },
-  { key: "statistics", label: l["sd.nav.statistics"], href: `${prefix}/statistics`, permission: "stats:read" },
-  { key: "templates", label: l["sd.nav.templates"], href: `${prefix}/templates` },
-  { key: "people", label: l["sd.nav.authors"], href: `${prefix}/people` },
-  { key: "cost-references", label: l["sd.nav.costReferences"], href: `${prefix}/cost-references` },
-  { key: "vocabularies", label: l["sd.nav.vocabularies"], href: `${prefix}/vocabularies` },
-  { key: "data-models", label: l["sd.nav.dataModels"], href: `${prefix}/data-models` },
-  { key: "catalog", label: l["sd.nav.catalog"], href: `${prefix}/catalog` },
-  { key: "versioning", label: l["sd.nav.versioning"], href: `${prefix}/versioning` },
-];
-const bottomItems: AppNavItem[] = [{ key: "settings", label: l["sd.nav.settings"], href: `${prefix}/settings` }];
-// About is a button of the header, between Docs and the language; its page is still named.
-const aboutItem: AppNavItem = { key: "about", label: l["sd.nav.about"], href: `${prefix}/about` };
-const pages = [...navItems, ...bottomItems, aboutItem];
-
-// The sidebar entry this page belongs to, from its path (the app's protocol URLs are Protocols).
-const path = withoutBase(Astro.url.pathname).replace(/^\/en(?=\/|$)/, "").replace(/\/$/, "") || "/";
-const active: AppNavKey | null =
-  path === "/" || path.startsWith("/protocols")
-    ? "protocols"
-    : (pages.find((i) => i.key !== "protocols" && path.startsWith(`/${i.key}`))?.key ?? null);
-const headerTitle = heading ?? pages.find((i) => i.key === active)?.label ?? "";
+const title = pageTitle(page, getStudyDesignerLabels(locale));
 ---
 
 <!doctype html>
@@ -127,32 +100,6 @@ const headerTitle = heading ?? pages.find((i) => i.key === active)?.label ?? "";
     </script>
   </head>
   <body class="flex h-dvh overflow-hidden">
-    {/* Server mode: the first run, the sign-in or "server unreachable", over the page until a session exists.
-        Rendered in the browser only: it knows there whether a session is kept, and opens the page at once if so. */}
-    {isServerMode() && <AuthGate client:only="react" />}
-    <AppSidebar
-      client:load
-      homeHref={`${prefix}/`}
-      items={navItems}
-      bottomItems={bottomItems}
-      active={active}
-      labels={{ menu: l["sd.nav.menu"], collapse: l["sd.sidebar.collapse"], expand: l["sd.sidebar.expand"] }}
-    />
-    <div class="flex min-w-0 flex-1 flex-col">
-      <Navbar
-        title={headerTitle}
-        mobileItems={[...navItems, ...bottomItems]}
-        active={active}
-      />
-      <main
-        class:list={[
-          "flex min-h-0 flex-1 flex-col",
-          fullHeight ? "overflow-hidden" : "overflow-y-auto",
-        ]}
-      >
-        <slot />
-      </main>
-      <Footer />
-    </div>
+    <AppShell client:load locale={locale} path={Astro.url.pathname} />
   </body>
 </html>

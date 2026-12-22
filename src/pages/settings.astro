@@ -1,8 +1,12 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import SettingsApp from "@/components/settings/SettingsApp";
 ---
 
-<BaseLayout title="Paramètres · Study Designer" description="Les réglages de Study Designer dans ce navigateur." locale="fr">
-  <SettingsApp client:load locale="fr" />
-</BaseLayout>
+<BaseLayout page="settings" locale="fr" description="Les réglages de Study Designer dans ce navigateur." />
+
+<!-- The page's code, fetched beside the application's rather than after it, and ready when the application opens it. -->
+<script>
+  import "@/components/settings/SettingsApp";
+  import { preloadPage } from "@/components/app/page-registry";
+  preloadPage("settings");
+</script>

@@ -16,9 +16,9 @@ import { SetupWizard, type SetupStatus } from "./SetupWizard";
 type Gate = { kind: "checking" } | { kind: "unreachable" } | { kind: "setup"; status: SetupStatus } | { kind: "login"; status: SetupStatus } | { kind: "open" };
 
 /**
- * The server mode's gate, over every page (BaseLayout): until a session exists it covers the page
+ * The server mode's gate, over every page (AppShell): until a session exists it covers the page
  * with the first-run wizard (no account yet), the sign-in, or *Server unreachable*. The page's
- * islands mount beneath it and their reads wait for the session (`apiFetch`). Client-only, nothing.
+ * page mounts beneath it and its reads wait for the session (`apiFetch`). Client-only, nothing.
  * Linkr's AuthGate pattern, written anew.
  */
 export default function AuthGate() {
@@ -29,8 +29,8 @@ export default function AuthGate() {
 function ServerGate() {
   const t = uiLabel;
   // A session kept from an earlier page opens this one at once: the account is checked behind it,
-  // and only a refusal brings the gate back. Covering each page until the server answers made every
-  // change of page blink (the site is one page per address, each loaded anew).
+  // and only a refusal brings the gate back (a reload, a link from elsewhere): covering the page
+  // until the server answers would make each opening blink.
   const [gate, setGate] = useState<Gate>(() => (currentSession() ? { kind: "open" } : { kind: "checking" }));
 
   const check = async () => {

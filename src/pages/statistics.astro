@@ -1,8 +1,12 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import StatisticsApp from "@/components/statistics/StatisticsApp";
 ---
 
-<BaseLayout title="Statistiques · Study Designer" description="Les protocoles comptés : par statut, template, badge, période, champ." locale="fr">
-  <StatisticsApp client:load locale="fr" />
-</BaseLayout>
+<BaseLayout page="statistics" locale="fr" description="Les protocoles comptés : par statut, template, badge, période, champ." />
+
+<!-- The page's code, fetched beside the application's rather than after it, and ready when the application opens it. -->
+<script>
+  import "@/components/statistics/StatisticsApp";
+  import { preloadPage } from "@/components/app/page-registry";
+  preloadPage("statistics");
+</script>

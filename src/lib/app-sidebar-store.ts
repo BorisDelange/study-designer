@@ -1,12 +1,12 @@
 /**
- * The app sidebar's state, shared by the islands of a page (Astro bundles a module
- * once per page, so `AppSidebar` and the protocol app read the same store).
+ * The app sidebar's state, shared by the application's frame and its pages (`AppSidebar`
+ * and the protocol or template editor read the same store).
  *
  * - `width`: the sidebar's width in px, remembered across pages and sessions.
  *   Narrower than `SIDEBAR_COLLAPSE_BELOW`, the sidebar is the icon rail.
  * - `mode`: `app` lists the site's pages; `project` gives the sidebar to the open
  *   protocol, whose app renders its sections into the sidebar's slot.
- * - `ready`: the sidebar island has hydrated, so its slot can take a portal without
+ * - `ready`: the sidebar has hydrated, so its slot can take a portal without
  *   upsetting hydration.
  */
 export const SIDEBAR_WIDTH_KEY = "linkr-sd-sidebar-width";

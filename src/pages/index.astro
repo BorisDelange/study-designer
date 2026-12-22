@@ -1,15 +1,12 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import StudyDesignerApp from "@/components/study-designer/StudyDesignerApp";
 ---
 
-<BaseLayout
-  title="Study Designer"
-  description="Définissez vos variables, critères d'inclusion et plan d'analyse."
-  locale="fr"
-  fullHeight
->
-  <div class="flex h-full min-h-0 flex-col">
-    <StudyDesignerApp client:load locale="fr" />
-  </div>
-</BaseLayout>
+<BaseLayout page="protocols" locale="fr" description="Définissez vos variables, critères d'inclusion et plan d'analyse." />
+
+<!-- The page's code, fetched beside the application's rather than after it, and ready when the application opens it. -->
+<script>
+  import "@/components/study-designer/StudyDesignerApp";
+  import { preloadPage } from "@/components/app/page-registry";
+  preloadPage("protocols");
+</script>

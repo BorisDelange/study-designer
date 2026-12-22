@@ -7,7 +7,7 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 | Concern | Choice |
 |---|---|
 | Site | Astro 5, static output, each page in French (`/…`) and English (`/en/…`): the Summary (`/summary`), the protocols app (`/`), the Statistics (`/statistics`), the templates (`/templates`), the people directory (`/people`; `/authors` redirects there), the cost references (`/cost-references`), the Vocabularies (`/vocabularies`), the data models (`/data-models`), the Catalog (`/catalog`), Versioning & export (`/versioning`), Settings (`/settings`), the profile (`/profile`), About (`/about`) and the 404 page |
-| App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); every other page's content is an island of its own (`SummaryApp`, `ProtocolTemplatesApp`, `AuthorLibraryApp`, `CostReferencesApp`, `VocabulariesApp`, `DataModelsApp`, `CatalogApp`, `VersioningApp`, `SettingsApp`, `ProfilePage`), beside the shell's (`AppSidebar`, `HeaderActions`, `NavbarMobile`, `StatusBar`) |
+| App | React 19, one application as Linkr's: a single island (`AppShell`, `client:load`) holds the sidebar, the header and the footer, and shows the page the address names (`StudyDesignerApp`, `SummaryApp`, `ProtocolTemplatesApp`, `AuthorLibraryApp`, `CostReferencesApp`, `VocabulariesApp`, `DataModelsApp`, `CatalogApp`, `VersioningApp`, `SettingsApp`, `StatisticsApp`, `ProfilePage`, `AboutPage`), each loaded when first opened; see *Page shell* |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`), OKLCH tokens in `src/styles/global.css`, dark mode via `.dark` on `<html>` |
 | Components | shadcn/ui pattern: Radix primitives + `class-variance-authority` + `cn()` (`src/lib/utils.ts`) |
 | Editors | `@monaco-editor/react` with Monaco 0.58 bundled, not fetched from its CDN (`monaco-editor/editor`, its features, the SQL, HTML, CSS and Markdown definitions, loaded on demand: `sql/load-monaco.ts`; its prebuilt stylesheet through an alias of `astro.config.mjs`, as the package exports its ESM modules only), react-markdown + remark-gfm (no raw HTML: what a remote file or an import writes is shown as Markdown only) |
@@ -21,14 +21,16 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 ```
 src/
 ├── pages/                    # index (the protocols), summary, statistics, templates, people, cost-references, vocabularies, data-models, catalog, versioning, settings, profile, about, 404 (FR) and the same under en/ (no 404)
-├── layouts/BaseLayout.astro  # HTML shell, the page's labels, theme and sidebar bootstrap, sidebar, header, footer
+├── layouts/BaseLayout.astro  # Every address's HTML file: the page's title and labels, theme and sidebar bootstrap, the application (AppShell)
 ├── components/
 │   ├── layout/               # AppSidebar (+ sidebar-parts), Navbar, NavbarMobile, HeaderActions, Footer, StatusBar
 │   ├── about/                # The About text, once per language
 │   ├── profile/              # ProfilePage
-│   ├── settings/             # Settings page (its own island): badge categories, reset, organisation
-│   ├── summary/              # Summary page (its own island)
-│   ├── statistics/           # Statistics page (its own island): dashboards, widgets, their editor
+│   ├── app/                  # The application: AppShell (frame, links, the page shown), AppHeader, page-registry (each page's code)
+│   ├── about/                # About page
+│   ├── settings/             # Settings page: badge categories, reset, organisation
+│   ├── summary/              # Summary page
+│   ├── statistics/           # Statistics page: dashboards, widgets, their editor
 │   ├── ui/                   # Shared primitives, most of them Linkr's (see ui-patterns.md), LinkrLogo, SourceCodeButtons
 │   └── study-designer/       # The app
 │       ├── StudyDesignerApp.tsx  # Entry: provider + AppContent
@@ -41,13 +43,13 @@ src/
 │       ├── sections/             # One component per section
 │       ├── criteria/             # Criteria tree + one form per criterion type
 │       ├── variables/            # Variables, concept set picker, dictionaries
-│       ├── templates/            # Templates page (its own island), edit dialog, export dialog
-│       ├── data-models/          # Data models page (its own island): cards, a model's page, import
-│       ├── cost-references/      # Cost references page (its own island): cost tables, a row a job or an item
-│       ├── catalog/              # Catalog page (its own island), the catalogs' settings, the import dialog (ZIP, Git, catalog)
-│       ├── vocabularies/         # The Vocabularies page (its own island)
-│       ├── authors/              # People directory page (its own island), picker, edit dialog
-│       ├── versioning/           # Versioning & export page (its own island): the archive's export and import
+│       ├── templates/            # Templates page, edit dialog, export dialog
+│       ├── data-models/          # Data models page: cards, a model's page, import
+│       ├── cost-references/      # Cost references page: cost tables, a row a job or an item
+│       ├── catalog/              # Catalog page, the catalogs' settings, the import dialog (ZIP, Git, catalog)
+│       ├── vocabularies/         # The Vocabularies page
+│       ├── authors/              # People directory page, picker, edit dialog
+│       ├── versioning/           # Versioning & export page: the archive's export and import
 │       ├── schema/               # Mapping view (as Linkr's), summary, applying a model to the protocol
 │       ├── analysis/ sql/ ui/
 ├── hooks/                    # Shared hooks: the address (use-location, use-url-tab), the libraries in localStorage, the concept search, the sidebar's size
@@ -62,25 +64,51 @@ src/
 
 ## Page shell
 
-Linkr's layout (`App.tsx`): `BaseLayout.astro` makes the body exactly the viewport (`h-dvh`). On
-the left, `AppSidebar` runs its full height; beside it, a column holds the header, the page
-(`<main>`) and the footer. A page scrolls inside `<main>`; an app page passes `fullHeight` and
-scrolls inside its own panes. Inline scripts apply the theme (`localStorage.theme`, else
-`prefers-color-scheme`) and the sidebar's width (`--sd-sidebar-w`) before paint.
+Linkr's layout (`App.tsx`): the body is exactly the viewport (`h-dvh`). On the left, `AppSidebar`
+runs its full height; beside it, a column holds the header, the page (`<main>`) and the footer. A
+page scrolls inside `<main>`; the protocols and the templates fill it and scroll inside their own
+panes (`isFullHeightPage`). Inline scripts of `BaseLayout.astro` apply the theme
+(`localStorage.theme`, else `prefers-color-scheme`) and the sidebar's width (`--sd-sidebar-w`)
+before paint.
 
-Each page is its own document (Astro's pages, not a single-page app): a link is fetched ahead when
-the pointer rests on it (`prefetch`, `prefetchAll` on hover, `astro.config.mjs`), so the next page is
-in the cache when clicked. A portal that serves the build should serve it compressed (the portal's
-build writes a `.gz` beside each text file, which GitLab Pages serves).
+**One application** (decided 2026-12-22, [planning/single-page-app-plan.md](planning/single-page-app-plan.md)),
+as Linkr: the frame stays and only the page changes, what is loaded stays loaded.
 
-**Sidebar** (`layout/AppSidebar.tsx`, an island on every page): the logo and the collapse button
+- `AppShell` (`components/app/`) is the one island of every HTML file. The page is a function of
+  the address (`lib/app-pages.ts`: `pageOfPath`, `pagePath`, `pageTitle`; `/` and `/protocols/…`
+  are the protocols'), read through `useLocation`, as the pages read their own part of it (a
+  protocol, `?tab=`, `?id=`). No router library.
+- A click on a link of the site to a page of the same language opens it in place (`goTo`,
+  `lib/app-navigation.ts`, through `navigate`; a link to the page already shown is followed as on
+  Back, by a `popstate`). Another language, another site, a new tab or window, a download, an
+  address that names no page (an old one that redirects, a file) are the browser's
+  (`navigationKind`). A new page starts at its top (`<main>` is keyed by the page) and sets the
+  window's title.
+- Each page's code is loaded the first time it opens (`page-registry.ts`), not through
+  `React.lazy`: React holds a suspended tree back for a moment before showing it, which each page
+  change would wait. The HTML file of an address fetches its own page's code beside the shell's (a
+  `<script>` in each `src/pages/*.astro`), and a link the pointer rests on fetches its page's.
+- Astro still writes an HTML file per address (`/templates/`, `/en/templates/`…), each the same
+  shell with its page's title and description, so a link, a reload and the host need nothing new.
+  The page's part renders in the browser only (`mounted`): the protocols, the templates and the
+  rest are read there. The 404 page sends a protocol's address to the app as before, and shows the
+  application's not-found page for any other.
+- What a page held is let go when it closes: the protocol and template editors give the sidebar back
+  to the site's pages; the protocol's last change, still in the save's debounce, is saved then
+  (`StudyDesignerContext`, as on `pagehide`); the Scripts editor's unsaved files ask before another
+  page opens (`lib/leave-guard.ts`, the browser's `confirm`), as `beforeunload` asks before the
+  window closes. A page that fails to load or render says so with *Reload* (`PageBoundary`).
+
+A portal that serves the build should serve it compressed (the portal's build writes a `.gz` beside
+each text file, which GitLab Pages serves).
+
+**Sidebar** (`layout/AppSidebar.tsx`, in the shell): the logo and the collapse button
 (`PanelLeftClose`, `PanelLeftOpen` once folded) at the top, the site's pages (Summary, Protocols, Templates, People, Cost
-references, Vocabularies, Data models, Catalog, Versioning & export; `BaseLayout.astro`) under a *Menu* label, Settings at the bottom (About is in the header). Its rows and label are Linkr's (`layout/sidebar-parts.tsx`,
+references, Vocabularies, Data models, Catalog, Versioning & export; `AppShell`) under a *Menu* label, Settings at the bottom (About is in the header). Its rows and label are Linkr's (`layout/sidebar-parts.tsx`,
 shared with the protocol's sections and the mobile menus; see ui-patterns.md). It can be
 dragged from 52 px (an icon rail, labels in tooltips) to 440 px; released under 180 px it snaps to
 the rail; the width is kept in `localStorage` `linkr-sd-sidebar-width` and is the same on every
-page. A drag the browser cancels, or whose pointer capture is lost, ends as a release does. Its state lives in `lib/app-sidebar-store.ts`, a module shared by the page's islands (Astro
-bundles it once per page). Inside a protocol the app sets `mode: "project"`: the page list gives
+page. A drag the browser cancels, or whose pointer capture is lost, ends as a release does. Its state lives in `lib/app-sidebar-store.ts`, a module the shell and the pages share. Inside a protocol the app sets `mode: "project"`: the page list gives
 way to a slot (`#sd-sidebar-slot`) the app renders into with a portal (`StudyDesignerSidebar`:
 back to the protocols, Simple / Advanced, then the sections under the protocol's acronym, grouped by stage), as a project takes over
 Linkr's sidebar. Its actions are in the header's chip. The app
@@ -94,7 +122,7 @@ the app opens the protocol: an inline script of `BaseLayout` marks the page (`da
 once loaded. The language switch goes to the app page with the protocol's address in `?p=`
 directly, not through the 404 page.
 
-**Header** (`layout/Navbar.astro`), Linkr's `Header.tsx`: 48 px, the page's name at the left in
+**Header** (`app/AppHeader.tsx`), Linkr's `Header.tsx`: 48 px, the page's name at the left in
 `text-[13px] font-medium`; inside a protocol the app renders into the header's slot
 (`#sd-header-slot`) its breadcrumb (back arrow, the protocol's name as a chip, the section) and
 the read / edit switch with the save state, which hides the page's name (`global.css`). The chip
@@ -118,8 +146,7 @@ Study Designer*). It reads the stored protocols as the page's language shows the
 (`protocolView`), and follows a change made in another tab (`storage`). A browser that refuses to
 store says so in a dialog rather than losing the edit; so do Settings' organisation and the Profile.
 
-**Settings** (`/settings`, `components/settings/SettingsApp.tsx`, an island outside the app's
-provider): two groups of tabs, as Linkr's. *Study Designer*: *Badges* (the badge categories, see
+**Settings** (`/settings`, `components/settings/SettingsApp.tsx`, outside the protocols' provider): two groups of tabs, as Linkr's. *Study Designer*: *Badges* (the badge categories, see
 *Badges*) and *Reset*. *Accounts*: *Organization*, the one organisation this Study Designer belongs
 to (Study Designer stands where a Linkr workspace does, with no level above, so one rather than a
 list; `instance-organization.ts`, key `linkr-sd-organization`, reset as *This Study Designer*; its card opens its
@@ -135,10 +162,10 @@ catalogs' last loads are kept, they are public data). The attachments' database 
 protocols, the templates' and the cost tables' READMEs: a kind reset deletes the files it holds
 that no kind kept holds (`attachmentsToReset`), never the whole database. After a confirmation, it clears them and reloads the page
 with `?reset=done`, which says so once. A database held open by another tab stops the reset with
-a message. The About page is static Astro, its text in `components/about/About{Fr,En}.astro`.
+a message. The About page's text is in `components/about/AboutPage.tsx`, one block per language.
 
-The footer (`Footer.astro`) renders `StatusBar`, a React island fed with `sd.footer.*` labels; the
-app itself uses the `sd.*` label table through its context, each page's island reading it with
+The footer is `StatusBar`, fed with `sd.footer.*` labels by the shell; the app itself uses the
+`sd.*` label table through its context, each page reading it with
 `getStudyDesignerLabels(locale)` (see *i18n*). UI components follow Linkr's: see
 [ui-patterns.md](ui-patterns.md).
 
@@ -777,7 +804,7 @@ on an author card updates the linked entry, else the one with the same ORCID, em
 entry shows *In the directory* instead. Nothing syncs on its own: a change on either side is
 carried over by that button.
 
-The page (`/people`, `/en/people`; `components/study-designer/authors/`, its own island, label
+The page (`/people`, `/en/people`; `components/study-designer/authors/`, label
 `sd.nav.authors`; `/authors` and `/en/authors` redirect there, `redirects` in `astro.config.mjs`)
 has two tabs (`?tab=people`, `?tab=organizations`), each with its count: the people as cards
 (*New person*, edit, delete after asking, search), and the organisations the same way.
@@ -806,8 +833,8 @@ and name, *The Budget field*). Who made an organisation, a person or a cost tabl
 
 ### Versioning & export (the archive of everything)
 
-The page (`/versioning`, `/en/versioning`; `components/study-designer/versioning/`, its own
-island; Linkr's title *Versioning et export* / *Versioning & export*, sidebar entry after
+The page (`/versioning`, `/en/versioning`; `components/study-designer/versioning/`;
+Linkr's title *Versioning et export* / *Versioning & export*, sidebar entry after
 Templates) follows Linkr's workspace versioning page (`AppVersioningPage`, `WsExportTab`),
 client-only: no Git tab, since there is no server and no network call the user did not ask
 for. A muted band says everything stays in this browser; two tabs, in `?tab=` (`useUrlTab`):
@@ -1163,8 +1190,8 @@ Linkr's model (`features/warehouse/vocabularies`): a landing with two cards, the
 kind, `?section=ohdsi` or `?section=dictionaries`, each with a browse tab and a manage tab
 (`?tab=manage`, through `useUrlTab`). The installed dictionaries are cards (`DictionariesPanel`: their source, sets and sync date):
 a click lists the dictionary's sets (the browse tab, its Dictionary filter set), the "…" menu
-updates or deletes it. The page is its own island
-(`components/study-designer/vocabularies/VocabulariesApp.tsx`); its labels are the same `sd.*`
+updates or deletes it. The page is
+`components/study-designer/vocabularies/VocabulariesApp.tsx`; its labels are the same `sd.*`
 table (`getStudyDesignerLabels`). An error reads in the page's language: a label key as such,
 any other (the browser's, IndexedDB's) as a generic message with its own text as the detail
 (`describeError`, `VocabErrorLine`, `labels.tsx`); a server's refusal by its code. The logic is
@@ -1370,8 +1397,8 @@ the author directory is (`useSyncExternalStore`, a window event and the `storage
 data models page and the protocol app read one store and follow each other's changes, across
 tabs too.
 
-**The page** (`/data-models`, `/en/data-models`; `components/study-designer/data-models/`, its
-own island, sidebar entry after Templates, `Database` in sky, Linkr's colour for schema
+**The page** (`/data-models`, `/en/data-models`; `components/study-designer/data-models/`,
+sidebar entry after Templates, `Database` in sky, Linkr's colour for schema
 presets):
 
 - **Data models**: the user's models (imported, installed from a catalog, saved from a
@@ -1483,7 +1510,7 @@ allows, a link to its official text and its text, with *Change*, *Edit* (any lic
 ### Cost references
 
 **The page** (`/cost-references`, `/en/cost-references`; `components/study-designer/cost-references/`,
-its own island, sidebar entry after People & organizations, `Coins` in emerald), the budget plan's first step
+sidebar entry after People & organizations, `Coins` in emerald), the budget plan's first step
 (`docs/planning/budget-plan.md`): the tables a budget takes its costs from. A list (Import, New, a
 card each: currency, version, the
 organisation, the validity, how many rows; its menu edits, duplicates, exports, deletes after asking) and,
@@ -1616,7 +1643,7 @@ cent. A budget read from a file gets unique line ids.
 
 ### Catalog
 
-**The page** (`/catalog`, `/en/catalog`; `components/study-designer/catalog/`, its own island,
+**The page** (`/catalog`, `/en/catalog`; `components/study-designer/catalog/`,
 sidebar entry before *Versioning & export*, Linkr's `Store` icon), laid out as Linkr's Catalog page
 (`CatalogBrowser` with `header`): the title and description, the catalog picked among this
 browser's at their right with the gear (*Manage catalogs*); under them *Want to share your work?
@@ -1889,8 +1916,9 @@ A page carries the labels of its language once: `BaseLayout.astro` writes them i
 JSON (`<script type="application/json" id="sd-labels">`, `pageLabelsJson`, `<` escaped), and no
 script ships the table. `getStudyDesignerLabels(locale)` reads the table on the server (and in the
 unit tests) and the page's JSON in the browser: `import.meta.env.SSR` is a constant of each build,
-so the client's drops the table with the branch that reads it. The islands take only `locale`
-from their page and read their labels themselves, so the server render and the hydration read
+so the client's drops the table with the branch that reads it. The shell and its pages take only
+`locale` and read their labels themselves; each language is its own document (the language switch
+loads the other), so the server render and the hydration read
 the same; `uiLabel` (the primitives) reads them too. The browser holds the other language's
 labels only for `BOTH_LANGUAGES_KEYS`, names written into data in both languages at once (the
 Word templates moved into a protocol template, a template's copy) and the section title that tells
@@ -1910,7 +1938,7 @@ is AGPL, so none of it is copied: the patterns are followed and the code written
 
 - **At build time, not at run time.** `isServerMode()` (`lib/deployment.ts`) is
   `!!import.meta.env.PUBLIC_API_URL`. Client-only, nothing below loads: each server
-  implementation is imported dynamically, and `BaseLayout` mounts the `AuthGate` island only in
+  implementation is imported dynamically, and the shell's `AuthGate` renders nothing but in
   server mode. The footer shows *Server* or *Client*.
 - **`PUBLIC_API_URL=/`** means the API is on the site's own origin, under its base: the images
   build it so, and no address is baked into the bundle. `apiRoot()` (`lib/api/client.ts`) gives

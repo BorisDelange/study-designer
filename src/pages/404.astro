@@ -7,7 +7,7 @@ import { SITE_BASE } from "@/lib/base-path";
   The site is static, so a protocol URL (/protocols/…, /en/protocols/…) has no file
   behind it and the host serves this page. It sends the visitor to the app page of the
   right language with the path in ?p=, and the app restores it (routes.ts). Any other
-  unknown path gets the not-found message below.
+  unknown path gets the application's not-found page (AppShell).
 -->
 <script is:inline define:vars={{ siteBase: SITE_BASE }}>
   (function () {
@@ -21,13 +21,4 @@ import { SITE_BASE } from "@/lib/base-path";
   })();
 </script>
 
-<BaseLayout title="Page introuvable · Study Designer" locale="fr">
-  <div class="mx-auto flex w-full max-w-xl flex-1 flex-col items-center justify-center px-4 py-24 text-center">
-    <p class="text-sm font-medium text-violet-600 dark:text-violet-400">404</p>
-    <h1 class="mt-2 text-2xl font-bold text-foreground">Page introuvable</h1>
-    <p class="mt-2 text-sm text-muted-foreground" lang="en">Page not found</p>
-    <a href={`${SITE_BASE}/`} class="mt-8 rounded-md border px-4 py-2 text-sm font-medium text-foreground no-underline hover:bg-accent">
-      Retour aux protocoles
-    </a>
-  </div>
-</BaseLayout>
+<BaseLayout page={null} locale="fr" />

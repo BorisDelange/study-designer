@@ -1,12 +1,12 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import AuthorLibraryApp from "@/components/study-designer/authors/AuthorLibraryApp";
 ---
 
-<BaseLayout
-  title="Personnes et organisations · Study Designer"
-  description="Les personnes et organisations de vos protocoles, enregistrées une fois pour toutes."
-  locale="fr"
->
-  <AuthorLibraryApp client:load locale="fr" />
-</BaseLayout>
+<BaseLayout page="people" locale="fr" description="Les personnes et organisations de vos protocoles, enregistrées une fois pour toutes." />
+
+<!-- The page's code, fetched beside the application's rather than after it, and ready when the application opens it. -->
+<script>
+  import "@/components/study-designer/authors/AuthorLibraryApp";
+  import { preloadPage } from "@/components/app/page-registry";
+  preloadPage("people");
+</script>

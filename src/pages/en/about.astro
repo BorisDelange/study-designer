@@ -1,12 +1,12 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import { PageHeader } from "@/components/ui/page-header";
-import AboutEn from "@/components/about/AboutEn.astro";
 ---
 
-<BaseLayout title="About · Study Designer" locale="en">
-  <div class="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
-    <PageHeader title="About" className="mb-8" />
-    <AboutEn />
-  </div>
-</BaseLayout>
+<BaseLayout page="about" locale="en" />
+
+<!-- The page's code, fetched beside the application's rather than after it, and ready when the application opens it. -->
+<script>
+  import "@/components/about/AboutPage";
+  import { preloadPage } from "@/components/app/page-registry";
+  preloadPage("about");
+</script>

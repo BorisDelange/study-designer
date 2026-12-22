@@ -1,12 +1,12 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import CatalogApp from "@/components/study-designer/catalog/CatalogApp";
 ---
 
-<BaseLayout
-  title="Catalog · Study Designer"
-  description="The protocol templates and data models shared in Linkr catalogs, installed in one click."
-  locale="en"
->
-  <CatalogApp client:load locale="en" />
-</BaseLayout>
+<BaseLayout page="catalog" locale="en" description="The protocol templates and data models shared in Linkr catalogs, installed in one click." />
+
+<!-- The page's code, fetched beside the application's rather than after it, and ready when the application opens it. -->
+<script>
+  import "@/components/study-designer/catalog/CatalogApp";
+  import { preloadPage } from "@/components/app/page-registry";
+  preloadPage("catalog");
+</script>

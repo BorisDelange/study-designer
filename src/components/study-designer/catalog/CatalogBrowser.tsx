@@ -1,4 +1,5 @@
 import { useState, type ComponentType, type ReactNode } from "react";
+import { goTo } from "@/lib/app-navigation";
 import { Check, Coins, Database, Download, ExternalLink, FileText, FolderOpen, Library, Loader2, MoreHorizontal, Plus, RefreshCw, RotateCcw, Search, Settings2, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -309,8 +310,8 @@ function EntryCard({
   const author = entry.author?.name?.trim() || text(entry.organization?.name);
   const busy = installing === entry.id;
   const Icon = look.icon;
-  // Another page of the app: a full load, as a link.
-  const open = () => (appHref ? window.location.assign(appHref) : window.open(entry.git.url, "_blank", "noopener,noreferrer"));
+  // Another page of the app, opened in place as a link is.
+  const open = () => (appHref ? goTo(appHref) : window.open(entry.git.url, "_blank", "noopener,noreferrer"));
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
   const installButton = tooNew ? null : (

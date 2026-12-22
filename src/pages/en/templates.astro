@@ -1,15 +1,12 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import ProtocolTemplatesApp from "@/components/study-designer/protocol-templates/ProtocolTemplatesApp";
 ---
 
-<BaseLayout
-  title="Protocol templates · Study Designer"
-  description="Your protocols' structures: pages, fields, help texts and export documents."
-  locale="en"
-  fullHeight
->
-  <div class="flex h-full min-h-0 flex-col">
-    <ProtocolTemplatesApp client:load locale="en" />
-  </div>
-</BaseLayout>
+<BaseLayout page="templates" locale="en" description="Your protocols' structures: pages, fields, help texts and export documents." />
+
+<!-- The page's code, fetched beside the application's rather than after it, and ready when the application opens it. -->
+<script>
+  import "@/components/study-designer/protocol-templates/ProtocolTemplatesApp";
+  import { preloadPage } from "@/components/app/page-registry";
+  preloadPage("templates");
+</script>

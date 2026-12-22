@@ -156,11 +156,22 @@ export function StudyDesignerProvider({
   // the empty state shown for an unreadable one until the user changes something. A refused
   // save is said, and tried again on the next change.
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // The save the debounce still holds: made at once when the page closes (another page of the
+  // site opens in its place, docs/planning/single-page-app-plan.md), as on `pagehide`.
+  const pendingSave = useRef<(() => void) | null>(null);
+  useEffect(
+    () => () => {
+      clearTimeout(saveTimeoutRef.current);
+      pendingSave.current?.();
+    },
+    [],
+  );
   useEffect(() => {
     if (!hydrated || savingBlocked) return;
     if (unsavedFallback.current === stored.projects) return;
     unsavedFallback.current = null;
     const save = () => {
+      pendingSave.current = null;
       protocolStore.save(stored).then(
         () => {
           syncBase.current = stored.projects;
@@ -173,6 +184,7 @@ export function StudyDesignerProvider({
       );
     };
     clearTimeout(saveTimeoutRef.current);
+    pendingSave.current = save;
     saveTimeoutRef.current = setTimeout(save, 300);
     // A reload or a closed tab inside the debounce window would otherwise lose the last edit.
     const flush = () => {

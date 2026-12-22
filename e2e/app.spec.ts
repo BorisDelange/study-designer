@@ -398,6 +398,8 @@ test("the Markdown editor: Linkr's toolbar, undoable, its syntax help, formulas,
   await editor.press("End");
   await page.getByRole("button", { name: "Note de bas de page", exact: true }).click();
   await expect(editor).toHaveValue("Risk $p = 0.05$\n\n- [x] done\n\nClaim[^1]\n\n[^1]: note");
+  // The note's word selected, on the next frame, to be typed over.
+  await expect.poll(() => editor.evaluate((ta: HTMLTextAreaElement) => ta.value.slice(ta.selectionStart, ta.selectionEnd))).toBe("note");
 
   // A toolbar edit is undone like typing.
   await editor.press("ArrowRight");

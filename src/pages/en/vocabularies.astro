@@ -1,12 +1,12 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import VocabulariesApp from "@/components/study-designer/vocabularies/VocabulariesApp";
 ---
 
-<BaseLayout
-  title="Vocabularies · Study Designer"
-  description="OHDSI vocabularies and data dictionaries, kept in your browser."
-  locale="en"
->
-  <VocabulariesApp client:load locale="en" />
-</BaseLayout>
+<BaseLayout page="vocabularies" locale="en" description="OHDSI vocabularies and data dictionaries, kept in your browser." />
+
+<!-- The page's code, fetched beside the application's rather than after it, and ready when the application opens it. -->
+<script>
+  import "@/components/study-designer/vocabularies/VocabulariesApp";
+  import { preloadPage } from "@/components/app/page-registry";
+  preloadPage("vocabularies");
+</script>

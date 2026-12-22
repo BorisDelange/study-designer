@@ -1,12 +1,12 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import CostReferencesApp from "@/components/study-designer/cost-references/CostReferencesApp";
 ---
 
-<BaseLayout
-  title="Coûts de référence · Study Designer"
-  description="Les grilles salariales, coûts unitaires et taux dont vos budgets tirent leurs coûts, chacun avec ses sources."
-  locale="fr"
->
-  <CostReferencesApp client:load locale="fr" />
-</BaseLayout>
+<BaseLayout page="cost-references" locale="fr" description="Les grilles salariales, coûts unitaires et taux dont vos budgets tirent leurs coûts, chacun avec ses sources." />
+
+<!-- The page's code, fetched beside the application's rather than after it, and ready when the application opens it. -->
+<script>
+  import "@/components/study-designer/cost-references/CostReferencesApp";
+  import { preloadPage } from "@/components/app/page-registry";
+  preloadPage("cost-references");
+</script>

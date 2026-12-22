@@ -27,6 +27,8 @@ export default function AppContent({ locale }: { locale: string }) {
   useEffect(() => {
     setSidebarState({ mode: inProject ? "project" : "app" });
   }, [inProject]);
+  // Another page of the site opens: the sidebar shows the site's pages again.
+  useEffect(() => () => setSidebarState({ mode: "app" }), []);
 
   // Loaded, the protocol (or the dashboard) shows: the site's page list may show again (hidden
   // while a protocol's address opens, BaseLayout), once the sidebar has taken its mode.
@@ -51,8 +53,8 @@ export default function AppContent({ locale }: { locale: string }) {
   // The Summary: the page's whole width and height, as a Linkr project's.
   const wide = isWidePage(state.activeSectionId);
   const rail = isRail(sidebar.width);
-  // The slots are found once their islands are on the page: the sidebar's only after
-  // it has hydrated, so React never hydrates over what the portal put there.
+  // The slots are found once the frame is on the page: the sidebar's only after it has
+  // hydrated, so React never hydrates over what the portal put there.
   const sidebarSlot = sidebar.ready ? document.getElementById(SIDEBAR_SLOT_ID) : null;
   const headerSlot = document.getElementById(HEADER_SLOT_ID);
 

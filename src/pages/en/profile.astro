@@ -1,10 +1,12 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import ProfilePage from "@/components/profile/ProfilePage";
 ---
 
-<BaseLayout title="Profile · Study Designer" locale="en">
-  <div class="w-full">
-    <ProfilePage client:load locale="en" />
-  </div>
-</BaseLayout>
+<BaseLayout page="profile" locale="en" />
+
+<!-- The page's code, fetched beside the application's rather than after it, and ready when the application opens it. -->
+<script>
+  import "@/components/profile/ProfilePage";
+  import { preloadPage } from "@/components/app/page-registry";
+  preloadPage("profile");
+</script>

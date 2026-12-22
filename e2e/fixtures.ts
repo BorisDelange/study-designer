@@ -37,9 +37,17 @@ export async function withEmptyLibraries(page: Page): Promise<void> {
   });
 }
 
-/** Waits until an Astro island (by component file name) has hydrated. */
+/** The parts of the application's frame (the sidebar, the header, the footer), ready with it. */
+const SHELL_PARTS = new Set(["AppShell", "AppSidebar", "HeaderActions", "StatusBar"]);
+
+/**
+ * Waits until a page of the application (by its component's name, `PAGE_COMPONENT_NAMES`) or its
+ * frame is in place and React handles its clicks: the site is one application whose pages open
+ * in the browser (docs/planning/single-page-app-plan.md).
+ */
 export async function waitForIsland(page: Page, component: string): Promise<void> {
-  await page.locator(`astro-island[component-url*="${component}"]:not([ssr])`).waitFor({ state: "attached" });
+  const name = SHELL_PARTS.has(component) ? "AppShell" : component;
+  await page.locator(`[data-sd-ready="${name}"]`).first().waitFor({ state: "attached" });
 }
 
 /** Creates a protocol from the dashboard: the dialog asks its acronym first, then the protocol opens. */

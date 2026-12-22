@@ -5,7 +5,7 @@
  *
  * The session (its tokens and the account) is kept in `localStorage` (`linkr-sd-session`), sent as
  * `Authorization: Bearer`: no cookie, so no CSRF (dual-mode-plan.md, §5, question 8). A request
- * made before a session exists waits for one: the islands of a page start reading their data as
+ * made before a session exists waits for one: the page starts reading its data as
  * soon as they mount, while the auth gate (`AuthGate`) asks to sign in.
  */
 

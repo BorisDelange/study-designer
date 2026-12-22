@@ -1,12 +1,12 @@
 ---
 import BaseLayout from "@/layouts/BaseLayout.astro";
-import DataModelsApp from "@/components/study-designer/data-models/DataModelsApp";
 ---
 
-<BaseLayout
-  title="Data models · Study Designer"
-  description="Manage the data models of your warehouses (OMOP, MIMIC, your own), shared with Linkr."
-  locale="en"
->
-  <DataModelsApp client:load locale="en" />
-</BaseLayout>
+<BaseLayout page="data-models" locale="en" description="Manage the data models of your warehouses (OMOP, MIMIC, your own), shared with Linkr." />
+
+<!-- The page's code, fetched beside the application's rather than after it, and ready when the application opens it. -->
+<script>
+  import "@/components/study-designer/data-models/DataModelsApp";
+  import { preloadPage } from "@/components/app/page-registry";
+  preloadPage("data-models");
+</script>

@@ -204,10 +204,12 @@ Writing a journey:
 
 - import `test`, `expect` and `openApp` from `e2e/fixtures.ts`. The fixture fails any journey on an
   uncaught page exception;
-- open a page with `openApp(page, path)`: it waits until React has hydrated the app's island
-  (`waitForIsland(page, "SettingsApp")` for another page's). The app renders nothing until it has
-  read the stored protocols, but the shell around it (the sidebar, the header) is server-rendered
-  and shows before its islands work: a click before hydration is silently lost;
+- open a page with `openApp(page, path)`: it waits until the protocols' page is in place
+  (`waitForIsland(page, "SettingsApp")` for another page's: the page's component name, which the
+  shell marks with `data-sd-ready` once the page is shown; `"AppShell"` for the frame alone). The
+  frame (the sidebar, the header) is server-rendered and shows before React handles its clicks: a
+  click before is silently lost. The site is one application: a page opened from a link of the site
+  does not load a document, so a journey waits for the page's mark, not for a load;
 - select by role, label and visible text, never by CSS class; assert what a user would check;
 - each journey starts from an empty `localStorage` (a fresh browser context), so it sees the
   content installed by default (`default-content.ts`): IMPACT and READMIT among the protocols,

@@ -15,6 +15,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { addLeaveGuard } from "@/lib/leave-guard";
 import { generateId } from "@/lib/study-designer/defaults";
 import {
   addScript,
@@ -137,14 +138,19 @@ export default function ScriptsSection({ locale: _locale }: { locale: string }) 
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveActiveRef.current(editor.getValue()));
   }, []);
 
-  // Leaving the site with a file unsaved asks first, as the browser does.
+  // Leaving the site with a file unsaved asks first, as the browser does; another page of the
+  // site too (leave-guard.ts).
   const anyDraft = Object.keys(drafts).length > 0;
   useEffect(() => {
     if (!anyDraft) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [anyDraft]);
+    const removeGuard = addLeaveGuard(() => t("sd.app.leaveUnsaved"));
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      removeGuard();
+    };
+  }, [anyDraft, t]);
 
   const generated = useMemo(() => (activeProject ? generatedSql(activeProject) : null), [activeProject]);
 
