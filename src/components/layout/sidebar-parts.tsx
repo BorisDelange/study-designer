@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { PanelLeft } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -38,13 +38,14 @@ export function SidebarGroupLabel({ children, title }: { children: ReactNode; ti
 }
 
 /**
- * Linkr's `SidebarTrigger`: a ghost 28 px button with the `PanelLeft` icon (16 px),
- * the same icon whether it collapses or expands the sidebar. Give it an `aria-label`.
+ * The sidebar's toggle, after Linkr's `SidebarTrigger`: a ghost 28 px button, its 16 px icon's arrow
+ * pointing where the sidebar goes: `PanelLeftClose` while it is open, `PanelLeftOpen` once it is
+ * folded to its rail (`collapsed`). Give it an `aria-label`.
  */
-export function SidebarToggleButton({ className, ...props }: ComponentProps<typeof Button>) {
+export function SidebarToggleButton({ collapsed = false, className, ...props }: ComponentProps<typeof Button> & { collapsed?: boolean }) {
   return (
     <Button type="button" variant="ghost" size="icon" className={cn("size-7 shrink-0", className)} {...props}>
-      <PanelLeft />
+      {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
     </Button>
   );
 }

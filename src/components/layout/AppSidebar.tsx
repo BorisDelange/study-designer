@@ -161,7 +161,7 @@ export default function AppSidebar({ homeHref, items, bottomItems, active, label
           )}
           <Tooltip>
             <TooltipTrigger asChild>
-              <SidebarToggleButton onClick={toggle} aria-label={toggleLabel} />
+              <SidebarToggleButton collapsed={rail} onClick={toggle} aria-label={toggleLabel} />
             </TooltipTrigger>
             <TooltipContent side="right">{toggleLabel}</TooltipContent>
           </Tooltip>

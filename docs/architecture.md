@@ -68,7 +68,7 @@ scrolls inside its own panes. Inline scripts apply the theme (`localStorage.them
 `prefers-color-scheme`) and the sidebar's width (`--sd-sidebar-w`) before paint.
 
 **Sidebar** (`layout/AppSidebar.tsx`, an island on every page): the logo and the collapse button
-(Linkr's `PanelLeft`) at the top, the site's pages (Summary, Protocols, Templates, People, Cost
+(`PanelLeftClose`, `PanelLeftOpen` once folded) at the top, the site's pages (Summary, Protocols, Templates, People, Cost
 references, Vocabularies, Data models, Catalog, Versioning & export; `BaseLayout.astro`) under a *Menu* label, Settings at the bottom (About is in the header). Its rows and label are Linkr's (`layout/sidebar-parts.tsx`,
 shared with the protocol's sections and the mobile menus; see ui-patterns.md). It can be
 dragged from 52 px (an icon rail, labels in tooltips) to 440 px; released under 180 px it snaps to

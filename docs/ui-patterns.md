@@ -218,8 +218,9 @@ General information is the model for a section page:
 - **Sidebar** (Linkr's `components/ui/sidebar.tsx` and `layout/Sidebar.tsx`, rebuilt in
   `layout/sidebar-parts.tsx`): every sidebar list (site pages, a protocol's sections, the mobile
   menus) uses these, never hand-written rows.
-  - Toggle: `SidebarToggleButton`, a ghost `size-7` button with lucide `PanelLeft` (16 px), the
-    same icon to collapse and to expand, right of the logo (`LinkrLogo size={28}`, the name in
+  - Toggle: `SidebarToggleButton`, a ghost `size-7` button whose 16 px icon's arrow shows where
+    the sidebar goes: lucide `PanelLeftClose` while open, `PanelLeftOpen` in the rail
+    (`collapsed`). Right of the logo (`LinkrLogo size={28}`, the name in
     `text-[15px] font-semibold`); centred alone in the rail.
   - Label: `SidebarGroupLabel`, *Menu* above the list: `h-8 px-2 text-xs font-medium
     text-sidebar-foreground/70`, truncated. Hidden in the rail. Inside a protocol the protocol's

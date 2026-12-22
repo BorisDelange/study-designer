@@ -6,7 +6,7 @@ import StudyDesignerSidebar from "./StudyDesignerSidebar";
 
 /**
  * The protocol's sidebar on small screens, sliding in from the left. Its top is the
- * desktop sidebar's (logo, name, Linkr's `PanelLeft` toggle, which closes it), as
+ * desktop sidebar's (logo, name, the folding toggle, which closes it), as
  * Linkr's sidebar does in its mobile sheet.
  */
 export default function StudyDesignerMobileSidebar({
