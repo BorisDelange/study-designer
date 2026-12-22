@@ -205,3 +205,37 @@ class DictionaryConceptSet(Base):
     id: Mapped[str] = mapped_column(String(100), primary_key=True)
     dictionary_id: Mapped[str] = mapped_column(ForeignKey("dictionaries.id", ondelete="CASCADE"), index=True)
     body: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class GitCredential(Base):
+    """A user's token for a git host (`gitlab.com`, `forge.example:8443`), sealed (crypto.py,
+    with `git:<user id>:<host>` as associated data). Per user and host, never per element: nobody
+    pushes with another's token. The API says whether one is set, never what it is."""
+
+    __tablename__ = "git_credentials"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    host: Mapped[str] = mapped_column(String(255), primary_key=True)
+    secret: Mapped[str] = mapped_column(String(4096))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
+class GitRemote(Base):
+    """An element linked to a git repository: the instance (`entity_id` ""), a protocol, a protocol
+    template or a cost table (by its id in its library). Its address holds no credentials. Two
+    cursors, as Linkr's: `synced_oid`, the last commit this instance and the remote agreed on (a
+    push, later a pull that took everything), and `reviewed_oid`, the remote head the user has
+    decided on: a push is refused while the remote is past it, so that nobody's work is written
+    over unseen."""
+
+    __tablename__ = "git_remotes"
+
+    scope: Mapped[str] = mapped_column(String(20), primary_key=True)
+    entity_id: Mapped[str] = mapped_column(String(100), primary_key=True, default="")
+    url: Mapped[str] = mapped_column(String(1024))
+    branch: Mapped[str] = mapped_column(String(255), default="main")
+    synced_oid: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    reviewed_oid: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    linked_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    linked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    pushed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

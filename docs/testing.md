@@ -4,7 +4,7 @@
 |---|---|---|---|
 | Typecheck | the code is type-correct (`.ts`, `.tsx`; not `.astro` yet). It runs `astro sync` first: Astro's generated types (`.astro/`, git-ignored) declare `import.meta.env` and the `?url` / `?worker` imports, and a fresh checkout (CI) has none | `npm run typecheck` | every push (hook), CI |
 | Unit | pure logic of `src/lib/`: SQL builder, persistence and migrations, exports, parsers, label parity | `npm test` | every push (hook), CI |
-| Server | the API (`api/`): accounts, documents, files, vocabularies, the migrations against the models | `cd api && uv run pytest` | every push touching `api/` (hook), CI (`test-api`) |
+| Server | the API (`api/`): accounts, documents, files, vocabularies, git, the migrations against the models | `cd api && uv run pytest` | every push touching `api/` (hook), CI (`test-api`) |
 | End-to-end | a user's journeys in Chromium, on the production build | `npm run test:e2e` | on demand, before merging into `main`, layout changes |
 | End-to-end, server mode | the journeys of server mode, on the API and the site built for it under a base path | `npm run test:e2e:server` | on demand, before merging into `main`, a change to server mode |
 
@@ -69,7 +69,10 @@ call the routes as the site does, through FastAPI's test client: the accounts an
 (`test_documents.py`), the vocabularies (`test_vocabularies.py`: an ATHENA ZIP built in the test,
 uploaded in chunks, inspected, imported, searched; CSV with commas or CRLF, Parquet; the bounds of
 a ZIP; the dictionaries), the health route, the settings refused and the site served under a base
-path (`test_health.py`). `test_migrations.py` fails when the models and the Alembic migrations
+path (`test_health.py`), git (`test_git.py`: a bare repository made in the test, reached as a local
+remote with `git_allow_local_remotes`; the sealed tokens, every remote the guard refuses, link,
+status, diff, push of all or some files, `pull_required` and its overwrite, the tree's paths, who
+may). `test_migrations.py` fails when the models and the Alembic migrations
 differ: a model change comes with its migration (`uv run alembic revision --autogenerate`, on a
 database brought to head). `uv run ruff check .` is the lint, as CI runs it.
 

@@ -152,7 +152,8 @@ red, which resets `reviewed_oid` to the remote head and pushes. The pull of §7 
 | 5 | Mounted four times: the *Git repository* tab of *Versioning & export*, the protocol's *Versioning* page, the template's and the cost table's *Versioning* tab. The trees: a protocol's, a template's and a cost table's folder (the writers exist), the instance's (`entity.json`, `git-links.json`, people, organisations, settings). Vitest for the instance's tree | M |
 | 6 | Server e2e: link a protocol to a local bare repository, push, push again with nothing changed, push refused after a commit on the remote. Docs: `architecture.md` (*Git*), the network rule in AGENTS.md, `testing.md`; the tutorials on `linkr-website` | M |
 
-About 5 days in all (L). Steps 1 to 3 are the server and can be tested alone.
+About 5 days in all (L). Steps 1 to 3 are the server and can be tested alone: **done** (2026-12-22,
+`api/tests/test_git.py`), with the server's half of step 6's docs. Next: steps 4 and 5.
 
 ## 7. Later
 

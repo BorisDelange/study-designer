@@ -24,7 +24,7 @@ type T = (key: string) => string;
 const GROUPS: { key: string; resources: string[] }[] = [
   { key: "protocols", resources: ["protocol", "status", "stats"] },
   { key: "libraries", resources: ["library", "file", "vocabulary"] },
-  { key: "instance", resources: ["instance", "user", "activity"] },
+  { key: "instance", resources: ["instance", "user", "activity", "git"] },
 ];
 
 /**

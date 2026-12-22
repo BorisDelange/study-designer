@@ -2,12 +2,14 @@
 
 The data folder (`SD_DATA_DIR`) holds everything the server keeps: the SQLite database
 (unless `SD_DATABASE_URL` names another), the files by hash (`_files/`), the vocabularies
-(`vocabularies/`) and the secret that signs the sessions (`secret.key`, written on first start
-with mode 0600 when `SD_SECRET_KEY` is not set).
+(`vocabularies/`), the secret that signs the sessions (`secret.key`, written on first start
+with mode 0600 when `SD_SECRET_KEY` is not set), the key that seals the git tokens (`encryption.key`,
+the same way when `SD_ENCRYPTION_KEY` is not set) and the git working copies (`git/`).
 """
 
 from __future__ import annotations
 
+import base64
 import os
 import secrets
 from functools import cached_property
@@ -62,6 +64,20 @@ class Settings(BaseSettings):
     # The site's version, shown by /health beside the server's (the image sets it).
     site_version: str = ""
 
+    # Git (git.py): on unless the operator turns it off. The tokens are sealed with
+    # SD_ENCRYPTION_KEY (32 bytes, base64url), else the data folder's encryption.key; the old
+    # keys, comma separated, still open what they sealed. SD_GIT_ALLOWED_HOSTS lets the
+    # server reach forges on the internal network (host or host:port, comma separated), plain
+    # http included. SD_GIT_ALLOW_LOCAL_REMOTES is for the tests: local paths as remotes.
+    git_enabled: bool = True
+    encryption_key: str = ""
+    encryption_old_keys: str = ""
+    git_allowed_hosts: str = ""
+    git_allow_local_remotes: bool = False
+    git_timeout_seconds: int = 120
+    # The tree a push sends, uncompressed.
+    git_max_tree_mb: int = 512
+
     @cached_property
     def resolved_database_url(self) -> str:
         if self.database_url:
@@ -83,6 +99,33 @@ class Settings(BaseSettings):
             f.write(key)
         return key
 
+    @cached_property
+    def sealing_keys(self) -> list[bytes]:
+        """The keys git tokens are sealed with: the current one first, then the old ones."""
+        def decode(text: str) -> bytes:
+            raw = base64.urlsafe_b64decode(text.strip() + "=" * (-len(text.strip()) % 4))
+            if len(raw) != 32:
+                raise ValueError("an encryption key is 32 bytes, base64url")
+            return raw
+
+        if self.encryption_key:
+            current = decode(self.encryption_key)
+        else:
+            path = self.data_dir / "encryption.key"
+            if path.exists():
+                current = decode(path.read_text())
+            else:
+                self.data_dir.mkdir(parents=True, exist_ok=True)
+                current = secrets.token_bytes(32)
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                with os.fdopen(fd, "w") as f:
+                    f.write(base64.urlsafe_b64encode(current).decode())
+        return [current, *(decode(k) for k in self.encryption_old_keys.split(",") if k.strip())]
+
+    @property
+    def git_allowed_list(self) -> set[str]:
+        return {h.strip().lower() for h in self.git_allowed_hosts.split(",") if h.strip()}
+
     @property
     def cors_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
@@ -94,6 +137,14 @@ class Settings(BaseSettings):
             out.append("SD_SECRET_KEY is the example's: set a long random one, or leave it empty for a generated one.")
         elif self.secret_key and len(self.secret_key) < 32:
             out.append("SD_SECRET_KEY must be at least 32 characters.")
+        for name, value in (("SD_ENCRYPTION_KEY", self.encryption_key), *(("SD_ENCRYPTION_OLD_KEYS", k) for k in self.encryption_old_keys.split(",") if k.strip())):
+            if value:
+                try:
+                    raw = base64.urlsafe_b64decode(value.strip() + "=" * (-len(value.strip()) % 4))
+                except ValueError:
+                    raw = b""
+                if len(raw) != 32:
+                    out.append(f"{name} must be 32 bytes in base64url (python -c \"import secrets,base64;print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())\").")
         if "*" in self.cors_list:
             out.append("SD_CORS_ORIGINS may not be '*': name the site's origins.")
         return out

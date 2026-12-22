@@ -1964,6 +1964,27 @@ are in `app/routes/`, under `/api/v1`.
   `routes/dictionaries.py`): see [Vocabularies](#vocabularies) below.
 - **Reset** (`instance:reset`, the admin): each kind's `DELETE`, from the *Reset* tab, after the
   instance's name is typed.
+- **Git** (`routes/git.py`, `app/git_service.py`, `app/git_remote.py`, `app/crypto.py`; the
+  plan in `docs/planning/git-sync-plan.md`): an element linked to a repository and pushed there,
+  one repository each: the instance (the admin), a protocol, a protocol template, a cost reference
+  (data models are read-only, so they have none). Linking and pushing need `git:sync` (editor and
+  investigator, migration 0007) and the right to edit the element (`protocol:write` and an editor's
+  membership, `library:edit` for a library's); reading the link and the changes, whoever reads it.
+  The page builds the element's tree (the files its export writes) and sends it as a ZIP; the
+  server lays it over the remote branch in a working copy (`data/git/<scope>/<id>`, removed when
+  the element is unlinked or deleted), and answers what a push would change (`status`), a file's
+  before and after (`diff`), or commits the files picked and pushes (`push`, the committer *Study
+  Designer*, the pusher named in the message). Two cursors per link: `synced_oid` (the last push)
+  and `reviewed_oid` (the remote head the user last decided on); a push while the remote has moved
+  past it is refused (409 `pull_required`) unless `overwrite`, which the page asks for after a red
+  confirmation. No pull yet (a second phase). Tokens are per user and host, sealed with AES-256-GCM
+  (`encryption.key` in the data folder, or `SD_ENCRYPTION_KEY`; `SD_ENCRYPTION_OLD_KEYS` to change
+  it), never sent back. The guard: https and ssh remotes only, no local path, `file://` nor `ext::`,
+  no host on the server's own network unless `SD_GIT_ALLOWED_HOSTS` names it (which also allows
+  plain http to it); git runs with a temporary HOME, no system or global config, no credential
+  helper, no redirect, no hooks, a timeout (`SD_GIT_TIMEOUT_SECONDS`), and the tree is bounded
+  (`SD_GIT_MAX_TREE_MB`, no path out of the working copy nor into `.git`). `SD_GIT_ENABLED=false`
+  turns it off (404 `git_disabled`); `/health` says whether git is on and installed.
 - **The built site** (`SD_STATIC_DIR`): the API serves it too, as nginx would (a folder's
   `index.html`, the 404 page), for a single process in development and in the journeys.
 
@@ -2050,8 +2071,9 @@ and the exports show it as a link (an HTML export's policy fetches nothing eithe
 **In server mode**, the page also calls its own server, at the site's origin (`apiRoot()`): the
 session, the protocols, the libraries, the files, the vocabularies; and every 10 s, while a page is
 open, the protocols' revisions (who else has one open comes with them). The calls above stay the
-browser's, made on the same actions. The server itself calls nothing outside: no telemetry, no
-update check, nothing at start.
+browser's, made on the same actions. The server itself calls nothing outside on its own: no telemetry, no
+update check, nothing at start. Its one outside call is git, to the remote an element is linked
+to, when a user links it, opens its changes or pushes it (see *Git* under *The API*).
 
 **At build time**, not in the browser: `npm run build` first runs
 `scripts/fetch-default-content.mjs` (`npm run content:fetch`), as Linkr's `data:fetch` bakes its

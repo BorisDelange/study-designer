@@ -8,6 +8,7 @@ for the site to merge section by section and write again (dual-mode-plan.md, §3
 from __future__ import annotations
 
 import json
+import shutil
 from datetime import timedelta
 from typing import Annotated
 
@@ -20,7 +21,8 @@ from app import activity
 from app.config import Settings
 from app.db import get_db
 from app.deps import current_user, get_settings, refusal, require
-from app.models import Library, Presence, Protocol, ProtocolMember, User, now
+from app.git_service import remove_work_dir
+from app.models import GitRemote, Library, Presence, Protocol, ProtocolMember, User, now
 from app.permissions import allows
 from app.schemas import display_name
 
@@ -276,15 +278,20 @@ def delete_protocol(protocol_id: str, user: User = Depends(current_user), db: Se
     p, _ = _get(db, user, protocol_id, "owner")
     activity.log(db, user, "protocol.delete", "protocol", protocol_id, name=p.name, retention_days=settings.activity_retention_days)
     db.delete(p)
+    # Its link to a repository and its working copy go with it; the repository stays.
+    db.execute(delete(GitRemote).where(GitRemote.scope == "protocol", GitRemote.entity_id == protocol_id))
     db.commit()
+    remove_work_dir(settings, "protocol", protocol_id)
 
 
 @router.delete("", status_code=204)
 def delete_all(user: User = Depends(require("instance:reset")), db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> None:
     """The instance's reset of its protocols, by the admin."""
     db.execute(delete(Protocol))
+    db.execute(delete(GitRemote).where(GitRemote.scope == "protocol"))
     activity.log(db, user, "instance.reset", "protocols", retention_days=settings.activity_retention_days)
     db.commit()
+    shutil.rmtree(settings.data_dir / "git" / "protocol", ignore_errors=True)
 
 
 @router.get("/{protocol_id}/members")

@@ -31,6 +31,7 @@ PERMISSIONS: dict[str, str] = {
     "protocol:edit-any": "Edit every protocol, whoever its members",
     "stats:read": "Read the statistics of every protocol",
     "status:restricted": "Set or take off the statuses reserved to the research team",
+    "git:sync": "Link what they edit to a git repository and push it there",
 }
 
 # The role whose permissions are all of them, always.

@@ -50,8 +50,9 @@ when `api/` changed), and CI runs them again.
 
 **No telemetry, no remote calls of our own**: client-only, the only network calls are the ones a
 user triggers (concept-set catalogs, DOI lookup; list in `docs/architecture.md`). In server mode
-the page also calls its own server, and the server calls nothing outside. Do not add analytics or
-remote calls, in the site or in the server.
+the page also calls its own server, and the server calls nothing outside but git, to the remote a
+user linked, on that user's action. Do not add analytics or remote calls, in the site or in the
+server.
 
 **Both modes keep working**: a screen reads and writes through its kind's store, never asking which
 mode it runs in; a change to a store comes with its API implementation and the server's route. A

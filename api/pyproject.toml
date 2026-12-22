@@ -23,6 +23,7 @@ dependencies = [
     "bcrypt>=4.1",
     "python-multipart>=0.0.9",
     "duckdb>=1.1",
+    "cryptography>=43",
 ]
 
 [project.optional-dependencies]
