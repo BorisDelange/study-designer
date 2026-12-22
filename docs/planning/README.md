@@ -19,6 +19,7 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Protocol templates: [protocol-templates-plan.md](protocol-templates-plan.md), its open questions (the rules for a protocol's template on import; an export of another template; which calls first, with their official forms) | S |
 | Budgets: [budget-plan.md](budget-plan.md): currencies, indexation by year, partners | S |
 | Research portfolio: [research-portfolio-plan.md](research-portfolio-plan.md), its §9: e-mail notifications (the rest decided as proposed, 2026-12-22) | S |
+| Git sync in server mode: [git-sync-plan.md](git-sync-plan.md), its §8: scope, pull, permission, where the panel lives | S |
 
 ## Build
 
@@ -59,7 +60,7 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 |---|---|
 | Steps 1 to 10 of [dual-mode-plan.md](dual-mode-plan.md) built 2026-12-21 on `dev` (what differs from the plan: its §0). Left: build and run the Docker images (not built yet), name them (question 11), the tutorials on `linkr-website` (installing, accounts, sharing a protocol) once server mode is released | M |
 | Server mode: a screen for the orphan files (`POST /files/gc`), and the vocabularies' relationships, ancestors and synonyms on the server (§3.9) | M |
-| Versioning & export: a **Git** tab, Linkr's first (`GitRepositoryTab`): link a repository, push the archive's tree (it is already one folder per element), pull it back through the import's conflict queue. Server mode only: from the browser it would be a remote call carrying a token | M |
+| Versioning & export: a **Git repository** tab, Linkr's first (`GitRepositoryTab`), per protocol and for the instance: link a repository, push the tree the page builds, pull it back through the import's conflict queue. Server mode only. [git-sync-plan.md](git-sync-plan.md) | L |
 | Protocol versions as git commits instead of IndexedDB snapshots, history and diff from the repository, as in Linkr | L |
 | Research portfolio, [research-portfolio-plan.md](research-portfolio-plan.md): roles, statuses, functions and assignees, facets and the Statistics page built 2026-12-22 on `dev` (its §0). Left: teams, comments, notifications, the intake template (§6); the tutorials on `linkr-website` | M |
 | The `study-designer-portal` repository, prepared 2026-12-22 (§7), to push. Left: a Study Designer release tag for its `SD_REF`, a `SITE_URL` for `astro.config.mjs` | S |
