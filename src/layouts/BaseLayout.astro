@@ -37,6 +37,7 @@ const prefix = localeBase(locale);
 const navItems: AppNavItem[] = [
   { key: "summary", label: l["sd.nav.summary"], href: `${prefix}/summary` },
   { key: "protocols", label: l["sd.nav.protocols"], href: `${prefix}/` },
+  { key: "statistics", label: l["sd.nav.statistics"], href: `${prefix}/statistics`, permission: "stats:read" },
   { key: "templates", label: l["sd.nav.templates"], href: `${prefix}/templates` },
   { key: "people", label: l["sd.nav.authors"], href: `${prefix}/people` },
   { key: "cost-references", label: l["sd.nav.costReferences"], href: `${prefix}/cost-references` },

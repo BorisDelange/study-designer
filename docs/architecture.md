@@ -6,7 +6,7 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 | Concern | Choice |
 |---|---|
-| Site | Astro 5, static output, each page in French (`/…`) and English (`/en/…`): the Summary (`/summary`), the protocols app (`/`), the templates (`/templates`), the people directory (`/people`; `/authors` redirects there), the cost references (`/cost-references`), the Vocabularies (`/vocabularies`), the data models (`/data-models`), the Catalog (`/catalog`), Versioning & export (`/versioning`), Settings (`/settings`), the profile (`/profile`), About (`/about`) and the 404 page |
+| Site | Astro 5, static output, each page in French (`/…`) and English (`/en/…`): the Summary (`/summary`), the protocols app (`/`), the Statistics (`/statistics`), the templates (`/templates`), the people directory (`/people`; `/authors` redirects there), the cost references (`/cost-references`), the Vocabularies (`/vocabularies`), the data models (`/data-models`), the Catalog (`/catalog`), Versioning & export (`/versioning`), Settings (`/settings`), the profile (`/profile`), About (`/about`) and the 404 page |
 | App | React 19: the protocol app is one island (`StudyDesignerApp`, `client:load`); every other page's content is an island of its own (`SummaryApp`, `ProtocolTemplatesApp`, `AuthorLibraryApp`, `CostReferencesApp`, `VocabulariesApp`, `DataModelsApp`, `CatalogApp`, `VersioningApp`, `SettingsApp`, `ProfilePage`), beside the shell's (`AppSidebar`, `HeaderActions`, `NavbarMobile`, `StatusBar`) |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`), OKLCH tokens in `src/styles/global.css`, dark mode via `.dark` on `<html>` |
 | Components | shadcn/ui pattern: Radix primitives + `class-variance-authority` + `cn()` (`src/lib/utils.ts`) |
@@ -20,7 +20,7 @@ As-built reference. What is planned but not built lives in [`planning/`](plannin
 
 ```
 src/
-├── pages/                    # index (the protocols), summary, templates, people, cost-references, vocabularies, data-models, catalog, versioning, settings, profile, about, 404 (FR) and the same under en/ (no 404)
+├── pages/                    # index (the protocols), summary, statistics, templates, people, cost-references, vocabularies, data-models, catalog, versioning, settings, profile, about, 404 (FR) and the same under en/ (no 404)
 ├── layouts/BaseLayout.astro  # HTML shell, the page's labels, theme and sidebar bootstrap, sidebar, header, footer
 ├── components/
 │   ├── layout/               # AppSidebar (+ sidebar-parts), Navbar, NavbarMobile, HeaderActions, Footer, StatusBar
@@ -28,6 +28,7 @@ src/
 │   ├── profile/              # ProfilePage
 │   ├── settings/             # Settings page (its own island): badge categories, reset, organisation
 │   ├── summary/              # Summary page (its own island)
+│   ├── statistics/           # Statistics page (its own island): dashboards, widgets, their editor
 │   ├── ui/                   # Shared primitives, most of them Linkr's (see ui-patterns.md), LinkrLogo, SourceCodeButtons
 │   └── study-designer/       # The app
 │       ├── StudyDesignerApp.tsx  # Entry: provider + AppContent
@@ -171,6 +172,40 @@ migration `0004`) and serves them to every reader with the protocol (`functions`
 protocol's card (`card-assignee`), and the protocols list filters on them (*Assigned to*, *Me*
 first: `filterProjects(…, assigneesOf)`). A function removed from the list stays on the members
 that hold it, by its id. Client-only there are no members, so the tab says it is server only.
+
+## Statistics
+
+The **Statistics** page (`/statistics`, `components/statistics/StatisticsApp.tsx`; in the sidebar
+for `stats:read`, the admin and the reviewer, and always client-only, where it counts the
+browser's own protocols) shows the instance's **dashboards**, each a grid of **widgets**. The plan:
+`docs/planning/research-portfolio-plan.md` §5.
+
+- **Facets** (`portfolio-facets.ts`, pure): what a protocol is counted by, worked out from its
+  document and its template: its status and dated history, template (lineage and name), study
+  type, badges, the value of each typed field of its template (choice, multiple choice, yes-no,
+  number, date; a field with a tag keyed `tag:<tag>`, so the same field across templates is one
+  dimension, else `field:<template>:<id>`, with its choices' labels), and indicators (variables,
+  concept sets, criteria, the budget's total in cents with its currency). In server mode the
+  protocol store sends them with each write (`facets`, `Protocol.facets`, migration `0005`); the
+  page reads every protocol's through `GET /protocols/facets` (`stats:read`: no document, with the
+  members' functions), working out those not sent yet from the document when it has it; the
+  admin's *Recompute* sends them again for every protocol (`PUT /protocols/{id}/facets`, which
+  leaves the revision). `storage/portfolio-source.ts` holds both ways.
+- **Sums** (`portfolio-stats.ts`, pure): a widget has a title in both languages, a **measure**
+  (the number of protocols, or the sum or median of an indicator or a number field), a
+  dimension to **group by** (status, stage, template, study type, assignee, badges or a badge
+  category, a date by month, quarter or year: made, changed, or when a status was first
+  reached; a template field, a number in bins) and, for a table, a second one to **split by**;
+  **filters** (statuses, stages, templates, badges that must all be there, a period on one of
+  the dates), and a **display**: a number, bars, a line (every period between the first and the
+  last, the empty ones included) or a table. A protocol with several values (badges, assignees,
+  a multiple choice) counts in each group, once in the total; those with none are a last group.
+  Each widget downloads as CSV (`widgetCsv`; a cell that would run as a formula is kept as text).
+- **Dashboards**: the library `dashboards` (`instance:edit`; `localStorage`
+  `linkr-sd-dashboards` client-only), the default overview until one is stored (count, by
+  status, by template, made per quarter, by study type and stage).
+- **Charts** (`WidgetView.tsx`): drawn in HTML and SVG, no charting library: one series in one
+  hue, values in the text colours, a tooltip on each bar and a crosshair on the line.
 
 ## Badges
 
@@ -1889,12 +1924,13 @@ are in `app/routes/`, under `/api/v1`.
   `protocol:read-any` (the reviewer) as a viewer of every protocol it is not a member of. A
   member also holds functions (see *Member functions*), which the owner sets there too.
   `GET /protocols/revisions?open=<id>` gives every revision at once and records who has a protocol
-  open (`Presence`).
+  open (`Presence`). A write also carries the protocol's **facets** (what the statistics count,
+  see *Statistics*), which `GET /protocols/facets` serves to `stats:read`.
 - **Libraries** (`routes/libraries.py`): one document per kind, the text the browser stores
   client-only for it, with a revision: `people`, `organizations`, `data-models`, `cost-tables`,
   `protocol-templates`, `badge-categories` (`library:edit`), and the instance's settings
-  `instance-info`, `instance-organization`, `catalogs`, `protocol-statuses`, `member-functions`
-  (`instance:edit`). A kind never written
+  `instance-info`, `instance-organization`, `catalogs`, `protocol-statuses`, `member-functions`,
+  `dashboards` (`instance:edit`). A kind never written
   answers `body: null`, which the site reads as a first visit does: its default content.
 - **Files** (`routes/files.py`): attachments and the Word files of templates, kept by their
   SHA-256 under `_files/`, written to a temporary file then moved. Any account reads a file it

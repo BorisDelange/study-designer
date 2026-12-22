@@ -18,7 +18,7 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Published versions of a protocol (snapshots, history, diff): the proposal below (*Versions*). The archive of everything is built | L |
 | Protocol templates: [protocol-templates-plan.md](protocol-templates-plan.md), its open questions (the rules for a protocol's template on import; an export of another template; which calls first, with their official forms) | S |
 | Budgets: [budget-plan.md](budget-plan.md): currencies, indexation by year, partners | S |
-| Research portfolio: [research-portfolio-plan.md](research-portfolio-plan.md), its §9 (roles' names, statuses per centre, how to measure difficulty, e-mail notifications, the portal's showcase build) | S |
+| Research portfolio: [research-portfolio-plan.md](research-portfolio-plan.md), its §9: e-mail notifications (the rest decided as proposed, 2026-12-22) | S |
 
 ## Build
 
@@ -61,8 +61,8 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Server mode: a screen for the orphan files (`POST /files/gc`), and the vocabularies' relationships, ancestors and synonyms on the server (§3.9) | M |
 | Versioning & export: a **Git** tab, Linkr's first (`GitRepositoryTab`): link a repository, push the archive's tree (it is already one folder per element), pull it back through the import's conflict queue. Server mode only: from the browser it would be a remote call carrying a token | M |
 | Protocol versions as git commits instead of IndexedDB snapshots, history and diff from the repository, as in Linkr | L |
-| Research portfolio, [research-portfolio-plan.md](research-portfolio-plan.md): `investigator` and `reviewer` roles; statuses configured by the instance (labels FR/EN, colour, stage, who may set them) with their history; functions and assignees in a protocol's Members; a configurable Statistics page (by status, template field tag, badges, period) | L |
-| A `study-designer-portal` repository, after Linkr's portal: a content repository built and published on GitLab Pages ([research-portfolio-plan.md](research-portfolio-plan.md) §7) | S |
+| Research portfolio, [research-portfolio-plan.md](research-portfolio-plan.md): roles, statuses, functions and assignees, facets and the Statistics page built 2026-12-22 on `dev` (its §0). Left: teams, comments, notifications, the intake template (§6); the tutorials on `linkr-website` | M |
+| The `study-designer-portal` repository, prepared 2026-12-22 (§7), to push. Left: a Study Designer release tag for its `SD_REF`, a `SITE_URL` for `astro.config.mjs` | S |
 
 ## Later
 

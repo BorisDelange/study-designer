@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { ClipboardList, Coins, LayoutDashboard, Database, FileText, GitBranch, Info, Library, Settings, Store, UsersRound } from "lucide-react";
+import { BarChart3, ClipboardList, Coins, LayoutDashboard, Database, FileText, GitBranch, Info, Library, Settings, Store, UsersRound } from "lucide-react";
 import { LinkrLogo } from "@/components/ui/linkr-logo";
 import { SidebarGroupLabel, SidebarMenuList, SidebarToggleButton, sidebarItemClass } from "./sidebar-parts";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAppSidebar } from "@/hooks/use-app-sidebar";
+import { useCan, type Permission } from "@/hooks/use-session";
 import { RESIZE_HANDLE_ACTIVE, RESIZE_HANDLE_CLASS } from "@/hooks/use-resizable-sidebar";
 import {
   SIDEBAR_COLLAPSE_BELOW,
@@ -18,17 +19,20 @@ import {
 } from "@/lib/app-sidebar-store";
 import { cn } from "@/lib/utils";
 
-export type AppNavKey = "summary" | "protocols" | "catalog" | "cost-references" | "vocabularies" | "templates" | "data-models" | "people" | "versioning" | "about" | "settings";
+export type AppNavKey = "summary" | "protocols" | "statistics" | "catalog" | "cost-references" | "vocabularies" | "templates" | "data-models" | "people" | "versioning" | "about" | "settings";
 
 export interface AppNavItem {
   key: AppNavKey;
   label: string;
   href: string;
+  /** Shown only to an account that has it (server mode; always client-only). */
+  permission?: Permission;
 }
 
 const NAV_ICONS: Record<AppNavKey, { icon: ComponentType<{ className?: string }>; color: string }> = {
   summary: { icon: LayoutDashboard, color: "text-indigo-500" },
   protocols: { icon: ClipboardList, color: "text-violet-500" },
+  statistics: { icon: BarChart3, color: "text-rose-500" },
   // Linkr's catalog icon.
   catalog: { icon: Store, color: "text-fuchsia-500" },
   vocabularies: { icon: Library, color: "text-teal-500" },
@@ -61,6 +65,8 @@ interface AppSidebarProps {
  */
 export default function AppSidebar({ homeHref, items, bottomItems, active, labels }: AppSidebarProps) {
   const { width, mode } = useAppSidebar();
+  const can = useCan();
+  const shown = items.filter((i) => !i.permission || can(i.permission));
   const rail = isRail(width);
   const [resizing, setResizing] = useState(false);
   const drag = useRef<{ startX: number; startW: number } | null>(null);
@@ -170,7 +176,7 @@ export default function AppSidebar({ homeHref, items, bottomItems, active, label
         {mode === "app" && (
           <nav data-sd-site-nav aria-label={labels.menu} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
             {!rail && <SidebarGroupLabel>{labels.menu}</SidebarGroupLabel>}
-            <SidebarMenuList rail={rail}>{items.map(renderItem)}</SidebarMenuList>
+            <SidebarMenuList rail={rail}>{shown.map(renderItem)}</SidebarMenuList>
           </nav>
         )}
         {/* The open protocol's navigation, rendered here by the protocol app. */}

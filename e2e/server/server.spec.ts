@@ -209,3 +209,23 @@ test("the admin imports vocabularies for the instance; an editor searches them, 
   await expect(eve.getByRole("cell", { name: "Heart rate" })).toBeVisible();
   await expect(eve.getByRole("cell", { name: "Respiratory rate" })).toHaveCount(0);
 });
+
+test("a reviewer reads the statistics of every protocol, without editing the dashboards; an editor has no Statistics entry", async ({ browser }) => {
+  const admin = await signedIn(browser, "admin");
+  await makeAccount(admin, "rita", "reviewer", "Rita");
+  await expect(admin.locator("aside").first().getByRole("link", { name: "Statistiques" })).toBeVisible();
+
+  const rita = await signedIn(browser, "rita");
+  // A reviewer reads every protocol: the statistics count them all.
+  const cards = await rita.getByTestId("protocol-card").count();
+  expect(cards).toBeGreaterThan(2);
+  await rita.locator("aside").first().getByRole("link", { name: "Statistiques" }).click();
+  await waitForIsland(rita, "StatisticsApp");
+  const total = rita.getByTestId("stats-widget").filter({ has: rita.getByRole("heading", { name: "Protocoles", exact: true }) });
+  await expect(total.getByTestId("widget-number")).toHaveText(String(cards));
+  await expect(rita.getByRole("button", { name: "Ajouter un widget" })).toHaveCount(0);
+
+  const eve = await signedIn(browser, "eve");
+  await expect(eve.locator("aside").first().getByRole("link", { name: "Protocoles" })).toBeVisible();
+  await expect(eve.locator("aside").first().getByRole("link", { name: "Statistiques" })).toHaveCount(0);
+});

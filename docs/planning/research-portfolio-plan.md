@@ -1,8 +1,28 @@
 # Research portfolio: Study Designer as a hospital's project desk
 
-Status: proposal of 2026-12-22, nothing built. It builds on server mode
-([dual-mode-plan.md](dual-mode-plan.md), built on `dev`). Where a part also makes sense
-client-only, it says so.
+Status: proposal of 2026-12-22; steps 1 to 5 of §8 built the same day on `dev`, the portal
+repository prepared (§7). It builds on server mode ([dual-mode-plan.md](dual-mode-plan.md), built on
+`dev`). Where a part also makes sense client-only, it says so. §1 and §2 describe the state
+before; what was built, and how it differs from the plan, is in §0.
+
+## 0. What was built (2026-12-22)
+
+1. **Roles**: `investigator` (the default for a new account) and `reviewer`; `protocol:any`
+   split into `protocol:read-any` and `protocol:edit-any`; `stats:read`. As §3.
+2. **Statuses** configured by the instance (Settings, *Statuses*): labels in both languages,
+   colour, stage, restricted (`status:restricted`, checked by the server and logged); each change
+   dated in the protocol's `statusHistory`. One list per instance (question 2).
+3. **Functions and assignees** (Settings, *Functions*; the Members tab): as §4; a function's
+   assignee flag puts its holders on the card and in the *Assigned to* filter.
+4. **Facets** (`portfolio-facets.ts`), sent with each write, `GET /protocols/facets`,
+   *Recompute* by the admin. As §5, *Where it is computed*.
+5. **Statistics page** (`/statistics`): dashboards of widgets (number, bars, line, table; a
+   second dimension in a table only), CSV, the library `dashboards`. Difficulty (question 3): no
+   score; a choice field in the templates and the indicators both work as they are.
+
+The architecture: `docs/architecture.md`, *Protocol statuses*, *Member functions*, *Statistics*.
+Left: teams, comments, notifications and the intake template (§6), the tutorials on
+`linkr-website`.
 
 The aim: a hospital (or a research unit) uses one Study Designer instance as the desk where its
 research projects arrive and are followed. A researcher opens a project, writes it, submits it. The
@@ -195,14 +215,17 @@ repository would therefore hold:
 
 **What it needs from Study Designer**:
 
-- the content override to reach a private repository with a token, as Linkr's portal does
-  (to check in `fetch-default-content.mjs`);
-- optionally, a **showcase** build flag that opens on the protocols list and hides the
-  editing, the reset and the import.
+- the content override to reach a private repository with a token, as Linkr's portal does:
+  `fetch-default-content.mjs` runs git with the environment it gets, so the portal's credential
+  helper reaches it, with no change;
+- no **showcase** flag (question 5, decided 2026-12-22): the portal is the client-only app
+  (everything in the browser), with the content chosen in the portal preloaded.
 
-Recommendation: create the repository from `linkr-portal`, with its README, its CI and its token
-handling, once the showcase flag is decided (question 5). Effort: S for the repository, S for the
-flag.
+**Prepared 2026-12-22** (committed, not yet pushed): `framagit.org/interhop/linkr/study-designer-portal`, from `linkr-portal`
+(its `portal.conf`, `scripts/build.sh`, `.gitlab-ci.yml`). It builds Study Designer at
+`SD_REF` with `SD_DEFAULT_CONTENT_URL` / `SD_DEFAULT_CONTENT_REF` and publishes `public/`.
+Left in Study Designer: a release tag for `SD_REF` to name (it builds `dev` until then), and a
+`SITE_URL` for `astro.config.mjs`'s `site`.
 
 ## 8. Order
 
@@ -215,6 +238,9 @@ flag.
 7. Teams, comments and notifications, each after its own decision (M each).
 
 ## 9. Questions
+
+Decided 2026-12-22 as proposed, to revisit with the first hospital: 1 (`investigator`, the
+default; `reviewer`), 2 (one list per instance), 3 (both), 5 (no showcase flag). Open: 4.
 
 1. **Roles**: is `investigator` the right name, and the default for new accounts? Does
    `reviewer` (reads everything, edits nothing) match a scientific committee or a DPO?

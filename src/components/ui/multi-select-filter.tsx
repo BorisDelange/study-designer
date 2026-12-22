@@ -29,13 +29,15 @@ interface MultiSelectFilterProps {
   placeholder: string
   onChange: (next: string[]) => void
   labels: MultiSelectFilterLabels
+  /** Shown while nothing is picked; an ellipsis by default (a table's column filter). */
+  emptyLabel?: string
   /** Draws an option (a status as its badge); its label by default. */
   renderOption?: (option: { value: string; label: string }) => React.ReactNode
   triggerClass: string
 }
 
 /** A column filter that picks among the values the column holds. */
-export function MultiSelectFilter({ value, options, placeholder, onChange, labels, renderOption, triggerClass }: MultiSelectFilterProps) {
+export function MultiSelectFilter({ value, options, placeholder, onChange, labels, renderOption, triggerClass, emptyLabel }: MultiSelectFilterProps) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState("")
   const shown = useMemo(() => (search ? filterRows(options, (o) => o.label, search) : options), [options, search])
@@ -54,7 +56,7 @@ export function MultiSelectFilter({ value, options, placeholder, onChange, label
       <div className="relative">
         <PopoverTrigger asChild>
           <button type="button" aria-label={placeholder} className={cn(triggerClass, "flex items-center gap-1 pr-5 text-left")}>
-            <span className={cn("min-w-0 flex-1 truncate", value.length === 0 ? "text-muted-foreground" : "text-foreground")}>{label || "…"}</span>
+            <span className={cn("min-w-0 flex-1 truncate", value.length === 0 ? "text-muted-foreground" : "text-foreground")}>{label || emptyLabel || "…"}</span>
             {value.length === 0 && <ChevronDown size={10} className="absolute right-1 shrink-0 text-muted-foreground" />}
           </button>
         </PopoverTrigger>
