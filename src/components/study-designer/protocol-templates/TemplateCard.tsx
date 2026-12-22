@@ -1,19 +1,19 @@
 import type { ReactNode } from "react";
 import { Check, LayoutTemplate, Star } from "lucide-react";
+import { BadgeStrip } from "../ui/ProtocolBadges";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { CardMetaFooter } from "@/components/ui/card-meta-footer";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { localizedText, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
-import { documentKinds } from "@/lib/study-designer/template-picking";
 import { cn } from "@/lib/utils";
 
 type T = (key: string) => string;
 
 /**
  * A protocol template as a card, the Templates page's and the new protocol's picker's: its
- * icon and name (with the "…" menu the page gives it), its description, its version, the
- * documents it gives, how many protocols follow it, and who made it when. `preferred` marks
+ * icon and name (with the "…" menu the page gives it), its description, its version, its
+ * badges, and who made it when. `preferred` marks
  * the template new protocols start with; `selected`, the one a picker has chosen.
  */
 export function TemplateCard({
@@ -21,7 +21,6 @@ export function TemplateCard({
   locale,
   t,
   onOpen,
-  used,
   preferred = false,
   selected = false,
   menu,
@@ -31,8 +30,6 @@ export function TemplateCard({
   locale: string;
   t: T;
   onOpen: () => void;
-  /** The protocols that follow it; not shown when undefined. */
-  used?: number;
   preferred?: boolean;
   selected?: boolean;
   menu?: ReactNode;
@@ -81,13 +78,8 @@ export function TemplateCard({
                 {t("sd.ptpl.preferredBadge")}
               </Badge>
             )}
-            {documentKinds(template).map((k) => (
-              <Badge key={k} variant="outline" className="text-muted-foreground">
-                {t(`sd.ptpl.document.${k}`)}
-              </Badge>
-            ))}
-            {used !== undefined && <span className="text-[10px] text-muted-foreground">{t(used === 1 ? "sd.ptpl.usedOne" : "sd.ptpl.usedMany").replace("{n}", String(used))}</span>}
           </div>
+          <BadgeStrip badges={template.badges ?? []} locale={locale} className="mt-1.5" />
         </div>
         <CardMetaFooter
           author={template.createdBy}

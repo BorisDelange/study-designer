@@ -13,15 +13,12 @@ import { stampAuthored } from "@/lib/user-profile";
 import { APP_VERSION } from "@/lib/version";
 import { useProtocolTemplates } from "@/hooks/use-protocol-templates";
 import { downloadBlob } from "@/lib/study-designer/persistence";
-import { useStoredProtocols } from "@/hooks/use-stored-protocols";
-import type { StudyProtocol } from "@/lib/study-designer/types";
 import { DEFAULT_TEMPLATE_ID, localizedText, type ProtocolTemplate } from "@/lib/study-designer/protocol-template";
 import {
   currentVersion,
   defaultTemplateEntry,
   newLibraryTemplate,
   packTemplate,
-  protocolsUsing,
   templateCopyName,
   templateZipName,
   updateDraft,
@@ -50,7 +47,6 @@ type T = (key: string) => string;
  * dashboard's search, filters and sort. A card opens the template; its "…" menu edits, makes it
  * the one new protocols start with (*Use by default*), duplicates, exports and deletes.
  */
-const NO_PROTOCOLS: StudyProtocol[] = [];
 
 export default function TemplateList({ t, locale }: { t: T; locale: string }) {
   const { templates, loaded, save } = useProtocolTemplates();
@@ -61,14 +57,13 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
   const [importOpen, setImportOpen] = useState(false);
   const templateImport = useTemplateImport({ templates, save, t, locale });
   const [error, setError] = useState<string | null>(null);
-  const protocols = useStoredProtocols().protocols ?? NO_PROTOCOLS;
 
   // The default template first: the app's, or as the user changed it.
   const defaults = defaultTemplateEntry(templates);
   const all = templateItems(templates);
   const shown = filterTemplates(all, query, locale);
   const preferred = preferredTemplateId(templates);
-  const searching = query.search !== "" || query.documents.length > 0 || query.authors.length > 0;
+  const searching = query.search !== "" || query.badges.length > 0 || query.authors.length > 0;
 
   function guard(run: () => void | Promise<void>) {
     Promise.resolve()
@@ -137,7 +132,6 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
                   template={template}
                   locale={locale}
                   t={t}
-                  used={protocolsUsing(template.lineageId, protocols).length}
                   preferred={template.id === preferred}
                   onOpen={() => goToTemplate(template.id)}
                   menu={
@@ -213,6 +207,7 @@ export default function TemplateList({ t, locale }: { t: T; locale: string }) {
           open
           onOpenChange={(open) => !open && setEditing(null)}
           template={edited.template}
+          others={templates.map((e) => e.template)}
           onChange={(next) => guard(() => save(upsertLibraryTemplate(templates, updateDraft(edited, next))))}
           t={t}
           locale={locale}

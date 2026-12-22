@@ -3,7 +3,9 @@ import { getStudyDesignerLabels } from "@/lib/i18n";
 import { createExampleProtocol } from "./example-study";
 import { importProjectsJson, exportProjectsJson } from "./persistence";
 import {
+  conditionFields,
   DEFAULT_TEMPLATE,
+  exportOffered,
   firstSection,
   htmlOutputs,
   pageHolding,
@@ -333,5 +335,55 @@ describe("a template's exports", () => {
     expect(both.outputs).toBeUndefined();
     expect(htmlOutputs(both)).toEqual(["html", "pdf"]);
     expect(htmlOutputs(pdf)).toEqual(["pdf"]);
+  });
+});
+
+describe("an export offered on the protocol's answer", () => {
+  const template = parseProtocolTemplate({
+    id: "t",
+    groups: [{ id: "g", label: { fr: "G" } }],
+    sections: [
+      {
+        kind: "fields",
+        id: "p",
+        group: "g",
+        label: { fr: "P" },
+        fields: [
+          { id: "centres", type: "choice", label: { fr: "Centres" }, options: [{ id: "mono", label: { fr: "Mono" } }, { id: "multi", label: { fr: "Multi" } }] },
+          { id: "note", type: "text", label: { fr: "Note" } },
+        ],
+      },
+    ],
+    exports: [
+      { id: "a", format: "md", name: { fr: "A" }, source: "", when: { field: "centres", values: ["mono", "mono", 3, ""] } },
+      { id: "b", format: "md", name: { fr: "B" }, source: "", when: { field: "centres", values: [] } },
+      { id: "c", format: "md", name: { fr: "C" }, source: "", when: { field: "bad id!", values: ["x"] } },
+    ],
+  })!;
+  const [mono, empty, bad] = template.exports!;
+
+  it("is read from the file with the answers it names, a condition that names none dropped", () => {
+    expect(mono.when).toEqual({ field: "centres", values: ["mono"] });
+    expect(empty.when).toBeUndefined();
+    expect(bad.when).toBeUndefined();
+    expect(conditionFields(template).map((f) => f.id)).toEqual(["centres"]);
+  });
+
+  it("is offered on its answers, and to every protocol until the field is answered", () => {
+    expect(exportOffered(mono, template, { centres: "mono" })).toBe(true);
+    expect(exportOffered(mono, template, { centres: "multi" })).toBe(false);
+    expect(exportOffered(mono, template, {})).toBe(true);
+    expect(exportOffered(mono, template, { centres: "gone" })).toBe(true);
+  });
+
+  it("stays offered when its field or its answers are no longer the template's", () => {
+    expect(exportOffered({ when: { field: "note", values: ["x"] } }, template, { note: "y" })).toBe(true);
+    expect(exportOffered({ when: { field: "centres", values: ["other"] } }, template, { centres: "multi" })).toBe(true);
+  });
+
+  it("reads a multiple choice as any of its answers", () => {
+    const multi = parseProtocolTemplate({ ...template, sections: [{ ...template.sections[0], fields: [{ id: "centres", type: "multi-choice", label: { fr: "C" }, options: [{ id: "mono", label: { fr: "M" } }, { id: "multi", label: { fr: "X" } }] }] }] })!;
+    expect(exportOffered(mono, multi, { centres: ["multi", "mono"] })).toBe(true);
+    expect(exportOffered(mono, multi, { centres: ["multi"] })).toBe(false);
   });
 });

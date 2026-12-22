@@ -1,5 +1,6 @@
 import { readCostEntry, type LibraryCostTable } from "./cost-references";
-import { parseProtocolTemplate, type ProtocolTemplate } from "./protocol-template";
+import { parseProtocolTemplate } from "./protocol-template";
+import type { LibraryTemplate } from "./protocol-template-library";
 import CONTENT_FILE from "./default-content/content.json" with { type: "json" };
 
 /**
@@ -9,23 +10,34 @@ import CONTENT_FILE from "./default-content/content.json" with { type: "json" };
  * Linkr bakes its demo workspace. Installed, not built in: a browser that holds none of a kind
  * (never stored, or reset) has these, which change and go as any other once stored.
  *
- *   content.json                                  the templates, cost tables and protocols
+ *   content.json                                  the templates, cost tables and protocols; a
+ *                                                 template marked `preferred` is the one new
+ *                                                 protocols start with (its link's mark)
  *   protocol-templates/<folder>/exports/<id>.docx the templates' Word files (`default-template-files.ts`)
  */
 
 /** The content's JSON, by kind, each with its repository's folder (`content.json`). */
 interface ContentFile {
-  templates: { folder: string; file: { template?: unknown } }[];
+  templates: { folder: string; preferred?: boolean; file: { template?: unknown } }[];
   costTables: { folder: string; file: unknown }[];
   protocols: { folder: string; file: unknown }[];
 }
 const CONTENT = CONTENT_FILE as unknown as ContentFile;
 
-/** The templates installed by default (the default template aside), as their repositories have them. */
-export function defaultLibraryTemplates(): { template: ProtocolTemplate }[] {
-  return CONTENT.templates.flatMap(({ file }) => {
+/** The templates installed by default (the default template aside), as their repositories have them, the one the content prefers marked. */
+export function defaultLibraryTemplates(): LibraryTemplate[] {
+  return templatesOf(CONTENT);
+}
+
+/** `defaultLibraryTemplates` of a content file (exported for its test). */
+export function templatesOf(content: Pick<ContentFile, "templates">): LibraryTemplate[] {
+  let marked = false;
+  return content.templates.flatMap(({ file, preferred }) => {
     const template = parseProtocolTemplate(file?.template ?? file);
-    return template ? [{ template }] : [];
+    if (!template) return [];
+    const mark = preferred === true && !marked;
+    marked ||= mark;
+    return [mark ? { template, preferred: true as const } : { template }];
   });
 }
 

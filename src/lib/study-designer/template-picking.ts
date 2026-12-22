@@ -1,4 +1,5 @@
-import { DEFAULT_TEMPLATE_ID, localizedText, type ExportTemplate, type ProtocolTemplate } from "./protocol-template";
+import { hasAnyBadge } from "./badges";
+import { DEFAULT_TEMPLATE_ID, localizedText, type ProtocolTemplate } from "./protocol-template";
 import { defaultTemplateEntry, ownTemplates, type LibraryTemplate } from "./protocol-template-library";
 
 /**
@@ -42,21 +43,6 @@ export function templateItems(library: readonly LibraryTemplate[]): TemplateItem
   ];
 }
 
-/** The kinds of document a template's exports give: Word, PDF, HTML page, Markdown. */
-export type DocumentKind = "docx" | "pdf" | "html" | "md";
-export const DOCUMENT_KINDS: readonly DocumentKind[] = ["docx", "pdf", "html", "md"];
-
-function exportKinds(e: ExportTemplate): DocumentKind[] {
-  if (e.format !== "html") return [e.format];
-  return e.outputs?.length ? e.outputs.filter((o): o is "html" | "pdf" => o === "html" || o === "pdf") : ["html", "pdf"];
-}
-
-/** The kinds of document a template gives, in `DOCUMENT_KINDS`' order. */
-export function documentKinds(template: ProtocolTemplate): DocumentKind[] {
-  const held = new Set((template.exports ?? []).flatMap(exportKinds));
-  return DOCUMENT_KINDS.filter((k) => held.has(k));
-}
-
 /** Who made a template, as the cards name them; empty when unknown. */
 export function templateAuthor(template: ProtocolTemplate): string {
   return template.createdBy?.trim() ?? "";
@@ -64,18 +50,18 @@ export function templateAuthor(template: ProtocolTemplate): string {
 
 export interface TemplateQuery {
   search: string;
-  /** Kinds of document the template must give, each of them; none: no filter. */
-  documents: DocumentKind[];
+  /** Badge labels, any of them (case aside); none: no filter. */
+  badges: string[];
   /** Authors, any of them; none: no filter. */
   authors: string[];
   sort: { key: "name" | "updated" | "created"; dir: "asc" | "desc" } | null;
 }
 
-export const EMPTY_TEMPLATE_QUERY: TemplateQuery = { search: "", documents: [], authors: [], sort: null };
+export const EMPTY_TEMPLATE_QUERY: TemplateQuery = { search: "", badges: [], authors: [], sort: null };
 
 /**
  * The templates the query keeps: every word of the search in the name or the description (in the
- * page's language), every document kind asked, one of the authors asked. With no sort the order
+ * page's language), one of the badges asked, one of the authors asked. With no sort the order
  * is the list's; sorted, the default template stays first only if it sorts there.
  */
 export function filterTemplates<T extends TemplateItem>(items: readonly T[], query: TemplateQuery, locale: string): T[] {
@@ -83,10 +69,7 @@ export function filterTemplates<T extends TemplateItem>(items: readonly T[], que
   const kept = items.filter(({ template }) => {
     const text = `${localizedText(template.name, locale)} ${localizedText(template.description, locale)}`.toLowerCase();
     if (!words.every((w) => text.includes(w))) return false;
-    if (query.documents.length) {
-      const held = new Set(documentKinds(template));
-      if (!query.documents.every((k) => held.has(k))) return false;
-    }
+    if (!hasAnyBadge(template, query.badges)) return false;
     if (query.authors.length && !query.authors.includes(templateAuthor(template))) return false;
     return true;
   });

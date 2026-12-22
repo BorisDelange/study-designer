@@ -1,15 +1,17 @@
 import { ListPageToolbar } from "@/components/ui/list-page-toolbar";
-import { DOCUMENT_KINDS, documentKinds, templateAuthors, type DocumentKind, type TemplateItem, type TemplateQuery } from "@/lib/study-designer/template-picking";
+import { useBadgeCategories } from "@/hooks/use-badge-categories";
+import { badgeFilterOptions } from "@/lib/study-designer/badge-categories";
+import { templateAuthors, type TemplateItem, type TemplateQuery } from "@/lib/study-designer/template-picking";
 
 type T = (key: string) => string;
 
 /**
  * The search, filters and sort above a list of templates (the Templates page, the new
- * protocol's picker), as the protocols' dashboard has them: the documents a template gives
- * and who made it, each offered when the templates differ on it.
+ * protocol's picker), as the protocols' dashboard has them: the templates' badges, and who made
+ * them (offered when the templates differ on it).
  */
 export function TemplateListToolbar({ items, query, onChange, t, locale, className }: { items: readonly TemplateItem[]; query: TemplateQuery; onChange: (next: TemplateQuery) => void; t: T; locale: string; className?: string }) {
-  const held = new Set(items.flatMap(({ template }) => documentKinds(template)));
+  const { categories } = useBadgeCategories();
   const authors = templateAuthors(items, locale);
   return (
     <ListPageToolbar
@@ -20,11 +22,16 @@ export function TemplateListToolbar({ items, query, onChange, t, locale, classNa
       labels={{ filters: t("sd.common.filters"), sortBy: t("sd.common.sortBy"), clear: t("sd.common.clear") }}
       filterGroups={[
         {
-          key: "documents",
-          label: t("sd.ptpl.filterDocuments"),
-          options: DOCUMENT_KINDS.filter((k) => held.has(k)).map((k) => ({ value: k, label: t(`sd.ptpl.document.${k}`) })),
-          selected: query.documents,
-          onChange: (documents) => onChange({ ...query, documents: documents as DocumentKind[] }),
+          key: "badges",
+          label: t("sd.badges.title"),
+          options: badgeFilterOptions(
+            items.map((i) => i.template),
+            categories,
+            locale,
+            t("sd.badges.noCategory"),
+          ),
+          selected: query.badges,
+          onChange: (badges) => onChange({ ...query, badges }),
         },
         {
           key: "authors",

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { defaultCostTables, defaultLibraryTemplates, defaultProtocolFiles } from "./default-content";
+import { defaultCostTables, defaultLibraryTemplates, defaultProtocolFiles, templatesOf } from "./default-content";
+import { DEFAULT_TEMPLATE } from "./protocol-template";
+import { preferredTemplateId } from "./template-picking";
 import { defaultContentFileUrl } from "./default-template-files";
 import { costLibraryOf, costLibraryStore, COST_REFERENCES_KEY } from "./cost-references";
 import { PROTOCOL_TEMPLATES_KEY, templateLibraryOf, templateLibraryStore } from "./protocol-template-library";
@@ -20,6 +22,14 @@ describe("the content installed by default", () => {
     // The call's Word export ships with the app.
     const word = defaultLibraryTemplates()[0].template.exports?.find((e) => e.format === "docx");
     expect(word && defaultContentFileUrl(word.id)).toBeTruthy();
+  });
+
+  it("marks the template its content prefers, one at most, which new protocols then start with", () => {
+    const file = (id: string) => ({ template: { ...structuredClone(DEFAULT_TEMPLATE), id, lineageId: `lin-${id}` } });
+    const library = templatesOf({ templates: [{ folder: "a", file: file("a") }, { folder: "b", preferred: true, file: file("b") }, { folder: "c", preferred: true, file: file("c") }] });
+    expect(library.map((e) => e.preferred ?? false)).toEqual([false, true, false]);
+    expect(preferredTemplateId(library)).toBe("b");
+    expect(defaultLibraryTemplates().some((e) => e.preferred)).toBe(false);
   });
 
   it("stands for a library never stored, and goes once the library is stored without it", async () => {

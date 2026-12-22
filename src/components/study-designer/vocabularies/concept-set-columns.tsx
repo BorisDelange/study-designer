@@ -94,7 +94,8 @@ export function conceptSetColumns<R>({ t, locale, set, dictionary, onOpen }: Con
       header: t("sd.dictionaries.colStatus"),
       accessor: statusText,
       filter: "select",
-      width: 130,
+      // "Approuvé par un expert" whole, with room around it.
+      width: 170,
       align: "center",
       cell: (r) => {
         const status = set(r).metadata?.reviewStatus;

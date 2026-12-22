@@ -35,8 +35,8 @@ type LooseSet = ConceptSet & { description?: string; createdBy?: string; created
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   if (children === undefined || children === null || children === "") return null;
   return (
-    <div className="flex items-start gap-2 rounded bg-muted/50 px-3 py-2 border-l-[3px] border-violet-500">
-      <span className="text-xs font-semibold text-violet-600 dark:text-violet-400 min-w-[100px] shrink-0">{label}</span>
+    <div className="flex items-start gap-2 rounded border-l-[3px] border-slate-300 bg-muted/50 px-3 py-2 dark:border-slate-600">
+      <span className="min-w-[100px] shrink-0 text-xs font-semibold text-muted-foreground">{label}</span>
       <div className="min-w-0 text-xs text-foreground">{children}</div>
     </div>
   );

@@ -8,7 +8,7 @@ import { fetchResolvedConcepts, getConceptSetName } from "@/lib/study-designer/c
 import { fileStem, resolvedBaseUrl, type DataDictionary } from "@/lib/study-designer/vocabularies/dictionary-content";
 import { listDictionaryConceptSets } from "@/lib/study-designer/vocabularies/vocabulary-store";
 import type { ConceptSet, ConceptSetItem } from "@/lib/study-designer/types";
-import { AlertTriangle, ArrowLeft, Check, ListChecks, Loader2, Plus, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, Loader2, Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DialogShell } from "@/components/ui/dialog-shell";
@@ -43,7 +43,6 @@ export default function ConceptSetPicker({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [addingIds, setAddingIds] = useState<Set<string>>(new Set());
   // Sets added with their expression's items because their resolved list could not be loaded.
@@ -59,7 +58,6 @@ export default function ConceptSetPicker({
     setActiveDictionary(null);
     setCatalog([]);
     setError("");
-    setSelectMode(false);
     setSelectedIds(new Set());
     setInfoSet(null);
     setDetailTab("details");
@@ -137,7 +135,6 @@ export default function ConceptSetPicker({
       if (set && !alreadyAddedIds?.has(set.id)) await addSet(set);
     }
     setSelectedIds(new Set());
-    setSelectMode(false);
   }
 
   const handleShowInfo = useCallback(
@@ -191,28 +188,11 @@ export default function ConceptSetPicker({
           )}
           {infoSet?.metadata?.version && <Badge variant="outline">v{infoSet.metadata.version}</Badge>}
           <div className="ml-auto flex items-center gap-2">
-            {!infoSet && !loading && !error && (
-              <>
-                <Button
-                  variant={selectMode ? "secondary" : "ghost"}
-                  size="sm"
-                  className="gap-1"
-                  aria-pressed={selectMode}
-                  onClick={() => {
-                    setSelectMode(!selectMode);
-                    setSelectedIds(new Set());
-                  }}
-                >
-                  <ListChecks size={14} />
-                  {t("sd.conceptSets.selectMode")}
-                </Button>
-                {selectMode && selectedIds.size > 0 && (
-                  <Button size="sm" className="gap-1" onClick={handleAddSelected}>
-                    <Plus size={14} />
-                    {t("sd.conceptSets.addSelected")} ({selectedIds.size})
-                  </Button>
-                )}
-              </>
+            {!infoSet && !loading && !error && selectedIds.size > 0 && (
+              <Button size="sm" className="gap-1" onClick={handleAddSelected}>
+                <Plus size={14} />
+                {t("sd.conceptSets.addSelected")} ({selectedIds.size})
+              </Button>
             )}
             {infoSet && !addedIds.has(infoSet.id) && (
               <Button size="sm" className="gap-1" onClick={() => handleAdd(infoSet)} disabled={addingIds.has(infoSet.id)}>
@@ -261,7 +241,7 @@ export default function ConceptSetPicker({
               catalog={catalog}
               locale={locale}
               t={t}
-              selected={selectMode ? selectedIds : null}
+              selected={mode === "add-multiple" ? selectedIds : null}
               onSelectedChange={setSelectedIds}
               addedIds={addedIds}
               addingIds={addingIds}

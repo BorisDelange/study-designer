@@ -15,7 +15,7 @@ import { datedFileStem, type ReportExportOptions } from "@/lib/study-designer/re
 import { exportToLinkrZip } from "@/lib/study-designer/export-linkr";
 import { LINKR_TARGET_VERSION } from "@/lib/study-designer/linkr-format";
 import { Badge } from "@/components/ui/badge";
-import { htmlOutputs, localizedText, protocolTemplate, type ExportTemplate } from "@/lib/study-designer/protocol-template";
+import { exportOffered, htmlOutputs, localizedText, protocolFieldValues, protocolTemplate, type ExportTemplate } from "@/lib/study-designer/protocol-template";
 import { loadExportFiles } from "../protocol-templates/template-files";
 import {
   FileText,
@@ -34,7 +34,7 @@ import { cn } from "@/lib/utils";
 /** Icon squares tinted as on Linkr's cards (`size-10 rounded-lg bg-<hue>-500/10`). */
 const HUES = {
   red: "bg-red-500/10 text-red-600 dark:text-red-400",
-  sky: "bg-sky-500/10 text-sky-600 dark:text-sky-400",
+  orange: "bg-orange-500/10 text-orange-600 dark:text-orange-400",
   blue: "bg-blue-500/10 text-blue-600 dark:text-blue-400",
   emerald: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
   slate: "bg-slate-500/10 text-slate-600 dark:text-slate-400",
@@ -43,10 +43,21 @@ const HUES = {
 } as const;
 type Hue = keyof typeof HUES;
 
+/** A format's badge in its usual colour (Word blue, PDF red, HTML orange, Markdown grey), as its icon. */
+const BADGE_HUES: Record<Hue, string> = {
+  red: "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300",
+  orange: "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900 dark:bg-orange-950 dark:text-orange-300",
+  blue: "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-300",
+  emerald: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300",
+  slate: "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300",
+  violet: "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-300",
+  cyan: "border-cyan-200 bg-cyan-50 text-cyan-700 dark:border-cyan-900 dark:bg-cyan-950 dark:text-cyan-300",
+};
+
 /**
- * One export. Every card has the same height, in both sections: the description
- * keeps room for two lines (the longest are two lines on a half-width card), and a
- * grid row stretches its cards. A badge sits at the top right, as on Linkr's cards.
+ * One export. Every card has the same height, in both sections: the name on one line and the
+ * description on two at most, cut with an ellipsis (whole in the tooltip). The format's badge
+ * sits at the top right, as on Linkr's cards, in the format's colour.
  */
 /** The page's language, which the exports write the labels written in each language in. */
 const pageLang = () => document.documentElement.lang || "fr";
@@ -61,17 +72,24 @@ function ExportCard({ icon: Icon, hue, label, description, badge, onClick }: { i
       aria-label={badge ? `${label} (${badge})` : label}
       aria-describedby={descriptionId}
       data-testid="export-card"
-      className="flex h-full min-h-[88px] w-full items-center gap-3 rounded-xl border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      title={description}
+      className="flex h-[92px] w-full items-center gap-3 overflow-hidden rounded-xl border bg-card p-4 text-left shadow-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", HUES[hue])}>
         <Icon size={20} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-start justify-between gap-2">
-          <span className="min-w-0 text-sm font-medium text-foreground">{label}</span>
-          {badge && <Badge variant="outline" className="shrink-0 py-0 leading-4">{badge}</Badge>}
+          <span className="min-w-0 truncate text-sm font-medium text-foreground">{label}</span>
+          {badge && (
+            <Badge variant="outline" className={cn("shrink-0 py-0 leading-4", BADGE_HUES[hue])}>
+              {badge}
+            </Badge>
+          )}
         </span>
-        <span id={descriptionId} className="mt-0.5 block text-xs text-muted-foreground">{description}</span>
+        <span id={descriptionId} className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
+          {description}
+        </span>
       </span>
     </button>
   );
@@ -80,6 +98,7 @@ function ExportCard({ icon: Icon, hue, label, description, badge, onClick }: { i
 export default function ExportSection() {
   const { activeProject, storedProject, t, locale } = useStudyDesigner();
   const [templateOpen, setTemplateOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   // A paginated export asks the report's options first: which, and as what.
   const [paged, setPaged] = useState<{ export: ExportTemplate; format: ReportFormat } | null>(null);
   const [error, setError] = useState<{ message: string; detail: string } | null>(null);
@@ -90,7 +109,12 @@ export default function ExportSection() {
   const stem = fileSlug(displayName);
   // The documents the protocol's template offers: its exports, none the app's own.
   const template = protocolTemplate(project);
-  const templateExports = template.exports ?? [];
+  // The documents the protocol's answers call for (a single-centre protocol's), the others behind a toggle.
+  const values = protocolFieldValues(template, project);
+  const allExports = template.exports ?? [];
+  const offered = allExports.filter((e) => exportOffered(e, template, values));
+  const others = allExports.length - offered.length;
+  const templateExports = showAll ? allExports : offered;
 
   /** Runs an export; a failure is shown in a dialog rather than lost in the console. */
   async function run(action: () => Promise<void> | void, message = t("sd.export.error")) {
@@ -239,7 +263,7 @@ export default function ExportSection() {
           for other software. Neither can be imported back. */}
       <section className="space-y-3" aria-labelledby="sd-reports-title">
         <SubsectionHeader id="sd-reports-title" title={t("sd.export.reportsTitle")} description={t("sd.export.reportsDesc")} />
-        <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {templateExports.flatMap((e) => {
             const name = localizedText(e.name, locale);
             const description = localizedText(e.description, locale) || t("sd.export.templateTextDesc").replace("{template}", localizedText(template.name, locale));
@@ -252,17 +276,25 @@ export default function ExportSection() {
               as === "pdf" ? (
                 <ExportCard key={`${e.id}-pdf`} icon={Printer} hue="red" label={name} badge="PDF" description={description} onClick={() => open("pdf")} />
               ) : (
-                <ExportCard key={`${e.id}-html`} icon={Globe} hue="sky" label={name} badge="HTML" description={description} onClick={() => open("html")} />
+                <ExportCard key={`${e.id}-html`} icon={Globe} hue="orange" label={name} badge="HTML" description={description} onClick={() => open("html")} />
               ),
             );
           })}
           <ExportCard icon={FileUp} hue="violet" label={t("sd.export.template")} description={t("sd.export.templateDesc")} onClick={() => setTemplateOpen(true)} />
         </div>
+        {others > 0 && (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span>{t(showAll ? "sd.export.othersShown" : "sd.export.othersHidden").replace("{n}", String(others))}</span>
+            <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => setShowAll(!showAll)}>
+              {t(showAll ? "sd.export.hideOthers" : "sd.export.showOthers")}
+            </Button>
+          </div>
+        )}
       </section>
 
       <section className="space-y-3" aria-labelledby="sd-other-exports-title">
         <SubsectionHeader id="sd-other-exports-title" title={t("sd.export.otherTitle")} description={t("sd.export.otherDesc")} />
-        <div className="grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <ExportCard icon={FileSpreadsheet} hue="emerald" label="Excel (.xlsx)" description={t("sd.export.excelDesc")} onClick={exportExcel} />
           <ExportCard
             icon={FolderArchive}

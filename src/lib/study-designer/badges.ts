@@ -1,4 +1,4 @@
-import type { BadgeColor, ProtocolBadge, StudyProtocol } from "./types";
+import type { BadgeColor, ProtocolBadge } from "./types";
 
 /**
  * Badges on protocols, Linkr's (`ProjectBadge`): a free label and a colour, chosen
@@ -32,8 +32,29 @@ export function badgeOutlineClass(color: BadgeColor): string {
 
 const key = (label: string) => label.trim().toLocaleLowerCase();
 
-/** Badges of the other protocols, one per label (first colour seen), minus the ones attached, by label. */
-export function badgeSuggestions(projects: StudyProtocol[], attached: ProtocolBadge[], selfId?: string): ProtocolBadge[] {
+const isColor = (v: unknown): v is BadgeColor => BADGE_COLORS.some((c) => c.value === v);
+
+/** Badges as a file has them: each with an id, a label and a preset colour (blue otherwise); the others dropped. */
+export function readBadges(raw: unknown): ProtocolBadge[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ProtocolBadge[] = [];
+  for (const b of raw) {
+    if (!b || typeof b !== "object") continue;
+    const { id, label, color } = b as Record<string, unknown>;
+    if (typeof id !== "string" || !id || typeof label !== "string" || !label.trim() || out.some((x) => x.id === id)) continue;
+    out.push({ id, label: label.trim(), color: isColor(color) ? color : "blue" });
+  }
+  return out;
+}
+
+/** What carries badges: a protocol, a protocol template. */
+interface Badged {
+  id: string;
+  badges?: ProtocolBadge[];
+}
+
+/** Badges of the others (protocols, or templates), one per label (first colour seen), minus the ones attached, by label. */
+export function badgeSuggestions(projects: readonly Badged[], attached: ProtocolBadge[], selfId?: string): ProtocolBadge[] {
   const taken = new Set(attached.map((b) => key(b.label)));
   const seen = new Map<string, ProtocolBadge>();
   for (const p of projects) {
@@ -46,8 +67,8 @@ export function badgeSuggestions(projects: StudyProtocol[], attached: ProtocolBa
   return [...seen.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
 
-/** A protocol has one of the chosen labels (case aside); no label chosen keeps every protocol. */
-export function hasAnyBadge(project: StudyProtocol, labels: string[]): boolean {
+/** A protocol (or a template) has one of the chosen labels (case aside); no label chosen keeps every one. */
+export function hasAnyBadge(project: Pick<Badged, "badges">, labels: string[]): boolean {
   if (!labels.length) return true;
   const wanted = new Set(labels.map(key));
   return (project.badges ?? []).some((b) => wanted.has(key(b.label)));

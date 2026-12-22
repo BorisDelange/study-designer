@@ -57,7 +57,7 @@ export default function StatusBar({ labels }: { labels: StatusBarLabels }) {
           )}
           <Tooltip>
             <TooltipTrigger asChild>
-              <Badge variant="secondary" className="gap-1 px-1.5 py-0 font-medium" tabIndex={0} data-testid="deployment-mode">
+              <Badge variant="secondary" className="cursor-pointer gap-1 px-1.5 py-0 font-medium" tabIndex={0} data-testid="deployment-mode">
                 {server ? <Server size={9} /> : <Monitor size={9} />}
                 {server ? labels.serverMode : labels.localMode}
               </Badge>

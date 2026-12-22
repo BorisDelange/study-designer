@@ -1,4 +1,5 @@
 import type { AuthorDetails } from "@/lib/user-profile";
+import { readBadges } from "./badges";
 import DEFAULT_TEMPLATE_FILE from "./default-template/template.json" with { type: "json" };
 import { readAttachmentList } from "./entity-attachments";
 import type { LabelLanguage } from "./localized-labels";
@@ -8,7 +9,7 @@ import { readReadme, type Readme } from "./readme";
 import { BUILTIN_SECTIONS, GROUP_HUES, isBuiltinSectionId, isGroupHue, type GroupHue } from "./sections-config";
 import { BUDGET_BLOCK, blockSpec, RETIRED_BLOCKS, targetSpec, targetUpdate, targetValue, type BlockId, type FieldTarget } from "./template-builtins";
 import { FIELD_ID, fieldsCompletion, fieldText, hasLocalizedText, isOwnField, parseTemplateFields, readLocalizedText, type Completion, type TemplateField, type TemplateTab } from "./template-fields";
-import type { ProtocolAttachment, ProtocolLicense, SectionId, StudyProtocol } from "./types";
+import type { ProtocolAttachment, ProtocolBadge, ProtocolLicense, SectionId, StudyProtocol } from "./types";
 
 const targetSection = (target: FieldTarget): SectionId => targetSpec(target).section;
 
@@ -131,6 +132,17 @@ export interface ExportTemplate {
    * page numbers, the report's options asked first (sections on new pages, landscape pages).
    */
   paginate?: boolean;
+  /**
+   * When the protocol is offered this export: a choice field of the template's and the answers
+   * that call for it (a single-centre protocol, a multicentre one). Without it, always.
+   */
+  when?: ExportCondition;
+}
+
+/** An export offered when the choice field `field` (a field id of the template) holds one of `values`. */
+export interface ExportCondition {
+  field: string;
+  values: string[];
 }
 
 export type HtmlOutput = "html" | "pdf";
@@ -161,6 +173,8 @@ export interface ProtocolTemplate {
   /** Simple / Advanced: on, the sidebar has the switch and advanced pages hide in Simple mode. */
   options?: { modes?: boolean };
   exports?: ExportTemplate[];
+  /** Tags shown on its card and filtered on, as a protocol's (set in its edit dialog's Metadata). */
+  badges?: ProtocolBadge[];
   createdAt?: string;
   updatedAt?: string;
   createdBy?: string;
@@ -239,6 +253,27 @@ export function targetTitle(template: ProtocolTemplate, target: FieldTarget, loc
 /** Every field and block of the template, page after page. */
 export function templateFields(template: ProtocolTemplate): TemplateField[] {
   return template.sections.flatMap((s) => pageFields(s));
+}
+
+/** The choice fields an export can be offered on (single or multiple), in page order. */
+export function conditionFields(template: ProtocolTemplate): TemplateField[] {
+  return templateFields(template).filter((f) => (f.type === "choice" || f.type === "multi-choice") && (f.options ?? []).length > 0);
+}
+
+/**
+ * Whether the protocol is offered the export: no condition, a field the template no longer has
+ * (or without the choices named), or a field not answered yet (every document stays offered
+ * until the choice is made) offers it; else one of the field's answers must be one it names.
+ */
+export function exportOffered(e: Pick<ExportTemplate, "when">, template: ProtocolTemplate, values: Record<string, unknown>): boolean {
+  if (!e.when) return true;
+  const field = conditionFields(template).find((f) => f.id === e.when!.field);
+  const known = new Set((field?.options ?? []).map((o) => o.id));
+  const wanted = e.when.values.filter((v) => known.has(v));
+  if (!field || !wanted.length) return true;
+  const raw = values[field.id];
+  const answers = (Array.isArray(raw) ? raw : typeof raw === "string" && raw ? [raw] : []).filter((v): v is string => typeof v === "string" && known.has(v));
+  return !answers.length || answers.some((a) => wanted.includes(a));
 }
 
 /**
@@ -478,6 +513,10 @@ function readExports(raw: unknown[]): ExportTemplate[] {
       if (x.format === "html" && outputs.length && outputs.length < HTML_OUTPUTS.length) x.outputs = outputs;
       if (x.format === "html" && e.paginate === true) x.paginate = true;
     }
+    if (isObj(e.when) && FIELD_ID.test(str(e.when.field)) && Array.isArray(e.when.values)) {
+      const values = [...new Set(e.when.values.filter((v): v is string => typeof v === "string" && !!v))];
+      if (values.length) x.when = { field: str(e.when.field), values };
+    }
     push(x);
   }
   return out;
@@ -579,6 +618,8 @@ export function parseProtocolTemplate(raw: unknown): ProtocolTemplate | null {
   if (license) template.license = license;
   if (isObj(raw.options) && typeof raw.options.modes === "boolean") template.options = { modes: raw.options.modes };
   if (Array.isArray(raw.exports)) template.exports = readExports(raw.exports);
+  const badges = readBadges(raw.badges);
+  if (badges.length) template.badges = badges;
   for (const key of ["createdAt", "updatedAt", "createdBy"] as const) if (str(raw[key])) template[key] = str(raw[key]);
   if (isObj(raw.createdByDetails)) {
     const details: AuthorDetails = {};

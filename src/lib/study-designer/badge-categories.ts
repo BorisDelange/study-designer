@@ -280,12 +280,12 @@ export interface BadgeFilterOption {
 }
 
 /**
- * The protocols page's badge filter: one option per label in use (case aside),
+ * The protocols page's badge filter (and the templates'): one option per label in use (case aside),
  * grouped under their category in declared order, then the others. With no
  * category in use the list is flat, as before categories.
  */
 export function badgeFilterOptions(
-  projects: StudyProtocol[],
+  projects: readonly { badges?: ProtocolBadge[] }[],
   categories: BadgeCategory[],
   lang: string,
   uncategorizedLabel: string,

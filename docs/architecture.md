@@ -68,6 +68,11 @@ the left, `AppSidebar` runs its full height; beside it, a column holds the heade
 scrolls inside its own panes. Inline scripts apply the theme (`localStorage.theme`, else
 `prefers-color-scheme`) and the sidebar's width (`--sd-sidebar-w`) before paint.
 
+Each page is its own document (Astro's pages, not a single-page app): a link is fetched ahead when
+the pointer rests on it (`prefetch`, `prefetchAll` on hover, `astro.config.mjs`), so the next page is
+in the cache when clicked. A portal that serves the build should serve it compressed (the portal's
+build writes a `.gz` beside each text file, which GitLab Pages serves).
+
 **Sidebar** (`layout/AppSidebar.tsx`, an island on every page): the logo and the collapse button
 (`PanelLeftClose`, `PanelLeftOpen` once folded) at the top, the site's pages (Summary, Protocols, Templates, People, Cost
 references, Vocabularies, Data models, Catalog, Versioning & export; `BaseLayout.astro`) under a *Menu* label, Settings at the bottom (About is in the header). Its rows and label are Linkr's (`layout/sidebar-parts.tsx`,
@@ -179,6 +184,9 @@ The **Statistics** page (`/statistics`, `components/statistics/StatisticsApp.tsx
 for `stats:read`, the admin and the reviewer, and always client-only, where it counts the
 browser's own protocols) shows the instance's **dashboards**, each a grid of **widgets**. The plan:
 `docs/planning/research-portfolio-plan.md` §5.
+
+The widgets draw their series in one muted blue of the theme's (`--stat-series`, `global.css`, its own
+step in dark mode; Tailwind's `stat-series`).
 
 - **Facets** (`portfolio-facets.ts`, pure): what a protocol is counted by, worked out from its
   document and its template: its status and dated history, template (lineage and name), study
@@ -506,8 +514,13 @@ repository `linkr-public-content/protocol-templates/research-study`) is installe
 built in: no badge says so, nor that it was changed (as Linkr has no built-in entities). Changed,
 the library holds it under its id until *Reset*, which brings back the version installed
 (`defaultTemplateEntry`; `ownTemplates` are the others). A card's "…" menu edits a template's name,
-description and version (`TemplateMetaDialog`, the header chip's dialog), duplicates, exports or
-deletes it; a click on the card opens it. The user's are in `localStorage`
+description, version and **badges** (`TemplateMetaDialog`, the header chip's dialog: its Metadata tab,
+`BadgeEditor` as a protocol's, suggestions from the other templates' badges; `ProtocolTemplate.badges`,
+read by `readBadges`), duplicates, exports or deletes it; a click on the card opens it. The card shows
+the badges only (no documents nor count of protocols), and the toolbar filters by them
+(`badgeFilterOptions`, `filterTemplates`). A content repository can mark one of its templates
+`"preferred": true` in its `git-links.json` (one at most, else `content:fetch` fails): that template
+is the one used by default in a browser whose library was never stored (`defaultLibraryTemplates`). The user's are in `localStorage`
 `linkr-sd-protocol-templates` (`protocol-template-library.ts`, unit tested), each a `LibraryTemplate`
 (`{ template }`), changed in place. **No version history** (decided 2026-12-12, as Linkr): the
 version is a number set by hand in the template's edit dialog (`VersionField`: major, minor, patch), git keeps
@@ -583,8 +596,16 @@ page's language) and its format: **HTML, PDF, Word, Markdown**, or a Word file o
   writes them).
 
 A protocol's *Backup & export* page offers its template's exports, one card each (an HTML one per
-output, named with its format), then *Word from a template* (the Word files of the other templates)
-and the exports for other software (Excel, Linkr).
+output, named with its format; cards of one height, the format's badge in its colour: Word blue, PDF
+red, HTML orange, Markdown slate, Linkr cyan), then *Word from a template* (the Word files of the other
+templates) and the exports for other software (Excel, Linkr).
+
+**An export offered on an answer** (`ExportTemplate.when`, `{ field, values }`): set in the export's
+dialog (*Offered*: always, or on a choice or multiple-choice field of the template's that has options,
+`conditionFields`, then the answers that offer it). `exportOffered` keeps it offered while the field is
+unanswered, when the field or every answer named is gone, and otherwise when an answer of the
+protocol's is among the values. The page says how many documents it holds back and shows them on a
+click. The Rennes template offers its single-centre protocol on its *centres* field, for instance.
 
 The template's **Exports** tab lists the exports as cards (`CardGrid`), a card opened by a click:
 an HTML, PDF or Markdown export in its editor, a Word one in a dialog with its file, *Download*,
@@ -1448,8 +1469,10 @@ own README (its Summary page) is the same. A template's and a cost table's READM
 (`releaseEntityAttachments`: a file removed, an entity deleted or replaced). The panels are as Linkr's (`ui/EntityReadmePanel.tsx`, `ui/EntityLicensePanel.tsx`). Each takes
 the whole page, read by default, its buttons at the top right. The README: *Attachments* (when the
 entity holds files: `AttachmentsManagerDialog`, drop or choose, copy a file's Markdown, delete after
-asking) and *Edit*; editing, the text beside its rendering (`MarkdownEditor` `split`), *Cancel* and
-*Save* (or Cmd/Ctrl+S), nothing kept until saved. Links read as Linkr's: in the primary colour,
+asking) and *Edit*; editing, the text beside its rendering (`MarkdownEditor` `split`: the two panes
+resized from the bar between them, by drag or arrow keys, a double click back to halves, the share kept
+in `localStorage` `linkr-sd-markdown-split`), *Cancel* and *Save* (or Cmd/Ctrl+S), nothing kept until
+saved. The text reads justified (`JUSTIFIED_TEXT`; tables and code left-aligned). Links read as Linkr's: in the primary colour,
 underlined, greyed on hover, the same visited or not, a web link with a small arrow. The licence:
 none yet, *Choose a licence*; chosen (the licences as cards, and one of one's own), its official text
 opens in the editor beside its rendering (the three Creative Commons texts are bundled,

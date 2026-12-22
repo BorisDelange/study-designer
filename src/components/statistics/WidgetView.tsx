@@ -46,7 +46,7 @@ function BarList({ result, fmt }: { result: WidgetResult; fmt: (v: number) => st
           <span className={cn("truncate", g.key === "" && "italic text-muted-foreground")}>{g.label}</span>
           <span className="h-3 rounded-r-[4px] bg-muted/60">
             <span
-              className="block h-3 rounded-r-[4px] bg-blue-600 transition-opacity group-hover:opacity-80 dark:bg-blue-400"
+              className="block h-3 rounded-r-[4px] bg-stat-series transition-opacity group-hover:opacity-80"
               style={{ width: `${Math.max((g.value / max) * 100, g.value > 0 ? 1 : 0)}%` }}
             />
           </span>
@@ -93,9 +93,9 @@ function LineChart({ result, fmt }: { result: WidgetResult; fmt: (v: number) => 
           ) : null,
         )}
         {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={H - PAD.bottom} className="stroke-muted-foreground/40" strokeWidth={1} />}
-        <path d={path} fill="none" className="stroke-blue-600 dark:stroke-blue-400" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={path} fill="none" className="stroke-stat-series" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {groups.map((g, i) => (
-          <circle key={g.key} cx={x(i)} cy={y(g.value)} r={hover === i ? 5 : 4} className="fill-blue-600 stroke-card dark:fill-blue-400" strokeWidth={2} />
+          <circle key={g.key} cx={x(i)} cy={y(g.value)} r={hover === i ? 5 : 4} className="fill-stat-series stroke-card" strokeWidth={2} />
         ))}
         {/* Hit targets wider than the marks: a column per period. */}
         {groups.map((g, i) => (

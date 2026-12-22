@@ -106,6 +106,12 @@ interface DataTableProps<T> {
   /** Filters set when the table opens, by column id (a page that opens it on one dictionary). */
   initialFilters?: Record<string, string | string[]>
   /**
+   * Take the height left in a flex column (a picker's dialog) and scroll the rows inside it,
+   * the header and its filters staying at the top and the count at the bottom. Without it the
+   * table is as tall as its rows and the page scrolls.
+   */
+  fill?: boolean
+  /**
    * Rows picked for an action on several at once, as Linkr's tables in their edit mode: a
    * checkbox starts each row, and the header's checks or unchecks every row the filters
    * show. A click on a row then picks it instead of opening it.
@@ -153,6 +159,7 @@ export function DataTable<T>({
   footerAction,
   pageSize,
   initialFilters,
+  fill = false,
   selection,
   reorder,
 }: DataTableProps<T>) {
@@ -242,9 +249,9 @@ export function DataTable<T>({
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="overflow-hidden rounded-lg border border-border bg-card" data-slot="data-table">
+      <div className={cn("overflow-hidden rounded-lg border border-border bg-card", fill && "flex min-h-0 flex-1 flex-col")} data-slot="data-table">
         {/* pb-3: room for the horizontal scrollbar, which would otherwise sit over the last row. */}
-        <div className="overflow-x-auto pb-3">
+        <div className={cn("overflow-x-auto pb-3", fill && "min-h-0 flex-1 overflow-y-auto")}>
           <table className="w-full table-fixed text-xs" style={{ minWidth }}>
             <colgroup>
               {handles && <col style={{ width: HANDLE_COLUMN_WIDTH }} />}
@@ -253,7 +260,8 @@ export function DataTable<T>({
                 <col key={c.id} style={c.width ? { width: c.width } : undefined} />
               ))}
             </colgroup>
-            <thead className="bg-muted/50">
+            {/* Filled, the header stays over the rows as they scroll: opaque, the tint on its rows. */}
+            <thead className={cn(fill ? "sticky top-0 z-10 bg-card [&>tr]:bg-muted/50" : "bg-muted/50")}>
               <tr className="border-b border-border">
                 {handles && <th scope="col" aria-hidden />}
                 {selection && (
@@ -390,9 +398,9 @@ export function DataTable<T>({
           </table>
         </div>
 
-        {footerAction && <div className="border-t border-border px-3 py-2">{footerAction}</div>}
+        {footerAction && <div className="shrink-0 border-t border-border px-3 py-2">{footerAction}</div>}
 
-        <div className="flex items-center gap-1 border-t border-border px-3 py-1">
+        <div className="flex shrink-0 items-center gap-1 border-t border-border px-3 py-1">
           <span className="text-[10px] text-muted-foreground" data-testid="data-table-count">
             {shown.length} / {data.length} {labels.results}
           </span>

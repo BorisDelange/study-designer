@@ -26,6 +26,9 @@ export default defineConfig({
   base,
   integrations: [react(), sitemap()],
   devToolbar: { enabled: false },
+  // Each page is a document of its own: the one a link leads to is fetched as the pointer rests
+  // on it, so that the click does not wait for the network (same origin, nothing else).
+  prefetch: { prefetchAll: true, defaultStrategy: "hover" },
   // The directory was the Authors page: its old addresses lead to People.
   // Astro puts the source under the base, not the destination.
   redirects: {

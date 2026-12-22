@@ -324,12 +324,25 @@ test("the template used by default: marked from its card, chosen first for a new
   await openTemplates(page);
   await cardMenu(page, "Rennes", "Utiliser par défaut");
   await expect(card(page, "Rennes").getByText("Par défaut", { exact: true })).toBeVisible();
-  // The page's own filters: Word, which the new template takes from the default one, keeps it.
+  // Its badges, set in its edit dialog's Metadata, are what its card shows (not its documents).
+  await cardMenu(page, "Rennes", "Modifier");
+  const edit = page.getByRole("dialog", { name: "Modifier le template" });
+  await edit.getByRole("tab", { name: "Métadonnées" }).click();
+  await edit.getByLabel("Badges").fill("CHU de Rennes");
+  await edit.getByRole("button", { name: "Ajouter", exact: true }).click();
+  await edit.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(card(page, "Rennes").getByTestId("badge-strip")).toContainText("CHU de Rennes");
+  await expect(card(page, "Rennes")).not.toContainText("Word");
+  // The page's filters: the badges the templates carry.
   const all = await page.getByTestId("template-card").count();
   await page.getByRole("button", { name: "Filtres" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Word" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "CHU de Rennes" }).click();
   await page.keyboard.press("Escape");
+  await expect(page.getByTestId("template-card")).toHaveCount(1);
   await expect(card(page, "Rennes")).toBeVisible();
+  await page.getByRole("button", { name: "Filtres" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "CHU de Rennes" }).click();
+  await page.keyboard.press("Escape");
 
   await openApp(page);
   await page.getByRole("button", { name: "Nouveau protocole" }).click();
@@ -351,6 +364,67 @@ test("the template used by default: marked from its card, chosen first for a new
   await pickTemplate(page, dialog, "Rennes");
   await dialog.getByRole("button", { name: "Créer" }).click();
   await expect(page.getByText("Rennes · v1.0.0")).toBeVisible();
+});
+
+test("an export offered on the protocol's answer: its condition set in its dialog, the other documents behind a toggle", async ({ page }) => {
+  await openTemplates(page);
+  await newTemplate(page, "Centres");
+  // A page with a choice field, written into the stored template as an imported one would bring it.
+  await openTemplates(page);
+  await page.evaluate(() => {
+    const key = "linkr-sd-protocol-templates";
+    const library = JSON.parse(localStorage.getItem(key)!);
+    const entry = library.templates.find((e: { template: { name: { fr?: string } } }) => e.template.name.fr === "Centres");
+    const t = entry.template;
+    t.sections.push({
+      kind: "fields",
+      id: "centres-page",
+      group: t.groups[0].id,
+      label: { fr: "Centres", en: "Centres" },
+      fields: [{ id: "centres", type: "choice", display: "chips", tag: "centres", label: { fr: "Centres et services", en: "Centres" }, options: [{ id: "mono", label: { fr: "Monocentrique", en: "Single" } }, { id: "multi", label: { fr: "Multicentrique", en: "Multi" } }] }],
+    });
+    localStorage.setItem(key, JSON.stringify(library));
+  });
+  await page.reload();
+  await waitForIsland(page, "ProtocolTemplatesApp");
+  await card(page, "Centres").click();
+  await outline(page).getByRole("button", { name: "Résumé" }).click();
+  await page.getByRole("tab", { name: "Exports" }).click();
+  // The Markdown document, offered to a multicentre protocol only.
+  await page.getByRole("button", { name: "Actions sur l'export Markdown" }).click();
+  await page.getByRole("menuitem", { name: "Modifier", exact: true }).click();
+  const editExport = page.getByRole("dialog", { name: "Modifier l'export" });
+  await editExport.getByRole("combobox", { name: "Proposé" }).click();
+  await page.getByRole("option", { name: "Selon « Centres et services »" }).click();
+  await editExport.getByRole("checkbox", { name: "Multicentrique" }).check();
+  await editExport.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByTestId("template-export").filter({ hasText: "Markdown" })).toContainText("si Centres et services : Multicentrique");
+
+  await openApp(page);
+  await page.getByRole("button", { name: "Nouveau protocole" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nouveau protocole" });
+  await dialog.getByLabel("Sigle").fill("CENTRES");
+  await pickTemplate(page, dialog, "Centres");
+  await dialog.getByRole("button", { name: "Créer" }).click();
+  const nav = page.locator("aside").first();
+  const markdown = page.getByRole("button", { name: "Markdown", exact: true });
+  // Not answered yet: every document is offered.
+  await nav.getByRole("button", { name: "Sauvegarde et export" }).click();
+  await expect(markdown).toBeVisible();
+  // A single-centre protocol: the multicentre document behind the toggle.
+  await nav.getByRole("button", { name: "Centres", exact: true }).click();
+  await page.getByRole("group", { name: "Centres et services" }).getByRole("button", { name: "Monocentrique" }).click();
+  await nav.getByRole("button", { name: "Sauvegarde et export" }).click();
+  await expect(markdown).toHaveCount(0);
+  await expect(page.getByText("1 autre(s) document(s) du template ne correspondent pas aux réponses du protocole.")).toBeVisible();
+  await page.getByRole("button", { name: "Les afficher" }).click();
+  await expect(markdown).toBeVisible();
+  // Multicentre: offered.
+  await nav.getByRole("button", { name: "Centres", exact: true }).click();
+  await page.getByRole("group", { name: "Centres et services" }).getByRole("button", { name: "Multicentrique" }).click();
+  await nav.getByRole("button", { name: "Sauvegarde et export" }).click();
+  await expect(markdown).toBeVisible();
+  await expect(page.getByRole("button", { name: "Les afficher" })).toHaveCount(0);
 });
 
 test("the Word templates of before move into a template of their own", async ({ page }) => {

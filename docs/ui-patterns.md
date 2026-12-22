@@ -141,6 +141,8 @@ Linkr's look, rebuilt without TanStack (Linkr's file is AGPL; this one is writte
   jump) / next, at the right of the footer; a new sort or filter goes back to page 1. Take the
   labels, paging included, from `tableLabels(t)` (`study-designer/ui/table-labels.ts`). A table
   with column filters needs no search box above it (the dictionaries' concept sets).
+- `fill` makes a table take the height its parent leaves (a dialog's body): its rows scroll inside
+  it under a header that stays in view (the concept-set picker's catalog).
 - `selection` picks rows for an action on several (Linkr's Edit mode): a checkbox column first,
   the header's checking or unchecking the rows the filters show (indeterminate when some are),
   a row click picking instead of opening. The page holds the picked keys and its own toolbar

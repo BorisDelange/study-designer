@@ -23,7 +23,7 @@ export function reviewStatusLabel(status: string, t: (key: string) => string): s
 
 export default function ReviewStatusBadge({ status, label }: { status: string; label: string }) {
   return (
-    <Badge variant="secondary" className={cn("max-w-full truncate", STATUS_CLASS[status])}>
+    <Badge variant="secondary" className={cn("max-w-full truncate px-2.5 py-1 leading-none", STATUS_CLASS[status])}>
       {label}
     </Badge>
   );

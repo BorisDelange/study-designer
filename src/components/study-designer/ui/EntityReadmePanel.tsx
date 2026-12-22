@@ -8,7 +8,7 @@ import { readmeShownLanguage, readmeText, withReadme, type Readme } from "@/lib/
 import { useAttachments } from "../context/AttachmentsContext";
 import { useLabels, useLocale } from "../context/StudyDesignerContext";
 import { AttachmentsManagerDialog } from "./AttachmentsManagerDialog";
-import { MarkdownEditor, MarkdownPreview } from "./MarkdownEditor";
+import { JUSTIFIED_TEXT, MarkdownEditor, MarkdownPreview } from "./MarkdownEditor";
 
 /** A small ghost button of the panel's bar, as Linkr's README tab has them. */
 export function PanelButton({ icon, label, onClick, disabled, primary }: { icon: React.ReactNode; label: string; onClick: () => void; disabled?: boolean; primary?: boolean }) {
@@ -104,9 +104,9 @@ export function EntityReadmePanel({
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col rounded-xl border bg-card shadow-sm", !editing && "overflow-y-auto")}>
         {editing ? (
-          <MarkdownEditor label={t("sd.summary.tabReadme")} hideLabel value={draft} onChange={setDraft} placeholder={placeholder} references={references} fill split className="flex-1 [&>div]:rounded-xl [&>div]:border-0" />
+          <MarkdownEditor label={t("sd.summary.tabReadme")} hideLabel value={draft} onChange={setDraft} placeholder={placeholder} references={references} fill split previewClassName={JUSTIFIED_TEXT} className="flex-1 [&>div]:rounded-xl [&>div]:border-0" />
         ) : shown.trim() ? (
-          <MarkdownPreview content={shown} className="px-6 py-5" />
+          <MarkdownPreview content={shown} className={cn("px-6 py-5", JUSTIFIED_TEXT)} />
         ) : (
           <p className="p-6 text-sm text-muted-foreground">{emptyText}</p>
         )}

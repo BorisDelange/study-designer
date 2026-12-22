@@ -10,7 +10,7 @@ import { ErrorDialog } from "@/components/ui/error-dialog";
 import { cardMenuTriggerClass, cn } from "@/lib/utils";
 import { generateId } from "@/lib/study-designer/defaults";
 import { downloadBlob } from "@/lib/study-designer/persistence";
-import { htmlOutputs, localizedText, templateFields, type ExportTemplate } from "@/lib/study-designer/protocol-template";
+import { conditionFields, htmlOutputs, localizedText, templateFields, type ExportCondition, type ExportTemplate } from "@/lib/study-designer/protocol-template";
 import { starterHtml, starterMarkdown } from "@/lib/study-designer/export-starters";
 import { fileSlug } from "@/lib/study-designer/backup";
 import { formatFileSize } from "@/lib/study-designer/template-library";
@@ -107,13 +107,13 @@ export default function TemplateExportsPanel() {
   }
 
   /** The export added from the dialog: its format written from the template, or a Word file picked. */
-  async function add({ name, description, kind }: { name: string; description: string; kind: ExportKind }) {
-    const texts = { name: { [lang]: name }, description: description ? { [lang]: description } : undefined };
+  async function add({ name, description, kind, when }: { name: string; description: string; kind: ExportKind; when: ExportCondition | undefined }) {
+    const texts = { name: { [lang]: name }, description: description ? { [lang]: description } : undefined, ...(when ? { when } : {}) };
     if (kind === "word-file") {
       const [file] = await pickFiles({ accept: DOCX_ACCEPT });
       if (!file) return;
       const e = await wordExport(file.name, await file.arrayBuffer(), texts.name);
-      if (e) setExports((list) => [...list, { ...e, description: texts.description }]);
+      if (e) setExports((list) => [...list, { ...e, description: texts.description, ...(when ? { when } : {}) }]);
       return;
     }
     const e = await starter(kind);
@@ -145,21 +145,38 @@ export default function TemplateExportsPanel() {
     }
   }
 
-  function saveMeta(e: ExportTemplate, name: string, description: string) {
+  function saveMeta(e: ExportTemplate, name: string, description: string, when: ExportCondition | undefined) {
     const next = { ...(e.description ?? {}), [lang]: description };
-    setExports((list) => list.map((x) => (x.id === e.id ? { ...x, name: { ...x.name, [lang]: name }, description: Object.values(next).some((v) => v?.trim()) ? next : undefined } : x)));
+    setExports((list) =>
+      list.map((x) => {
+        if (x.id !== e.id) return x;
+        const { when: _, ...rest } = x;
+        return { ...rest, name: { ...x.name, [lang]: name }, description: Object.values(next).some((v) => v?.trim()) ? next : undefined, ...(when ? { when } : {}) };
+      }),
+    );
   }
 
-  /** What an export is: its format, the Word file, what an HTML one is offered as. */
+  /** When a protocol is offered it: "If Centres: Single-centre", or nothing (always). */
+  const condition = (e: ExportTemplate) => {
+    const field = e.when && conditionFields(template).find((f) => f.id === e.when!.field);
+    const answers = field ? (field.options ?? []).filter((o) => e.when!.values.includes(o.id)).map((o) => localizedText(o.label, locale)) : [];
+    return field && answers.length ? t("sd.ptpl.exportWhenShort").replace("{field}", localizedText(field.label, locale)).replace("{answers}", answers.join(", ")) : "";
+  };
+
+  /** What an export is: its format, the Word file, what an HTML one is offered as, and when. */
   const subtitle = (e: ExportTemplate) => {
-    if (e.format === "docx") return [e.fileName, e.size !== undefined ? formatFileSize(e.size, locale) : ""].filter(Boolean).join(" · ");
-    if (e.format === "html") return htmlOutputs(e).map((o) => t(`sd.ptpl.output.${o}`)).join(" · ");
-    return t("sd.ptpl.format.md");
+    const what =
+      e.format === "docx"
+        ? [e.fileName, e.size !== undefined ? formatFileSize(e.size, locale) : ""].filter(Boolean).join(" · ")
+        : e.format === "html"
+          ? htmlOutputs(e).map((o) => t(`sd.ptpl.output.${o}`)).join(" · ")
+          : t("sd.ptpl.format.md");
+    return [what, condition(e)].filter(Boolean).join(" · ");
   };
 
   const pdfOnly = (e: ExportTemplate) => e.format === "html" && htmlOutputs(e).join() === "pdf";
   const hue = (e: ExportTemplate) =>
-    e.format === "docx" ? "bg-blue-500/10 text-blue-600 dark:text-blue-400" : pdfOnly(e) ? "bg-red-500/10 text-red-600 dark:text-red-400" : e.format === "html" ? "bg-violet-500/10 text-violet-600 dark:text-violet-400" : "bg-slate-500/10 text-slate-600 dark:text-slate-400";
+    e.format === "docx" ? "bg-blue-500/10 text-blue-600 dark:text-blue-400" : pdfOnly(e) ? "bg-red-500/10 text-red-600 dark:text-red-400" : e.format === "html" ? "bg-orange-500/10 text-orange-600 dark:text-orange-400" : "bg-slate-500/10 text-slate-600 dark:text-slate-400";
   const word = openWord ? exports.find((e) => e.id === openWord) ?? null : null;
   const wordBytes = word ? files.get(word.id) : undefined;
 
@@ -278,7 +295,7 @@ export default function TemplateExportsPanel() {
       )}
 
       <ExportFormDialog open={adding} onOpenChange={setAdding} onSave={(v) => void add(v)} />
-      <ExportFormDialog open={editingMeta !== null} onOpenChange={(o) => !o && setEditingMeta(null)} editing={editingMeta ?? undefined} onSave={(v) => editingMeta && saveMeta(editingMeta, v.name, v.description)} />
+      <ExportFormDialog open={editingMeta !== null} onOpenChange={(o) => !o && setEditingMeta(null)} editing={editingMeta ?? undefined} onSave={(v) => editingMeta && saveMeta(editingMeta, v.name, v.description, v.when)} />
       <WordExportDialog
         exp={word}
         onOpenChange={(o) => !o && setOpenWord(null)}

@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
 import { cn } from "@/lib/utils";
 import { autoResize, FieldLabel, type FieldIcon } from "./FormField";
+import { RESIZE_HANDLE_ACTIVE, RESIZE_HANDLE_CLASS } from "@/hooks/use-resizable-sidebar";
 import type { ReferenceItem } from "@/lib/study-designer/types";
 import {
   Heading1,
@@ -324,8 +325,88 @@ interface MarkdownEditorProps {
    * stretches and scrolls inside, instead of growing with its content.
    */
   fill?: boolean;
-  /** The text and its rendering side by side (a README being written), instead of a preview toggle. */
+  /**
+   * The text and its rendering side by side (a README being written), instead of a preview
+   * toggle; the edge between them is dragged to share the width (kept in this browser).
+   */
   split?: boolean;
+  /** Classes of the rendering beside the text (`split`): a README's justified text. */
+  previewClassName?: string;
+}
+
+/** Text justified, words cut at the end of a line in the page's language; table cells and code left-aligned. */
+export const JUSTIFIED_TEXT = "text-justify hyphens-auto [&_td]:text-left [&_th]:text-left [&_pre]:text-left";
+
+const SPLIT_KEY = "linkr-sd-markdown-split";
+
+function storedSplit(): number {
+  try {
+    const v = Number(localStorage.getItem(SPLIT_KEY));
+    return Number.isFinite(v) && v >= 20 && v <= 80 ? v : 50;
+  } catch {
+    return 50;
+  }
+}
+
+/**
+ * The text and its rendering side by side, the edge between them dragged (or moved with the
+ * arrow keys) to share the width, between a fifth and four fifths; a double click shares it
+ * equally again.
+ */
+function SplitPanes({ left, right, fill, label }: { left: React.ReactNode; right: React.ReactNode; fill: boolean; label: string }) {
+  const [share, setShare] = useState(storedSplit);
+  const [dragging, setDragging] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const keep = (v: number) => {
+    const next = Math.round(Math.min(80, Math.max(20, v)));
+    setShare(next);
+    try {
+      localStorage.setItem(SPLIT_KEY, String(next));
+    } catch {
+      /* not kept */
+    }
+  };
+  const at = (clientX: number) => {
+    const r = box.current?.getBoundingClientRect();
+    if (r && r.width) keep(((clientX - r.left) / r.width) * 100);
+  };
+  return (
+    <div ref={box} className={cn("relative flex min-h-0", fill && "flex-1", dragging && "select-none")}>
+      <div className="flex min-h-0 min-w-0 flex-col" style={{ width: `${share}%` }}>
+        {left}
+      </div>
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={label}
+        aria-valuenow={share}
+        aria-valuemin={20}
+        aria-valuemax={80}
+        tabIndex={0}
+        className={cn(RESIZE_HANDLE_CLASS, dragging && RESIZE_HANDLE_ACTIVE)}
+        style={{ left: `${share}%` }}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          setDragging(true);
+        }}
+        onPointerMove={(e) => dragging && at(e.clientX)}
+        onPointerUp={() => setDragging(false)}
+        onPointerCancel={() => setDragging(false)}
+        onLostPointerCapture={() => setDragging(false)}
+        onDoubleClick={() => keep(50)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+            e.preventDefault();
+            keep(share + (e.key === "ArrowLeft" ? -5 : 5));
+          }
+        }}
+      />
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto border-l border-border" data-testid="markdown-split-preview">
+        {right}
+      </div>
+    </div>
+  );
 }
 
 export function MarkdownEditor({
@@ -343,6 +424,7 @@ export function MarkdownEditor({
   minRows = 3,
   fill = false,
   split = false,
+  previewClassName,
 }: MarkdownEditorProps) {
   const t = useLabels();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -564,12 +646,7 @@ export function MarkdownEditor({
 
         {/* Content */}
         {split ? (
-          <div className={cn("grid min-h-0 grid-cols-2", fill && "flex-1")}>
-            {textarea}
-            <div className="min-h-0 overflow-y-auto border-l border-border" data-testid="markdown-split-preview">
-              <MarkdownPreview content={value} />
-            </div>
-          </div>
+          <SplitPanes fill={fill} label={t("sd.md.resizeSplit")} left={textarea} right={<MarkdownPreview content={value} className={previewClassName} />} />
         ) : preview ? (
           <div className={cn("min-h-[80px]", fill && "flex-1 overflow-y-auto")}>
             <MarkdownPreview content={value} />

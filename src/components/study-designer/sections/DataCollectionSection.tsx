@@ -146,7 +146,6 @@ export default function DataCollectionSection() {
             {/* The workbook is written on the export page, with the rest of the protocol. */}
             {exportPage && (
               <Button
-                variant="outline"
                 size="sm"
                 className="ml-auto"
                 onClick={() => dispatch({ type: "SET_ACTIVE_SECTION", sectionId: exportPage })}

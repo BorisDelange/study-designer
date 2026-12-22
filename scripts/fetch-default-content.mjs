@@ -23,6 +23,9 @@
  *   npm run content:fetch              fetch the tags (or reuse their cache), update the copy
  *   npm run content:fetch -- --offline the cache, or the copy if it is those tags'; never the network
  *
+ * A protocol template's link may carry `"preferred": true` (one at most): the template new
+ * protocols start with, until the user chooses another (`preferred` in content.json).
+ *
  * Overrides: SD_DEFAULT_CONTENT_URL, SD_DEFAULT_CONTENT_REF; SD_CONTENT_MIRROR=<prefix>=<folder>
  * reads every repository whose URL starts with <prefix> from <folder> instead (a tag not yet
  * published, tried locally). Fails loudly when a tag cannot be read and the copy in place is
@@ -180,7 +183,7 @@ function install() {
   const { links = [] } = readJson(join(designerDir, "git-links.json"));
   const read = [];
   for (const raw of links) {
-    const link = { type: raw.type, folder: raw.folder, url: raw.url, ref: raw.ref ?? raw.branch };
+    const link = { type: raw.type, folder: raw.folder, url: raw.url, ref: raw.ref ?? raw.branch, preferred: raw.preferred === true && raw.type === "protocol-template" };
     if (!TYPES[link.type]) fail(`${url}: a link of an unknown type "${link.type}".`);
     // A link is cloned from an https address only (a mirror may still serve it from a folder).
     if (!SAFE.test(link.folder ?? "") || !SAFE.test(link.ref ?? "") || typeof link.url !== "string" || !/^https:\/\/[^\s]+$/i.test(link.url)) fail(`${url}: a link without a safe folder, tag or https URL (${JSON.stringify(raw)}).`);
@@ -190,6 +193,7 @@ function install() {
   }
   const defaults = read.filter((r) => r.link.type === "protocol-template" && r.lineageId === DEFAULT_LINEAGE);
   if (defaults.length !== 1) fail(`${url} at ${ref} must hold the default template (lineage ${DEFAULT_LINEAGE}) once.`);
+  if (read.filter((r) => r.link.preferred).length > 1) fail(`${url} at ${ref}: more than one template marked "preferred".`);
 
   let changed = false;
   // The default template, where the app reads it.
@@ -204,7 +208,7 @@ function install() {
   for (const r of read) {
     if (r === def) continue;
     for (const [rel, bytes] of Object.entries(r.files)) {
-      if (rel === TYPES[r.link.type].file) content[KEY[r.link.type]].push({ folder: r.link.folder, file: JSON.parse(bytes.toString("utf8")) });
+      if (rel === TYPES[r.link.type].file) content[KEY[r.link.type]].push({ folder: r.link.folder, ...(r.link.preferred ? { preferred: true } : {}), file: JSON.parse(bytes.toString("utf8")) });
       else files[`${TYPES[r.link.type].folder}/${r.link.folder}/${rel}`] = bytes;
     }
   }

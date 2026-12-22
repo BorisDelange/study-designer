@@ -173,9 +173,13 @@ test("a data dictionary from a ZIP: preview, add, browse, pick in a protocol, de
   await page.getByRole("row", { name: /Analyse 29/ }).getByRole("button", { name: "Ajouter" }).click();
   // The click outside closed the status filter (a popover, a dialog of its own); Escape closes the picker.
   await expect(page.getByRole("dialog")).toHaveCount(1);
+  // Several at once: each row has its checkbox, without a mode to turn on first.
+  await page.getByRole("dialog").getByRole("checkbox", { name: /Analyse 28$/ }).check();
+  await page.getByRole("button", { name: "Ajouter la sélection (1)" }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("row", { name: /Analyse 29/ }).getByTestId("concept-set-source")).toHaveText("Test dictionary");
+  await expect(page.getByRole("row", { name: /Analyse 28/ })).toBeVisible();
 
   await openVocabularies(page, "/vocabularies?section=dictionaries&tab=manage");
   await page.getByTestId("dictionary-row").getByRole("button", { name: "Actions" }).click();
