@@ -81,6 +81,29 @@ def test_members_hold_functions_which_every_reader_sees_with_the_protocol(client
     assert too_long.status_code == 422
 
 
+def test_facets_come_with_each_write_and_the_statistics_read_them_without_the_documents(client, admin, make_user):
+    eve, rev = make_user("eve"), make_user("rev", "reviewer")
+    facets = {"v": 1, "status": "draft", "badges": ["AAP::Datae"]}
+    r = client.put("/api/v1/protocols/p1", headers=eve, json={"body": doc("p1"), "facets": facets})
+    assert r.status_code == 200
+    put(client, eve, "p2", doc("p2"))
+    # A write without facets keeps the ones there.
+    put(client, eve, "p1", doc("p1", name="again"), 1)
+    # The statistics' readers only, every protocol, no document.
+    assert client.get("/api/v1/protocols/facets", headers=eve).status_code == 403
+    rows = client.get("/api/v1/protocols/facets", headers=rev).json()
+    assert [(row["id"], row["facets"]) for row in rows] == [("p1", facets), ("p2", None)]
+    assert "body" not in rows[0] and rows[0]["functions"] == []
+    # Worked out again on their own, by whoever edits the protocol: the revision stays.
+    assert client.put("/api/v1/protocols/p2/facets", headers=rev, json={"facets": {"v": 1}}).status_code == 403
+    assert client.put("/api/v1/protocols/p2/facets", headers=admin, json={"facets": {"v": 1}}).status_code == 204
+    assert client.get("/api/v1/protocols/p2", headers=eve).json()["revision"] == 1
+    assert client.get("/api/v1/protocols/facets", headers=admin).json()[1]["facets"] == {"v": 1}
+    # Bounded: a line, not a document.
+    big = client.put("/api/v1/protocols/p2/facets", headers=eve, json={"facets": {"x": "y" * 70_000}})
+    assert big.status_code == 413 and big.json()["detail"]["code"] == "facets_too_large"
+
+
 def test_a_new_account_is_an_investigator_unless_another_role_is_picked(client, admin):
     r = client.post("/api/v1/users", headers=admin, json={"username": "new", "password": "a long enough password"})
     assert r.status_code == 201 and r.json()["role"] == "investigator"

@@ -1,5 +1,6 @@
 import { ApiError, apiJson } from "@/lib/api/client";
 import { CURRENT_VERSION, readStoredProjectList, type StateLoad } from "../persistence";
+import { protocolFacets } from "../portfolio-facets";
 import { mergeProtocolSections } from "../tab-sync";
 import type { StudyDesignerState, StudyProtocol } from "../types";
 import type { ProtocolStore } from "./protocol-store";
@@ -100,6 +101,16 @@ const writable = (id: string) => {
   return role === undefined || role === "owner" || role === "editor";
 };
 
+/** What the statistics count of it, sent with each write; a protocol they cannot be read from is still saved. */
+function facetsOf(protocol: StudyProtocol) {
+  try {
+    return protocolFacets(protocol);
+  } catch (err) {
+    console.error("Working out the protocol's facets failed:", err);
+    return undefined;
+  }
+}
+
 /**
  * Sends one protocol, merged with a co-author's on a conflict. Returns the merge when there was
  * one (the page must show it, or its next save would send its own copy back), with a note when
@@ -112,7 +123,7 @@ async function send(protocol: StudyProtocol): Promise<{ merged: StudyProtocol; n
   for (let attempt = 0; attempt < 4; attempt++) {
     const before = known.get(mine.id);
     try {
-      const res = await apiJson<ServerProtocol>(`/protocols/${encodeURIComponent(mine.id)}`, { method: "PUT", json: { body: mine, revision: before?.revision ?? null, format_version: CURRENT_VERSION } });
+      const res = await apiJson<ServerProtocol>(`/protocols/${encodeURIComponent(mine.id)}`, { method: "PUT", json: { body: mine, revision: before?.revision ?? null, format_version: CURRENT_VERSION, facets: facetsOf(mine) } });
       remember(res, mine);
       return mergedOnce ? { merged: mine, note } : null;
     } catch (err) {

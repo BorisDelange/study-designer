@@ -31,11 +31,26 @@ RANK = {"viewer": 1, "editor": 2, "owner": 3}
 PRESENCE_WINDOW = timedelta(seconds=30)
 
 
+# The facets are a line per protocol: far smaller than its document.
+MAX_FACETS_BYTES = 64 * 1024
+
+
 class ProtocolWrite(BaseModel):
     body: dict
     # The revision the write is based on; None for a new protocol.
     revision: int | None = None
     format_version: int = 0
+    # What the statistics count, worked out by the page; kept as they were when absent.
+    facets: dict | None = None
+
+
+class FacetsWrite(BaseModel):
+    facets: dict
+
+
+def _check_facets(facets: dict | None) -> None:
+    if facets is not None and len(json.dumps(facets)) > MAX_FACETS_BYTES:
+        raise refusal(413, "facets_too_large", "The protocol's facets are too large.", limit=MAX_FACETS_BYTES)
 
 
 class Member(BaseModel):
@@ -146,6 +161,18 @@ def revisions(open: str | None = Query(None, max_length=100), user: User = Depen
     return {"revisions": {r.id: r.revision for r in rows}, "present": present}
 
 
+@router.get("/facets")
+def facets(user: User = Depends(require("stats:read")), db: Session = Depends(get_db)) -> list[dict]:
+    """Every protocol's facets and members' functions, for the statistics: not the documents. A
+    protocol no page has sent facets for yet comes with `facets` None."""
+    rows = list(db.execute(select(Protocol.id, Protocol.facets, Protocol.created_at, Protocol.updated_at).order_by(Protocol.created_at)))
+    functions = _functions(db, [r.id for r in rows])
+    return [
+        {"id": r.id, "facets": r.facets, "createdAt": r.created_at.isoformat(), "updatedAt": r.updated_at.isoformat(), "functions": functions.get(r.id, [])}
+        for r in rows
+    ]
+
+
 @router.get("/{protocol_id}")
 def get_protocol(protocol_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
     p, role = _get(db, user, protocol_id)
@@ -196,13 +223,14 @@ def _check_status_change(db: Session, user: User, before: str, after: str) -> No
 @router.put("/{protocol_id}")
 def put_protocol(protocol_id: str, write: ProtocolWrite, user: User = Depends(current_user), db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
     _check_envelope(protocol_id, write.body)
+    _check_facets(write.facets)
     p = db.get(Protocol, protocol_id)
     name = str(write.body.get("name") or "")[:500]
     if p is None:
         if not allows(user.role, "protocol:create"):
             raise refusal(403, "forbidden", "Your role does not allow creating protocols.", permission="protocol:create")
         _check_status_change(db, user, "", _status(write.body))
-        p = Protocol(id=protocol_id, lineage_id=write.body["lineageId"], name=name, format_version=write.format_version, body=write.body, created_by=user.id, updated_by=user.id)
+        p = Protocol(id=protocol_id, lineage_id=write.body["lineageId"], name=name, format_version=write.format_version, body=write.body, facets=write.facets, created_by=user.id, updated_by=user.id)
         db.add(p)
         db.add(ProtocolMember(protocol_id=protocol_id, user_id=user.id, role="owner"))
         activity.log(db, user, "protocol.create", "protocol", protocol_id, name=name, retention_days=settings.activity_retention_days)
@@ -221,6 +249,8 @@ def put_protocol(protocol_id: str, write: ProtocolWrite, user: User = Depends(cu
     if before != after:
         activity.log(db, user, "protocol.status", "protocol", protocol_id, name=name, **{"from": before, "to": after}, retention_days=settings.activity_retention_days)
     p.body = write.body
+    if write.facets is not None:
+        p.facets = write.facets
     p.name = name
     p.lineage_id = write.body["lineageId"]
     p.format_version = write.format_version
@@ -229,6 +259,16 @@ def put_protocol(protocol_id: str, write: ProtocolWrite, user: User = Depends(cu
     p.updated_at = now()
     db.commit()
     return protocol_out(db, p, role)
+
+
+@router.put("/{protocol_id}/facets", status_code=204)
+def put_facets(protocol_id: str, write: FacetsWrite, user: User = Depends(current_user), db: Session = Depends(get_db)) -> None:
+    """The facets alone, worked out again from the document (the statistics' *Recompute*): the
+    document and its revision do not change."""
+    _check_facets(write.facets)
+    p, _ = _get(db, user, protocol_id, at_least="editor")
+    p.facets = write.facets
+    db.commit()
 
 
 @router.delete("/{protocol_id}", status_code=204)

@@ -67,7 +67,11 @@ class Protocol(Base):
     """A protocol: its document (`body`, the protocol as the site holds it; the server reads only its
     status, for the statuses reserved to the research team) and the
     envelope the server needs: its ids, its format version, its revision, who made and changed it,
-    and who reads it (`visibility`: its members, or every account of the instance)."""
+    and who reads it (`visibility`: its members, or every account of the instance).
+
+    `facets`: what the statistics count (status, template, badges, typed fields, indicators), worked
+    out by the page from the document at each write (`portfolio-facets.ts`) and kept as sent: the
+    server never reads the template logic. None until a page sends them."""
 
     __tablename__ = "protocols"
 
@@ -78,6 +82,7 @@ class Protocol(Base):
     # Bumped by every write: a write based on an older one is refused (409), for the site to merge.
     revision: Mapped[int] = mapped_column(Integer, default=1)
     body: Mapped[dict] = mapped_column(JSON)
+    facets: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     visibility: Mapped[str] = mapped_column(String(20), default="members")
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
