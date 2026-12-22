@@ -24,6 +24,7 @@ import {
   type LibraryVocabulary,
   type StoredConcept,
 } from "./athena";
+import { randomUUID } from "../../random-uuid";
 
 export const VOCAB_DB_NAME = "linkr-study-designer-vocabularies";
 const VOCAB_DB_VERSION = 1;
@@ -146,7 +147,7 @@ export async function applyDictionarySync(
   const tx = db.transaction([STORES.dictionaries, STORES.conceptSets, STORES.units], "readwrite");
   const sets = tx.objectStore(STORES.conceptSets);
   for (const incoming of plan.added) {
-    sets.put({ ...incoming, id: crypto.randomUUID(), dictionaryId: dictionary.id } satisfies StoredConceptSet);
+    sets.put({ ...incoming, id: randomUUID(), dictionaryId: dictionary.id } satisfies StoredConceptSet);
   }
   for (const { id, incoming } of plan.updated) {
     sets.put({ ...incoming, id, dictionaryId: dictionary.id } satisfies StoredConceptSet);

@@ -16,6 +16,7 @@ import { useAttachments } from "../context/AttachmentsContext";
 import { AttachmentThumb, chooseFiles } from "../attachments/AttachmentParts";
 import { SectionHeader } from "../ui/SectionHeader";
 import { useConfirmDelete } from "../ui/useConfirmDelete";
+import { copyText } from "@/lib/clipboard";
 
 /**
  * The protocol's attached files (a figure, an approval letter, a data dictionary…): add
@@ -49,7 +50,8 @@ export default function AttachmentsSection() {
   }
 
   function copy(a: ProtocolAttachment) {
-    void navigator.clipboard?.writeText(attachmentMarkdown(a)).then(() => {
+    void copyText(attachmentMarkdown(a)).then((done) => {
+      if (!done) return;
       setCopied(a.id);
       setTimeout(() => setCopied((c) => (c === a.id ? null : c)), 1500);
     });

@@ -8,6 +8,7 @@ import { itemTags, LOOP_TAGS, type LoopTag } from "@/lib/study-designer/export-t
 import { TEMPLATE_DELIMITERS, TEMPLATE_PLACEHOLDERS } from "@/lib/study-designer/template-placeholders";
 import { EXPORT_LABEL_TAGS, reportSlots } from "@/lib/study-designer/report/render-html";
 import { wordSlots } from "@/lib/study-designer/export-word";
+import { copyText } from "@/lib/clipboard";
 
 const written = (tag: string) => `${TEMPLATE_DELIMITERS.start}${tag}${TEMPLATE_DELIMITERS.end}`;
 
@@ -99,12 +100,7 @@ export default function PlaceholderPanel({ template, t, locale, onInsert, format
 
   async function use(entry: Entry) {
     if (onInsert) return onInsert(entry.snippet);
-    try {
-      await navigator.clipboard.writeText(entry.snippet);
-      setCopied(entry.tag);
-    } catch {
-      // No clipboard (an insecure context): the placeholder stays readable to copy by hand.
-    }
+    if (await copyText(entry.snippet)) setCopied(entry.tag);
   }
 
   return (

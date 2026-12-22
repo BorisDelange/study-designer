@@ -20,6 +20,7 @@ import {
 import { readDictionarySource, type DictionarySource } from "@/lib/study-designer/vocabularies/dictionary-source";
 import { applyDictionarySync, listDictionaryConceptSets } from "@/lib/study-designer/vocabularies/vocabulary-store";
 import { describeError, useVocabLabels, VocabErrorLine, type VocabError } from "./labels";
+import { randomUUID } from "@/lib/random-uuid";
 
 /** What the dialog opens on: a dictionary to update, or a new one (optionally a suggested repository, read at once). */
 export type SyncTarget = { kind: "update"; dictionary: DataDictionary } | { kind: "new"; repo?: { url: string; branch: string } };
@@ -105,7 +106,7 @@ export default function DictionarySyncDialog({ target, onClose, onDone }: Dictio
     try {
       const now = new Date().toISOString();
       const into: DataDictionary = dictionary ?? {
-        id: crypto.randomUUID(),
+        id: randomUUID(),
         name: name.trim() || content.title || t("sd.vocabularies.dictionariesTitle"),
         ...(source.kind === "repo" ? { sourceRepo: source.url.trim(), branch: source.branch.trim() || DEFAULT_BRANCH } : {}),
         createdAt: now,

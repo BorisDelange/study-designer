@@ -10,6 +10,7 @@
 import type { ConceptSet, ConceptSetMetadata, ConceptSetTranslation } from "../types";
 import { getConceptSetCategory, getConceptSetName, getConceptSetSubcategory, normalizeConceptSet } from "../concept-sets";
 import { CONCEPT_SETS_DIR, RECOMMENDED_UNITS_FILE, UNIT_CONVERSIONS_FILE, isDictionaryFile } from "./dictionary-files";
+import { randomUUID } from "../../random-uuid";
 
 export const INDICATE_REPO = "https://github.com/indicate-eu/data-dictionary";
 export const DEFAULT_BRANCH = "main";
@@ -409,7 +410,7 @@ export function syncedDictionary(dictionary: DataDictionary, plan: DictionarySyn
  * A dictionary's concept sets once `plan` is applied to `existing`: new sets get an id, updated
  * ones keep theirs, removed ones go, the others stay. What the server is sent, whole.
  */
-export function syncedConceptSets(existing: readonly StoredConceptSet[], dictionaryId: string, plan: DictionarySyncPlan, newId: () => string = () => crypto.randomUUID()): StoredConceptSet[] {
+export function syncedConceptSets(existing: readonly StoredConceptSet[], dictionaryId: string, plan: DictionarySyncPlan, newId: () => string = () => randomUUID()): StoredConceptSet[] {
   const removed = new Set(plan.removed.map((s) => s.id));
   const updated = new Map(plan.updated.map((u) => [u.id, u.incoming]));
   const kept = existing

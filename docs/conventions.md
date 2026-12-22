@@ -43,6 +43,11 @@ its kind's store, and the store picks (`stored-value.ts`, `protocol-store.ts`,
 `vocabulary-store.ts`). What only a role may do is hidden with `useCan()` (always allowed
 client-only); the server refuses it anyway.
 
+**Plain HTTP**: a server instance may be reached over HTTP on an intranet, where browsers withhold
+`crypto.randomUUID`, `crypto.subtle` and `navigator.clipboard`. Use `randomUUID()`
+(`lib/random-uuid.ts`), `sha256()` (`lib/sha256.ts`) and `copyText()` (`lib/clipboard.ts`)
+instead.
+
 ## Components
 
 - shadcn/ui pattern: Radix primitive + `cva` variants + `cn()` for class merging. The primitives

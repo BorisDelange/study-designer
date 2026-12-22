@@ -1893,6 +1893,15 @@ are in `app/routes/`, under `/api/v1`.
   focus; the header shows who else has it open, and *Read only* for a viewer.
 - **Notices** are worded for a server (`sd.storage.server.*`): an unreadable protocol stays
   intact on the server, a refused save stays in the page and is tried again.
+- **Plain HTTP**: an instance reached over HTTP at an address other than localhost is not a
+  secure context, and browsers then withhold `crypto.randomUUID`, `crypto.subtle` and
+  `navigator.clipboard`. Ids go through `lib/random-uuid.ts`, the export's script hashes through
+  `lib/sha256.ts` (computed in code without Web Crypto), copies through `lib/clipboard.ts` (the
+  older copy of a selected field). Do not call those three browser APIs directly.
+- **Development**: `npm run dev:all` (`scripts/dev-all.mjs`) runs the site in server mode and the
+  API with reload in one terminal, each line prefixed; Ctrl+C stops both. `WEB_PORT` (4321) and
+  `API_PORT` (8000) set the ports, `SD_DATA_DIR` the API's data folder (`api/data/` by default);
+  `npm run dev:api` runs the API alone.
 
 ### Packaging (`docker/`)
 

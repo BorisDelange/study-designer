@@ -11,6 +11,7 @@ import { AttachmentThumb, chooseFiles } from "../attachments/AttachmentParts";
 import { useAttachments } from "../context/AttachmentsContext";
 import { useLabels, useLocale } from "../context/StudyDesignerContext";
 import { useConfirmDelete } from "./useConfirmDelete";
+import { copyText } from "@/lib/clipboard";
 
 /**
  * A README's attachments, as Linkr's README tab has them: drop or choose files, each listed with
@@ -41,7 +42,8 @@ export function AttachmentsManagerDialog({ open, onOpenChange }: { open: boolean
   }
 
   function copy(a: ProtocolAttachment) {
-    void navigator.clipboard?.writeText(attachmentMarkdown(a)).then(() => {
+    void copyText(attachmentMarkdown(a)).then((done) => {
+      if (!done) return;
       setCopied(a.id);
       setTimeout(() => setCopied((c) => (c === a.id ? null : c)), 1500);
     });

@@ -13,6 +13,7 @@ import { readmeText } from "./readme";
 import { protocolView } from "./protocol-texts";
 import { escapeHtml } from "./html-escape";
 import { sanitizeCss, sanitizeHtml } from "./html-sanitize";
+import { sha256 } from "../sha256";
 
 /**
  * The HTML and Markdown exports of a template (docs/planning/protocol-templates-plan.md,
@@ -276,7 +277,7 @@ function withMarkdownToc(md: string): string {
 
 /** The SHA-256 of a script, as a Content-Security-Policy source (`'sha256-…'`). */
 async function scriptHash(script: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(script)));
+  const digest = await sha256(new TextEncoder().encode(script));
   return `'sha256-${btoa(String.fromCharCode(...digest))}'`;
 }
 

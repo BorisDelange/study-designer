@@ -19,13 +19,10 @@ import type {
   DataCollectionSection,
 } from "./types";
 import { createExampleProtocol } from "./example-study";
+import { randomUUID } from "../random-uuid";
 
-let counter = 0;
 export function generateId(): string {
-  if (typeof crypto !== "undefined" && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-  return `id-${Date.now()}-${++counter}`;
+  return randomUUID();
 }
 
 export function createDefaultGeneralInfo(): GeneralInfo {

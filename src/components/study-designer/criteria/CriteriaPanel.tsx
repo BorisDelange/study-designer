@@ -22,6 +22,7 @@ import type {
   CriterionType,
   CriteriaConfig,
 } from "@/lib/study-designer/types";
+import { randomUUID } from "@/lib/random-uuid";
 
 interface CriteriaPanelProps {
   tree: CriteriaGroupNode;
@@ -137,7 +138,7 @@ export default function CriteriaPanel({ tree, onChange, t, readOnly, toolbarStar
   const handleAddCriterion = (type: CriterionType) => {
     const newNode: CriterionNode = {
       kind: "criterion",
-      id: crypto.randomUUID(),
+      id: randomUUID(),
       type,
       config: getDefaultConfig(type),
       operator: "AND",
@@ -150,7 +151,7 @@ export default function CriteriaPanel({ tree, onChange, t, readOnly, toolbarStar
   const handleAddGroup = () => {
     const newGroup: CriteriaGroupNode = {
       kind: "group",
-      id: crypto.randomUUID(),
+      id: randomUUID(),
       operator: "AND",
       children: [],
       exclude: false,

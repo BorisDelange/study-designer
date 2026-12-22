@@ -29,6 +29,7 @@ import type {
   CriteriaConfig,
 } from "@/lib/study-designer/types";
 import { INPUT_CLASS } from "@/components/ui/input";
+import { randomUUID } from "@/lib/random-uuid";
 
 interface CriteriaGroupNodeComponentProps {
   node: CriteriaGroupNode;
@@ -115,7 +116,7 @@ export function CriteriaGroupNodeComponent({
   const handleAddCriterion = (type: CriterionType) => {
     const newNode: CriterionNode = {
       kind: "criterion",
-      id: crypto.randomUUID(),
+      id: randomUUID(),
       type,
       config: getDefaultConfig(type),
       operator: "AND",
@@ -128,7 +129,7 @@ export function CriteriaGroupNodeComponent({
   const handleAddGroup = () => {
     const newGroup: CriteriaGroupNode = {
       kind: "group",
-      id: crypto.randomUUID(),
+      id: randomUUID(),
       operator: "AND",
       children: [],
       exclude: false,
