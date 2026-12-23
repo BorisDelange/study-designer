@@ -2081,9 +2081,10 @@ are in `app/routes/`, under `/api/v1`.
   `navigator.clipboard`. Ids go through `lib/random-uuid.ts`, the export's script hashes through
   `lib/sha256.ts` (computed in code without Web Crypto), copies through `lib/clipboard.ts` (the
   older copy of a selected field). Do not call those three browser APIs directly.
-- **Development**: `npm run dev:all` (`scripts/dev-all.mjs`) runs the site in server mode and the
-  API with reload in one terminal, each line prefixed; Ctrl+C stops both. `WEB_PORT` (4321) and
-  `API_PORT` (8000) set the ports, `SD_DATA_DIR` the API's data folder (`api/data/` by default);
+- **Development**: `npm run dev:all` (`scripts/dev-all.mjs`) runs the site in server mode, the
+  API with reload and the MCP server over HTTP in one terminal, each line prefixed; Ctrl+C stops
+  them all. The MCP server is optional: its exit is reported and the rest keeps running. `WEB_PORT`
+  (4321), `API_PORT` (8000) and `MCP_PORT` (3950, offset like the API's) set the ports, `SD_DATA_DIR` the API's data folder (`api/data/` by default);
   `npm run dev:api` runs the API alone.
 
 ### Packaging (`docker/`)

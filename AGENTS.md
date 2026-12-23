@@ -29,7 +29,7 @@ npm run mcp          # the MCP server for agents, stdio (mcp/README.md; npm run 
 
 # Server mode (api/, Python 3.12 with uv)
 cd api && uv sync && uv run pytest && uv run ruff check .
-npm run dev:all      # the site in server mode and the API, one terminal (4321 and 8000; Ctrl+C stops both)
+npm run dev:all      # the site in server mode, the API and the MCP server, one terminal (4321, 8000, 3950)
 npm run dev:api      # the API alone, with reload (data in api/data/)
 docker compose -f docker/docker-compose.yml up -d --build   # both, as deployed (docker/.env)
 ```

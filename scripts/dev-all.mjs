@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// Run the site in server mode and the API together in one terminal, each line prefixed with its
-// source. Ctrl+C stops both. Linkr's dev-all, written anew; no dependency of its own.
+// Run the site in server mode, the API and the MCP server for agents together in one terminal, each
+// line prefixed with its source. Ctrl+C stops them all. Linkr's dev-all; no dependency of its own.
 //
-// Ports: WEB_PORT (default 4321) and API_PORT (default 8000). The site is told where the API is
-// (PUBLIC_API_URL), the API which origin may call it (SD_CORS_ORIGINS, in dev-api.mjs).
+// Ports: WEB_PORT (default 4321), API_PORT (default 8000) and MCP_PORT (default 3950, offset like
+// the API's, so another checkout on 8001 gets 3951). The site is told where the API is
+// (PUBLIC_API_URL), the API which origin may call it (SD_CORS_ORIGINS, in dev-api.mjs), the MCP
+// server where the API is (SD_API_URL, winning over mcp/.env).
 
 import { spawn } from "node:child_process";
 import path from "node:path";
@@ -12,6 +14,7 @@ import { fileURLToPath } from "node:url";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const webPort = process.env.WEB_PORT || "4321";
 const apiPort = process.env.API_PORT || "8000";
+const mcpPort = process.env.MCP_PORT || String(3950 + (Number(apiPort) - 8000));
 
 const procs = [
   {
@@ -22,6 +25,16 @@ const procs = [
     env: { PUBLIC_API_URL: process.env.PUBLIC_API_URL ?? `http://localhost:${apiPort}/` },
   },
   { label: "api", color: "\x1b[35m", cmd: "node", args: [path.join(repoRoot, "scripts/dev-api.mjs")], env: { API_PORT: apiPort, WEB_PORT: webPort } },
+  // Optional: agents are not needed to use the app, so its exit (port taken, broken install) is
+  // reported without stopping the rest. Over HTTP each client brings its own sdk_ key.
+  {
+    label: "mcp",
+    color: "\x1b[33m",
+    cmd: "npx",
+    args: ["tsx", "mcp/src/http.ts"],
+    env: { SD_API_URL: `http://localhost:${apiPort}`, SD_MCP_PORT: mcpPort },
+    optional: true,
+  },
 ];
 
 const children = procs.map(({ label, color, cmd, args, env }) => {
@@ -42,9 +55,11 @@ const children = procs.map(({ label, color, cmd, args, env }) => {
 });
 
 console.log(`\n  Study Designer, server mode  →  http://localhost:${webPort}   (Ctrl+C to stop)`);
-console.log(`  API  →  http://localhost:${apiPort}/docs\n`);
+console.log(`  API  →  http://localhost:${apiPort}/docs`);
+console.log(`  MCP server for agents  →  http://127.0.0.1:${mcpPort}/mcp\n`);
 
-// One side stopping takes the other down: a site without its API only shows *Server unreachable*.
+// The site or the API stopping takes the rest down: a site without its API only shows *Server
+// unreachable*. The optional MCP server is the exception.
 let stopping = false;
 const stopAll = (signal = "SIGTERM") => {
   if (stopping) return;
@@ -61,9 +76,13 @@ const stopAll = (signal = "SIGTERM") => {
 process.on("SIGINT", () => stopAll("SIGINT"));
 process.on("SIGTERM", () => stopAll("SIGTERM"));
 
-for (const child of children) {
+children.forEach((child, i) => {
   child.on("exit", (code) => {
+    if (procs[i].optional && !stopping) {
+      process.stdout.write(`${procs[i].color}${procs[i].label}\x1b[0m │ stopped (code ${code}), the site and the API keep running\n`);
+      return;
+    }
     stopAll();
     process.exitCode = code ?? 0;
   });
-}
+});

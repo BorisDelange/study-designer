@@ -26,6 +26,7 @@ Create an API key in Study Designer (*Profile → API keys*, `sdk_…`), then:
 cp mcp/.env.example mcp/.env   # SD_API_URL and SD_TOKEN (or SD_USERNAME / SD_PASSWORD)
 npm run mcp                    # stdio, for a client that starts it
 npm run mcp:http               # HTTP at http://127.0.0.1:3950/mcp
+npm run dev:all                # the site, the API and this HTTP entry, one terminal
 ```
 
 **Claude Code**: the repository's `.mcp.json` registers `study-designer` (stdio, reading

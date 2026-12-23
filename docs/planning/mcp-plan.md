@@ -2,7 +2,7 @@
 
 Decided 2026-12-23, built on dev. The model is Linkr's `linkr` MCP server
 (`../linkr/packages/linkr-mcp`, `docs/design/ai-agents-plan.md` §4 to §6 there): its design is
-taken, not its code (Linkr is AGPL, Study Designer CeCILL; nothing is copied).
+taken, and its code may be (both projects have the same author).
 
 ## Why
 
@@ -68,7 +68,8 @@ last 30 s), for `get_context`. Every MCP request carries `X-SD-Client: mcp`.
 
 ## Running it
 
-- `npm run mcp` (stdio) and `npm run mcp:http` (port 3950), configured in `mcp/.env`
+- `npm run mcp` (stdio) and `npm run mcp:http` (port 3950), configured in `mcp/.env`; `npm run dev:all`
+  runs the HTTP entry beside the site and the API, as Linkr's does
   (template `mcp/.env.example`); the repo's `.mcp.json` registers it for Claude Code.
 - Docker: `docker/Dockerfile.mcp`, one bundled file (esbuild, `mcp/build.mjs`) in
   `node:22-alpine`; the compose service `mcp` under the profile `mcp` (both compose files),
