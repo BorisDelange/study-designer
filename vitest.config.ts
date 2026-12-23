@@ -15,6 +15,6 @@ export default defineConfig({
   test: {
     // Pure logic only (docs/testing.md): user journeys belong to Playwright, in e2e/.
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "mcp/**/*.test.ts"],
   },
 });

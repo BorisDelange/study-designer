@@ -164,6 +164,17 @@ def test_revisions_and_who_else_has_it_open(client, make_user):
     assert r["present"] == [{"userId": eve.id, "displayName": "Eve"}]
 
 
+def test_the_protocols_a_user_has_open_for_an_agent(client, make_user):
+    eve, bob = make_user("eve"), make_user("bob")
+    put(client, eve, "p1", doc("p1", name="IMPACT"))
+    put(client, eve, "p2", doc("p2", name="SEPSIS"))
+    assert client.get("/api/v1/protocols/open", headers=eve).json() == {"protocols": []}
+    client.get("/api/v1/protocols/revisions?open=p2", headers=eve)
+    assert client.get("/api/v1/protocols/open", headers=eve).json() == {"protocols": [{"id": "p2", "name": "SEPSIS"}]}
+    # Each account's own: Bob has nothing open.
+    assert client.get("/api/v1/protocols/open", headers=bob).json() == {"protocols": []}
+
+
 def test_libraries_are_the_instances_one_document_per_kind(client, admin, make_user):
     eve, val = make_user("eve"), make_user("val", "viewer")
     assert client.get("/api/v1/libraries/people", headers=val).json() == {"kind": "people", "revision": 0, "body": None, "updatedAt": None, "updatedBy": None, "writable": False}

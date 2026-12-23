@@ -286,7 +286,7 @@ Once the server exists (already in the [planner](README.md), *Phase 3*):
 - **Private catalogs and repositories,** the token kept on the server (`catalog-sources.ts`).
 - **Linkr link:** push a protocol to a Linkr instance as a project through Linkr's API (with the
   user's `lnk_…` key), rather than through the ZIP of `export-linkr.ts`.
-- **OIDC,** an **MCP** on the API (Linkr's `linkr-mcp`), an **export of everything** on the server
+- **OIDC,** an **MCP** on the API (Linkr's `linkr-mcp`; built 2026-12-23, [mcp-plan.md](mcp-plan.md)), an **export of everything** on the server
   side.
 
 ## 5. Decided

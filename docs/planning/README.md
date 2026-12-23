@@ -61,6 +61,7 @@ Three lists: **Decide** (needs a person's call), **Build**, **Later** (no plan t
 | Server mode: a screen for the orphan files (`POST /files/gc`), and the vocabularies' relationships, ancestors and synonyms on the server (§3.9) | M |
 | Versioning & export: a **Git repository** tab, Linkr's first (`GitRepositoryTab`), one repository per Study Designer, protocol, template and cost reference: link a repository, push the tree the page builds; pull in a second phase. Server mode only. [git-sync-plan.md](git-sync-plan.md) (decided 2026-12-22) | L |
 | Protocol versions as git commits instead of IndexedDB snapshots, history and diff from the repository, as in Linkr | L |
+| MCP server for agents, [mcp-plan.md](mcp-plan.md): built 2026-12-23 on `dev` (20 tools, stdio and HTTP, Docker profile). Left: library writes, activity entries marked as the MCP's, prompts, a tutorial on `linkr-website` | M |
 | Research portfolio, [research-portfolio-plan.md](research-portfolio-plan.md): roles, statuses, functions and assignees, facets and the Statistics page built 2026-12-22 on `dev` (its §0). Left: teams, comments, notifications, the intake template (§6); the tutorials on `linkr-website` | M |
 | The `study-designer-portal` repository, prepared 2026-12-22 (§7), to push. Left: a Study Designer release tag for its `SD_REF`, a `SITE_URL` for `astro.config.mjs` | S |
 

@@ -10,7 +10,7 @@
 
 ## Unit (Vitest)
 
-`vitest.config.ts`: Node environment, files `src/**/*.test.ts` next to the code they test, the `@/`
+`vitest.config.ts`: Node environment, files `src/**/*.test.ts` (and the MCP server's, `mcp/**/*.test.ts`, against a fake API in memory) next to the code they test, the `@/`
 alias and the build-time constants (`__APP_VERSION__`, `__APP_COMMIT__ = "test"`).
 
 What deserves a unit test: anything in `src/lib/` a user's data goes through. Builders, parsers,

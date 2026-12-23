@@ -26,6 +26,20 @@ server {
         proxy_request_buffering off;
     }
 
+    # The MCP server for agents (compose profile `mcp`), looked up when called: 502 while it is off.
+    location = ${SD_BASE_PATH}/mcp {
+        resolver 127.0.0.11 valid=30s ipv6=off;
+        set $sd_mcp http://mcp:3950;
+        proxy_pass $sd_mcp/mcp;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # Answers may stream (server-sent events).
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+    }
+
     location ${SD_BASE_PATH}/_astro/ {
         expires 1y;
         add_header Cache-Control "public, immutable" always;

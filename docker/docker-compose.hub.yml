@@ -23,5 +23,15 @@ services:
       - api
     restart: unless-stopped
 
+  # The MCP server for agents, with --profile mcp (SD_MCP_IMAGE: the release's MCP image).
+  mcp:
+    profiles: [mcp]
+    image: ${SD_MCP_IMAGE:-unset-SD_MCP_IMAGE}
+    environment:
+      SD_API_URL: http://api:8000
+    depends_on:
+      - api
+    restart: unless-stopped
+
 volumes:
   sd-data:

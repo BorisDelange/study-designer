@@ -2,6 +2,8 @@
 #   cp docker/.env.example docker/.env   (then edit it)
 #   docker compose -f docker/docker-compose.yml up -d --build
 # The site and the API at http://localhost:8080 (SD_PORT). The data folder is the `sd-data` volume.
+# With the MCP server for agents (mcp/README.md), at http://localhost:8080/mcp:
+#   docker compose -f docker/docker-compose.yml --profile mcp up -d --build
 services:
   api:
     build:
@@ -24,6 +26,18 @@ services:
       API_HOST: api
     ports:
       - "${SD_PORT:-8080}:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  # Agents' access (mcp/): each client sends its own API key; reached through the web container at /mcp.
+  mcp:
+    profiles: [mcp]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.mcp
+    environment:
+      SD_API_URL: http://api:8000
     depends_on:
       - api
     restart: unless-stopped

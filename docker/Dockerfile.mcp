@@ -1,0 +1,27 @@
+# Study Designer's MCP server (mcp/, docs/planning/mcp-plan.md), HTTP entry: agents in LibreChat
+# and other clients drive the instance through it, each with its own API key (sdk_…). Built from
+# the repository's root:
+#   docker build -f docker/Dockerfile.mcp -t study-designer-mcp .
+
+FROM node:22-bookworm-slim AS build
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY . .
+# The default content (the templates a library without its own shows) is fetched and bundled with
+# the site's code the server imports: one file, which reads the protocol's types beside it.
+RUN npm run content:fetch && node mcp/build.mjs
+
+FROM node:22-alpine
+WORKDIR /app
+COPY --from=build /src/mcp/dist/http.mjs mcp/dist/http.mjs
+# Read at runtime by get_protocol_format, relative to the bundle.
+COPY --from=build /src/src/lib/study-designer/types.ts src/lib/study-designer/types.ts
+ENV NODE_ENV=production \
+    SD_MCP_HOST=0.0.0.0 \
+    SD_MCP_PORT=3950 \
+    SD_API_URL=http://api:8000
+EXPOSE 3950
+USER node
+CMD ["node", "mcp/dist/http.mjs"]

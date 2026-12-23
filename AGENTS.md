@@ -25,6 +25,7 @@ npm run typecheck
 npm test             # unit tests (Vitest)
 npm run test:e2e     # user journeys in Chromium (Playwright), on the production build
 npm run test:e2e:server   # server mode's journeys: the API and the site built for it (needs uv)
+npm run mcp          # the MCP server for agents, stdio (mcp/README.md; npm run mcp:http for HTTP)
 
 # Server mode (api/, Python 3.12 with uv)
 cd api && uv sync && uv run pytest && uv run ruff check .

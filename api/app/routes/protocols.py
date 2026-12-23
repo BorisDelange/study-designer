@@ -163,6 +163,20 @@ def revisions(open: str | None = Query(None, max_length=100), user: User = Depen
     return {"revisions": {r.id: r.revision for r in rows}, "present": present}
 
 
+@router.get("/open")
+def open_protocols(user: User = Depends(current_user), db: Session = Depends(get_db)) -> dict:
+    """The protocols the caller has open in a page now (its presence of the last 30 s), most recent
+    first: what an agent acting for them takes "this protocol" to be (mcp-plan.md)."""
+    since = now() - PRESENCE_WINDOW
+    rows = db.execute(
+        select(Protocol.id, Protocol.name)
+        .join(Presence, Presence.protocol_id == Protocol.id)
+        .where(Presence.user_id == user.id, Presence.seen_at >= since)
+        .order_by(Presence.seen_at.desc())
+    ).all()
+    return {"protocols": [{"id": r.id, "name": r.name} for r in rows]}
+
+
 @router.get("/facets")
 def facets(user: User = Depends(require("stats:read")), db: Session = Depends(get_db)) -> list[dict]:
     """Every protocol's facets and members' functions, for the statistics: not the documents. A

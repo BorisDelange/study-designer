@@ -2094,7 +2094,34 @@ fetched then, so the image needs no internet once built) and serves it with ngin
 an unprivileged user, the data folder a volume, with a health check. One process: the vocabulary
 jobs live in its memory. `docker-compose.yml` builds both; `docker-compose.hub.yml` runs published
 images (`SD_WEB_IMAGE`, `SD_API_IMAGE`); `.env.example` lists the settings. CI publishes both images
-to the project's registry on a tag (`images` in `.gitlab-ci.yml`).
+to the project's registry on a tag (`images` in `.gitlab-ci.yml`), and the MCP server's (below).
+
+### The MCP server, for agents
+
+`mcp/` holds `study-designer`, an MCP server that lets an agent in the user's own client (Claude
+Code, LibreChat…) drive an instance as that user: plan in
+[planning/mcp-plan.md](planning/mcp-plan.md), reference in [`mcp/README.md`](../mcp/README.md).
+Linkr's `linkr` server is the model, its code not copied.
+
+- **Through the API, as the user**: an API key (`sdk_…`) per user (stdio: `mcp/.env`; HTTP: each
+  client sends its own as a bearer token), so the server's checks are the agent's limits. Its
+  requests carry `X-SD-Client: mcp`. No tool deletes anything, shares a protocol, manages
+  accounts, pushes to git or writes the libraries.
+- **The site's own logic**, imported from `src/lib/` (`@/`): a protocol read by
+  `readStoredProjectList`, a section replaced in one language through `protocolView` /
+  `commitView` with `withStatusHistory`, then read back by the same reader, a value it would drop
+  or change refused with its paths (`mcp/src/protocol-edit.ts`); written whole with its revision
+  and facets, applied again on a conflict (`protocol-io.ts`). The open page picks the change up at
+  its next poll and merges it section by section, as a co-author's.
+- **20 tools**, all listed (Linkr's gateway is for hundreds): context and reading (overview,
+  Markdown, a section, the document's TypeScript types, the template's fields, the SQL), writing
+  (create from a template, replace a section, set template fields), vocabularies and dictionaries,
+  libraries read. Reads carry `readOnlyHint`. `GET /protocols/open` (the caller's presence of the
+  last 30 s) names the protocols the user has open, for "this protocol".
+- **Entries**: `npm run mcp` (stdio; the repository's `.mcp.json` registers it for Claude Code),
+  `npm run mcp:http` (`/mcp`, port 3950), `docker/Dockerfile.mcp` (one esbuild bundle,
+  `mcp/build.mjs`) as the compose service `mcp` under the profile `mcp`, reached through the web
+  container's nginx at `<base>/mcp` (502 while the profile is off).
 
 ## Network calls
 
@@ -2126,6 +2153,9 @@ open, the protocols' revisions (who else has one open comes with them). The call
 browser's, made on the same actions. The server itself calls nothing outside on its own: no telemetry, no
 update check, nothing at start. Its one outside call is git, to the remote an element is linked
 to, when a user links it, opens its changes or pushes it (see *Git* under *The API*).
+
+**The MCP server** (`mcp/`), run by a user for their agent, calls the instance's API
+(`SD_API_URL`) and nothing else.
 
 **At build time**, not in the browser: `npm run build` first runs
 `scripts/fetch-default-content.mjs` (`npm run content:fetch`), as Linkr's `data:fetch` bakes its
