@@ -183,9 +183,10 @@ def create_role(body: NewRole, admin: User = Depends(require("user:manage")), db
 @router.patch("/roles/{role_id}")
 def update_role(role_id: str, body: RolePatch, admin: User = Depends(require("user:manage")), db: Session = Depends(get_db), settings: Settings = Depends(get_settings)) -> dict:
     role = _role(db, role_id)
+    if role.id == ADMIN_ROLE:
+        # Neither its permissions (all of them) nor its name nor its description.
+        raise refusal(409, "admin_role", "The admin's role holds every permission and is not edited.")
     if body.permissions is not None:
-        if role.id == ADMIN_ROLE:
-            raise refusal(409, "admin_role", "The admin's role holds every permission.")
         role.permissions = _permissions(body.permissions)
     if body.label is not None:
         label = _text(body.label, MAX_LABEL)

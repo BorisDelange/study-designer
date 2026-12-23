@@ -1969,7 +1969,8 @@ are in `app/routes/`, under `/api/v1`.
   (`SD_ACCESS_TOKEN_MINUTES`), the refresh token long, both stamped with the password's date so a
   password change signs out everywhere; an unknown account is checked against a decoy hash, so
   timing tells nothing. A password needs `SD_PASSWORD_MIN_LENGTH` characters, is not the username
-  nor a common one. The admin creates, edits and deactivates accounts and keeps one active admin.
+  nor a common one. The admin creates, edits and deactivates accounts and keeps one active admin: the last one's
+  role and *active* box are locked in its dialog, and the server refuses to change them (`last_admin`).
   `sdk_…` API keys sign a script in, stored as their SHA-256. A trusted header
   (`SD_TRUSTED_HEADER`, only from `SD_TRUSTED_PROXIES` and with `SD_TRUSTED_PROXY_SECRET`) signs
   in an account a proxy authenticated. The activity log (`app/activity.py`) keeps
@@ -1978,7 +1979,7 @@ are in `app/routes/`, under `/api/v1`.
   are rows of `roles` (migration 0006), each the permissions it holds and its name and description
   in French and English. The instance starts with five **system** roles, which stay (their
   permissions can change): `admin` holds every permission whatever is stored (so that no change of
-  roles locks everyone out); `editor` creates protocols, edits the libraries and sends files;
+  roles locks everyone out) and is not edited, neither its permissions nor its name (`admin_role`); `editor` creates protocols, edits the libraries and sends files;
   `investigator` (a new account's role) creates protocols and sends files, the libraries read only;
   `reviewer` reads every protocol, the activity and the statistics, and edits none; `viewer` reads
   what is shared with them. `protocol:write` is what lets a membership of editor or owner write: a

@@ -74,12 +74,17 @@ export default function UsersPanel({ t, locale }: { t: T; locale: string }) {
           <EmptyState icon={Users} title={t("sd.users.none")} />
         )}
       </CardContent>
-      {editing && <UserDialog t={t} locale={locale} roles={roles} user={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
+      {editing && <UserDialog t={t} locale={locale} roles={roles} user={editing === "new" ? null : editing} lastAdmin={editing !== "new" && isLastAdmin(editing, users)} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
     </Card>
   );
 }
 
-function UserDialog({ t, locale, roles, user, onClose, onSaved }: { t: T; locale: string; roles: readonly RoleDef[]; user: SessionUser | null; onClose: () => void; onSaved: () => void }) {
+/** The account is the instance's only active admin: it keeps its role and stays active (the server refuses otherwise). */
+function isLastAdmin(user: SessionUser, users: readonly SessionUser[]): boolean {
+  return user.role === "admin" && user.active && !users.some((u) => u.id !== user.id && u.role === "admin" && u.active);
+}
+
+function UserDialog({ t, locale, roles, user, lastAdmin, onClose, onSaved }: { t: T; locale: string; roles: readonly RoleDef[]; user: SessionUser | null; lastAdmin: boolean; onClose: () => void; onSaved: () => void }) {
   const [username, setUsername] = useState(user?.username ?? "");
   const [firstName, setFirstName] = useState(user?.profile.firstName ?? "");
   const [lastName, setLastName] = useState(user?.profile.lastName ?? "");
@@ -141,8 +146,8 @@ function UserDialog({ t, locale, roles, user, onClose, onSaved }: { t: T; locale
         </div>
         <div className="space-y-1.5">
           <Label>{t("sd.users.role")}</Label>
-          <Select value={role} onValueChange={setRole}>
-            <SelectTrigger className="w-full">
+          <Select value={role} onValueChange={setRole} disabled={lastAdmin}>
+            <SelectTrigger className="w-full" aria-label={t("sd.users.role")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -153,7 +158,7 @@ function UserDialog({ t, locale, roles, user, onClose, onSaved }: { t: T; locale
               ))}
             </SelectContent>
           </Select>
-          <p className="text-[11px] text-muted-foreground">{localizedText(roles.find((r) => r.id === role)?.description, locale)}</p>
+          <p className="text-[11px] text-muted-foreground">{lastAdmin ? t("sd.users.lastAdmin") : localizedText(roles.find((r) => r.id === role)?.description, locale)}</p>
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={id("password")}>
@@ -164,7 +169,7 @@ function UserDialog({ t, locale, roles, user, onClose, onSaved }: { t: T; locale
         </div>
         {user && (
           <div className="flex items-center gap-2">
-            <Checkbox id={id("active")} checked={active} onCheckedChange={(v) => setActive(v === true)} />
+            <Checkbox id={id("active")} checked={active} disabled={lastAdmin} onCheckedChange={(v) => setActive(v === true)} />
             <Label htmlFor={id("active")} className="font-normal">{t("sd.users.activeLabel")}</Label>
           </div>
         )}

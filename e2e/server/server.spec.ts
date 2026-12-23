@@ -70,6 +70,15 @@ test("first run: the wizard creates the admin and the example protocols, the adm
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("cell", { name: "eve", exact: true })).toBeVisible();
 
+  // The only admin keeps its role and stays active.
+  await page.getByRole("row").filter({ has: page.getByRole("cell", { name: "admin", exact: true }) }).getByRole("button", { name: "Modifier le compte" }).click();
+  const own = page.getByRole("dialog", { name: "Modifier le compte" });
+  await expect(own.getByRole("combobox", { name: "Rôle" })).toBeDisabled();
+  await expect(own.getByRole("checkbox", { name: /Compte actif/ })).toBeDisabled();
+  await expect(own.getByText("Seul administrateur actif de l'instance")).toBeVisible();
+  await own.getByRole("button", { name: "Annuler" }).click();
+  await expect(own).toBeHidden();
+
   await makeAccount(page, "bob", "editor", "Bob");
   await makeAccount(page, "vera", "viewer", "Vera");
 });

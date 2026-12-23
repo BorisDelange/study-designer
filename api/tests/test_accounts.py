@@ -89,6 +89,7 @@ def test_the_admin_manages_accounts_and_keeps_one_admin(client, admin, make_user
     assert client.post("/api/v1/users", headers=editor, json={"username": "x", "password": PASSWORD}).status_code == 403
     me = client.get("/api/v1/auth/me", headers=admin).json()
     assert client.patch(f"/api/v1/users/{me['id']}", headers=admin, json={"role": "editor"}).json()["detail"]["code"] == "last_admin"
+    assert client.patch(f"/api/v1/users/{me['id']}", headers=admin, json={"active": False}).json()["detail"]["code"] == "last_admin"
     # Deactivated, its sessions end.
     assert client.patch(f"/api/v1/users/{editor.id}", headers=admin, json={"active": False}).status_code == 200
     assert client.get("/api/v1/auth/me", headers=editor).status_code == 401
@@ -107,6 +108,8 @@ def test_the_instance_starts_with_five_system_roles(client, admin):
     assert by_id["admin"]["users"] == 1
     assert by_id["investigator"]["label"] == {"fr": "Investigateur", "en": "Investigator"}
     assert client.patch("/api/v1/roles/admin", headers=admin, json={"permissions": []}).json()["detail"]["code"] == "admin_role"
+    assert client.patch("/api/v1/roles/admin", headers=admin, json={"label": {"fr": "Chef", "en": "Boss"}}).json()["detail"]["code"] == "admin_role"
+    assert client.delete("/api/v1/roles/admin", headers=admin).status_code == 409
 
 
 def test_the_admin_makes_a_role_gives_it_to_an_account_and_removes_it_once_unused(client, admin, make_user):
